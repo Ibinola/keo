@@ -33,7 +33,7 @@ flowchart LR
 ## Settlement and integration
 
 - Settlement asset: Circle testnet USDC on the hosted demo; a clearly labelled self-issued Keo test asset is a fresh-clone fallback and is never called USDC (D05). Asset code, issuer, network and decimals are recorded explicitly and fixed only after E1.
-- Verified from the Bell (Protocol 30) guide, untested by us: muxed contract addresses (W addresses, CAP-84) can be the destination of a token `transfer`; transfer events carry the id in `to_muxed_id`; a contract function taking a plain `Address` rejects a W address; a W address cannot be a storage key. Relevant to E2, E3.
+- Tested on testnet (E2, E3): a token `transfer` to a W address (pot contract ID plus member number) credits the pot without calling the pot's code, so the pot needs no deposit function. The event is emitted by the token contract; its `to` topic is the plain pot address and the member number is `to_muxed_id` in the event data. From the Bell guide, not yet tested by us: a contract function taking a plain `Address` rejects a W address, and a W address cannot be a storage key.
 - A personal payment address is the pot contract ID plus a 64-bit member number (the member's join order).
 
 ## Responsibilities by layer
@@ -62,7 +62,7 @@ Draft and invitation live in the database. The recipient accepts on their own de
 
 ## Event indexing and reconciliation
 
-Payments are keyed by (transaction hash, event index), so replays are harmless. The indexer stores events as read and keeps a cursor, because public RPC retains limited history. Per-member balances and statuses are derived. The on-chain token balance is authoritative; reconciliation checks matched + unassigned payments - released = on-chain balance. Transfers without a known member number are shown as Unassigned.
+Payments are keyed by the RPC event id (ledger TOID plus event index, equivalent to transaction hash plus event index), so replays are harmless (E3). The indexer queries `getEvents` for the token contract with a `to` topic equal to the pot, pages with the cursor, and treats only a `u64` `to_muxed_id` as a member number. The indexer stores events as read and keeps a cursor, because public RPC retains limited history. Per-member balances and statuses are derived. The on-chain token balance is authoritative; reconciliation checks matched + unassigned payments - released = on-chain balance. Transfers without a known member number are shown as Unassigned.
 
 ## Passkeys and sponsorship
 

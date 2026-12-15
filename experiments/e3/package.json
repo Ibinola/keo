@@ -1,0 +1,12 @@
+{
+  "name": "keo-experiment-e3",
+  "private": true,
+  "type": "module",
+  "description": "E3 throwaway: rebuild per-member totals from Stellar testnet transfer events.",
+  "scripts": {
+    "start": "node parse-events.mjs"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0"
+  }
+}

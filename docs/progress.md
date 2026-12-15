@@ -4,7 +4,7 @@ Short handoff. Update after each meaningful task.
 
 ## Phase
 
-Repository foundation. Product features and experiments have not started.
+Feasibility experiments (gate 1, 17 Dec). Foundation done; E1 to E3 passed; no product features yet.
 
 ## Completed
 
@@ -13,6 +13,7 @@ Repository foundation. Product features and experiments have not started.
 - Docs: product, architecture, requirements (K01 to K33, O1 to O7), decisions, experiments (E1 to E9), hackathon.
 - Published as a public repository: https://github.com/Ibinola/keo (main). First CI run passed.
 - E1 passed (see docs/experiments.md): Circle testnet USDC has 7 decimals; a bare pot holds it. Stellar CLI 30.0.1 is built locally in `.tools/` (git-ignored); the global CLI is still 27.1.0.
+- E2 and E3 passed: payments to W addresses on the unchanged pot are attributed per member from RPC events alone; replay-safe; direct transfers are Unassigned. See docs/experiments.md, D15 and D16.
 - Foundation checks: Prettier format check and a docs link and ID check, run by CI.
 
 ## Active
@@ -21,7 +22,7 @@ Nothing in progress.
 
 ## Next
 
-Run E2 to E7 (gate 1, 17 Dec). E2 first: personal muxed addresses and attribution.
+E4: a passkey smart account pays a W address (then E5, E6, E7). Gate 1 on 17 Dec.
 
 ## Outstanding decisions
 
@@ -30,13 +31,12 @@ Run E2 to E7 (gate 1, 17 Dec). E2 first: personal muxed addresses and attributio
 
 ## Blockers
 
-- None.
-- Stellar CLI 27.1.0 is installed; the reference version is 30.0.1.
+- None. (Global Stellar CLI is 27.1.0; experiments use the project-local 30.0.1.)
 
 ## Last verified checks
 
-15 Dec 2026, local: `npm run check` passes (Prettier format check; docs links and IDs, including a negative test that a broken link fails). CI passed on GitHub for commit 0cf12ba. No contract, app or experiment checks exist yet.
+15 Dec 2026, local: `npm run check` passes (Prettier format check; docs links and IDs, including a negative test that a broken link fails). Experiments E1 to E3 verified on testnet (evidence in docs/experiments.md); the E3 parser reproduces totals offline from `events.sample.json`. No contract or app tests exist yet.
 
 ## Relevant IDs
 
-O1 (repository public; licence label not yet shown by GitHub), K19 (In progress). E2 to E7 next; E1 done; E6 findings in docs/experiments.md.
+O1 (repository public; licence label not yet shown by GitHub), K19 (In progress). E1 to E3 passed; E4 to E7 next; E6 findings in docs/experiments.md.

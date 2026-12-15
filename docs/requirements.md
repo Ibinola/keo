@@ -6,7 +6,7 @@ IDs are preserved from the approved product document and are stable. Status labe
 
 | ID  | Obligation                                                      | How Keo meets it                                                                      | Status      |
 | --- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------- |
-| O1  | Public, full-source repository                                  | New public GitHub repository, MIT license, created on 16 Dec                          | In progress |
+| O1  | Public, full-source repository                                  | New public GitHub repository, MIT license, created on 15 Dec 2026                     | In progress |
 | O2  | Runs on Stellar testnet with contract IDs or transaction hashes | Factory, pot, payment and release hashes in the README                                | Not started |
 | O3  | Clear run instructions or a live link                           | Both: hosted testnet app and a one-command self-run                                   | Not started |
 | O4  | Only work from 14 to 29 Dec is scored                           | Fresh repository; commit history shows the dates                                      | Not started |
