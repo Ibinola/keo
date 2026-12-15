@@ -18,6 +18,7 @@ Canonical instructions for every coding session. Specs live in `docs/`; do not r
 - Respect originality and licences. Never commit secrets.
 - Scoring: working product 30, innovation 25, market fit 25, code quality 20.
 - Flag any conflict with these constraints before implementing.
+- This project is built with AI assistance (Claude Code). State that plainly in the README and any submission text. Never present generated work as hand-written or unreviewed output as verified.
 
 ## Product invariants
 
@@ -34,6 +35,11 @@ Canonical instructions for every coding session. Specs live in `docs/`; do not r
 - Keep personal data off-chain. Minimum and Flexible shared summaries omit individual amounts but keep aggregate totals. Stellar data may still be public.
 - Recipient acceptance and check codes confirm an account, not real-world identity.
 - Testnet only until separately approved.
+
+## Tooling
+
+- Use the project-local Stellar CLI `.tools/bin/stellar` (30.0.1), not the global one. Build contracts with `stellar contract build`. Testnet identity `keo-e1` lives outside the repo.
+- Checks: `npm run check` and `npm run test:experiments`. Current state, balances and next task: `docs/progress.md`.
 
 ## Engineering conventions
 

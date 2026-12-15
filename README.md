@@ -62,6 +62,10 @@ npm run check   # formats and docs checks
 
 Current phase and next task: [docs/progress.md](docs/progress.md). Contributor and agent instructions: [AGENTS.md](AGENTS.md). Hackathon rules and checklists: [docs/hackathon.md](docs/hackathon.md).
 
+## AI-assisted development
+
+Keo is built with AI assistance (Claude Code) under the maintainer's direction. Every claim in this repository is backed by evidence in [docs/experiments.md](docs/experiments.md) or labelled as not yet built.
+
 ## Licence
 
 [MIT](LICENSE).

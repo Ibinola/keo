@@ -1,45 +1,59 @@
 # Progress
 
-Short handoff. Update after each meaningful task.
+Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
 ## Phase
 
-Feasibility experiments (gate 1, 17 Dec). Foundation done; E1 to E5 passed; no product features yet.
+Feasibility experiments before gate 1 (17 Dec 2026). Foundation done. No product features, production contracts or app exist yet. Repository: <https://github.com/Ibinola/keo> (public, `main`, CI green).
 
-## Completed
+## Experiment verdicts (all Stellar testnet, 15 Dec 2026)
 
-- Local repository, MIT licence, `.gitignore`, `.editorconfig`, `.env.example` (placeholders), `.nvmrc`, `rust-toolchain.toml`.
-- AGENTS.md (canonical) and CLAUDE.md (imports it).
-- Docs: product, architecture, requirements (K01 to K33, O1 to O7), decisions, experiments (E1 to E9), hackathon.
-- Published as a public repository: https://github.com/Ibinola/keo (main). First CI run passed.
-- E1 passed (see docs/experiments.md): Circle testnet USDC has 7 decimals; a bare pot holds it. Stellar CLI 30.0.1 is built locally in `.tools/` (git-ignored); the global CLI is still 27.1.0.
-- E2 and E3 passed: payments to W addresses on the unchanged pot are attributed per member from RPC events alone; replay-safe; direct transfers are Unassigned. See docs/experiments.md, D15 and D16.
-- E3 parser corrected (foreign assets excluded from settlement totals; full-category replay check) with 6 regression tests.
-- E4 and E5 passed: a passkey smart account paid a member W address; a policy-restricted Keo sponsor paid all fees; wallet holds no XLM. Verified with a virtual authenticator and with real Touch ID. See D17, D18.
-- Foundation checks: Prettier format check and a docs link and ID check, run by CI.
+| ID       | Verdict | One line                                                                                                                                                                                |
+| -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E1       | Passed  | Bare pot holds Circle testnet USDC; asset has 7 decimals                                                                                                                                |
+| E2       | Passed  | Transfers to member W addresses credit the unchanged pot; no deposit function                                                                                                           |
+| E3       | Passed  | Per-member totals rebuilt from RPC events alone; replay-safe; direct transfers are Unassigned. Parser corrected after review (foreign assets excluded; full replay comparison; 6 tests) |
+| E4       | Passed  | Passkey smart account paid a W address, with a virtual authenticator and with real Touch ID                                                                                             |
+| E5       | Passed  | Keo-controlled, policy-restricted sponsor paid all fees; contributor wallet holds 0 XLM (13 policy tests)                                                                               |
+| E6 to E9 | Not run | E6 and E7 next; E8, E9 conditional                                                                                                                                                      |
 
-## Active
+E6 findings so far: Circle faucet lists Stellar Testnet, delivered 20 USDC about 9 minutes late, 2-hour limit per address, reCAPTCHA (no scripted grants).
 
-Nothing in progress.
+## Architecture decisions in force
 
-## Next
+D15 to D18 are the current ones: contributions are plain token transfers to W addresses, attributed from token-contract events (D15, D16); wallets use smart-account-kit 0.11.1 with OpenZeppelin stellar-accounts v0.8.0 (D17); Keo runs its own restricted sponsor endpoint (D18). Earlier D01 to D14 still apply, including the release rules (D04) and test-asset policy (D05).
 
-E6 (reproducible test funding) and E7 (recipient-only release). Gate 1 on 17 Dec.
+## Tooling
 
-## Outstanding decisions
+- Project-local Stellar CLI 30.0.1 at `.tools/bin/stellar` (git-ignored). Global CLI is 27.1.0 and is not used. Soroban Rust SDK 30.0.0 refuses plain `cargo build`; use `stellar contract build`.
+- Node 24.7.0 installed (project needs 22.12 or later; `.nvmrc` pins 22.12). Rust 1.97.1 with `wasm32v1-none`. JS SDK 17.4.0. Google Chrome installed (used by E4 automation).
+- Checks: `npm run check` (format, docs links and IDs) and `npm run test:experiments` (E3 and E5 tests; run `npm ci` in `experiments/e4` first). CI runs the same.
+- Local state, git-ignored: `.tools/`, `experiments/e4/.local/` (sponsor key, logs), `.claude/settings.local.json` (commit and PR attribution disabled locally). Stellar identity `keo-e1` is in `~/.config/stellar` (testnet only).
 
-- Solo entry or team; participant eligibility is unconfirmed (docs/hackathon.md).
-- Whether to upgrade the global Stellar CLI (project-local 30.0.1 works for now).
-- Optional: an OpenZeppelin Relayer API key if OZ Channels should replace the Keo sponsor (D18).
+## Testnet accounts and balances (15 Dec 2026, end of E4)
 
-## Blockers
+| Item                                                               | Identifier                                                 | Balance                           |
+| ------------------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------- |
+| Experiment account `keo-e1`                                        | `GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2` | 18.3075 USDC                      |
+| E1 pot (cannot release)                                            | `CBDZN4JTFPKX6TA5PDNLS3TVFXBJGCTS55V5OKMETVT3LLVF2PFU5AXM` | 1.6425 USDC, unrecoverable        |
+| Wallet from Touch ID run                                           | `CDDUJ6Y6K5REUWXRJUYHDJUY34B4XRBLQ62V3RETROM3YJAI2GORDFQH` | 0.015 USDC, 0 XLM                 |
+| Wallet from first automated run                                    | `CADKUSUTIXEHR4TA4DTDYMMDDLLYPMQNYKZJKCXW6SK2L53PP5RJU24M` | 0.015 USDC (virtual passkey gone) |
+| Wallet from failed first run                                       | `CDPL7KKPEFRDT7UHL6GJKORGGANZLVKTMULJ4DA2RK5I4Z26GWEYIRXM` | 0.02 USDC, stranded               |
+| Sponsor `GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736` | key in `experiments/e4/.local/`                            | about 9,999.73 test XLM           |
 
-- None. (Global Stellar CLI is 27.1.0; experiments use the project-local 30.0.1.)
+USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer `GBBD47IF…LA5`). Budget rule: no more faucet requests without need; the faucet allows one request per address every 2 hours.
 
-## Last verified checks
+## Blockers and open items
 
-15 Dec 2026: `npm run check` (format, docs links and IDs) and `npm run test:experiments` (6 E3 accounting tests, 13 E5 sponsor-policy tests) pass locally. E1 to E5 verified on testnet with transaction evidence in docs/experiments.md. No contract or app tests exist yet.
+- No technical blockers.
+- Participant eligibility, solo or team, and DoraHacks registration are unconfirmed ([hackathon.md](hackathon.md)).
+- Optional: OpenZeppelin Relayer API key if Channels should replace the Keo sponsor (D18).
+- Production sponsor allowlist must change from one pot to "pots deployed by the Keo factory".
 
-## Relevant IDs
+## Manual steps still required
 
-O1 (repository public; licence label not yet shown by GitHub), K19 (In progress). E1 to E5 passed; E6 and E7 next; K02 and K03 validated at experiment level only.
+- None for experiments. `node server.mjs` in `experiments/e4` may still be running on <http://localhost:5174>; stop it if so.
+
+## Next task
+
+E6: reproducible test funding (hosted treasury grant and a fresh-clone fallback test asset; no more faucet requests), then E7: recipient-only release contract (see [experiments.md](experiments.md)). Requirement status: O1 and K19 In progress; K02, K03, K10 validated at experiment level only (still Not started as product features).
