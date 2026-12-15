@@ -1,0 +1,115 @@
+{
+  "note": "Recovered verbatim from the stdout of the 16 Dec 2026 run (node fresh.mjs --sessions 2). status = Stellar RPC getTransaction on 16 Dec 2026.",
+  "sessions": [
+    {
+      "label": "session 1",
+      "asset": "KEOTEST:GBJWTMV5XN47AIPOI5XMTOXZASOB7BLR2VIXB27PUDWML45NRLJ3JZHE",
+      "token": "CDFXZ6XRCNMJZYZTIBNZE7XSGUUJF2JOMOBU67LLOQFMJT7QWBU2WQAP",
+      "pot": "CBMM5D3MZ3J5J3SUN4X6JCLSKXDW55TFR2NA3XCLO3GQTZZZGX7TF7AU",
+      "wallet": "GDGZJVQGKWSKJ3JJ5KSQ3MBFL6J7UBMT6ZS7DLBQC4L4KBC66XEGK6OI",
+      "cWallet": "CBBUML2U4BMBRD7GWTHMPQ2XJSV3RT34RNG3OSV53TLW4E7HKYRCQACY",
+      "summary": {
+        "uniqueEvents": 5,
+        "settlement": {
+          "payments": 4,
+          "total": "92500000",
+          "members": {
+            "1": {
+              "payments": 2,
+              "total": "75000000"
+            },
+            "2": {
+              "payments": 1,
+              "total": "15000000"
+            }
+          },
+          "unknownMembers": {},
+          "unassigned": {
+            "payments": 1,
+            "total": "2500000"
+          }
+        },
+        "foreignAssets": []
+      },
+      "tx": {
+        "mint": "68f551d0b7b0263be5ef5f8aa86d60680651921cc8e0b6f0c4330e69aeef5511",
+        "fundWallet": "2f47d326a8c8d4b2f5756420ba7103d91d05ec9041867a7d86a1d2579ee01ffc",
+        "sac": "6e702ad8234f974fbdde43c7130af3ade92792286adcc461e5d141b7f0e6d3ec",
+        "pot": "1115414228f6a8fda0a47f72014d397b2e3b78bd2a9f8ca87c02b8af4a64e5fd",
+        "payments": [
+          "561c0fd7f2ead1ee07a4e6247d62c0748b761ef9bfe306ad495a40271ad63124",
+          "f900d47ffab18ee656d6ffc3048b781b3f645c73958f5f131b1d4e05cd748148",
+          "2c2e6826444b7ac8d8c952a5b873ff1d973b338f2cecb4f1ecbd9129ce28b456",
+          "eb632fb6ad4e3578e7abc436a4b175b0de4da4e6124fd258fd32cfc90a2194b0"
+        ],
+        "cWallet": "4374dac3dfbc3ca8317d5be4aa90cc813249b2b971ae9181832613ccdba58ad6"
+      },
+      "status": {
+        "mint": "SUCCESS @6270472",
+        "fundWallet": "SUCCESS @6270473",
+        "sac": "SUCCESS @6270474",
+        "pot": "SUCCESS @6270476",
+        "payments1": "SUCCESS @6270477",
+        "payments2": "SUCCESS @6270478",
+        "payments3": "SUCCESS @6270479",
+        "payments4": "SUCCESS @6270480",
+        "cWallet": "SUCCESS @6270481"
+      }
+    },
+    {
+      "label": "session 2",
+      "asset": "KEOTEST:GAPL3U63RTNWH7PALE4C47DFIQBLI6JYKMC5DBWX2XQQJ7YWKPTF7YBK",
+      "token": "CCUMI2RRPIWQTZI2IGNQOMYBGQ2F4W73PMCWFP7QXFOF5ZX3NRY53RTO",
+      "pot": "CACQBCVOFX6XKWGXMG2YY4Z7C45FX664635JL6X65UFWUDW6B5YJIP5A",
+      "wallet": "GCEZMONJBQ2HA3MKJ4CVAB56MBVT66V4ILSJU7RPK6CB4FGINM6SSAHQ",
+      "cWallet": "CDJCGGTUGR2TYMUJMXKVDKSLSZ5XWCFIJ7KW5OORXPZXJ54TDLJJ6WPM",
+      "summary": {
+        "uniqueEvents": 5,
+        "settlement": {
+          "payments": 4,
+          "total": "92500000",
+          "members": {
+            "1": {
+              "payments": 2,
+              "total": "75000000"
+            },
+            "2": {
+              "payments": 1,
+              "total": "15000000"
+            }
+          },
+          "unknownMembers": {},
+          "unassigned": {
+            "payments": 1,
+            "total": "2500000"
+          }
+        },
+        "foreignAssets": []
+      },
+      "tx": {
+        "mint": "f0edc7c502b3d4d493aac0be03e67c3bdbadf44f4bc15e86b5507f651aeff33b",
+        "fundWallet": "64b0259e02cf91285b8d5ccfaaec88dba23cf2344fe2a35d5c304c90c6e6fda9",
+        "sac": "3c53f2abd6701315aa189385ed20bfbb167e573b6d7cf17e8ca3a28a828eba52",
+        "pot": "5435cbbc42426ac10f5e57ee325f6e72ebed7c29298bca231682eeeab2f6fa71",
+        "payments": [
+          "e3fcacdb3e9c7b68758a37494bc48630a39c80f8e06785c2d0968436352554d6",
+          "e29a423c1c27ec4b5f07b24ca6874ca4b1b491a06ee1a3c73b5834a49b9a62be",
+          "454ffd8c2eb32926b3400f83444b75b00e146650c7797a59848bb5f3ab9050ed",
+          "b96e59ed00ed261536b6d62b8ace2cc28543e1685b17f410112497e42d3de999"
+        ],
+        "cWallet": "01e3fd372f7a28bfb686f548dab276a0e58f4cf1d32093b41a87dd0ea0b9db68"
+      },
+      "status": {
+        "mint": "SUCCESS @6270486",
+        "fundWallet": "SUCCESS @6270487",
+        "sac": "SUCCESS @6270488",
+        "pot": "SUCCESS @6270491",
+        "payments1": "SUCCESS @6270492",
+        "payments2": "SUCCESS @6270493",
+        "payments3": "SUCCESS @6270494",
+        "payments4": "SUCCESS @6270495",
+        "cWallet": "SUCCESS @6270496"
+      }
+    }
+  ]
+}

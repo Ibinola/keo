@@ -19,8 +19,9 @@ import {
   hash,
   encodeMuxedContractAddress,
 } from '@stellar/stellar-sdk';
-import { classify, accumulate, summarize } from '../e3/lib.mjs'; // same accounting code as the Circle USDC path
+import { accumulate, summarize } from '../e3/lib.mjs'; // same accounting code as the Circle USDC path
 import { formatUnits, parseUnits } from './lib.mjs';
+import { parseSessions, verdict } from './checks.mjs';
 
 const server = new rpc.Server('https://soroban-testnet.stellar.org');
 const PASS = Networks.TESTNET;
@@ -197,12 +198,16 @@ export async function session(label) {
 }
 
 const b = (n) => `${n} (${formatUnits(BigInt(n))})`;
-const want = (cond, msg) => {
-  if (!cond) throw new Error(`CHECK FAILED: ${msg}`);
-};
+const big = (_, v) => (typeof v === 'bigint' ? String(v) : v);
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const n = Number(process.argv[process.argv.indexOf('--sessions') + 1] || 2);
+  let n;
+  try {
+    n = parseSessions(process.argv.slice(2));
+  } catch (e) {
+    console.error(e.message);
+    process.exit(2);
+  }
   const out = [];
   for (let i = 1; i <= n; i++) {
     const s = await session(`session ${i}`);
@@ -214,35 +219,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(
       `wallet ${b(s.before)} -> ${b(s.walletAfter)}; pot ${b(s.potBal)}; C-address wallet ${s.cWallet} ${b(s.cBal)}`,
     );
-    console.log(
-      'summary',
-      JSON.stringify(s.summary, (_, v) => (typeof v === 'bigint' ? String(v) : v)),
-    );
+    console.log('summary', JSON.stringify(s.summary, big));
     console.log('tx', JSON.stringify(s.ev));
-    want(s.decimals === 7 && s.symbol === CODE, 'precision/identity');
-    want(!s.symbol.includes('USDC') && !s.name.includes('USDC'), 'asset must not be called USDC');
-    want(
-      BigInt(s.before) - BigInt(s.walletAfter) === parseUnits('9.25'),
-      'wallet debited exactly 9.25',
-    );
-    want(BigInt(s.potBal) === parseUnits('9.25'), 'pot holds 9.25');
-    want(BigInt(s.cBal) === parseUnits('3'), 'C wallet holds 3');
   }
-  // Isolation: distinct assets, tokens and pots; one session's events are foreign to the other's accounting.
-  const [a, c] = out;
-  if (c) {
-    want(
-      a.issuer !== c.issuer && a.token !== c.token && a.pot !== c.pot,
-      'sessions share no identity',
-    );
-    const cross = accumulate(c.evs, new Set(['1', '2']), a.opts);
-    want(
-      cross.members && Object.keys(cross.members).length === 0,
-      'session 2 events must not count in session 1',
-    );
-    console.log(
-      '\nisolation: sessions differ in issuer, token and pot; session 2 events add nothing to session 1 totals',
-    );
+  const v = verdict(n, out);
+  if (!v.ok) {
+    console.error('\nCHECKS FAILED:\n- ' + v.fail.join('\n- '));
+    process.exit(1);
   }
-  console.log('\nALL CHECKS PASSED');
+  console.log(
+    `\nALL CHECKS PASSED (${out.length} session(s), isolation checked across every pair)`,
+  );
 }
