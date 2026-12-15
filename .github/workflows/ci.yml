@@ -17,4 +17,6 @@ jobs:
       - run: npm run check:docs
       - run: npm ci
         working-directory: experiments/e4
+      - run: npm ci
+        working-directory: experiments/e6
       - run: npm run test:experiments

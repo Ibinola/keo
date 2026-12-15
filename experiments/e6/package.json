@@ -1,0 +1,14 @@
+{
+  "name": "keo-experiment-e6",
+  "private": true,
+  "type": "module",
+  "description": "E6 throwaway: hosted test-funds grant (Circle testnet USDC) and fresh-clone self-issued test asset.",
+  "scripts": {
+    "hosted": "node hosted.mjs",
+    "fresh": "node fresh.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0"
+  }
+}
