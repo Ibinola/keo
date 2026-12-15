@@ -1,0 +1,266 @@
+{
+  "note": "Output of node run.mjs on 16 Dec 2026 (WAT; ledger times are UTC 15 Dec 23:xx). Every submitted hash returned SUCCESS. Entries marked (simulation) were never submitted.",
+  "steps": [
+    {
+      "k": "KEOTEST SAC",
+      "v": "7d71ef3c93b28efb0eb76aac7dc8550be3416ef42eebd3ac816a4e74b96546e0"
+    },
+    {
+      "k": "KEOTEST identity",
+      "v": {
+        "asset": "KEOTEST:GA26EWYGI73MBH4C3VF52OSEOIKKCRXPWM2E56RJP3ICMZ66XW5BSU3K",
+        "contract": "CDMAB4YYVQCRCMAWOZ74ELTTRCAAEMNTSHBW3IASFVW32YQCS3M7HQ7O",
+        "decimals": 7,
+        "symbol": "KEOTEST"
+      }
+    },
+    {
+      "k": "accounts",
+      "v": {
+        "organizer": "GAMHX7UOMQB7TWMQ2YPWOQ2LVDYDR43TDNJD353SZE32PMFAPR45DTVB",
+        "recipient": "GCBZ3BW3EXLIZ3BWVKLORYB327T4TBUNNCEDRDAPOQ6QAPPQTRZOUNOS",
+        "stranger": "GBI6EJBY526LOODFNCB5U2QC3JYIUV5NFWTSPZTIOLINJ47TEFOHOU3V",
+        "m1": "GBLYEJALHVZ3XEZ6WVWJLLMK53ZHZPYN2RMGHFQUGQ4M6RFKA6MQVE3S",
+        "m2": "GDQU3GT7GU4T5UQNY7ML5CYLRT5MF75QCLARYVXVKPSB5LJZSKA4FC75"
+      }
+    },
+    {
+      "k": "pot wasm",
+      "v": {
+        "sha256": "317a6364e560cfe5a593afe4206688ff3c5fb3e288402a8702a06d5aafdd7d18",
+        "upload": "9c53328d710a9fd1f150e3f2cefb5424d5106842f41ace2fb726e005a980603f"
+      }
+    },
+    {
+      "k": "pot A recipient auth root",
+      "v": "sorobanAuthorizedFunctionTypeContractFn"
+    },
+    {
+      "k": "pot A create without recipient signature (simulation)",
+      "v": {
+        "ok": false,
+        "error": "HostError: Error(Context, InvalidAction)"
+      }
+    },
+    {
+      "k": "pot A create with stranger's signature in recipient's entry (simulation)",
+      "v": {
+        "ok": false,
+        "error": "HostError: Error(Context, InvalidAction)"
+      }
+    },
+    {
+      "k": "pot A create with recipient's signature but other deadline (simulation)",
+      "v": {
+        "ok": false,
+        "error": "HostError: Error(Auth, InvalidAction)"
+      }
+    },
+    {
+      "k": "pot A deployed",
+      "v": {
+        "pot": "CC7WSKPS5KH7N3I2XHGRGO6R6BDBSVUAZZWG6IZQYXC44GCZFVCH4IUK",
+        "hash": "5e2ef6bd83a3b82c096783aea29b628a6ecb40097c3ceee58dd93273090354b3",
+        "ledger": 6270767,
+        "organizer": "GAMHX7UOMQB7TWMQ2YPWOQ2LVDYDR43TDNJD353SZE32PMFAPR45DTVB",
+        "recipient": "GCBZ3BW3EXLIZ3BWVKLORYB327T4TBUNNCEDRDAPOQ6QAPPQTRZOUNOS",
+        "token": "CDMAB4YYVQCRCMAWOZ74ELTTRCAAEMNTSHBW3IASFVW32YQCS3M7HQ7O",
+        "deadline": 1797378380
+      }
+    },
+    {
+      "k": "pot A config",
+      "v": {
+        "deadline": "1797378380",
+        "decimals": 7,
+        "organizer": "GAMHX7UOMQB7TWMQ2YPWOQ2LVDYDR43TDNJD353SZE32PMFAPR45DTVB",
+        "recipient": "GCBZ3BW3EXLIZ3BWVKLORYB327T4TBUNNCEDRDAPOQ6QAPPQTRZOUNOS",
+        "terms_hash": "810e6bc25d73fb746af28b728fb41d04b1f18a3afb206b2ec62b16fde32242f7",
+        "token": "CDMAB4YYVQCRCMAWOZ74ELTTRCAAEMNTSHBW3IASFVW32YQCS3M7HQ7O"
+      }
+    },
+    {
+      "k": "pot A pays",
+      "v": [
+        "dcefb5f9aa4e3baa71a8caf00fea72e780ea02ca408b8f8a13b62464039bd991",
+        "7def8d143fea2a6c92baf81497c794eaba0433ce9c13e6d81ada1fab9be57a0c",
+        "27e3779d81dba565d513d974e60b0671c71a83743b5752c3a0a9f330ead04e32",
+        "e216acae2d10ea0217958fd365c86746fac88d061824342183116961a3ce9cb8"
+      ]
+    },
+    {
+      "k": "pot A stranger early release (simulation)",
+      "v": {
+        "ok": false,
+        "error": "HostError: Error(Contract, #1)"
+      }
+    },
+    {
+      "k": "pot A recipient early release (simulation)",
+      "v": {
+        "ok": false,
+        "error": "HostError: Error(Contract, #1)"
+      }
+    },
+    {
+      "k": "pot A organizer release",
+      "v": {
+        "hash": "4b3a106cfb13f7914656ab6f94317d5e6b5b263b95789fe2917c392573d38b25",
+        "returned": "92500000",
+        "before": {
+          "pot": "92500000",
+          "rec": "0"
+        },
+        "after": {
+          "pot": "0",
+          "rec": "92500000",
+          "state": {
+            "payouts": 1,
+            "released": "92500000"
+          }
+        }
+      }
+    },
+    {
+      "k": "pot A late payment then stranger release (before deadline)",
+      "v": {
+        "pay": "3ce3db4da986fd71ec5d81bce40222cd4288045ed0a7ae7d9be4f3e4f8b969b3",
+        "hash": "6f94b57a42cd56496feee20f6b2fc0b619c3bce355560f34580245c7c52f5e94",
+        "returned": "6250000",
+        "rec": "98750000",
+        "state": {
+          "payouts": 2,
+          "released": "98750000"
+        }
+      }
+    },
+    {
+      "k": "pot A repeat release, no new funds (simulation)",
+      "v": {
+        "ok": true,
+        "value": "0"
+      }
+    },
+    {
+      "k": "pot B recipient auth root",
+      "v": "sorobanAuthorizedFunctionTypeContractFn"
+    },
+    {
+      "k": "pot B deployed",
+      "v": {
+        "pot": "CBGHPYJTPIZ3WYVAUS5IVFAA5IIGKZ7GA62NAUYRSVMO6WNQ7SJR4FXC",
+        "hash": "b32e5077f2317aa267f3e036a1662a0cb9b6307b0ce85e87a5636a8b2a9b64dc",
+        "ledger": 6270776,
+        "organizer": "GAMHX7UOMQB7TWMQ2YPWOQ2LVDYDR43TDNJD353SZE32PMFAPR45DTVB",
+        "recipient": "GCBZ3BW3EXLIZ3BWVKLORYB327T4TBUNNCEDRDAPOQ6QAPPQTRZOUNOS",
+        "token": "CDMAB4YYVQCRCMAWOZ74ELTTRCAAEMNTSHBW3IASFVW32YQCS3M7HQ7O",
+        "deadline": 1797377601
+      }
+    },
+    {
+      "k": "pot B organizer empty release",
+      "v": {
+        "hash": "00c870f2db32b65b4a639c9455be95d6615527c8320f14027b44a41812e243ea",
+        "returned": "0",
+        "state": {
+          "payouts": 0,
+          "released": "0"
+        },
+        "is_public": false
+      }
+    },
+    {
+      "k": "pot B stranger release before deadline after empty release (simulation)",
+      "v": {
+        "ok": false,
+        "error": "HostError: Error(Contract, #1)"
+      }
+    },
+    {
+      "k": "pot B stranger release after deadline",
+      "v": {
+        "hash": "332576f485e021a8257eae7cd3a2a62dfbd25307afb91b0718b6d3869b5650e2",
+        "returned": "12345678",
+        "recBefore": "98750000",
+        "recAfter": "111095678",
+        "pot": "0"
+      }
+    },
+    {
+      "k": "pot A E3 summary (all KEOTEST transfer events since pot A deployment)",
+      "v": {
+        "uniqueEvents": 9,
+        "settlement": {
+          "payments": 5,
+          "total": "98750000",
+          "members": {
+            "1": {
+              "payments": 3,
+              "total": "81250000"
+            },
+            "2": {
+              "payments": 1,
+              "total": "15000000"
+            }
+          },
+          "unknownMembers": {},
+          "unassigned": {
+            "payments": 1,
+            "total": "2500000"
+          }
+        },
+        "foreignAssets": []
+      }
+    },
+    {
+      "k": "pot C recipient auth root",
+      "v": "sorobanAuthorizedFunctionTypeContractFn"
+    },
+    {
+      "k": "pot C deployed",
+      "v": {
+        "pot": "CDZRPBBTQHFS55Y33IIIZA2EAIY3GBA6DR2WQOHS5U4RU2P35AS72D4W",
+        "hash": "4afd8ac8857827c7fb7d0cf237cee7f44bd392bf230f154b182432097a5470e5",
+        "ledger": 6270794,
+        "organizer": "GAMHX7UOMQB7TWMQ2YPWOQ2LVDYDR43TDNJD353SZE32PMFAPR45DTVB",
+        "recipient": "GCBZ3BW3EXLIZ3BWVKLORYB327T4TBUNNCEDRDAPOQ6QAPPQTRZOUNOS",
+        "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "deadline": 1797378520
+      }
+    },
+    {
+      "k": "pot C USDC deposit 0.05 to W(member 1)",
+      "v": "1348aedc0c8b76fa62003060d9bd3bba00a53cfe3b338a8ffa4bcf291c5fa0fe"
+    },
+    {
+      "k": "pot C stranger early release (simulation)",
+      "v": {
+        "ok": false,
+        "error": "HostError: Error(Contract, #1)"
+      }
+    },
+    {
+      "k": "pot C organizer release",
+      "v": {
+        "hash": "331048426c51daaf59db7e58cde9936b8522426df37f214ed18a3718e36e751b",
+        "returned": "500000",
+        "before": {
+          "pot": "500000",
+          "rec": "0"
+        },
+        "after": {
+          "pot": "0",
+          "rec": "500000"
+        }
+      }
+    },
+    {
+      "k": "pot C recipient returns 0.05 USDC to treasury",
+      "v": {
+        "hash": "7e4ff6aa81016786564f98165bbcbe95cffcabc8f2b4899a59284d614097225c",
+        "treasuryBefore": "182975000",
+        "treasuryAfter": "182975000"
+      }
+    }
+  ]
+}

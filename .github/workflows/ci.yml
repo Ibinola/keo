@@ -20,3 +20,24 @@ jobs:
       - run: npm ci
         working-directory: experiments/e6
       - run: npm run test:experiments
+  contracts:
+    runs-on: ubuntu-latest
+    env:
+      STELLAR_CLI: 30.0.1
+      STELLAR_CLI_SHA256: 48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: Stellar CLI (pinned, checksum verified)
+        run: |
+          f=stellar-cli-${STELLAR_CLI}-x86_64-unknown-linux-gnu.tar.gz
+          curl -fsSL -o "$f" "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI}/$f"
+          echo "${STELLAR_CLI_SHA256}  $f" | sha256sum -c -
+          mkdir -p .tools/bin && tar -xzf "$f" -C .tools/bin stellar
+          .tools/bin/stellar --version
+      - name: E7 contract build and tests
+        working-directory: experiments/e7/pot
+        run: |
+          ../../../.tools/bin/stellar contract build
+          cargo test

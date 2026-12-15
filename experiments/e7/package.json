@@ -1,0 +1,14 @@
+{
+  "name": "keo-experiment-e7",
+  "private": true,
+  "type": "module",
+  "description": "E7 throwaway: testnet run of the recipient-only release pot (D04) and recipient co-signing (K25).",
+  "scripts": {
+    "build": "cd pot && ../../../.tools/bin/stellar contract build",
+    "test": "cd pot && cargo test",
+    "live": "node run.mjs"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0"
+  }
+}
