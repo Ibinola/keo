@@ -4,7 +4,7 @@ Short handoff. Update after each meaningful task.
 
 ## Phase
 
-Feasibility experiments (gate 1, 17 Dec). Foundation done; E1 to E5 passed (E4 with a virtual authenticator); no product features yet.
+Feasibility experiments (gate 1, 17 Dec). Foundation done; E1 to E5 passed; no product features yet.
 
 ## Completed
 
@@ -15,7 +15,7 @@ Feasibility experiments (gate 1, 17 Dec). Foundation done; E1 to E5 passed (E4 w
 - E1 passed (see docs/experiments.md): Circle testnet USDC has 7 decimals; a bare pot holds it. Stellar CLI 30.0.1 is built locally in `.tools/` (git-ignored); the global CLI is still 27.1.0.
 - E2 and E3 passed: payments to W addresses on the unchanged pot are attributed per member from RPC events alone; replay-safe; direct transfers are Unassigned. See docs/experiments.md, D15 and D16.
 - E3 parser corrected (foreign assets excluded from settlement totals; full-category replay check) with 6 regression tests.
-- E4 and E5 passed: a passkey smart account paid a member W address; a policy-restricted Keo sponsor paid all fees; wallet holds no XLM. Real-device passkey run still pending. See D17, D18.
+- E4 and E5 passed: a passkey smart account paid a member W address; a policy-restricted Keo sponsor paid all fees; wallet holds no XLM. Verified with a virtual authenticator and with real Touch ID. See D17, D18.
 - Foundation checks: Prettier format check and a docs link and ID check, run by CI.
 
 ## Active
@@ -24,7 +24,7 @@ Nothing in progress.
 
 ## Next
 
-Real-device E4 run (manual, docs/experiments.md), then E6 and E7. Gate 1 on 17 Dec.
+E6 (reproducible test funding) and E7 (recipient-only release). Gate 1 on 17 Dec.
 
 ## Outstanding decisions
 

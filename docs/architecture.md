@@ -4,16 +4,16 @@ Status: **proposed**. Nothing below is built. Items marked verified are confirme
 
 ## Components
 
-| Component                                                             | Responsibility                                                                         | Status                                           |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Web app (`apps/web`, Next.js)                                         | Screens, drafts, invitations, guided-payment validation, display currencies, summaries | Proposed                                         |
-| Passkey wallet (smart-account-kit 0.11.1, OZ stellar-accounts v0.8.0) | Seedless smart accounts; keys stay on the device                                       | Validated on testnet (E4, virtual authenticator) |
-| Fee sponsor (Keo endpoint, kit relayer protocol)                      | Pays network fees only, for policy-approved calls                                      | Validated on testnet (E5)                        |
-| Factory + pot contracts (`contracts/`, Rust, Soroban SDK 30)          | One pot per collection; only exit is a release to the recipient                        | Proposed, E1, E2, E7                             |
-| Settlement token (Stellar token contract)                             | Holds the pot balance; standard `transfer` to a member's address                       | Proposed, E1                                     |
-| Indexer (`apps/indexer`, Node)                                        | Reads transfer events, matches member numbers, writes payments                         | Proposed, E2, E3                                 |
-| Database (Supabase Postgres)                                          | Users, collections, members, indexed payments, test-fund grants                        | Proposed                                         |
-| Shared logic (`packages/shared`)                                      | Money in integer base units, statuses, summaries                                       | Proposed                                         |
+| Component                                                             | Responsibility                                                                         | Status                                                        |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Web app (`apps/web`, Next.js)                                         | Screens, drafts, invitations, guided-payment validation, display currencies, summaries | Proposed                                                      |
+| Passkey wallet (smart-account-kit 0.11.1, OZ stellar-accounts v0.8.0) | Seedless smart accounts; keys stay on the device                                       | Validated on testnet (E4, virtual authenticator and Touch ID) |
+| Fee sponsor (Keo endpoint, kit relayer protocol)                      | Pays network fees only, for policy-approved calls                                      | Validated on testnet (E5)                                     |
+| Factory + pot contracts (`contracts/`, Rust, Soroban SDK 30)          | One pot per collection; only exit is a release to the recipient                        | Proposed, E1, E2, E7                                          |
+| Settlement token (Stellar token contract)                             | Holds the pot balance; standard `transfer` to a member's address                       | Proposed, E1                                                  |
+| Indexer (`apps/indexer`, Node)                                        | Reads transfer events, matches member numbers, writes payments                         | Proposed, E2, E3                                              |
+| Database (Supabase Postgres)                                          | Users, collections, members, indexed payments, test-fund grants                        | Proposed                                                      |
+| Shared logic (`packages/shared`)                                      | Money in integer base units, statuses, summaries                                       | Proposed                                                      |
 
 ```mermaid
 flowchart LR
