@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Keo E4/E5: passkey payment (testnet experiment)</title>
+    <style>
+      body {
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        max-width: 640px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      button {
+        font: inherit;
+        padding: 0.6rem 1rem;
+        margin: 0.25rem 0.5rem 0.25rem 0;
+      }
+      pre {
+        background: #f4f4f4;
+        padding: 0.75rem;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      .warn {
+        color: #8a4b00;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Keo experiment E4/E5</h1>
+    <p class="warn">
+      Stellar testnet only. Test USDC has no value. This is an experiment, not the Keo app.
+    </p>
+    <ol>
+      <li>
+        <button id="create">Create passkey wallet</button> or
+        <button id="connect">Use existing passkey</button>
+      </li>
+      <li>Wait until the wallet holds test USDC (funded from the experiment account).</li>
+      <li><button id="pay" disabled>Pay 0.005 USDC to member 1's address</button></li>
+    </ol>
+    <pre id="log">Ready.</pre>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

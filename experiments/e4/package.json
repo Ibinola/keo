@@ -1,0 +1,19 @@
+{
+  "name": "keo-experiment-e4",
+  "private": true,
+  "type": "module",
+  "description": "E4/E5 throwaway: passkey smart account pays a pot W address; project-controlled testnet fee sponsor.",
+  "scripts": {
+    "build": "esbuild web/main.js --bundle --format=esm --platform=browser --outfile=web/dist/app.js",
+    "start": "npm run build && node server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0",
+    "smart-account-kit": "0.11.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "playwright-core": "^1.66.0"
+  }
+}

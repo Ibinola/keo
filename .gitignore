@@ -38,3 +38,6 @@ npm-debug.log*
 
 # Project-local tool installs
 .tools/
+
+# Experiment local state (sponsor keys, logs)
+.local/

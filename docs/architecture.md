@@ -4,16 +4,16 @@ Status: **proposed**. Nothing below is built. Items marked verified are confirme
 
 ## Components
 
-| Component                                                    | Responsibility                                                                         | Status               |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------- | -------------------- |
-| Web app (`apps/web`, Next.js)                                | Screens, drafts, invitations, guided-payment validation, display currencies, summaries | Proposed             |
-| Passkey wallet (Smart Account Kit)                           | Seedless smart accounts; keys stay on the device                                       | Proposed, E4         |
-| Fee sponsor (OpenZeppelin Relayer Channels, or own fee-bump) | Pays network fees only                                                                 | Proposed, E5         |
-| Factory + pot contracts (`contracts/`, Rust, Soroban SDK 30) | One pot per collection; only exit is a release to the recipient                        | Proposed, E1, E2, E7 |
-| Settlement token (Stellar token contract)                    | Holds the pot balance; standard `transfer` to a member's address                       | Proposed, E1         |
-| Indexer (`apps/indexer`, Node)                               | Reads transfer events, matches member numbers, writes payments                         | Proposed, E2, E3     |
-| Database (Supabase Postgres)                                 | Users, collections, members, indexed payments, test-fund grants                        | Proposed             |
-| Shared logic (`packages/shared`)                             | Money in integer base units, statuses, summaries                                       | Proposed             |
+| Component                                                             | Responsibility                                                                         | Status                                           |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Web app (`apps/web`, Next.js)                                         | Screens, drafts, invitations, guided-payment validation, display currencies, summaries | Proposed                                         |
+| Passkey wallet (smart-account-kit 0.11.1, OZ stellar-accounts v0.8.0) | Seedless smart accounts; keys stay on the device                                       | Validated on testnet (E4, virtual authenticator) |
+| Fee sponsor (Keo endpoint, kit relayer protocol)                      | Pays network fees only, for policy-approved calls                                      | Validated on testnet (E5)                        |
+| Factory + pot contracts (`contracts/`, Rust, Soroban SDK 30)          | One pot per collection; only exit is a release to the recipient                        | Proposed, E1, E2, E7                             |
+| Settlement token (Stellar token contract)                             | Holds the pot balance; standard `transfer` to a member's address                       | Proposed, E1                                     |
+| Indexer (`apps/indexer`, Node)                                        | Reads transfer events, matches member numbers, writes payments                         | Proposed, E2, E3                                 |
+| Database (Supabase Postgres)                                          | Users, collections, members, indexed payments, test-fund grants                        | Proposed                                         |
+| Shared logic (`packages/shared`)                                      | Money in integer base units, statuses, summaries                                       | Proposed                                         |
 
 ```mermaid
 flowchart LR
@@ -66,7 +66,7 @@ Payments are keyed by the RPC event id (ledger TOID plus event index, equivalent
 
 ## Passkeys and sponsorship
 
-Smart Account Kit for passkey accounts; the fee sponsor pays fees for calls to Keo's contracts and the settlement token only, with per-account and daily limits. The kit is unaudited, so the build stays on testnet. Fallbacks for failures are in E4 and E5.
+Validated by E4 and E5 (see [experiments.md](experiments.md), D17, D18). The web app uses smart-account-kit; each member's wallet is an OpenZeppelin smart account whose signer is their passkey, checked on-chain by the WebAuthn verifier. Keo's sponsor endpoint receives `{ func, auth }`, checks it against a fixed policy (settlement-token transfers from smart accounts to Keo pots, approved wallet deployments), then builds, simulates, fee-checks, signs and submits its own transaction. It never signs a client-built envelope and never accepts source-account authorization. The kit is unaudited, so the build stays on testnet.
 
 ## Test funding and judge isolation
 

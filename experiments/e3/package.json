@@ -4,7 +4,8 @@
   "type": "module",
   "description": "E3 throwaway: rebuild per-member totals from Stellar testnet transfer events.",
   "scripts": {
-    "start": "node parse-events.mjs"
+    "start": "node parse-events.mjs",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0"

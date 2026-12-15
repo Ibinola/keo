@@ -2,19 +2,23 @@
 // It never reads the sending script's intended recipients. Usage:
 //   node parse-events.mjs [--start <ledger>] [--known 1,2,3] [--save events.json] [--from-file events.json]
 import { readFileSync, writeFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { rpc, nativeToScVal, scValToNative, Address } from '@stellar/stellar-sdk';
+import { TOKEN, ASSET, POT, classify, accumulate, summarize } from './lib.mjs';
 
 const RPC_URL = 'https://soroban-testnet.stellar.org';
-const TOKEN = 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA'; // Circle testnet USDC asset contract
-const ASSET = 'USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5'; // SEP-11 string in topic 4
-const POT = 'CBDZN4JTFPKX6TA5PDNLS3TVFXBJGCTS55V5OKMETVT3LLVF2PFU5AXM'; // E1 bare pot
 const DEFAULT_START = 6269892; // E1 pot deployment ledger
 
 const arg = (name, d) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > -1 ? process.argv[i + 1] : d;
 };
-const known = new Set((arg('known', '1,2,3') ?? '').split(',').filter(Boolean).map(BigInt));
+const known = new Set(
+  (arg('known', '1,2,3') ?? '')
+    .split(',')
+    .filter(Boolean)
+    .map((m) => String(BigInt(m))),
+);
 const kind = (v) => v?.constructor?.name; // SDK 17.4 ScVal classes: ScValI128, ScValU64, ScValMap, ...
 
 // Fetch every `transfer` event whose `to` topic is the pot, paging with the RPC cursor.
@@ -69,56 +73,22 @@ function normalise(e) {
   };
 }
 
-// Classify a normalised event for this pot. Pure function: same input, same output.
-function classify(ev) {
-  if (ev.name !== 'transfer' || ev.to !== POT)
-    return { bucket: 'ignored', reason: 'not a transfer to this pot' };
-  if (ev.contractId !== TOKEN || ev.asset !== ASSET)
-    return { bucket: 'foreign-asset', reason: `asset ${ev.asset}` };
-  if (!ev.muxed)
-    return { bucket: 'unassigned', reason: 'direct transfer to the plain pot address' };
-  if (ev.muxed.type !== 'ScValU64')
-    return { bucket: 'unassigned', reason: `non-numeric muxed id (${ev.muxed.type})` };
-  const member = BigInt(ev.muxed.value);
-  if (!known.has(member))
-    return { bucket: 'unknown-member', reason: `member ${member} not registered` };
-  return { bucket: 'member', member: String(member) };
-}
-
-// Idempotent accumulation keyed by event id.
-function accumulate(events, state = { seen: new Set(), members: {}, other: {}, payments: 0 }) {
-  for (const ev of events) {
-    if (state.seen.has(ev.id)) continue;
-    state.seen.add(ev.id);
-    const c = classify(ev);
-    if (c.bucket === 'ignored') continue;
-    const amt = BigInt(ev.amount);
-    if (c.bucket === 'member') {
-      const m = (state.members[c.member] ??= { total: 0n, payments: 0 });
-      m.total += amt;
-      m.payments += 1;
-    } else {
-      const o = (state.other[c.bucket] ??= { total: 0n, payments: 0 });
-      o.total += amt;
-      o.payments += 1;
-    }
-    state.payments += 1;
-  }
-  return state;
-}
-
-const fmt = (n) => `${n} base units (${(Number(n) / 1e7).toFixed(7)} USDC)`;
-const report = (label, s) => {
-  console.log(`\n${label}: ${s.seen.size} unique events, ${s.payments} counted payments`);
+const fmt = (n) => `${n} base units (${(Number(BigInt(n)) / 1e7).toFixed(7)} USDC)`;
+const report = (label, sum) => {
+  const s = sum.settlement;
+  console.log(
+    `\n${label}: ${sum.uniqueEvents} unique events; settlement asset ${ASSET.split(':')[0]}: ${s.payments} payment(s), ${fmt(s.total)}`,
+  );
   for (const [m, v] of Object.entries(s.members))
     console.log(`  member ${m}: ${v.payments} payment(s), ${fmt(v.total)}`);
-  for (const [b, v] of Object.entries(s.other))
-    console.log(`  ${b}: ${v.payments} payment(s), ${fmt(v.total)}`);
-  const all = [...Object.values(s.members), ...Object.values(s.other)].reduce(
-    (a, v) => a + v.total,
-    0n,
-  );
-  console.log(`  total into pot: ${fmt(all)}`);
+  for (const [m, v] of Object.entries(s.unknownMembers))
+    console.log(`  unknown member ${m}: ${v.payments} payment(s), ${fmt(v.total)}`);
+  if (s.unassigned.payments)
+    console.log(`  unassigned: ${s.unassigned.payments} payment(s), ${fmt(s.unassigned.total)}`);
+  for (const f of sum.foreignAssets)
+    console.log(
+      `  other asset (not in settlement total): ${f.asset} via ${f.contractId}: ${f.payments} payment(s), raw amount ${f.rawAmount}`,
+    );
 };
 
 const fromFile = arg('from-file');
@@ -131,19 +101,18 @@ if (arg('save')) writeFileSync(arg('save'), JSON.stringify(events, null, 2) + '\
 
 console.log(`source: ${fromFile ?? RPC_URL}; known members: ${[...known].join(',') || 'none'}`);
 for (const ev of events) {
-  const c = classify(ev);
+  const c = classify(ev, known);
   console.log(
     `  ${ev.ledger} ${ev.txHash.slice(0, 12)}… ev#${ev.eventIndex} from ${ev.from.slice(0, 6)}… amount ${ev.amount} muxed ${ev.muxed ? `${ev.muxed.type}:${ev.muxed.value}` : '-'} -> ${c.bucket}${c.member ? ' ' + c.member : ''}`,
   );
 }
-const once = accumulate(events);
+const once = summarize(accumulate(events, known));
 report('single pass', once);
-const replay = accumulate([...events, ...events, ...events.slice().reverse()]);
+const replay = summarize(accumulate([...events, ...events, ...events.slice().reverse()], known));
 report('replayed three times (same events, any order)', replay);
-const same =
-  JSON.stringify(once.members, (k, v) => (typeof v === 'bigint' ? v.toString() : v)) ===
-  JSON.stringify(replay.members, (k, v) => (typeof v === 'bigint' ? v.toString() : v));
-console.log(`\nreplay changes totals: ${same ? 'no' : 'YES (bug)'}`);
+console.log(
+  `\nreplay changes any category, count or total: ${isDeepStrictEqual(once, replay) ? 'no' : 'YES (bug)'}`,
+);
 
 if (!fromFile && process.argv.includes('--any-asset')) {
   const any = (
