@@ -619,9 +619,34 @@ export function createP11(kp, { dryRun = false } = {}) {
     return { file: writer.file, summary: ev.summary };
   }
 
+  // Read-only steps run by themselves between the biometric steps, so the maintainer can do all
+  // approvals in one sitting: offers and pre-checks once both wallets exist, consistency checks
+  // after each confirmed accept or revoke.
+  async function walletThenSetup(body) {
+    const r = await registerWallet(body);
+    if (ev.accounts.length === 2 && !ev.offers.main) {
+      await makeOffer('main', { title: "Nafiu's Wedding" });
+      await makeOffer('revocable', { title: "Nafiu's Wedding (revocation check)" });
+      await preChecks('main');
+      await unsupported();
+    }
+    return r;
+  }
+  async function submitThenCheck(body, ip) {
+    const req = sponsor.request(body.requestId);
+    const out = await submit(body, ip);
+    if (out.status === 'success' && !out.replay && !dryRun) {
+      if (req.op === 'accept' && req.offerId === 'main') await afterAcceptChecks('main');
+      if (req.op === 'revoke') await revokedChecks(req.offerId);
+    }
+    return out;
+  }
+
   return {
     runId,
     file: writer.file,
+    walletThenSetup,
+    submitThenCheck,
     state: () => ({
       runId,
       accounts: ev.accounts,

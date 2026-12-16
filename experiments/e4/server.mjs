@@ -19,10 +19,10 @@ if (p11) {
   files['/p11.js'] = ['web/dist/p11.js', 'text/javascript'];
 }
 const P11_ACTIONS = {
-  wallet: (b) => p11.registerWallet(b),
+  wallet: (b) => p11.walletThenSetup(b),
   offer: (b) => p11.makeOffer(b.id, { title: b.title }),
   prepare: (b) => p11.prepare(b),
-  submit: (b, ip) => p11.submit(b, ip),
+  submit: (b, ip) => p11.submitThenCheck(b, ip),
   resolve: (b) => p11.resolve(b.requestId),
   cancelled: (b) => p11.cancelled(b),
   prechecks: (b) => p11.preChecks(b.offerId),
