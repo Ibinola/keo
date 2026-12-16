@@ -4,7 +4,7 @@ Handoff for a fresh session. Update after each meaningful task. Evidence and det
 
 ## Phase
 
-Gate 1 approved 16 Dec 2026. M1 contracts (K07, contract part of K14, on-chain part of K25) are implemented, tested and **deployed on Stellar Testnet** (Prompt 09B, [deployment.md](deployment.md)); Prompt 10 assurance review passed (K07 Verified, [assurance.md](assurance.md)). **Prompt 11 (16 Dec): real-passkey `factory.accept` and `factory.create` passed on Testnet** through the restricted sponsor (D35), so the K25 passkey authorization is technically proven. No app, indexer, database or shared package exists yet; the customer journey (K02, K03, K06) is not built. Repository: <https://github.com/Ibinola/keo> (public, `main`).
+Gate 1 approved 16 Dec 2026. M1 contracts (K07, contract part of K14, on-chain part of K25) are implemented, tested and **deployed on Stellar Testnet** (Prompt 09B, [deployment.md](deployment.md)); Prompt 10 assurance review passed (K07 Verified, [assurance.md](assurance.md)). **Prompt 11 (16 Dec): real-passkey `factory.accept` and `factory.create` passed on Testnet** through the restricted sponsor (D35), so the K25 passkey authorization is technically proven. **Prompt 12 (16 Dec): application foundation built** (`packages/shared`, `packages/db`, `apps/web` shell; [foundation.md](foundation.md)). No indexer, authentication, sponsor endpoint or customer screen exists yet; the customer journey (K02, K03, K06) is not built. Repository: <https://github.com/Ibinola/keo> (public, `main`).
 
 ## Experiment verdicts (all Stellar testnet, 15 and 16 Dec 2026)
 
@@ -74,11 +74,19 @@ D22, D23 (primary two-step on-chain acceptance only), D24, D25, D26, D27, and th
 - Prompt 10 corrections: atomic, collision-resistant evidence files; verifier resolves each pot's own recipient, organizer and asset and checks passkey authorizations; checksum wording fixed.
 - Checks: contracts 49 (factory 28, pot 21), E4/E5 24, deployment 17 offline; `verify:deployment` 74 verified, 0 failed, 0 unavailable.
 
+## Application foundation (Prompt 12, 16 Dec)
+
+- Rules and Details re-read 16 Dec: unchanged. E4 fix: a confirmed request has no active error and keeps earlier errors in history (regression tests; the in-memory request store is documented as experiment-only).
+- `packages/shared`: integer money, display currencies and demo rates, accounting for Fixed, Minimum and Flexible (E3 classification extracted, parity-tested), D24 terms v1 with golden vectors from the Prompt 11 Testnet offers, lifecycle (D32, D34), D04 release, D33 receiving decision, transaction and grant rules, access projections, WhatsApp summary, synthetic wedding fixture (33.75 units, 54,000 naira, 18 of 20 meeting, 19 contributors, 20 payments, all computed from rows).
+- `packages/db`: two SQL migrations, PGlite client, repositories, local CLI. `apps/web`: shell and `/api/health`. CI extended (lint, typecheck, tests, db reset and seed, build).
+- Tests: `npm test` 61 (shared 47, database 14); E3, E4/E5, E6 experiments 25 in E4 plus the rest; deployment verifier 17. See [foundation.md](foundation.md) for what is pending.
+- New decisions D36 (terms v1 cannot commit GBP or EUR entry; v2 needs approval), D37 (single event table, RLS default deny, PGlite only), D38 (tooling).
+
 ## Tooling
 
 - Project-local Stellar CLI 30.0.1 at `.tools/bin/stellar` (git-ignored). Global CLI is 27.1.0 and is not used. Soroban Rust SDK 30.0.0 refuses plain `cargo build`; use `stellar contract build`.
 - Node 24.7.0 installed (project needs 22.12 or later; `.nvmrc` pins 22.12). Rust 1.100.1 pinned by `rust-toolchain.toml` (global default `stable` left at 1.97.1; `rustup` self-updated to 1.29.3 while installing 1.100.1). JS SDK 17.4.0. Google Chrome installed (used by E4 automation).
-- Checks: `npm run check` (format, docs links and IDs), `npm run test:experiments` (E3, E4/E5 including the Prompt 11 sponsor, E6 tests; run `npm ci` in `experiments/e4` and `experiments/e6` first) `npm run test:contracts` (`contracts/`: locked wasm build, hash check against `contracts/release.sha256`, then 49 Rust tests) and `npm run test:e7` (E7 historical: 17 tests), `npm run test:deployment` (17 offline verifier and evidence tests) and `npm run verify:deployment` (read-only Testnet check; needs network). CI runs all of them plus contract fmt and clippy; the `contracts` job downloads Stellar CLI 30.0.1, checks its SHA-256 and verifies the wasm hashes against `contracts/release.sha256`.
+- Checks: `npm run check` (format, lint, typecheck, docs links and IDs), `npm test` (shared and database), `npm run verify` (all offline checks and the build), `npm run test:experiments` (E3, E4/E5 including the Prompt 11 sponsor, E6 tests; run `npm ci` in `experiments/e4` and `experiments/e6` first) `npm run test:contracts` (`contracts/`: locked wasm build, hash check against `contracts/release.sha256`, then 49 Rust tests) and `npm run test:e7` (E7 historical: 17 tests), `npm run test:deployment` (17 offline verifier and evidence tests) and `npm run verify:deployment` (read-only Testnet check; needs network). CI runs all of them plus contract fmt and clippy; the `contracts` job downloads Stellar CLI 30.0.1, checks its SHA-256 and verifies the wasm hashes against `contracts/release.sha256`.
 - Local state, git-ignored: `.tools/`, `experiments/e4/.local/` (sponsor key, logs), `.claude/settings.local.json` (commit and PR attribution disabled locally). Stellar identities `keo-e1` and `keo09b-{organizer,recipient,stranger,member1,member2}` are in `~/.config/stellar` (testnet only).
 
 ## Testnet accounts and balances (16 Dec 2026, end of Prompt 09B)
@@ -101,17 +109,17 @@ USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer
 ## Blockers and open items
 
 - No technical blockers. Passkey `accept`/`create` proven (D23 milestone met 16 Dec, ahead of 20 Dec).
-- Not built: production authentication, production sponsor (persistent request store and rate limits), recipient receiving-capability check (D33), app verifier and terms hash in `packages/shared`.
+- Not built: production authentication, production sponsor (the durable store and state machine exist; endpoints, rate limits and envelope encryption do not), live receiving-capability reads (the D33 decision logic exists), app verifier reading the chain.
 - Prerequisites before M6: hosting account, Supabase project, funded treasury (about 96 USDC more by 22 Dec, manual faucet). D26 architecture approved; `KEOTEST` factory not deployed.
 - Optional: OpenZeppelin Relayer API key if Channels should replace the Keo sponsor (D18).
 
 ## Manual steps still required
 
-- Approve Prompt 12.
+- Approve Prompt 13 (UI and design system).
 - Confirm eligibility, solo or team, and register on DoraHacks ([hackathon.md](hackathon.md)).
 - Faucet requests by 22 Dec (reCAPTCHA; only the maintainer can do them).
 - Start the market-validation calls (17 to 26 Dec).
 
 ## Next task
 
-After approval, Prompt 12: application foundation, database and shared logic. Create `packages/shared` first: integer money and D08 rounding, D24 v1 terms canonicalization and hash (move `experiments/e4/terms.mjs` there with test vectors), offer encoding (`experiments/e4/factory-policy.mjs` golden vector), payment classification from E3, statuses including D34 revocation states, and the D33 receiving-capability rules. Then the app skeleton and the database schema (D25, D26: Postgres, PGlite for fresh clones), with the sponsor policy (D35) ported into the app server with a persistent request store that reconciles uncertain submissions by hash (`submission.mjs`). Passkeys must use the hosted RP ID once a domain exists. Do not start hosting, the indexer, the `KEOTEST` factory, E8 or E9 before approval.
+After approval, Prompt 13: UI/UX and design system on the foundation (handoff in [foundation.md](foundation.md)). Labelled demo state only: no authentication, sponsor, indexer or chain calls. Then, in order, authentication with passkeys at the hosted RP ID, the sponsor and grant endpoints on `transaction_requests`, the indexer on `commitEventPage`, and the app verifier. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval. Decide whether to approve a terms `v: "2"` for fractional-rate entry (D36).

@@ -15,6 +15,16 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run check:docs
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Shared and database tests (PGlite, no external services)
+        run: npm test
+      - name: Local database reproducibility (reset, migrate, seed from empty)
+        run: |
+          npm run db:reset
+          npm run db:seed
+      - name: Production build of the web app
+        run: npm run build
       - run: npm ci
         working-directory: experiments/e4
       - run: npm ci

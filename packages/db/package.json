@@ -1,0 +1,21 @@
+{
+  "name": "@keo/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Keo PostgreSQL schema, migrations and repositories (PGlite locally, Supabase-compatible).",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "migrate": "tsx scripts/cli.ts migrate",
+    "reset": "tsx scripts/cli.ts reset",
+    "seed": "tsx scripts/cli.ts seed"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@keo/shared": "*"
+  }
+}

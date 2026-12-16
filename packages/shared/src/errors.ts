@@ -1,0 +1,83 @@
+// Centralized structured errors. `code` is stable and machine-readable; `userMessage` is plain
+// language safe to show to a customer. Never put secrets, SQL or stack details in either.
+
+export const ERROR_CODES = {
+  INVALID_AMOUNT: 'That amount is not valid. Use numbers only, with up to 7 decimal places.',
+  AMOUNT_OUT_OF_RANGE: 'That amount is outside the allowed range.',
+  AMOUNT_NEGATIVE: 'Amounts cannot be negative.',
+  AMOUNT_PRECISION: 'That amount has too many decimal places.',
+  UNSUPPORTED_CURRENCY: 'That currency is not supported.',
+  ASSET_MISMATCH: 'That payment uses a different asset from this collection.',
+  INVALID_RATE: 'The exchange rate is not valid.',
+  CONTRIBUTION_TOO_LOW: 'That amount is below what this collection needs from you.',
+  CONTRIBUTION_TOO_HIGH: 'That amount is more than you still owe for this collection.',
+  INVALID_TERMS: 'The collection terms are not valid.',
+  TERMS_MISMATCH: 'The stored terms do not match what was committed. They were not shown.',
+  TERMS_LOCKED: 'These terms can no longer be changed.',
+  INVALID_TRANSITION: 'That step is not possible at this stage of the collection.',
+  RECIPIENT_LOCKED: 'The recipient cannot be changed once the collection is active.',
+  INVITATION_EXPIRED: 'This invitation has expired. Ask the organizer for a new one.',
+  INVITATION_INVALID: 'This invitation link is not valid.',
+  FORBIDDEN: 'You do not have access to that.',
+  NOT_FOUND: 'We could not find that.',
+  CONFLICT: 'That conflicts with something that already exists.',
+  IDEMPOTENCY_CONFLICT: 'This request was already made with different details.',
+  TRANSACTION_UNCERTAIN:
+    'We are still confirming an earlier attempt. Please wait before trying again.',
+  TRANSACTION_INVALID_HASH: 'The transaction reference is not valid.',
+  TRANSACTION_STATE: 'That transaction cannot move to that state.',
+  GRANT_REFUSED: 'Test funds cannot be given to this wallet right now.',
+  CONFIG_INVALID: 'The application is not configured correctly.',
+  DB_RESET_REFUSED: 'Database reset is only allowed on an explicit local development database.',
+  INTERNAL: 'Something went wrong on our side. Please try again.',
+} as const;
+
+export type ErrorCode = keyof typeof ERROR_CODES;
+
+const STATUS: Partial<Record<ErrorCode, number>> = {
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  IDEMPOTENCY_CONFLICT: 409,
+  TRANSACTION_UNCERTAIN: 409,
+  TRANSACTION_STATE: 409,
+  INVALID_TRANSITION: 409,
+  TERMS_LOCKED: 409,
+  RECIPIENT_LOCKED: 409,
+  INVITATION_EXPIRED: 410,
+  GRANT_REFUSED: 409,
+  CONFIG_INVALID: 500,
+  INTERNAL: 500,
+};
+
+export class KeoError extends Error {
+  readonly code: ErrorCode;
+  readonly userMessage: string;
+  readonly status: number;
+  /** Developer detail for logs. Never shown to users, never contains secrets. */
+  readonly detail: string | undefined;
+
+  constructor(code: ErrorCode, detail?: string) {
+    super(detail ? `${code}: ${detail}` : code);
+    this.name = 'KeoError';
+    this.code = code;
+    this.userMessage = ERROR_CODES[code];
+    this.status = STATUS[code] ?? 400;
+    this.detail = detail;
+  }
+
+  toJSON() {
+    return { error: { code: this.code, message: this.userMessage } };
+  }
+}
+
+export const isKeoError = (e: unknown): e is KeoError => e instanceof KeoError;
+
+/** Safe response body for any thrown value: unknown errors collapse to INTERNAL. */
+export function toErrorBody(e: unknown): {
+  status: number;
+  body: { error: { code: ErrorCode; message: string } };
+} {
+  const err = isKeoError(e) ? e : new KeoError('INTERNAL');
+  return { status: err.status, body: err.toJSON() };
+}

@@ -7,6 +7,14 @@
 // Now: the hash is converted explicitly and validated, the RPC's own hash must match it, polling
 // errors are counted and reported, and an uncertain request is reconciled by its hash first. The
 // identical envelope is resent only while its time bound is open; nothing is ever signed again.
+//
+// Prompt 12 fix: a request that was uncertain and is later confirmed used to keep its stale
+// "not confirmed after N polls" error next to status 'success'. applyResult now moves the earlier
+// error into errorHistory and clears the active one.
+//
+// LIMITATION: records live in the caller's memory (the experimental sponsor's request store). A
+// restart loses them, so this harness must never be used for product traffic. The product store is
+// durable and keyed by request and idempotency ids (packages/db `transaction_requests`, D25/D35).
 import { TransactionBuilder, scValToNative } from '@stellar/stellar-sdk';
 
 export const HASH_RE = /^[0-9a-f]{64}$/;
@@ -24,15 +32,23 @@ const short = (e) =>
     .split('\n')[0]
     .slice(0, 200);
 
+// Keep every earlier error in errorHistory; `error` is only ever the active one.
+function archiveError(rec) {
+  if (rec.error) (rec.errorHistory ??= []).push(rec.error);
+  rec.error = null;
+}
+
 function applyResult(rec, r) {
   rec.ledger = r.ledger;
   if (r.status === 'SUCCESS') {
+    archiveError(rec); // a confirmed success has no active error (Prompt 12 fix)
     rec.status = 'success';
     let v = r.returnValue ? scValToNative(r.returnValue) : null;
     if (v instanceof Uint8Array) v = Buffer.from(v).toString('hex');
     rec.value = v;
     rec.feeCharged = String(r.resultXdr.feeCharged);
   } else {
+    archiveError(rec);
     rec.status = 'failed';
     rec.error = `transaction ${r.status}`;
   }

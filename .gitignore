@@ -42,3 +42,7 @@ npm-debug.log*
 
 # Experiment local state (sponsor keys, logs)
 .local/
+
+# Next.js generated
+apps/web/next-env.d.ts
+.local/

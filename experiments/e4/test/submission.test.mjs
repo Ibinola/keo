@@ -131,3 +131,26 @@ test('an RPC-reported hash that differs from ours is treated as uncertain', asyn
   assert.equal(rec.status, 'uncertain');
   assert.match(rec.error, /differs/);
 });
+
+test('an uncertain request later confirmed has no active error and keeps its history', async () => {
+  const rec = record(signedTx());
+  let confirmed = false;
+  const s = fakeServer({
+    get: () => (confirmed ? { ...success, ledger: 99 } : { status: 'NOT_FOUND' }),
+  });
+  const sub = createSubmitter(opts(s));
+  await sub.send(rec);
+  assert.equal(rec.status, 'uncertain');
+  assert.match(rec.error, /not confirmed after 3 polls/);
+  const hash = rec.hash;
+  confirmed = true;
+  await sub.resolve(rec);
+  assert.equal(rec.status, 'success');
+  assert.equal(rec.error, null, 'success has no active error');
+  assert.equal(rec.errorHistory.length, 1);
+  assert.match(rec.errorHistory[0], /not confirmed after 3 polls/);
+  assert.deepEqual([rec.ledger, rec.feeCharged, rec.hash], [99, '1234', hash]);
+  assert.equal(rec.sends, 1);
+  assert.equal(s.calls.send.length, 1, 'recovery never submitted a second time');
+  assert.ok(s.calls.get.every((h) => h === hash));
+});

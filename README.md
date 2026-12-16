@@ -4,7 +4,7 @@
 
 Keo is a group contribution platform built on Stellar that automatically tracks contributions and restricts payouts to the intended recipient.
 
-> **Status: implementation is in progress. No product feature exists yet.** The repository currently holds the engineering foundation and specifications. The [interactive walkthrough](https://claude.ai/artifact/5gETUFDUivKeYrnw9fPp5s) is a **simulated prototype** with pretend money; it is not an implementation.
+> **Status: implementation is in progress. No customer-facing feature exists yet.** The repository holds the contracts, the application foundation (shared business logic, database, web shell; see [docs/foundation.md](docs/foundation.md)) and specifications. The [interactive walkthrough](https://claude.ai/artifact/5gETUFDUivKeYrnw9fPp5s) is a **simulated prototype** with pretend money; it is not an implementation.
 
 ## Problem and audience
 
@@ -44,10 +44,11 @@ Protocol 30 added muxed contract addresses, which let one contract give every me
 ## Repository structure
 
 ```text
-apps/web        Planned web app (not started)
+apps/web        Next.js shell: placeholder page and /api/health (screens come later)
 apps/indexer    Planned event indexer (not started)
 contracts/      Factory and pot contracts (local tests; testnet deployment scripts in contracts/testnet)
-packages/shared Planned shared logic (not started)
+packages/shared Money, accounting, terms, lifecycle and access logic (tested)
+packages/db     PostgreSQL migrations and repositories (PGlite locally)
 experiments/    Feasibility experiments E1 to E7 (code and evidence)
 scripts/        Repository scripts (docs check)
 docs/           Product, architecture, requirements, decisions, experiments, hackathon, progress
@@ -62,13 +63,18 @@ docs/           Product, architecture, requirements, decisions, experiments, hac
 
 ```bash
 npm install
-npm run check   # formats and docs checks
-npm run test:contracts   # needs Rust and .tools/bin/stellar 30.0.1; see contracts/factory/README.md
-npm run test:deployment  # offline tests of the deployment verifier
+npm run check        # format, lint, typecheck, docs
+npm test             # shared and database tests (in-memory PGlite, no services)
+npm run db:reset     # local database under .local/ (migrations from empty)
+npm run db:seed      # synthetic wedding session (made-up rows, not blockchain evidence)
+npm run dev          # web shell at http://localhost:3000, health at /api/health
+npm run build        # production build
+npm run verify       # everything above plus experiment and deployment tests
+npm run test:contracts      # needs Rust and .tools/bin/stellar 30.0.1; see contracts/factory/README.md
 npm run verify:deployment   # read-only check of the Testnet deployment (network access, no keys)
 ```
 
-`npm run demo` does not exist yet.
+No account, secret or Docker is needed for any command except the contract build. `npm run demo` does not exist yet.
 
 ## Development status
 
