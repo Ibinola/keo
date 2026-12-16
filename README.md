@@ -16,17 +16,17 @@ One shareable collection link. Each member gets a personal payment address, so e
 
 ## Capabilities and status
 
-| Capability                                        | Status               |
-| ------------------------------------------------- | -------------------- |
-| Fixed, Minimum and Flexible contribution types    | Prototype only       |
-| Recipient invitation, acceptance and activation   | Not started          |
-| Personal payment addresses and automatic matching | Not started (E2, E3) |
-| Passkey sign-up and sponsored fees                | Not started (E4, E5) |
-| Recipient-only payout enforced by a contract      | Not started (E7)     |
-| Receipts, WhatsApp summary, explorer links        | Prototype only       |
-| Reproducible test funding and one-command demo    | Not started          |
+| Capability                                        | Status                                             |
+| ------------------------------------------------- | -------------------------------------------------- |
+| Fixed, Minimum and Flexible contribution types    | Prototype only                                     |
+| Recipient invitation, acceptance and activation   | On-chain acceptance built locally; app not started |
+| Personal payment addresses and automatic matching | Not started (E2, E3)                               |
+| Passkey sign-up and sponsored fees                | Not started (E4, E5)                               |
+| Recipient-only payout enforced by a contract      | Contracts built and tested locally; not deployed   |
+| Receipts, WhatsApp summary, explorer links        | Prototype only                                     |
+| Reproducible test funding and one-command demo    | Not started                                        |
 
-Requirement IDs and statuses: [docs/requirements.md](docs/requirements.md). Nothing here is Verified. There are no deployed contracts, transactions or hosted URLs yet.
+Requirement IDs and statuses: [docs/requirements.md](docs/requirements.md). Nothing here is Verified. There are no deployed Keo contracts, product transactions or hosted URLs yet.
 
 ## Why Stellar
 
@@ -37,7 +37,7 @@ Protocol 30 added muxed contract addresses, which let one contract give every me
 ```text
 apps/web        Planned web app (not started)
 apps/indexer    Planned event indexer (not started)
-contracts/      Planned factory and pot contracts (not started)
+contracts/      Factory and pot contracts (local tests pass; not deployed)
 packages/shared Planned shared logic (not started)
 experiments/    Feasibility experiments E1 to E7 (code and evidence)
 scripts/        Repository scripts (docs check)
@@ -54,6 +54,7 @@ docs/           Product, architecture, requirements, decisions, experiments, hac
 ```bash
 npm install
 npm run check   # formats and docs checks
+npm run test:contracts   # needs Rust and .tools/bin/stellar 30.0.1; see contracts/factory/README.md
 ```
 
 `npm run demo` does not exist yet.

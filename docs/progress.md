@@ -4,7 +4,7 @@ Handoff for a fresh session. Update after each meaningful task. Evidence and det
 
 ## Phase
 
-Gate 1 completed 16 Dec 2026 (documentation only); awaiting maintainer approval before implementation. No product features, production contracts or app exist yet. Repository: <https://github.com/Ibinola/keo> (public, `main`, CI green).
+Gate 1 approved by the maintainer 16 Dec 2026. M1 contracts (K07, contract part of K14, on-chain part of K25) are implemented and tested locally, **not deployed** (Prompt 09A). No app, indexer or shared package exists yet. Repository: <https://github.com/Ibinola/keo> (public, `main`, CI green).
 
 ## Experiment verdicts (all Stellar testnet, 15 and 16 Dec 2026)
 
@@ -28,14 +28,22 @@ E6 findings so far: Circle faucet lists Stellar Testnet, delivered 20 USDC about
 - Scope frozen per requirement in [requirements.md](requirements.md): committed K01 to K22 and K25; conditional K23, K24, K27 to K31; deferred K26, K32, K33. No Must reduced.
 - E7 comment in `experiments/e7/pot/src/lib.rs` corrected (comment only); the E1 row in the experiments table, still "Not run", now reads Passed.
 
-### Awaiting maintainer approval
+### Approved by the maintainer (16 Dec)
 
-- D23 (acceptance design and fallback), D26 (hosted seeded sessions in `KEOTEST`; amends the D05 preference), D27 (K26 deferral and scope), and the K04 and K25 acceptance refinements.
-- Start of K07 (M1).
+D22, D23 (primary two-step on-chain acceptance only), D24, D25, D26, D27, and the K04 and K25 refinements. No factory mode without recipient acceptance; any weaker D23 fallback needs separate approval. D21's signing mechanism is superseded by D23.
+
+## M1 contracts, local (Prompt 09A, 16 Dec)
+
+- Cargo workspace `contracts/` with `keo-factory` and `keo-pot` (SDK 30.0.0); interfaces, auth model, storage, verification rules and test map in [contracts/factory/README.md](../contracts/factory/README.md) and [contracts/pot/README.md](../contracts/pot/README.md). Implementation choices: D28.
+- 47 tests pass (factory 26, pot 21) against the built wasm, covering architecture acceptance tests 1 to 10 plus security tests; `cargo fmt --check` and `clippy -D warnings` clean. Signed tests use ed25519 test smart accounts, not passkeys or classic accounts.
+- Verified SDK behaviour: a deploying contract is not implicitly authorized for `require_auth` in the new contract's constructor; the factory authorizes the exact constructor call. Constructor failures surface as `Error(Context, InvalidAction)`. `events().all()` covers only the latest invocation.
+- Security fix during review: deployment salt is bound to the organizer, so an observer of an `accept` cannot occupy that pot address.
+- Local wasm SHA-256 (CI prints its own; the hash recorded at deployment is authoritative): pot `63c730a2…e6ec`, factory `c68399df…de79`.
+- Not done: testnet deployment, passkey `accept`/`create`, classic-account signatures on the factory path, `packages/shared` terms hash (D24 v1 spec in [architecture.md](architecture.md)), app verification and sponsor allowlist.
 
 ### Unresolved risks
 
-- Passkey `factory.accept` unproven until the M2 run (deadline 20 Dec).
+- Passkey `factory.accept` unproven until the M2 run (deadline 20 Dec); if it fails, stop for a maintainer decision (no approved fallback).
 - Treasury below floor; about 96 USDC more needed by 22 Dec, manual faucet only.
 - Hosting provider and Supabase project not chosen or created (maintainer accounts needed).
 - PGlite is a new dependency, added only at K19; if it fails, fresh clones need another no-Docker Postgres option.
@@ -46,7 +54,7 @@ E6 findings so far: Circle faucet lists Stellar Testnet, delivered 20 USDC about
 
 - Project-local Stellar CLI 30.0.1 at `.tools/bin/stellar` (git-ignored). Global CLI is 27.1.0 and is not used. Soroban Rust SDK 30.0.0 refuses plain `cargo build`; use `stellar contract build`.
 - Node 24.7.0 installed (project needs 22.12 or later; `.nvmrc` pins 22.12). Rust 1.97.1 with `wasm32v1-none`. JS SDK 17.4.0. Google Chrome installed (used by E4 automation).
-- Checks: `npm run check` (format, docs links and IDs), `npm run test:experiments` (E3, E5, E6 tests; run `npm ci` in `experiments/e4` and `experiments/e6` first) and `npm run test:contracts` (E7: wasm build, then 17 Rust tests). CI runs all three; the `contracts` job downloads Stellar CLI 30.0.1 and checks its SHA-256. CI runs the same.
+- Checks: `npm run check` (format, docs links and IDs), `npm run test:experiments` (E3, E5, E6 tests; run `npm ci` in `experiments/e4` and `experiments/e6` first) `npm run test:contracts` (`contracts/`: wasm build, then 47 Rust tests) and `npm run test:e7` (E7 historical: 17 tests). CI runs all of them plus contract fmt and clippy; the `contracts` job downloads Stellar CLI 30.0.1, checks its SHA-256 and prints the wasm hashes.
 - Local state, git-ignored: `.tools/`, `experiments/e4/.local/` (sponsor key, logs), `.claude/settings.local.json` (commit and PR attribution disabled locally). Stellar identity `keo-e1` is in `~/.config/stellar` (testnet only).
 
 ## Testnet accounts and balances (16 Dec 2026, end of E7)
@@ -66,18 +74,17 @@ USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer
 
 ## Blockers and open items
 
-- No technical blockers. Implementation is blocked only on maintainer approval of gate 1.
-- Prerequisites for K07: approval of D22 and D23; project-local CLI 30.0.1 and Rust toolchain (present).
+- No technical blockers. Testnet deployment (09B) waits for maintainer approval.
 - Prerequisites before M6: hosting account, Supabase project, funded treasury, approval of D26.
 - Optional: OpenZeppelin Relayer API key if Channels should replace the Keo sponsor (D18).
 
 ## Manual steps still required
 
-- Approve or amend gate 1 decisions (above).
+- Approve Prompt 09B (testnet deployment of the factory and a pot).
 - Confirm eligibility, solo or team, and register on DoraHacks ([hackathon.md](hackathon.md)).
 - Faucet requests by 22 Dec (reCAPTCHA; only the maintainer can do them).
 - Start the market-validation calls (17 to 26 Dec).
 
 ## Next task
 
-After approval: M1, K07 production factory and pot (D20, D22, D23) in `contracts/`, with contract acceptance tests 1 to 10 from [architecture.md](architecture.md) in CI, then a testnet deployment with recorded IDs. Do not start E8, E9, app scaffolding or dependency installs before approval.
+Prompt 09B, after approval: deploy to testnet with the project CLI and `keo-e1` (no new faucet requests unless needed): upload the pot wasm and record its hash; deploy one factory allowlisting Circle testnet USDC `CBIELTK6…DAMA` (and, if needed for seeded sessions, a separate factory or a documented allowlist entry for a labelled `KEOTEST`); run the starred acceptance tests 1, 2, 5, 7 and 9 on testnet with real classic-account signatures (accept, create, failed altered-terms and replayed creates, stranger early release, deadline boundary); record contract IDs, wasm hashes and transaction hashes in the README and [experiments.md](experiments.md) style evidence; confirm CI's wasm hashes match the deployed ones. Then the 20 Dec passkey proof of `factory.accept`. Do not start E8, E9, the app, indexer or hosting before approval.

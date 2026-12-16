@@ -36,7 +36,15 @@ jobs:
           echo "${STELLAR_CLI_SHA256}  $f" | sha256sum -c -
           mkdir -p .tools/bin && tar -xzf "$f" -C .tools/bin stellar
           .tools/bin/stellar --version
-      - name: E7 contract build and tests
+      - name: Keo factory and pot build, format, lint and tests
+        working-directory: contracts
+        run: |
+          ../.tools/bin/stellar contract build
+          sha256sum target/wasm32v1-none/release/*.wasm
+          cargo fmt --all --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: E7 experiment build and tests (historical evidence)
         working-directory: experiments/e7/pot
         run: |
           ../../../.tools/bin/stellar contract build

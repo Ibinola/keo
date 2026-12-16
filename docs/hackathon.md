@@ -139,7 +139,7 @@ Gate 1 passed on 16 Dec: architecture confirmed ([architecture.md](architecture.
 | Gate 3          | 27 Dec    | Feature freeze; K20 in CI, K21 disclosure, README evidence                                                                   | Only fixes, documentation, seed and video after this                                                     |
 | Submit          | 28–29 Dec | Fresh-clone run by a second person, submission text, optional video; submit by 18:00 WAT on 29 Dec                           | DoraHacks page checked after submission                                                                  |
 
-**Scope-cut triggers.** M1 not accepted by 19 Dec: drop every conditional item and K22. Passkey acceptance unproven on 20 Dec: use the D23 fallback and disclose it. Matching not working by 22 Dec: freeze UI scope to the Minimum type end to end, then add Fixed and Flexible. Treasury not funded by 22 Dec: hosted grants and the canonical run use the labelled `KEOTEST` asset, disclosed. Hosting not live by 26 Dec: submit the fresh-clone path plus a recorded video, disclosed. Gate 2 failed: only fixes until submission.
+**Scope-cut triggers.** M1 not accepted by 19 Dec: drop every conditional item and K22. Passkey acceptance unproven on 20 Dec: stop and ask the maintainer; no weaker fallback without approval (D23). Matching not working by 22 Dec: freeze UI scope to the Minimum type end to end, then add Fixed and Flexible. Treasury not funded by 22 Dec: hosted grants and the canonical run use the labelled `KEOTEST` asset, disclosed. Hosting not live by 26 Dec: submit the fresh-clone path plus a recorded video, disclosed. Gate 2 failed: only fixes until submission.
 
 ## Test funding (operational E6, due 22 Dec)
 

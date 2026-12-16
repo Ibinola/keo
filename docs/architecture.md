@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **confirmed at gate 1 (16 Dec 2026)** for the hackathon MVP. Nothing below is built as a product yet. "Validated" means a feasibility experiment passed within its tested boundary ([experiments.md](experiments.md)); it does not mean the product requirement is done ([requirements.md](requirements.md)). Decisions: D15 to D27 in [decisions.md](decisions.md).
+Status: **confirmed at gate 1 (16 Dec 2026)** for the hackathon MVP. The factory and pot contracts (K07) are implemented and tested locally, not deployed; nothing else is built yet. "Validated" means a feasibility experiment passed within its tested boundary ([experiments.md](experiments.md)); it does not mean the product requirement is done ([requirements.md](requirements.md)). Decisions: D15 to D27 in [decisions.md](decisions.md).
 
 ## Components and trust boundaries
 
@@ -10,8 +10,8 @@ Status: **confirmed at gate 1 (16 Dec 2026)** for the hackathon MVP. Nothing bel
 | Passkey wallet (smart-account-kit 0.11.1, OZ stellar-accounts v0.8.0, D17) | Seedless smart account per user; passkey signs on the device                                              | Keys never leave the device; Keo cannot sign for users                  | Validated (E4)             |
 | Fee sponsor (server route, D18)                                            | Builds, simulates, fee-checks, signs and submits allowlisted host functions only                          | Server secret `SPONSOR_SECRET`; can pay fees, cannot move user funds    | Validated (E5)             |
 | Treasury grants (server route, D19)                                        | One-tap test funds from a treasury, with durable reservations                                             | Separate server secret `TREASURY_SECRET`; never shared with the sponsor | Validated technically (E6) |
-| Factory contract (`contracts/factory`, Soroban SDK 30)                     | Pinned pot wasm hash, token allowlist, recipient acceptance, pot creation, registry of genuine pots       | Immutable after deployment: no admin, setter or upgrade                 | Designed here (D22)        |
-| Pot contract (`contracts/pot`)                                             | Holds contributions; the only exit is `release` to the fixed recipient under D04                          | Immutable; no destination parameter anywhere                            | Validated (E7, D20)        |
+| Factory contract (`contracts/factory`, Soroban SDK 30)                     | Pinned pot wasm hash, token allowlist, recipient acceptance, pot creation, registry of genuine pots       | Immutable after deployment: no admin, setter or upgrade                 | Built, local tests (D22)   |
+| Pot contract (`contracts/pot`)                                             | Holds contributions; the only exit is `release` to the fixed recipient under D04                          | Immutable; no destination parameter anywhere                            | Built, local tests (D20)   |
 | Settlement token                                                           | Circle testnet USDC (hosted) or a session `KEOTEST` asset (fresh clone, seeded sessions); 7 decimals      | External contract; allowlisted by contract ID per network               | Validated (E1, E6)         |
 | Indexer (`apps/indexer`, Node worker)                                      | Reads token, factory and pot events; writes payments and releases; persistent cursors                     | Read-only on chain; writes only derived data                            | Validated (E2, E3)         |
 | Database (Postgres: Supabase hosted, PGlite file for fresh clones, D26)    | Users, collections, acceptances, members, events, payments, releases, cursors, grants, demo sessions      | Server-only access; never the source of truth for money                 | Proposed                   |
@@ -34,49 +34,50 @@ flowchart LR
 
 ### Sources of truth
 
-| Fact                                                                  | Authoritative source                                                       |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Pot balance, released total, payout count, recipient, token, deadline | Chain (token balance, pot state)                                           |
-| Pot is genuine                                                        | Configured factory ID, `factory.is_pot(pot)` and the pot's executable hash |
-| Terms (type, amounts, expected members, goal, title)                  | Off-chain terms document in Postgres, committed on-chain by `terms_hash`   |
-| Member numbers and display names                                      | Postgres (off-chain, never on-chain)                                       |
-| Payment attribution                                                   | Token `transfer` events, classified by D16, stored keyed by RPC event id   |
-| Display currency values                                               | Labelled fixed demo rate (D12); never used on-chain                        |
+| Fact                                                                  | Authoritative source                                                     |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Pot balance, released total, payout count, recipient, token, deadline | Chain (token balance, pot state)                                         |
+| Pot is genuine                                                        | Configured factory ID: `is_pot`, matching `pot(pot)` record, wasm hash   |
+| Terms (type, amounts, expected members, goal, title)                  | Off-chain terms document in Postgres, committed on-chain by `terms_hash` |
+| Display names and which person holds a member number                  | Postgres, off-chain (numbers are public in W addresses and events)       |
+| Payment attribution                                                   | Token `transfer` events, classified by D16, stored keyed by RPC event id |
+| Display currency values                                               | Labelled fixed demo rate (D12); never used on-chain                      |
 
 ## Contracts (production MVP, K07)
 
-Both contracts follow the E7 shape (D20) and add the factory (D22). Rust, checked arithmetic, no `mock_all_auths` on tested paths.
+Both contracts follow the E7 shape (D20) and add the factory (D22, D28). Rust, checked arithmetic, no `mock_all_auths` as authorization evidence. **Implemented in `contracts/` and tested locally (16 Dec); not deployed.** Exact interfaces, errors, storage and verification rules: [factory README](../contracts/factory/README.md), [pot README](../contracts/pot/README.md).
 
-**Factory.** Constructed once with `pot_wasm_hash` (32 bytes) and `allowed_tokens` (token contract IDs for that network). Both are immutable: no admin, setter, upgrade or pause. A different hash or token list means a new factory, published with a new ID.
+**Factory.** Constructed once with `pot_wasm_hash` and `allowed_tokens` (1 to 8 token contract IDs for that network). Both are immutable: no admin, setter, upgrade or pause. A different hash or token list means a new factory, published with a new ID.
 
-- `accept(recipient, offer)`: `recipient.require_auth()`; stores `sha256(offer)` as an acceptance with a TTL, where `offer` = organizer, recipient, token, deadline, `terms_hash`, salt. One root call signed by the recipient only, the same shape as the E4 passkey payment.
-- `create(organizer, recipient, token, deadline, terms_hash, salt)`: `organizer.require_auth()`; token in `allowed_tokens`; a stored acceptance for exactly these arguments exists and is consumed; deploys the pinned wasm at a deterministic address (factory plus salt); records `pot → (organizer, recipient, token, created ledger)` in persistent storage; emits `created`. Refuses a reused salt.
-- `is_pot(address) -> bool`, `pot_wasm_hash()`, `allowed_tokens()`: views for verification.
+- `offer` = organizer, recipient, token, deadline, `terms_hash`, public deployment salt and `expires_at` (acceptance validity, at most 30 days). Both parties sign this same struct.
+- `accept(offer)`: `offer.recipient.require_auth()`; validates; stores the acceptance under a domain-separated digest with its own TTL. One root call signed by the recipient only, the same shape as the E4 passkey payment. `revoke(offer)` removes an unused acceptance.
+- `create(offer)`: `offer.organizer.require_auth()`; validates again (allowlisted token, unexpired offer, deadline, parties, unused address); consumes the matching acceptance; authorizes exactly the pot constructor and deploys the pinned wasm at an address derived from the factory, the organizer and the salt; registers the pot persistently; emits `created`. All or nothing.
+- `is_pot`, `pot`, `is_accepted`, `offer_digest`, `pot_address`, `pot_wasm_hash`, `allowed_tokens`: views for verification. A predicted address means nothing until its pot is registered.
 
-**Pot.** Constructor arguments as E7 (organizer, recipient, token, deadline, `terms_hash`) plus `factory`; the constructor calls `factory.require_auth()`, so only a deployment made by the factory itself can construct a pot that names it. Recipient consent is checked by the factory, not repeated in the pot. `release(caller)` keeps D04 exactly: ledger timestamp `< deadline` and `payouts == 0` means organizer only; from `deadline` or after the first positive payout, anyone; a zero balance returns 0 and changes nothing; a failed transfer reverts everything. It emits `released(amount, caller, payouts)`. Foreign assets are ignored (K26 deferred, D27).
+**Pot.** Constructor arguments: factory, organizer, recipient, token, deadline, `terms_hash`; the constructor calls `factory.require_auth()`, so only a deployment made by the factory itself can construct a pot that names it. Recipient consent is checked by the factory, not repeated in the pot. `release(caller)` keeps D04 exactly: ledger timestamp `< deadline` and `payouts == 0` means organizer only; from `deadline` or after the first positive payout, anyone; a zero balance returns 0 and changes nothing; a failed transfer reverts everything. It emits `released(recipient; caller, amount, total, payouts)`. Foreign assets are ignored (K26 deferred, D27).
 
-**Terms hash (D24).** `terms_hash = sha256(canonical JSON)` of a versioned document: `{v: 1, network, factory, token, type, amount_base, entered_amount, entered_currency, demo_rate, expected_members, goal_base, deadline, title, salt}`. Canonical form: keys sorted, no whitespace, integers as decimal strings, UTF-8 NFC strings. A random 32-byte salt stops dictionary guessing of the title. No member names, phone numbers or emails are included. The app recomputes the hash from the stored document before showing terms and refuses a mismatch.
+**Terms hash (D24, version 1).** `terms_hash = sha256(UTF-8 bytes of the canonical JSON)` of the terms document `{v, network, factory, token, salt, type, amount_base, entered_amount, entered_currency, demo_rate, expected_members, goal_base, deadline, title, blinding}`. Canonical form: every key present; keys sorted by code point; no whitespace; `v` is the string `"1"`; integers as decimal strings without leading zeros; addresses as strkeys; byte values (`salt`, `blinding`) as 64-character lowercase hex; other strings NFC-normalized. `salt` is the public deployment salt also in the offer. `blinding` is 32 private random bytes, generated separately, never put on-chain, in events or in shared summaries; it stops dictionary guessing of the title and amounts. No member names, phone numbers or emails. Any field change means `v: "2"`. The app recomputes the hash from the stored document before showing terms and refuses a mismatch. Implementation and test vectors go in `packages/shared` (not built yet).
 
-**Storage lifetime.** Pot config, state and factory registry entries are persistent or instance storage with TTL extended on creation and on each release (threshold about 30 days, extend to about 180). Archived entries can be restored by anyone; clients detect `EntryArchived` and restore before calling. The hackathon window is far shorter than the TTL.
+**Storage lifetime.** Factory configuration and pot state are instance storage; the registry and acceptances are persistent. TTLs are extended on creation and on each release (threshold about 30 days, extend to about 180); an acceptance is kept 45 days, beyond its 30-day logical validity. Logical expiry (`expires_at`, `deadline`) is checked against the ledger timestamp and never depends on storage retention. Archived entries cannot be recreated, only restored (automatic restoration since protocol 23); a consumed acceptance is deleted, so restoration cannot revive it, and a restored registry record still blocks its address. The hackathon window is far shorter than the TTL.
 
 ### Guarantees by layer
 
-| Rule                                                               | Contract guarantee                                  | App protection                                                      | Cannot be prevented                              |
-| ------------------------------------------------------------------ | --------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------ |
-| Money leaves only to the accepted recipient                        | Yes: no destination parameter, no withdraw or admin |                                                                     |                                                  |
-| Recipient, token, deadline and `terms_hash` fixed after activation | Yes: constructor only, immutable code               | Terms document recomputed against `terms_hash`                      |                                                  |
-| Only approved code and assets                                      | Yes: factory pins wasm hash and token allowlist     | App trusts only the configured factory ID                           |                                                  |
-| Recipient authorized these exact terms                             | Yes, if `factory.accept` is signed on-chain (D23)   | Check code confirmed by organizer; fallback acceptance record (D23) | Recipient's account is not a verified identity   |
-| Who may release, when                                              | Yes (D04)                                           | Buttons follow the same rule                                        |                                                  |
-| Counterfeit pots                                                   | Factory registry and executable hash are checkable  | App verifies before showing, guiding a payment or sponsoring        | Payments sent outside Keo to an unknown contract |
-| Fixed amount or minimum                                            |                                                     | Guided payment refuses other amounts                                | Direct transfers of any amount                   |
-| Statuses, counts, goal progress                                    |                                                     | Derived from indexed events                                         |                                                  |
-| Display currency                                                   |                                                     | Labelled estimate only                                              | No fiat settlement or cash-out                   |
-| Payer identity                                                     |                                                     | A member number attributes to an address, shown as such             | Anyone can pay any W address                     |
+| Rule                                                               | Contract guarantee                                  | App protection                                               | Cannot be prevented                              |
+| ------------------------------------------------------------------ | --------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------ |
+| Money leaves only to the accepted recipient                        | Yes: no destination parameter, no withdraw or admin |                                                              |                                                  |
+| Recipient, token, deadline and `terms_hash` fixed after activation | Yes: constructor only, immutable code               | Terms document recomputed against `terms_hash`               |                                                  |
+| Only approved code and assets                                      | Yes: factory pins wasm hash and token allowlist     | App trusts only the configured factory ID                    |                                                  |
+| Recipient authorized these exact terms                             | Yes: `factory.create` consumes `factory.accept`     | Check code confirmed by organizer                            | Recipient's account is not a verified identity   |
+| Who may release, when                                              | Yes (D04)                                           | Buttons follow the same rule                                 |                                                  |
+| Counterfeit pots                                                   | Factory registry and executable hash are checkable  | App verifies before showing, guiding a payment or sponsoring | Payments sent outside Keo to an unknown contract |
+| Fixed amount or minimum                                            |                                                     | Guided payment refuses other amounts                         | Direct transfers of any amount                   |
+| Statuses, counts, goal progress                                    |                                                     | Derived from indexed events                                  |                                                  |
+| Display currency                                                   |                                                     | Labelled estimate only                                       | No fiat settlement or cash-out                   |
+| Payer identity                                                     |                                                     | A member number attributes to an address, shown as such      | Anyone can pay any W address                     |
 
 ### Contract acceptance tests (K07, K14, K25)
 
-Each runs in `cargo test` with explicit authorization entries; the starred ones also run once on testnet with hashes recorded.
+Each runs in `cargo test` against the built wasm with explicit authorization entries (all ten pass locally, 16 Dec; mapping in the [factory README](../contracts/factory/README.md#tests-26-srctestrs)); the starred ones also run once on testnet with hashes recorded (Prompt 09B).
 
 1. Unauthorized creation: `create` without the organizer's auth fails; without a matching recipient acceptance fails.*
 2. Altered terms: acceptance for deadline, token, `terms_hash`, organizer or salt X cannot create a pot with Y.*
@@ -96,28 +97,28 @@ Each runs in `cargo test` with explicit authorization entries; the starred ones 
 3. Organizer confirms the check code with the recipient out of band, then signs `factory.create` (sponsored). Only then does a payment address exist.
 4. The collection is active; the indexer sees `created`; the link is shareable.
 
-The primary path is passkey on-chain authorization of a root call, the shape proven by E4, but not yet run against a factory. It must be shown on testnet with a real passkey by 20 Dec. If it fails, the fallback (D23) is app-level acceptance: the recipient's passkey signs a WebAuthn assertion over `terms_hash`; the server verifies and stores it; the factory then runs in a mode without on-chain acceptance; the app refuses to show, guide payments to or sponsor any pot without a verified acceptance record. Fallback trust assumptions: the Keo server is honest and uncompromised; an organizer calling the factory directly could create a pot naming any address, which Keo will not list or sponsor, but whose W addresses could be shared outside Keo. Funds in such a pot still go only to the address it names. The fallback is disclosed and never called co-signing. Ed25519 co-signing in one transaction (E7) is evidence only and is not a product path.
+The primary path is passkey on-chain authorization of a root call, the shape proven by E4, but not yet run against a factory. It must be shown on testnet with a real passkey by 20 Dec. If it fails, work stops for a maintainer decision. The factory has no mode that creates a pot without the recipient's on-chain acceptance, and none will be added without separate approval. The fallback considered at gate 1 (an app-level WebAuthn assertion over `terms_hash`, verified by the server) is weaker, was not approved, and would be disclosed and never called co-signing. Ed25519 co-signing in one transaction (E7) is evidence only and is not a product path.
 
 ## Collection lifecycle
 
-`draft → invited → accepted → active → (deadline passed) → released → (late funds) → released`. Draft to accepted live in Postgres; `active` starts at the factory `created` event. From `active`, balances, released totals and payout counts are read from chain and indexed events, not stored as editable fields. A draft may be abandoned; an active collection cannot be edited or deleted.
+`draft → invited → accepted → active → (deadline passed) → released → (late funds) → released`. Draft to invited live in Postgres; `accepted` is the factory `accepted` event; `active` starts at the factory `created` event, and only a registered pot that matches the draft is ever shown. From `active`, balances, released totals and payout counts are read from chain and indexed events, not stored as editable fields. A draft may be abandoned; an active collection cannot be edited or deleted.
 
 ## Data model (minimum)
 
 Amounts are `numeric(39,0)` base units in Postgres and `bigint` in TypeScript; never floats.
 
-| Table                   | Key fields                                                                                                                                         |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`                 | id, display_name, wallet_address (C), passkey credential id and public key                                                                         |
-| `collections`           | id, organizer_id, recipient_id, status, terms_json, terms_hash, salt, network, factory_id, token_id, pot_address, created_tx                       |
-| `recipient_acceptances` | collection_id, recipient_id, terms_hash, method (`onchain` or `app`), accept_tx or assertion, check_code_hash, confirmed_at                        |
-| `members`               | collection_id, member_number (u64, join order), user_id, display_name; unique (collection_id, member_number) and (collection_id, user_id)          |
-| `chain_events`          | event_id (RPC id, primary key), ledger, tx_hash, contract_id, kind, raw                                                                            |
-| `payments`              | event_id (primary key), collection_id, member_number, from_address, amount_base, class (`member`, `unknown_member`, `unassigned`, `foreign_asset`) |
-| `releases`              | event_id (primary key), collection_id, amount_base, caller, payouts, tx_hash                                                                       |
-| `cursors`               | stream (primary key), cursor, last_ledger, updated_at                                                                                              |
-| `grants`                | id, wallet (unique), ip_hash, amount_base, state (`reserved`, `submitted`, `confirmed`, `failed`, `uncertain`), tx_hash, tx_xdr, max_time          |
-| `demo_sessions`         | id, collection_id, created_at, expires_at (D10)                                                                                                    |
+| Table                   | Key fields                                                                                                                                            |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`                 | id, display_name, wallet_address (C), passkey credential id and public key                                                                            |
+| `collections`           | id, organizer_id, recipient_id, status, terms_json (incl. private blinding), terms_hash, salt, network, factory_id, token_id, pot_address, created_tx |
+| `recipient_acceptances` | collection_id, recipient_id, offer_digest, accept_tx, expires_at, check_code_hash, confirmed_at                                                       |
+| `members`               | collection_id, member_number (u64, join order), user_id, display_name; unique (collection_id, member_number) and (collection_id, user_id)             |
+| `chain_events`          | event_id (RPC id, primary key), ledger, tx_hash, contract_id, kind, raw                                                                               |
+| `payments`              | event_id (primary key), collection_id, member_number, from_address, amount_base, class (`member`, `unknown_member`, `unassigned`, `foreign_asset`)    |
+| `releases`              | event_id (primary key), collection_id, amount_base, caller, payouts, tx_hash                                                                          |
+| `cursors`               | stream (primary key), cursor, last_ledger, updated_at                                                                                                 |
+| `grants`                | id, wallet (unique), ip_hash, amount_base, state (`reserved`, `submitted`, `confirmed`, `failed`, `uncertain`), tx_hash, tx_xdr, max_time             |
+| `demo_sessions`         | id, collection_id, created_at, expires_at (D10)                                                                                                       |
 
 ## Event processing and reconciliation (K10, K11, K18)
 
@@ -140,6 +141,7 @@ Settlement amounts are exact integers in the token's confirmed decimals (7). Loc
 
 ## Judge experience (O3, K04, K19, D10, D26)
 
-- **Hosted (D26, pending approval):** live HTTPS link and passkey sign-up. "Create your own" uses Circle testnet USDC from a grant, with a second browser as recipient. The isolated pre-seeded wedding sessions (D10) are prepared in a pool in a hosted, labelled `KEOTEST` asset, because each wedding seed needs 33.75 units. One canonical wedding run in Circle USDC is recorded as evidence. Web app and indexer run as one long-lived Node service; the host is chosen at the hosting milestone.
+- **Hosted (D26, approved 16 Dec):** live HTTPS link and passkey sign-up. "Create your own" uses Circle testnet USDC from a grant, with a second browser as recipient. The isolated pre-seeded wedding sessions (D10) are prepared in a pool in a hosted, labelled `KEOTEST` asset, because each wedding seed needs 33.75 units. One canonical wedding run in Circle USDC is recorded as evidence. Web app and indexer run as one long-lived Node service; the host is chosen at the hosting milestone.
 - **Fresh clone:** `npm ci && npm run demo`, Node 22.12, no Docker, no maintainer credentials. The script creates Friendbot-funded sponsor, issuer and seed accounts, issues `KEOTEST`, builds and deploys the factory with that session's allowlist, seeds the wedding scenario, starts the web app and indexer on localhost with a local PGlite database, and prints the factory, pot and transaction IDs.
+- Each journey funds judges in the asset its pots settle in: "create your own" grants Circle testnet USDC; a seeded session is funded in that session's `KEOTEST`. Pots ignore other assets, so a mismatched grant would be stranded.
 - Every contract ID and hash in the README comes from our own runs (O7).
