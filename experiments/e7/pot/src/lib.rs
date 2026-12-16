@@ -4,9 +4,12 @@
 //! - Terms are set once, by the constructor. There is no init, setter, admin, withdraw or upgrade
 //!   function, so the recipient and settlement token cannot change after deployment.
 //! - `release` has no destination parameter: it always pays `recipient`.
-//! - Creation needs both the organizer's and the recipient's authorization. Their signatures cover
-//!   the whole deployment (wasm hash, deployer, salt and constructor arguments), so they are bound
-//!   to this pot's address and terms.
+//! - Creation needs both the organizer's and the recipient's authorization, and their coverage
+//!   differs. The organizer, as deployer, authorizes the create operation itself (wasm hash, salt
+//!   and constructor arguments). The recipient's entry is rooted at this pot's `__constructor`: it
+//!   binds the pot address (deployer plus salt) and every constructor argument, but NOT the wasm
+//!   hash, so a direct deployment could pair it with other code. Production pots therefore come
+//!   from a factory with a pinned wasm hash (D21).
 //! - Personal data stays off-chain: `terms_hash` commits to the off-chain terms document.
 #![no_std]
 use soroban_sdk::{

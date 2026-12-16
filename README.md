@@ -39,7 +39,7 @@ apps/web        Planned web app (not started)
 apps/indexer    Planned event indexer (not started)
 contracts/      Planned factory and pot contracts (not started)
 packages/shared Planned shared logic (not started)
-experiments/    Feasibility experiment evidence (none yet)
+experiments/    Feasibility experiments E1 to E7 (code and evidence)
 scripts/        Repository scripts (docs check)
 docs/           Product, architecture, requirements, decisions, experiments, hackathon, progress
 ```

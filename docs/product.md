@@ -47,7 +47,7 @@ An optional fundraising goal is separate from individual rules. Fixed shows part
 
 ## Recipient acceptance
 
-The pot is deployed only after the recipient accepts on their own device and the organizer confirms a check code, so no payment address exists earlier. Acceptance and check codes confirm control of an account, not legal identity. Co-signing by the recipient at deployment is a secondary requirement pending E7 (K25). Recipient losing access to their account is a disclosed limitation.
+The pot is deployed only after the recipient accepts on their own device and the organizer confirms a check code, so no payment address exists earlier. Acceptance and check codes confirm control of an account, not legal identity. The recipient's acceptance is recorded on-chain through the Keo factory where proven (D23); otherwise it is an app-level record and is described as such. Recipient losing access to their account is a disclosed limitation.
 
 ## Membership and visibility
 
@@ -55,7 +55,7 @@ Open invitation link plus an expected member count. Keo names only people who jo
 
 ## Currency
 
-Settlement is in a Stellar testnet asset (intended: Circle test USDC). NGN, GBP, USD and EUR are display estimates only, set per viewer. For Fixed and Minimum, the organizer enters a local amount that is converted once to the asset at activation, with the entered amount preserved. For Flexible, the asset amount is set when each contributor confirms. No guaranteed fiat conversion or payout. Money uses integer base units (see [decisions.md](decisions.md), D08).
+Settlement is in a Stellar testnet asset (intended: Circle test USDC). NGN, GBP, USD and EUR are display estimates only, set per viewer. For Fixed and Minimum, the organizer enters a local amount that is converted once to the asset at activation, with the entered amount preserved. For Flexible, the asset amount is set when each contributor confirms. No live fiat settlement, conversion or cash-out, and no guaranteed rate. A member number shows which address paid, never a verified payer identity. Money uses integer base units (see [decisions.md](decisions.md), D08).
 
 ## Boundaries (not in the hackathon build)
 

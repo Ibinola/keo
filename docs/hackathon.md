@@ -1,6 +1,6 @@
 # Stellar Hacks: Full Orbit
 
-Rules were last updated 9 Dec 2026 and re-read on 15 Dec 2026. Official rules always take precedence over this page. Re-verify at each gate.
+Rules were last updated 9 Dec 2026 and re-read on 16 Dec 2026 (gate 1); Rules and Details were reachable and unchanged in substance. Official rules always take precedence over this page. Re-verify at each gate.
 
 ## Official links
 
@@ -9,13 +9,21 @@ Rules were last updated 9 Dec 2026 and re-read on 15 Dec 2026. Official rules al
 - [Resources](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/resources)
 - [Ideas](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/ideas)
 
-## Submission requirements
+## Submission requirements (official)
 
-- Register on DoraHacks and submit a project before the deadline. The DoraHacks countdown is the official clock.
-- Public source repository, something that runs on Stellar testnet or mainnet with contract IDs or transaction hashes, and clear run instructions or a live link. A demo video is optional.
+- Register on DoraHacks and submit a project (BUIDL) before the deadline. The DoraHacks countdown is the official clock; late submissions are not accepted.
+- Public GitHub, GitLab or Bitbucket repository with full source and a README saying what it does, who it is for and how to run it. Anything unfinished or mocked must be said.
+- Something that runs on Stellar testnet or mainnet, with contract IDs or transaction hashes judges can verify.
+- A "How to run" section in the README or AGENTS.md: setup steps, environment variables (no secrets) and the one command that starts the demo. A live link also works. A demo video is optional.
 - Only work done during the submission period (14 to 29 Dec 2026) is scored. The repository as it stands at the deadline is judged.
-- Original work, or third-party code used under its licence. No malware, exposed secrets or private keys, rights infringement.
-- Official deadline 29 Dec 2026, 21:00 WAT. Internal target 18:00 WAT.
+- Original work, or third-party code, assets and services used under their licences. No malware, exposed secrets or private keys, rights infringement. Submissions are public; SDF receives a non-exclusive licence to show them.
+- Official deadline 29 Dec 2026, 21:00 WAT (the page shows UTC+1). Fewer than ten eligible submissions means remaining prizes are not awarded.
+
+## Internal decisions (ours, not official)
+
+- Internal submission target 29 Dec, 18:00 WAT, a 3-hour buffer.
+- AI-assistance disclosure in the README and submission text. The rules do not require it; we state it because misrepresentation is grounds for disqualification and honesty is a project principle.
+- Testnet only; MIT licence; a "What is real" table; one-command fresh-clone demo without maintainer credentials; hosted link in addition.
 
 ## Judging
 
@@ -57,7 +65,7 @@ Other:
 
 ## Evidence checklist
 
-Each claim needs evidence a judge can reproduce. Nothing below exists yet.
+Each claim needs evidence a judge can reproduce. Nothing below exists yet for the product; experiment evidence (E1 to E7) is not product evidence.
 
 - [ ] Factory and pot contract IDs and deployment hashes.
 - [ ] Hashes for a payment, a top-up, a direct transfer, a failed early release and a release.
@@ -73,6 +81,8 @@ Each claim needs evidence a judge can reproduce. Nothing below exists yet.
 - [ ] Public repository, MIT licence, third-party licences checked.
 - [ ] README with a "What is real" table.
 - [ ] `.env.example` without values; secret scan clean.
+- [ ] README "How to run": setup steps, environment variable names, the one demo command.
+- [ ] AI-assistance disclosure in the README and the submission text.
 - [ ] One documented demo command that works from a fresh clone on Node 22.12.
 - [ ] Hosted testnet link working.
 - [ ] Fresh-clone run by a second person.
@@ -110,15 +120,39 @@ Expected results: 20 members, 19 contributors, 18 meeting the minimum, 1 below i
 
 Every simulated, test-only, unfinished or unsupported feature is labelled in the README and in the app's "About this demo". The Claude-built prototype is simulated. No fabricated hashes, contract IDs, URLs or progress. The fallback test asset is never called USDC. Testnet only.
 
-## Delivery gates (internal)
+## Delivery plan (internal, set at gate 1 on 16 Dec)
 
-| Gate    | Date              | Condition                                                                                                         |
-| ------- | ----------------- | ----------------------------------------------------------------------------------------------------------------- |
-| 1       | 17 Dec            | E1 to E7 done (E6 technical validation only); architecture, payment, auth, fee and funding paths chosen           |
-| Funding | by 22 Dec         | Test funds accumulated for the seed and judge wallets (operational part of E6)                                    |
-| 2       | 24 Dec            | Judge journey works end to end on testnet; otherwise drop Should and Stretch items. E8 starts only if this passes |
-| 3       | 27 Dec            | Feature freeze: fixes, documentation, seed, video only                                                            |
-| Submit  | 29 Dec, 18:00 WAT | Clean-clone run, then submit                                                                                      |
+Gate 1 passed on 16 Dec: architecture confirmed ([architecture.md](architecture.md)), scope frozen ([requirements.md](requirements.md)). Each milestone ends with `npm run check`, tests in CI, and a progress update.
+
+| Milestone       | Dates     | Delivers                                                                                                                     | Accepted when                                                                                            |
+| --------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| M1 K07          | 17–18 Dec | `contracts/factory`, `contracts/pot`; `packages/shared` money and terms hash (D24)                                           | Contract acceptance tests 1 to 10 pass in CI; factory and a pot deployed on testnet with hashes recorded |
+| Security 1      | 18 Dec    | Review of contracts against D04, D20, D22                                                                                    | No open finding on authorization, redirection or arithmetic                                              |
+| M2 K02, K03     | 18–20 Dec | Next.js app shell at 360 px, passkey sign-up, sponsor with the factory allowlist; passkey `factory.accept` proof (D23)       | Sponsored passkey wallet on testnet; proof run recorded, or the D23 fallback is chosen by 20 Dec         |
+| M3 K05, K06     | 19–20 Dec | Draft, invite, acceptance, check code, activation, pot verification                                                          | Two-browser E2E creates a registered pot; unaccepted or counterfeit pots are refused                     |
+| M4 K08–K11      | 20–21 Dec | Join, member numbers, guided payments for three types, indexer with cursors, accounting                                      | Replay and restart tests pass; a guided payment is matched within 30 s                                   |
+| Funding         | by 22 Dec | Treasury funded for the canonical run and grants (maintainer, manual faucet)                                                 | Treasury balance recorded in progress.md                                                                 |
+| M5 K12–K18, K04 | 21–23 Dec | Dashboard, display estimates, release, receipts, WhatsApp summary, explorer links, unassigned payments, durable grants (D25) | E2E of the judge journey on testnet; grant timeout test never double-grants                              |
+| M6 K19, D26     | 22–23 Dec | `npm run demo`, seeded wedding scenario, PGlite, hosted deployment, judge session pool                                       | Seed results equal the expected figures below; fresh clone runs with no maintainer credentials           |
+| Gate 2          | 24 Dec    | Integration checkpoint and Security 2 (sponsor, grants, secrets scan)                                                        | Judge journey works hosted and from a fresh clone; otherwise conditional items are dropped               |
+| Conditional     | 24–26 Dec | Only if gate 2 passed: requirements.md conditional list in order                                                             | Each item tested or not started                                                                          |
+| Gate 3          | 27 Dec    | Feature freeze; K20 in CI, K21 disclosure, README evidence                                                                   | Only fixes, documentation, seed and video after this                                                     |
+| Submit          | 28–29 Dec | Fresh-clone run by a second person, submission text, optional video; submit by 18:00 WAT on 29 Dec                           | DoraHacks page checked after submission                                                                  |
+
+**Scope-cut triggers.** M1 not accepted by 19 Dec: drop every conditional item and K22. Passkey acceptance unproven on 20 Dec: use the D23 fallback and disclose it. Matching not working by 22 Dec: freeze UI scope to the Minimum type end to end, then add Fixed and Flexible. Treasury not funded by 22 Dec: hosted grants and the canonical run use the labelled `KEOTEST` asset, disclosed. Hosting not live by 26 Dec: submit the fresh-clone path plus a recorded video, disclosed. Gate 2 failed: only fixes until submission.
+
+## Test funding (operational E6, due 22 Dec)
+
+Treasury on 16 Dec: 18.2975 USDC, below the 20 USDC floor (D19), so grants are refused today. Proposed need with D26: 20 floor + 33.75 for one canonical Circle USDC wedding run (returned to the treasury after release) + about 12 grants of 5 USDC = about 114 USDC, so about 96 more, or roughly five faucet requests (20 USDC each, one per address every 2 hours, behind reCAPTCHA). Only the maintainer can make them. Seeded members are funded separately from grants (Assad pays 6.25 USDC, more than one grant). No faucet request has been made for this plan.
+
+## Judging map
+
+| Criterion            | How the MVP earns it                                                                                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Working product (30) | Hosted link and one-command fresh clone; the full wedding journey on testnet with our own contract IDs and hashes                                                                                                |
+| Innovation (25)      | Per-member muxed W addresses on one pot with no deposit function (Protocol 30); recipient-only release with public late-fund release; passkey wallets with sponsored fees; factory registry for pot authenticity |
+| Market fit (25)      | Nigerian group contributions with members abroad; three contribution types; privacy-aware WhatsApp summaries. Market evidence is limited to the real conversations recorded below                                |
+| Code quality (20)    | Contract acceptance tests, integer money in shared logic, replay-safe indexer, CI with pinned toolchain, documented decisions                                                                                    |
 
 ## Market validation plan
 

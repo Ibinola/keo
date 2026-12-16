@@ -17,6 +17,7 @@ Canonical instructions for every coding session. Specs live in `docs/`; do not r
 - Disclose every simulated, unfinished or unsupported feature. Never fabricate progress, transactions or evidence. Claims judges cannot confirm count as not done.
 - Respect originality and licences. Never commit secrets.
 - Scoring: working product 30, innovation 25, market fit 25, code quality 20.
+- Every recommendation, implementation, dependency and submission claim must comply with the official Rules and Details. Keep official requirements apart from internal decisions (`docs/hackathon.md`). Never claim eligibility or registration the maintainer has not confirmed. If the official pages cannot be reached, say so and use the last verified rules provisionally.
 - Flag any conflict with these constraints before implementing.
 - This project is built with AI assistance (Claude Code). State that plainly in the README and any submission text. Never present generated work as hand-written or unreviewed output as verified.
 

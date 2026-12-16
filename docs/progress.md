@@ -4,26 +4,43 @@ Handoff for a fresh session. Update after each meaningful task. Evidence and det
 
 ## Phase
 
-Feasibility experiments before gate 1 (17 Dec 2026). Foundation done. No product features, production contracts or app exist yet. Repository: <https://github.com/Ibinola/keo> (public, `main`, CI green).
+Gate 1 completed 16 Dec 2026 (documentation only); awaiting maintainer approval before implementation. No product features, production contracts or app exist yet. Repository: <https://github.com/Ibinola/keo> (public, `main`, CI green).
 
 ## Experiment verdicts (all Stellar testnet, 15 and 16 Dec 2026)
 
-| ID     | Verdict | One line                                                                                                                                                                                                  |
-| ------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E1     | Passed  | Bare pot holds Circle testnet USDC; asset has 7 decimals                                                                                                                                                  |
-| E2     | Passed  | Transfers to member W addresses credit the unchanged pot; no deposit function                                                                                                                             |
-| E3     | Passed  | Per-member totals rebuilt from RPC events alone; replay-safe; direct transfers are Unassigned. Parser corrected after review (foreign assets excluded; full replay comparison; 6 tests)                   |
-| E4     | Passed  | Passkey smart account paid a W address, with a virtual authenticator and with real Touch ID                                                                                                               |
-| E5     | Passed  | Keo-controlled, policy-restricted sponsor paid all fees; contributor wallet holds 0 XLM (13 policy tests)                                                                                                 |
-| E6     | Passed  | Technical only. Hosted treasury grant of Circle USDC (0.01, duplicate refused); fresh-clone `KEOTEST` asset, two isolated sessions, same pot and E3 accounting; 11 tests (session-count bug fixed 16 Dec) |
-| E7     | Passed  | Recipient-only release (D04) proven by 17 contract tests and testnet pots with KEOTEST and Circle USDC. K25 co-signing passed with ed25519 accounts only; passkey co-signing not shown                    |
-| E8, E9 | Not run | Conditional                                                                                                                                                                                               |
+| ID     | Verdict | One line                                                                                                                                                                                                                                        |
+| ------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E1     | Passed  | Bare pot holds Circle testnet USDC; asset has 7 decimals                                                                                                                                                                                        |
+| E2     | Passed  | Transfers to member W addresses credit the unchanged pot; no deposit function                                                                                                                                                                   |
+| E3     | Passed  | Per-member totals rebuilt from RPC events alone; replay-safe; direct transfers are Unassigned. Parser corrected after review (foreign assets excluded; full replay comparison; 6 tests)                                                         |
+| E4     | Passed  | Passkey smart account paid a W address, with a virtual authenticator and with real Touch ID                                                                                                                                                     |
+| E5     | Passed  | Keo-controlled, policy-restricted sponsor paid all fees; contributor wallet holds 0 XLM (13 policy tests)                                                                                                                                       |
+| E6     | Passed  | Technical pass; hosted operational readiness pending. Hosted treasury grant of Circle USDC (0.01, duplicate refused); fresh-clone `KEOTEST` asset, two isolated sessions, same pot and E3 accounting; 11 tests (session-count bug fixed 16 Dec) |
+| E7     | Passed  | Recipient-only release (D04) proven by 17 contract tests and testnet pots with KEOTEST and Circle USDC. K25 co-signing passed with ed25519 accounts only; passkey co-signing not shown                                                          |
+| E8, E9 | Not run | Conditional                                                                                                                                                                                                                                     |
 
 E6 findings so far: Circle faucet lists Stellar Testnet, delivered 20 USDC about 9 minutes late, 2-hour limit per address, reCAPTCHA (no scripted grants).
 
-## Architecture decisions in force
+## Gate 1 outcome (16 Dec 2026)
 
-D15 to D21 are the current ones. Pot shape and co-signing: D20, D21 (production pots via a Keo factory with a fixed wasm hash). contributions are plain token transfers to W addresses, attributed from token-contract events (D15, D16); wallets use smart-account-kit 0.11.1 with OpenZeppelin stellar-accounts v0.8.0 (D17); Keo runs its own restricted sponsor endpoint (D18). Earlier D01 to D14 still apply, including the release rules (D04) and test-asset policy (D05).
+- Rules and Details re-read 16 Dec: unchanged; deadline 29 Dec 21:00 WAT. New detail recorded: README "How to run" with the one demo command ([hackathon.md](hackathon.md)).
+- Architecture confirmed in [architecture.md](architecture.md): factory with pinned wasm hash, token allowlist and pot registry (D22); two-step on-chain recipient acceptance with a disclosed app-level fallback (D23); canonical salted terms hash (D24); durable indexer cursors and grant reservations (D25). D15 to D21 and D04 remain in force.
+- Scope frozen per requirement in [requirements.md](requirements.md): committed K01 to K22 and K25; conditional K23, K24, K27 to K31; deferred K26, K32, K33. No Must reduced.
+- E7 comment in `experiments/e7/pot/src/lib.rs` corrected (comment only); the E1 row in the experiments table, still "Not run", now reads Passed.
+
+### Awaiting maintainer approval
+
+- D23 (acceptance design and fallback), D26 (hosted seeded sessions in `KEOTEST`; amends the D05 preference), D27 (K26 deferral and scope), and the K04 and K25 acceptance refinements.
+- Start of K07 (M1).
+
+### Unresolved risks
+
+- Passkey `factory.accept` unproven until the M2 run (deadline 20 Dec).
+- Treasury below floor; about 96 USDC more needed by 22 Dec, manual faucet only.
+- Hosting provider and Supabase project not chosen or created (maintainer accounts needed).
+- PGlite is a new dependency, added only at K19; if it fails, fresh clones need another no-Docker Postgres option.
+- Kit and contracts unaudited; testnet only. Schedule is tight: 13 days, solo-paced.
+- Eligibility, solo or team, and DoraHacks registration unconfirmed.
 
 ## Tooling
 
@@ -49,17 +66,18 @@ USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer
 
 ## Blockers and open items
 
-- No technical blockers.
-- Participant eligibility, solo or team, and DoraHacks registration are unconfirmed ([hackathon.md](hackathon.md)).
+- No technical blockers. Implementation is blocked only on maintainer approval of gate 1.
+- Prerequisites for K07: approval of D22 and D23; project-local CLI 30.0.1 and Rust toolchain (present).
+- Prerequisites before M6: hosting account, Supabase project, funded treasury, approval of D26.
 - Optional: OpenZeppelin Relayer API key if Channels should replace the Keo sponsor (D18).
-- Production sponsor allowlist must change from one pot to "pots deployed by the Keo factory" (D21).
-- K25 for passkey recipients is unproven (D21); a real-passkey co-signing run is needed, or acceptance stays app-level and is disclosed.
-- Operational funding (due 22 Dec): treasury holds 18.2975 USDC, below the 20 USDC grant floor; needs faucet requests. Seeded scenario wallets need their own balances (E6 future requirements).
 
 ## Manual steps still required
 
-- None. The E4 server on port 5174 was stopped on 16 Dec.
+- Approve or amend gate 1 decisions (above).
+- Confirm eligibility, solo or team, and register on DoraHacks ([hackathon.md](hackathon.md)).
+- Faucet requests by 22 Dec (reCAPTCHA; only the maintainer can do them).
+- Start the market-validation calls (17 to 26 Dec).
 
 ## Next task
 
-Gate 1 review (17 Dec): E1 to E7 done; do not start E8, E9 or production contracts without approval. Then K07 (production pot and factory, from D20 and D21), operational funding by 22 Dec. Requirement status: O1 and K19 In progress; K02, K03, K10, K07 (release rules) and K25 (ed25519 only) validated at experiment level only (still Not started as product features).
+After approval: M1, K07 production factory and pot (D20, D22, D23) in `contracts/`, with contract acceptance tests 1 to 10 from [architecture.md](architecture.md) in CI, then a testnet deployment with recorded IDs. Do not start E8, E9, app scaffolding or dependency installs before approval.
