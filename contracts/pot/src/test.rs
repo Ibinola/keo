@@ -9,6 +9,7 @@
 //!   `mock_all_auths`, reset with `set_auths(&[])` before the call under test.
 //! - `reinitialization_is_impossible` uses `mock_all_auths` on purpose: the constructor stays
 //!   unreachable even when every authorization is granted.
+//!
 //! Build first: `stellar contract build` in `contracts/`.
 #![allow(clippy::too_many_arguments)] // test deployer mirrors the constructor
 extern crate std;
