@@ -16,17 +16,26 @@ One shareable collection link. Each member gets a personal payment address, so e
 
 ## Capabilities and status
 
-| Capability                                        | Status                                             |
-| ------------------------------------------------- | -------------------------------------------------- |
-| Fixed, Minimum and Flexible contribution types    | Prototype only                                     |
-| Recipient invitation, acceptance and activation   | On-chain acceptance built locally; app not started |
-| Personal payment addresses and automatic matching | Not started (E2, E3)                               |
-| Passkey sign-up and sponsored fees                | Not started (E4, E5)                               |
-| Recipient-only payout enforced by a contract      | Contracts built and tested locally; not deployed   |
-| Receipts, WhatsApp summary, explorer links        | Prototype only                                     |
-| Reproducible test funding and one-command demo    | Not started                                        |
+| Capability                                        | Status                                                              |
+| ------------------------------------------------- | ------------------------------------------------------------------- |
+| Fixed, Minimum and Flexible contribution types    | Prototype only                                                      |
+| Recipient invitation, acceptance and activation   | On-chain acceptance on testnet (ordinary accounts); app not started |
+| Personal payment addresses and automatic matching | Not started (E2, E3)                                                |
+| Passkey sign-up and sponsored fees                | Not started (E4, E5)                                                |
+| Recipient-only payout enforced by a contract      | Contracts deployed on Stellar Testnet; app pending                  |
+| Receipts, WhatsApp summary, explorer links        | Prototype only                                                      |
+| Reproducible test funding and one-command demo    | Not started                                                         |
 
-Requirement IDs and statuses: [docs/requirements.md](docs/requirements.md). Nothing here is Verified. There are no deployed Keo contracts, product transactions or hosted URLs yet.
+Requirement IDs and statuses: [docs/requirements.md](docs/requirements.md). Nothing here is Verified. Keo's factory is deployed on Stellar Testnet with ordinary-account acceptance tests (contract IDs, wasm hashes and transactions: [docs/deployment.md](docs/deployment.md)); there are no product transactions from an app or hosted URLs yet.
+
+## Testnet contracts
+
+| Contract            | ID (Stellar Testnet)                                                                                                                                                    | Wasm SHA-256                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Factory (USDC only) | [`CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4`](https://stellar.expert/explorer/testnet/contract/CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4) | `e818826658460d01826377ccd4754ceae3d140465dc21201a141354f9eb8d5a5` |
+| Pot (pinned code)   | Deployed only by the factory; example pot [`CDLEQ3X5…E26B`](https://stellar.expert/explorer/testnet/contract/CDLEQ3X5WPPQEZ6UJXZHYUNB2OUD7AAVKRNRDH4IF5NB6FBS5STHE26B)  | `3d54961efd9312e25e32bb7ac60a503a06eb3ce129b0a4badc6b2bd329b48200` |
+
+Reproducible build (Rust 1.100.1, Stellar CLI 30.0.1, CI checks the hashes), acceptance-test transactions with ordinary accounts, fees and limitations: [docs/deployment.md](docs/deployment.md). Passkey and sponsored factory calls are not shown yet.
 
 ## Why Stellar
 
@@ -37,7 +46,7 @@ Protocol 30 added muxed contract addresses, which let one contract give every me
 ```text
 apps/web        Planned web app (not started)
 apps/indexer    Planned event indexer (not started)
-contracts/      Factory and pot contracts (local tests pass; not deployed)
+contracts/      Factory and pot contracts (local tests; testnet deployment scripts in contracts/testnet)
 packages/shared Planned shared logic (not started)
 experiments/    Feasibility experiments E1 to E7 (code and evidence)
 scripts/        Repository scripts (docs check)

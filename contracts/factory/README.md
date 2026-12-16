@@ -1,6 +1,6 @@
 # contracts/factory
 
-Keo factory: the only way to create a genuine Keo pot (K07, K25; D22, D23, D28). Soroban SDK 30.0.0, Rust. **Implemented and tested locally; not deployed.** Testnet deployment is Prompt 09B.
+Keo factory: the only way to create a genuine Keo pot (K07, K25; D22, D23, D28). Soroban SDK 30.0.0, Rust. **Implemented, tested locally and deployed on Stellar Testnet** as `CBQJTPET…MTZ4`, allowlisting Circle testnet USDC only (IDs, hashes and acceptance-test evidence: [docs/deployment.md](../../docs/deployment.md)).
 
 ## Interface
 
@@ -85,6 +85,6 @@ All run the built wasm of both contracts. Organizer, recipient and stranger are 
 ## Not verified locally
 
 - Passkey (secp256r1/WebAuthn) smart account signing `accept` and `create`: due on testnet by 20 Dec (D23). If it fails, no weaker fallback exists until the maintainer approves one.
-- Classic G-account signatures on the factory path, real ledger fees, resource limits and network TTL maxima: testnet (Prompt 09B).
+- Classic G-account signatures on the factory path, real fees and network TTL limits: shown on testnet 16 Dec ([docs/deployment.md](../../docs/deployment.md)), outside `cargo test`.
 - Sponsor allowlist and app-side verification (`packages/shared`, web app): not built.
 - Unaudited. Testnet only.

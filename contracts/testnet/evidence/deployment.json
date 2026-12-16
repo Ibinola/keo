@@ -1,0 +1,101 @@
+{
+  "date": "2026-12-16T08:42:23.399Z",
+  "network": {
+    "friendbotUrl": "https://friendbot.stellar.org/",
+    "passphrase": "Test SDF Network ; September 2015",
+    "protocolVersion": 30
+  },
+  "deployer": "GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2",
+  "release": {
+    "factory": "e818826658460d01826377ccd4754ceae3d140465dc21201a141354f9eb8d5a5",
+    "pot": "3d54961efd9312e25e32bb7ac60a503a06eb3ce129b0a4badc6b2bd329b48200",
+    "sizes": {
+      "factory": 10133,
+      "pot": 5604
+    }
+  },
+  "token": {
+    "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "derivedContract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "executable": "stellar_asset",
+    "decimals": 7,
+    "name": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "symbol": "USDC"
+  },
+  "factory": "CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4",
+  "factoryLink": "https://stellar.expert/explorer/testnet/contract/CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4",
+  "deploySalt": "cc6b194f3e0f87a048f5f5e5abb5c2e25bb8cc8c0bc4d04d97dcf2979483092e",
+  "transactions": [
+    {
+      "label": "upload pot wasm",
+      "hash": "2dd389d009c2f0579f49a15737085e4e38599c1c36f31aadc44b021ab554bcb4",
+      "ledger": 6277375,
+      "closedAt": "2026-12-16T08:42:09.000Z",
+      "source": "GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2",
+      "feeCharged": "19843645",
+      "resourceFee": "22822619",
+      "minResourceFee": "22822619",
+      "instructions": 5818273,
+      "diskReadBytes": 0,
+      "writeBytes": 5704,
+      "value": "3d54961efd9312e25e32bb7ac60a503a06eb3ce129b0a4badc6b2bd329b48200",
+      "link": "https://stellar.expert/explorer/testnet/tx/2dd389d009c2f0579f49a15737085e4e38599c1c36f31aadc44b021ab554bcb4"
+    },
+    {
+      "label": "upload factory wasm",
+      "hash": "3114058be56296c22de8548e98222dc592a01982414b2856a5adf43061e610b0",
+      "ledger": 6277376,
+      "closedAt": "2026-12-16T08:42:14.000Z",
+      "source": "GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2",
+      "feeCharged": "32136844",
+      "resourceFee": "36958842",
+      "minResourceFee": "36958842",
+      "instructions": 9626194,
+      "diskReadBytes": 0,
+      "writeBytes": 10236,
+      "value": "e818826658460d01826377ccd4754ceae3d140465dc21201a141354f9eb8d5a5",
+      "link": "https://stellar.expert/explorer/testnet/tx/3114058be56296c22de8548e98222dc592a01982414b2856a5adf43061e610b0"
+    },
+    {
+      "label": "deploy factory",
+      "hash": "8905e72877fdbb21fe98eadf9c6a3eaa38933fffb4c7001482291f8b3a891902",
+      "ledger": 6277377,
+      "closedAt": "2026-12-16T08:42:19.000Z",
+      "source": "GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2",
+      "feeCharged": "797638796",
+      "resourceFee": "917288420",
+      "minResourceFee": "917288420",
+      "instructions": 1081722,
+      "diskReadBytes": 0,
+      "writeBytes": 256,
+      "value": "CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4",
+      "link": "https://stellar.expert/explorer/testnet/tx/8905e72877fdbb21fe98eadf9c6a3eaa38933fffb4c7001482291f8b3a891902"
+    }
+  ],
+  "readback": {
+    "network": "Test SDF Network ; September 2015",
+    "factoryExecutableHash": "e818826658460d01826377ccd4754ceae3d140465dc21201a141354f9eb8d5a5",
+    "factoryInstanceLiveUntil": 9387776,
+    "potWasmHash": "3d54961efd9312e25e32bb7ac60a503a06eb3ce129b0a4badc6b2bd329b48200",
+    "allowedTokens": ["CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"],
+    "potCode": {
+      "liveUntil": 6398334,
+      "lastModified": 6277375
+    },
+    "factoryCode": {
+      "liveUntil": 9387776,
+      "lastModified": 6277376
+    }
+  },
+  "deployerBalances": {
+    "before": {
+      "USDC": "18.2975000",
+      "XLM": "9999.2579474"
+    },
+    "after": {
+      "USDC": "18.2975000",
+      "XLM": "9914.2960189"
+    }
+  }
+}

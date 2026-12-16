@@ -1,6 +1,6 @@
 # contracts/pot
 
-Keo pot: holds one collection's contributions; the only exit is `release` to the fixed recipient (K07, K14; D04, D20, D22). Deployed only by the [factory](../factory/README.md). **Implemented and tested locally; not deployed.** Experiment E7 (`experiments/e7`) is kept unchanged as historical evidence; this is the product contract.
+Keo pot: holds one collection's contributions; the only exit is `release` to the fixed recipient (K07, K14; D04, D20, D22). Deployed only by the [factory](../factory/README.md). **Implemented, tested locally and deployed on testnet through the factory** ([docs/deployment.md](../../docs/deployment.md)). Experiment E7 (`experiments/e7`) is kept unchanged as historical evidence; this is the product contract.
 
 ## Interface
 
@@ -29,4 +29,4 @@ See the [factory README](../factory/README.md#build-and-test). Pot tests: 21 in 
 
 ## Not verified locally
 
-Real network fees and TTL limits, a classic-account or passkey `release` signature against this contract, and a frozen or trustline-less recipient on testnet: Prompt 09B and later milestones. Unaudited. Testnet only.
+Classic-account `release` signatures, real fees and TTL limits were shown on testnet on 16 Dec ([docs/deployment.md](../../docs/deployment.md)). Passkey `release` and a frozen or trustline-less recipient on testnet are not shown. Unaudited. Testnet only.

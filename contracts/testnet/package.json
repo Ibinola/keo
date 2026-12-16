@@ -1,0 +1,13 @@
+{
+  "name": "keo-contracts-testnet",
+  "private": true,
+  "type": "module",
+  "description": "Prompt 09B: deploy the verified factory and pot wasm to Stellar Testnet and run the acceptance tests with ordinary accounts.",
+  "scripts": {
+    "deploy": "node deploy.mjs",
+    "acceptance": "node acceptance.mjs"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0"
+  }
+}

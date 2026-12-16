@@ -1,0 +1,829 @@
+{
+  "date": "2026-12-16T08:43:53.087Z",
+  "factory": "CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4",
+  "release": {
+    "factory": "e818826658460d01826377ccd4754ceae3d140465dc21201a141354f9eb8d5a5",
+    "pot": "3d54961efd9312e25e32bb7ac60a503a06eb3ce129b0a4badc6b2bd329b48200",
+    "sizes": {
+      "factory": 10133,
+      "pot": 5604
+    }
+  },
+  "txs": [
+    {
+      "label": "treasury funds member1",
+      "hash": "3eff6ba63b62bd3fa8ee8a17e842745431afbdb7027e037be5bdbd99dd7980da",
+      "ledger": 6277398,
+      "closedAt": "2026-12-16T08:44:04.000Z",
+      "source": "GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2",
+      "feeCharged": "100",
+      "resourceFee": "0",
+      "minResourceFee": "0",
+      "link": "https://stellar.expert/explorer/testnet/tx/3eff6ba63b62bd3fa8ee8a17e842745431afbdb7027e037be5bdbd99dd7980da"
+    },
+    {
+      "label": "treasury funds member2",
+      "hash": "7983f333e71946e3d2eb65afa90ac5b46ff08fbf6dcbab2b5ae95167c07d74d1",
+      "ledger": 6277399,
+      "closedAt": "2026-12-16T08:44:09.000Z",
+      "source": "GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2",
+      "feeCharged": "100",
+      "resourceFee": "0",
+      "minResourceFee": "0",
+      "link": "https://stellar.expert/explorer/testnet/tx/7983f333e71946e3d2eb65afa90ac5b46ff08fbf6dcbab2b5ae95167c07d74d1"
+    },
+    {
+      "label": "recipient accepts offer A (signed entry, treasury submits)",
+      "hash": "f71cb4371ac5b144a63bb92b3e1cf3bbc1a7944a44c0361dc938ef948f18bf65",
+      "ledger": 6277401,
+      "closedAt": "2026-12-16T08:44:19.000Z",
+      "source": "GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2",
+      "feeCharged": "382823",
+      "resourceFee": "443700",
+      "minResourceFee": "443700",
+      "instructions": 1794044,
+      "diskReadBytes": 144,
+      "writeBytes": 216,
+      "value": "f5b16bb13c72b5012e87b596786452c841f8de422785d37bff00cebeca184dc7",
+      "link": "https://stellar.expert/explorer/testnet/tx/f71cb4371ac5b144a63bb92b3e1cf3bbc1a7944a44c0361dc938ef948f18bf65"
+    },
+    {
+      "label": "organizer creates pot A",
+      "hash": "72f05b98be1188c8dc171bb83abb6805a8b849b6aa85ce47d93e650ae3670f27",
+      "ledger": 6277403,
+      "closedAt": "2026-12-16T08:44:29.000Z",
+      "source": "GANCSQWQIJ3EDOWGJQWKX5DIWTC4X4FE46JH6JBSRZSS64WRIUWI43FX",
+      "feeCharged": "502398333",
+      "resourceFee": "577761283",
+      "minResourceFee": "577761283",
+      "instructions": 1962544,
+      "diskReadBytes": 0,
+      "writeBytes": 1088,
+      "value": "CDLEQ3X5WPPQEZ6UJXZHYUNB2OUD7AAVKRNRDH4IF5NB6FBS5STHE26B",
+      "link": "https://stellar.expert/explorer/testnet/tx/72f05b98be1188c8dc171bb83abb6805a8b849b6aa85ce47d93e650ae3670f27"
+    },
+    {
+      "label": "member pays 1500000 to CDLEQ3 #1",
+      "hash": "cadd94dfc33c72cb4151e7b92051182c34be9edef220dd0f01656e91f1d3c872",
+      "ledger": 6277405,
+      "closedAt": "2026-12-16T08:44:39.000Z",
+      "source": "GCCSD2MYRKZERF5JSTL6WJKDNX3APKBSRIUJLIYO2HUDFNM6ZQQYXATE",
+      "feeCharged": "404624",
+      "resourceFee": "468992",
+      "minResourceFee": "468992",
+      "instructions": 299717,
+      "diskReadBytes": 272,
+      "writeBytes": 340,
+      "value": null,
+      "link": "https://stellar.expert/explorer/testnet/tx/cadd94dfc33c72cb4151e7b92051182c34be9edef220dd0f01656e91f1d3c872"
+    },
+    {
+      "label": "member pays 1000000 to CDLEQ3 #2",
+      "hash": "043add2dd6c55ea36c3d80ac7b112c05157b67d21f77ddf4d9eb51081c6fd73a",
+      "ledger": 6277406,
+      "closedAt": "2026-12-16T08:44:44.000Z",
+      "source": "GBUVH7M7NMURIBAVFLU4BPL6QMPI3ODKOMTMWQH6D7IGNQXZ23EHEHEM",
+      "feeCharged": "6718",
+      "resourceFee": "11533",
+      "minResourceFee": "11533",
+      "instructions": 300459,
+      "diskReadBytes": 116,
+      "writeBytes": 340,
+      "value": null,
+      "link": "https://stellar.expert/explorer/testnet/tx/043add2dd6c55ea36c3d80ac7b112c05157b67d21f77ddf4d9eb51081c6fd73a"
+    },
+    {
+      "label": "member pays 500000 to CDLEQ3 #1",
+      "hash": "6555c47da25100c13fa0446f1f451d8475dd203ce992b3f90377397a819d57ad",
+      "ledger": 6277407,
+      "closedAt": "2026-12-16T08:44:49.000Z",
+      "source": "GCCSD2MYRKZERF5JSTL6WJKDNX3APKBSRIUJLIYO2HUDFNM6ZQQYXATE",
+      "feeCharged": "6718",
+      "resourceFee": "11533",
+      "minResourceFee": "11533",
+      "instructions": 300459,
+      "diskReadBytes": 116,
+      "writeBytes": 340,
+      "value": null,
+      "link": "https://stellar.expert/explorer/testnet/tx/6555c47da25100c13fa0446f1f451d8475dd203ce992b3f90377397a819d57ad"
+    },
+    {
+      "label": "organizer releases pot A before the deadline",
+      "hash": "63466194b2a9fe68223b20a7fe4d7c4f36c121fd4d5e24decf0a1a6348c54e6e",
+      "ledger": 6277409,
+      "closedAt": "2026-12-16T08:44:59.000Z",
+      "source": "GANCSQWQIJ3EDOWGJQWKX5DIWTC4X4FE46JH6JBSRZSS64WRIUWI43FX",
+      "feeCharged": "8869",
+      "resourceFee": "13772",
+      "minResourceFee": "13772",
+      "instructions": 908983,
+      "diskReadBytes": 116,
+      "writeBytes": 940,
+      "value": "3000000",
+      "link": "https://stellar.expert/explorer/testnet/tx/63466194b2a9fe68223b20a7fe4d7c4f36c121fd4d5e24decf0a1a6348c54e6e"
+    },
+    {
+      "label": "stranger releases empty pot A",
+      "hash": "201ed13e3105572c50f5d88b6ee7606c4f003ebefbf5e10951e027fa7416b7cb",
+      "ledger": 6277410,
+      "closedAt": "2026-12-16T08:45:04.000Z",
+      "source": "GAJWVUOKZ7OTGKCP3QOUYL7NPGFJTRJY5VIXHMGDXBQGSHG4XQZPYSWY",
+      "feeCharged": "2380",
+      "resourceFee": "7090",
+      "minResourceFee": "7090",
+      "instructions": 681263,
+      "diskReadBytes": 0,
+      "writeBytes": 0,
+      "value": "0",
+      "link": "https://stellar.expert/explorer/testnet/tx/201ed13e3105572c50f5d88b6ee7606c4f003ebefbf5e10951e027fa7416b7cb"
+    },
+    {
+      "label": "member pays 500000 to CDLEQ3 #2",
+      "hash": "ac0c538e6aa407e00b3b6ca0ed34257530efa6e7be45fb463b5105c75b459f02",
+      "ledger": 6277411,
+      "closedAt": "2026-12-16T08:45:09.000Z",
+      "source": "GBUVH7M7NMURIBAVFLU4BPL6QMPI3ODKOMTMWQH6D7IGNQXZ23EHEHEM",
+      "feeCharged": "6718",
+      "resourceFee": "11533",
+      "minResourceFee": "11533",
+      "instructions": 300459,
+      "diskReadBytes": 116,
+      "writeBytes": 340,
+      "value": null,
+      "link": "https://stellar.expert/explorer/testnet/tx/ac0c538e6aa407e00b3b6ca0ed34257530efa6e7be45fb463b5105c75b459f02"
+    },
+    {
+      "label": "stranger releases late payment from pot A",
+      "hash": "8afdf89dcd5c6f73b590fe644c87f0c8bb6017f3df9631903b8ba24ffe05b382",
+      "ledger": 6277412,
+      "closedAt": "2026-12-16T08:45:14.000Z",
+      "source": "GAJWVUOKZ7OTGKCP3QOUYL7NPGFJTRJY5VIXHMGDXBQGSHG4XQZPYSWY",
+      "feeCharged": "8869",
+      "resourceFee": "13772",
+      "minResourceFee": "13772",
+      "instructions": 907814,
+      "diskReadBytes": 116,
+      "writeBytes": 940,
+      "value": "500000",
+      "link": "https://stellar.expert/explorer/testnet/tx/8afdf89dcd5c6f73b590fe644c87f0c8bb6017f3df9631903b8ba24ffe05b382"
+    },
+    {
+      "label": "recipient accepts offer C",
+      "hash": "b49bda2df0d5cb31255c136f9eba92fb7c4ee730a1df95c721854b89a89d6317",
+      "ledger": 6277413,
+      "closedAt": "2026-12-16T08:45:19.000Z",
+      "source": "GBWJ3SYYFNBYUFXBSIREVQ6I4M46FIWWKMF4VJVIK6NT3NYNAOP4C6UM",
+      "feeCharged": "378382",
+      "resourceFee": "439054",
+      "minResourceFee": "439054",
+      "instructions": 905368,
+      "diskReadBytes": 0,
+      "writeBytes": 140,
+      "value": "1afdcbf864a0eb71c6a4608f7c9ce72338a3bacf300c10e934c674268095a96e",
+      "link": "https://stellar.expert/explorer/testnet/tx/b49bda2df0d5cb31255c136f9eba92fb7c4ee730a1df95c721854b89a89d6317"
+    },
+    {
+      "label": "recipient revokes offer C",
+      "hash": "9d31d4daff913c56d740c0c095da9c2029e1bd4ad939d5dbbfda81f98f885258",
+      "ledger": 6277414,
+      "closedAt": "2026-12-16T08:45:24.000Z",
+      "source": "GBWJ3SYYFNBYUFXBSIREVQ6I4M46FIWWKMF4VJVIK6NT3NYNAOP4C6UM",
+      "feeCharged": "5371",
+      "resourceFee": "10142",
+      "minResourceFee": "10142",
+      "instructions": 761788,
+      "diskReadBytes": 0,
+      "writeBytes": 0,
+      "value": null,
+      "link": "https://stellar.expert/explorer/testnet/tx/9d31d4daff913c56d740c0c095da9c2029e1bd4ad939d5dbbfda81f98f885258"
+    },
+    {
+      "label": "recipient accepts offer D (expires in 40 s)",
+      "hash": "38086056a74349e59958a839057aef67839d6a67c17179c3eb73a2db706bf61b",
+      "ledger": 6277415,
+      "closedAt": "2026-12-16T08:45:29.000Z",
+      "source": "GBWJ3SYYFNBYUFXBSIREVQ6I4M46FIWWKMF4VJVIK6NT3NYNAOP4C6UM",
+      "feeCharged": "378382",
+      "resourceFee": "439054",
+      "minResourceFee": "439054",
+      "instructions": 905368,
+      "diskReadBytes": 0,
+      "writeBytes": 140,
+      "value": "74ecb3ec2a2334a8e79d447181e7138103cee4255d71c9676eae4f296a8bab2e",
+      "link": "https://stellar.expert/explorer/testnet/tx/38086056a74349e59958a839057aef67839d6a67c17179c3eb73a2db706bf61b"
+    },
+    {
+      "label": "recipient accepts offer B (source-account signature)",
+      "hash": "d620f29c193aa77a680913114acf931b3287b140aab469e9cc2b1344387ec400",
+      "ledger": 6277416,
+      "closedAt": "2026-12-16T08:45:34.000Z",
+      "source": "GBWJ3SYYFNBYUFXBSIREVQ6I4M46FIWWKMF4VJVIK6NT3NYNAOP4C6UM",
+      "feeCharged": "378382",
+      "resourceFee": "439054",
+      "minResourceFee": "439054",
+      "instructions": 905368,
+      "diskReadBytes": 0,
+      "writeBytes": 140,
+      "value": "e4c464f58881782c0720c7ca47c8b734896aad39fab64fc3956b5e984c3b335a",
+      "link": "https://stellar.expert/explorer/testnet/tx/d620f29c193aa77a680913114acf931b3287b140aab469e9cc2b1344387ec400"
+    },
+    {
+      "label": "organizer creates pot B (deadline in about 120 s)",
+      "hash": "bec0ee3f1a484833b0d7d42a3ab71a4e7d1532eab5b9cd7f2a5290f540eb2ece",
+      "ledger": 6277417,
+      "closedAt": "2026-12-16T08:45:39.000Z",
+      "source": "GANCSQWQIJ3EDOWGJQWKX5DIWTC4X4FE46JH6JBSRZSS64WRIUWI43FX",
+      "feeCharged": "11545331",
+      "resourceFee": "13280519",
+      "minResourceFee": "13280519",
+      "instructions": 1961221,
+      "diskReadBytes": 0,
+      "writeBytes": 1088,
+      "value": "CB3TXI2VMDH74335KBMODL5AZ7ROSWFFVDVSYLPUTB274SAYKBO32XFH",
+      "link": "https://stellar.expert/explorer/testnet/tx/bec0ee3f1a484833b0d7d42a3ab71a4e7d1532eab5b9cd7f2a5290f540eb2ece"
+    },
+    {
+      "label": "organizer releases empty pot B",
+      "hash": "916dea9562cfe40ab14c71ffd4bf896420385f0b555b1be0c9e146b3eabd336a",
+      "ledger": 6277418,
+      "closedAt": "2026-12-16T08:45:44.000Z",
+      "source": "GANCSQWQIJ3EDOWGJQWKX5DIWTC4X4FE46JH6JBSRZSS64WRIUWI43FX",
+      "feeCharged": "2374",
+      "resourceFee": "7084",
+      "minResourceFee": "7084",
+      "instructions": 660144,
+      "diskReadBytes": 0,
+      "writeBytes": 0,
+      "value": "0",
+      "link": "https://stellar.expert/explorer/testnet/tx/916dea9562cfe40ab14c71ffd4bf896420385f0b555b1be0c9e146b3eabd336a"
+    },
+    {
+      "label": "member pays 500000 to CB3TXI #1",
+      "hash": "c44ea817a0f0f1a8cb39cb22d07fcb81172db591a19d2b3e45c6b6e53c3eda57",
+      "ledger": 6277419,
+      "closedAt": "2026-12-16T08:45:49.000Z",
+      "source": "GCCSD2MYRKZERF5JSTL6WJKDNX3APKBSRIUJLIYO2HUDFNM6ZQQYXATE",
+      "feeCharged": "404624",
+      "resourceFee": "468992",
+      "minResourceFee": "468992",
+      "instructions": 299717,
+      "diskReadBytes": 272,
+      "writeBytes": 340,
+      "value": null,
+      "link": "https://stellar.expert/explorer/testnet/tx/c44ea817a0f0f1a8cb39cb22d07fcb81172db591a19d2b3e45c6b6e53c3eda57"
+    },
+    {
+      "label": "stranger releases pot B after the deadline",
+      "hash": "42bc1fca47432f87f8172ce2fa7ffe59bb02f91b65fe65a9725dbb6578318dff",
+      "ledger": 6277442,
+      "closedAt": "2026-12-16T08:47:44.000Z",
+      "source": "GAJWVUOKZ7OTGKCP3QOUYL7NPGFJTRJY5VIXHMGDXBQGSHG4XQZPYSWY",
+      "feeCharged": "8869",
+      "resourceFee": "13772",
+      "minResourceFee": "13772",
+      "instructions": 907814,
+      "diskReadBytes": 116,
+      "writeBytes": 940,
+      "value": "500000",
+      "link": "https://stellar.expert/explorer/testnet/tx/42bc1fca47432f87f8172ce2fa7ffe59bb02f91b65fe65a9725dbb6578318dff"
+    },
+    {
+      "label": "recipient returns 0.40 USDC to the treasury",
+      "hash": "b3692cdc776d8e1794a5daf15a2100755e28c57c35daca2247d31d6a7bf0e021",
+      "ledger": 6277444,
+      "closedAt": "2026-12-16T08:47:54.000Z",
+      "source": "GBWJ3SYYFNBYUFXBSIREVQ6I4M46FIWWKMF4VJVIK6NT3NYNAOP4C6UM",
+      "feeCharged": "100",
+      "resourceFee": "0",
+      "minResourceFee": "0",
+      "link": "https://stellar.expert/explorer/testnet/tx/b3692cdc776d8e1794a5daf15a2100755e28c57c35daca2247d31d6a7bf0e021"
+    }
+  ],
+  "checks": [
+    {
+      "name": "create before any acceptance",
+      "test": 1,
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #10)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #10)"
+    },
+    {
+      "name": "accept with the stranger signing the recipient entry",
+      "test": 1,
+      "kind": "simulated rejection",
+      "expected": "/Error\\((Auth|Crypto)/",
+      "pass": true,
+      "error": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "offer A accepted",
+      "test": 1,
+      "kind": "on-chain read-back",
+      "pass": true
+    },
+    {
+      "name": "create submitted by a stranger without the organizer signature",
+      "test": 1,
+      "kind": "simulated rejection",
+      "expected": "/Error\\((Auth|Crypto)/",
+      "pass": true,
+      "error": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "create with the stranger signing the organizer entry",
+      "test": 1,
+      "kind": "simulated rejection",
+      "expected": "/Error\\((Auth|Crypto)/",
+      "pass": true,
+      "error": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "create with altered deadline",
+      "test": 2,
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #10)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #10)"
+    },
+    {
+      "name": "create with altered token",
+      "test": 2,
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #2)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #2)"
+    },
+    {
+      "name": "create with altered terms_hash",
+      "test": 2,
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #10)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #10)"
+    },
+    {
+      "name": "create with altered salt",
+      "test": 2,
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #10)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #10)"
+    },
+    {
+      "name": "create with altered expires_at",
+      "test": 2,
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #10)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #10)"
+    },
+    {
+      "name": "create with altered recipient",
+      "test": 2,
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #10)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #10)"
+    },
+    {
+      "name": "create with altered organizer (stranger as organizer)",
+      "test": 2,
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #10)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #10)"
+    },
+    {
+      "name": "pot A address equals pot_address(organizer, salt)",
+      "test": 1,
+      "kind": "on-chain read-back",
+      "pass": true,
+      "detail": "CDLEQ3X5WPPQEZ6UJXZHYUNB2OUD7AAVKRNRDH4IF5NB6FBS5STHE26B"
+    },
+    {
+      "name": "create pot A again (consumed acceptance)",
+      "test": 9,
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #8)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #8)"
+    },
+    {
+      "name": "recipient accepts offer A again (duplicate deployment)",
+      "test": 9,
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #8)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #8)"
+    },
+    {
+      "name": "replay the recipient signed accept entry",
+      "test": 9,
+      "kind": "simulated rejection",
+      "expected": "/Error\\((Auth|Crypto)/",
+      "pass": true,
+      "error": "HostError: Error(Auth, ExistingValue)"
+    },
+    {
+      "name": "network passphrase",
+      "test": "verify",
+      "kind": "on-chain read-back",
+      "pass": true
+    },
+    {
+      "name": "factory executable hash",
+      "test": "verify",
+      "kind": "on-chain read-back",
+      "pass": true,
+      "detail": "e818826658460d01826377ccd4754ceae3d140465dc21201a141354f9eb8d5a5"
+    },
+    {
+      "name": "factory.is_pot(A)",
+      "test": "verify",
+      "kind": "on-chain read-back",
+      "pass": true
+    },
+    {
+      "name": "registry record matches offer A",
+      "test": "verify",
+      "kind": "on-chain read-back",
+      "pass": true,
+      "detail": "{\"created_ledger\":6277403,\"deadline\":\"1797669849\",\"organizer\":\"GANCSQWQIJ3EDOWGJQWKX5DIWTC4X4FE46JH6JBSRZSS64WRIUWI43FX\",\"recipient\":\"GBWJ3SYYFNBYUFXBSIREVQ6I4M46FIWWKMF4VJVIK6NT3NYNAOP4C6UM\",\"salt\":\"28aa7ab8c1e2b7ded52d777dcc97b05e098149aaee075ce80661fb728f4f6bbb\",\"terms_hash\":\"446c31a37700d806ffc6d16eb13880d945921d8fb54c9a4cc9e62c484771fc84\",\"token\":\"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\"}"
+    },
+    {
+      "name": "pot A executable is the pinned pot wasm",
+      "test": "verify",
+      "kind": "on-chain read-back",
+      "pass": true,
+      "detail": "3d54961efd9312e25e32bb7ac60a503a06eb3ce129b0a4badc6b2bd329b48200"
+    },
+    {
+      "name": "pot A config matches the record and names the factory",
+      "test": "verify",
+      "kind": "on-chain read-back",
+      "pass": true,
+      "detail": "{\"deadline\":\"1797669849\",\"decimals\":7,\"factory\":\"CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4\",\"organizer\":\"GANCSQWQIJ3EDOWGJQWKX5DIWTC4X4FE46JH6JBSRZSS64WRIUWI43FX\",\"recipient\":\"GBWJ3SYYFNBYUFXBSIREVQ6I4M46FIWWKMF4VJVIK6NT3NYNAOP4C6UM\",\"terms_hash\":\"446c31a37700d806ffc6d16eb13880d945921d8fb54c9a4cc9e62c484771fc84\",\"token\":\"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\"}"
+    },
+    {
+      "name": "approved asset is Circle testnet USDC",
+      "test": "verify",
+      "kind": "on-chain read-back",
+      "pass": true
+    },
+    {
+      "name": "unrelated address is not a registered pot",
+      "test": "verify",
+      "kind": "on-chain read-back",
+      "pass": true
+    },
+    {
+      "name": "pot A balance 0.30 USDC",
+      "test": 6,
+      "kind": "on-chain read-back",
+      "pass": true
+    },
+    {
+      "name": "stranger releases pot A before the deadline",
+      "test": 5,
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #1)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #1)"
+    },
+    {
+      "name": "stranger names the organizer without its signature",
+      "test": 5,
+      "kind": "simulated rejection",
+      "expected": "/Error\\((Auth|Crypto)/",
+      "pass": true,
+      "error": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "stranger signs the organizer entry for release",
+      "test": 5,
+      "kind": "simulated rejection",
+      "expected": "/Error\\((Auth|Crypto)/",
+      "pass": true,
+      "error": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "release paid 0.30 USDC to the fixed recipient",
+      "test": 6,
+      "kind": "on-chain read-back",
+      "pass": true
+    },
+    {
+      "name": "empty release returned 0 and changed no state",
+      "test": 7,
+      "kind": "on-chain read-back",
+      "pass": true,
+      "detail": "{\"payouts\":1,\"released\":\"3000000\"}"
+    },
+    {
+      "name": "late payment released publicly",
+      "test": 7,
+      "kind": "on-chain read-back",
+      "pass": true,
+      "detail": "{\"payouts\":2,\"released\":\"3500000\"}"
+    },
+    {
+      "name": "create from a revoked acceptance",
+      "test": "revoke",
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #10)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #10)"
+    },
+    {
+      "name": "pot B registered with the pinned wasm",
+      "test": "verify",
+      "kind": "on-chain read-back",
+      "pass": true
+    },
+    {
+      "name": "zero-balance release unlocks nothing",
+      "test": 7,
+      "kind": "on-chain read-back",
+      "pass": true
+    },
+    {
+      "name": "stranger releases pot B after the empty release",
+      "test": 7,
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #1)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #1)"
+    },
+    {
+      "name": "stranger releases pot B before the deadline (ledger time 1797410749 < 1797410849)",
+      "test": 7,
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #1)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #1)"
+    },
+    {
+      "name": "create from an expired acceptance (offer D)",
+      "test": "expiry",
+      "kind": "simulated rejection",
+      "expected": "Error(Contract, #3)",
+      "pass": true,
+      "error": "HostError: Error(Contract, #3)"
+    },
+    {
+      "name": "accept with a signature past its expiration ledger (offer E)",
+      "test": "expiry",
+      "kind": "simulated rejection",
+      "expected": "/Error\\((Auth|Crypto)/",
+      "pass": true,
+      "error": "HostError: Error(Auth, InvalidInput)"
+    },
+    {
+      "name": "deadline release by a stranger paid the recipient",
+      "test": 7,
+      "kind": "on-chain read-back",
+      "pass": true,
+      "detail": "deadline 1797410849, release ledger 6277442 closed 2026-12-16T08:47:44.000Z"
+    },
+    {
+      "name": "pot A: payments in = released, balance 0 (replay-safe)",
+      "test": "reconcile",
+      "kind": "on-chain read-back",
+      "pass": true,
+      "detail": "{\"payments\":4,\"total\":\"3500000\",\"members\":{\"1\":{\"payments\":2,\"total\":\"2000000\"},\"2\":{\"payments\":2,\"total\":\"1500000\"}},\"unknownMembers\":{},\"unassigned\":{\"payments\":0,\"total\":\"0\"}}"
+    },
+    {
+      "name": "pot B: payments in = released, balance 0 (replay-safe)",
+      "test": "reconcile",
+      "kind": "on-chain read-back",
+      "pass": true,
+      "detail": "{\"payments\":1,\"total\":\"500000\",\"members\":{\"1\":{\"payments\":1,\"total\":\"500000\"}},\"unknownMembers\":{},\"unassigned\":{\"payments\":0,\"total\":\"0\"}}"
+    },
+    {
+      "name": "pot A: 2 contributors, 4 payments, member totals",
+      "test": "reconcile",
+      "kind": "on-chain read-back",
+      "pass": true
+    },
+    {
+      "name": "recipient received exactly 0.40 USDC",
+      "test": "reconcile",
+      "kind": "on-chain read-back",
+      "pass": true,
+      "detail": "4000000"
+    },
+    {
+      "name": "treasury USDC unchanged after the return",
+      "test": "reconcile",
+      "kind": "on-chain read-back",
+      "pass": true,
+      "detail": "182975000"
+    }
+  ],
+  "earlierRunTxs": [
+    {
+      "label": "USDC trustline GBWJ3S",
+      "hash": "bb835e8f999d62260523b6b293b554e8aba5a38a78c671d55ecb9b272e0e3e18",
+      "ledger": 6277389,
+      "closedAt": "2026-12-16T08:43:19.000Z",
+      "source": "GBWJ3SYYFNBYUFXBSIREVQ6I4M46FIWWKMF4VJVIK6NT3NYNAOP4C6UM",
+      "feeCharged": "100",
+      "resourceFee": "0",
+      "minResourceFee": "0",
+      "link": "https://stellar.expert/explorer/testnet/tx/bb835e8f999d62260523b6b293b554e8aba5a38a78c671d55ecb9b272e0e3e18"
+    },
+    {
+      "label": "USDC trustline GCCSD2",
+      "hash": "404c4e11b2343ee075b4e4651b3d078261148cccc2b177415705a0e029ce9ec7",
+      "ledger": 6277390,
+      "closedAt": "2026-12-16T08:43:24.000Z",
+      "source": "GCCSD2MYRKZERF5JSTL6WJKDNX3APKBSRIUJLIYO2HUDFNM6ZQQYXATE",
+      "feeCharged": "100",
+      "resourceFee": "0",
+      "minResourceFee": "0",
+      "link": "https://stellar.expert/explorer/testnet/tx/404c4e11b2343ee075b4e4651b3d078261148cccc2b177415705a0e029ce9ec7"
+    },
+    {
+      "label": "USDC trustline GBUVH7",
+      "hash": "68d239873073345e73686b1023698702097a8d348951836d2985110a80e23dd0",
+      "ledger": 6277391,
+      "closedAt": "2026-12-16T08:43:29.000Z",
+      "source": "GBUVH7M7NMURIBAVFLU4BPL6QMPI3ODKOMTMWQH6D7IGNQXZ23EHEHEM",
+      "feeCharged": "100",
+      "resourceFee": "0",
+      "minResourceFee": "0",
+      "link": "https://stellar.expert/explorer/testnet/tx/68d239873073345e73686b1023698702097a8d348951836d2985110a80e23dd0"
+    }
+  ],
+  "accounts": {
+    "treasury": "GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2",
+    "organizer": "GANCSQWQIJ3EDOWGJQWKX5DIWTC4X4FE46JH6JBSRZSS64WRIUWI43FX",
+    "recipient": "GBWJ3SYYFNBYUFXBSIREVQ6I4M46FIWWKMF4VJVIK6NT3NYNAOP4C6UM",
+    "stranger": "GAJWVUOKZ7OTGKCP3QOUYL7NPGFJTRJY5VIXHMGDXBQGSHG4XQZPYSWY",
+    "member1": "GCCSD2MYRKZERF5JSTL6WJKDNX3APKBSRIUJLIYO2HUDFNM6ZQQYXATE",
+    "member2": "GBUVH7M7NMURIBAVFLU4BPL6QMPI3ODKOMTMWQH6D7IGNQXZ23EHEHEM"
+  },
+  "balancesBefore": {
+    "treasury": {
+      "xlm": "9914.2960189",
+      "usdcTrustline": true,
+      "usdc": "182975000"
+    },
+    "organizer": {
+      "xlm": "10000.0000000",
+      "usdcTrustline": false,
+      "usdc": "0"
+    },
+    "recipient": {
+      "xlm": "9999.9999900",
+      "usdcTrustline": true,
+      "usdc": "0"
+    },
+    "stranger": {
+      "xlm": "10000.0000000",
+      "usdcTrustline": false,
+      "usdc": "0"
+    },
+    "member1": {
+      "xlm": "9999.9999900",
+      "usdcTrustline": true,
+      "usdc": "0"
+    },
+    "member2": {
+      "xlm": "9999.9999900",
+      "usdcTrustline": true,
+      "usdc": "0"
+    }
+  },
+  "offerA": {
+    "organizer": "GANCSQWQIJ3EDOWGJQWKX5DIWTC4X4FE46JH6JBSRZSS64WRIUWI43FX",
+    "recipient": "GBWJ3SYYFNBYUFXBSIREVQ6I4M46FIWWKMF4VJVIK6NT3NYNAOP4C6UM",
+    "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "deadline": "1797669849",
+    "terms_hash": "446c31a37700d806ffc6d16eb13880d945921d8fb54c9a4cc9e62c484771fc84",
+    "salt": "28aa7ab8c1e2b7ded52d777dcc97b05e098149aaee075ce80661fb728f4f6bbb",
+    "expires_at": "1797497049"
+  },
+  "potA": "CDLEQ3X5WPPQEZ6UJXZHYUNB2OUD7AAVKRNRDH4IF5NB6FBS5STHE26B",
+  "potARecord": {
+    "created_ledger": 6277403,
+    "deadline": "1797669849",
+    "organizer": "GANCSQWQIJ3EDOWGJQWKX5DIWTC4X4FE46JH6JBSRZSS64WRIUWI43FX",
+    "recipient": "GBWJ3SYYFNBYUFXBSIREVQ6I4M46FIWWKMF4VJVIK6NT3NYNAOP4C6UM",
+    "salt": "28aa7ab8c1e2b7ded52d777dcc97b05e098149aaee075ce80661fb728f4f6bbb",
+    "terms_hash": "446c31a37700d806ffc6d16eb13880d945921d8fb54c9a4cc9e62c484771fc84",
+    "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+  },
+  "potATtl": {
+    "instanceLiveUntil": 9387802,
+    "factoryInstanceLiveUntil": 9387776,
+    "atLedger": 6277404
+  },
+  "offerB": {
+    "organizer": "GANCSQWQIJ3EDOWGJQWKX5DIWTC4X4FE46JH6JBSRZSS64WRIUWI43FX",
+    "recipient": "GBWJ3SYYFNBYUFXBSIREVQ6I4M46FIWWKMF4VJVIK6NT3NYNAOP4C6UM",
+    "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "deadline": "1797410849",
+    "terms_hash": "d7b859ae9844742aaf0e2417a5853b7556686ce6cfd1ef8dc67491f0c7cc7661",
+    "salt": "27b620fbb3846d2f75b3316940c3020e173703917f76c04b95274c75886bbafd",
+    "expires_at": "1797497129"
+  },
+  "potB": "CB3TXI2VMDH74335KBMODL5AZ7ROSWFFVDVSYLPUTB274SAYKBO32XFH",
+  "reconciliation": {
+    "A": {
+      "pot": "CDLEQ3X5WPPQEZ6UJXZHYUNB2OUD7AAVKRNRDH4IF5NB6FBS5STHE26B",
+      "events": 4,
+      "summary": {
+        "uniqueEvents": 4,
+        "settlement": {
+          "payments": 4,
+          "total": "3500000",
+          "members": {
+            "1": {
+              "payments": 2,
+              "total": "2000000"
+            },
+            "2": {
+              "payments": 2,
+              "total": "1500000"
+            }
+          },
+          "unknownMembers": {},
+          "unassigned": {
+            "payments": 0,
+            "total": "0"
+          }
+        },
+        "foreignAssets": []
+      },
+      "released": "3500000",
+      "payouts": 2,
+      "balance": "0"
+    },
+    "B": {
+      "pot": "CB3TXI2VMDH74335KBMODL5AZ7ROSWFFVDVSYLPUTB274SAYKBO32XFH",
+      "events": 1,
+      "summary": {
+        "uniqueEvents": 1,
+        "settlement": {
+          "payments": 1,
+          "total": "500000",
+          "members": {
+            "1": {
+              "payments": 1,
+              "total": "500000"
+            }
+          },
+          "unknownMembers": {},
+          "unassigned": {
+            "payments": 0,
+            "total": "0"
+          }
+        },
+        "foreignAssets": []
+      },
+      "released": "500000",
+      "payouts": 1,
+      "balance": "0"
+    }
+  },
+  "balancesAfter": {
+    "treasury": {
+      "xlm": "9914.2577166",
+      "usdcTrustline": true,
+      "usdc": "182975000"
+    },
+    "organizer": {
+      "xlm": "9948.6045093",
+      "usdcTrustline": false,
+      "usdc": "0"
+    },
+    "recipient": {
+      "xlm": "9999.8859283",
+      "usdcTrustline": true,
+      "usdc": "0"
+    },
+    "stranger": {
+      "xlm": "9999.9979882",
+      "usdcTrustline": false,
+      "usdc": "0"
+    },
+    "member1": {
+      "xlm": "9999.9183934",
+      "usdcTrustline": true,
+      "usdc": "0"
+    },
+    "member2": {
+      "xlm": "9999.9986464",
+      "usdcTrustline": true,
+      "usdc": "0"
+    }
+  },
+  "feesTotalStroops": "516328067",
+  "summary": {
+    "transactions": 20,
+    "checks": 44,
+    "failed": 0
+  }
+}

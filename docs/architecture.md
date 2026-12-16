@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **confirmed at gate 1 (16 Dec 2026)** for the hackathon MVP. The factory and pot contracts (K07) are implemented and tested locally, not deployed; nothing else is built yet. "Validated" means a feasibility experiment passed within its tested boundary ([experiments.md](experiments.md)); it does not mean the product requirement is done ([requirements.md](requirements.md)). Decisions: D15 to D27 in [decisions.md](decisions.md).
+Status: **confirmed at gate 1 (16 Dec 2026)** for the hackathon MVP. The factory and pot contracts (K07) are implemented, tested locally and deployed on Stellar Testnet ([deployment.md](deployment.md)); nothing else is built yet. "Validated" means a feasibility experiment passed within its tested boundary ([experiments.md](experiments.md)); it does not mean the product requirement is done ([requirements.md](requirements.md)). Decisions: D15 to D27 in [decisions.md](decisions.md).
 
 ## Components and trust boundaries
 
@@ -45,7 +45,7 @@ flowchart LR
 
 ## Contracts (production MVP, K07)
 
-Both contracts follow the E7 shape (D20) and add the factory (D22, D28). Rust, checked arithmetic, no `mock_all_auths` as authorization evidence. **Implemented in `contracts/` and tested locally (16 Dec); not deployed.** Exact interfaces, errors, storage and verification rules: [factory README](../contracts/factory/README.md), [pot README](../contracts/pot/README.md).
+Both contracts follow the E7 shape (D20) and add the factory (D22, D28). Rust, checked arithmetic, no `mock_all_auths` as authorization evidence. **Implemented in `contracts/`, tested locally and deployed on testnet (16 Dec, [deployment.md](deployment.md)).** Exact interfaces, errors, storage and verification rules: [factory README](../contracts/factory/README.md), [pot README](../contracts/pot/README.md).
 
 **Factory.** Constructed once with `pot_wasm_hash` and `allowed_tokens` (1 to 8 token contract IDs for that network). Both are immutable: no admin, setter, upgrade or pause. A different hash or token list means a new factory, published with a new ID.
 
@@ -77,7 +77,7 @@ Both contracts follow the E7 shape (D20) and add the factory (D22, D28). Rust, c
 
 ### Contract acceptance tests (K07, K14, K25)
 
-Each runs in `cargo test` against the built wasm with explicit authorization entries (all ten pass locally, 16 Dec; mapping in the [factory README](../contracts/factory/README.md#tests-26-srctestrs)); the starred ones also run once on testnet with hashes recorded (Prompt 09B).
+Each runs in `cargo test` against the built wasm with explicit authorization entries (all ten pass locally, 16 Dec; mapping in the [factory README](../contracts/factory/README.md#tests-26-srctestrs)); the starred ones also ran on testnet with ordinary accounts on 16 Dec, hashes in [deployment.md](deployment.md) (the exact deadline boundary of test 7 only locally).
 
 1. Unauthorized creation: `create` without the organizer's auth fails; without a matching recipient acceptance fails.*
 2. Altered terms: acceptance for deadline, token, `terms_hash`, organizer or salt X cannot create a pot with Y.*

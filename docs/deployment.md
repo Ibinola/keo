@@ -22,6 +22,120 @@ node ../scripts/verify-wasm.mjs      # or: (cd target/wasm32v1-none/release && s
 
 Reproducibility, checked 16 Dec: the same hashes come from a macOS arm64 build, a fresh clone built at a different path with a separate target directory, and CI's Linux x86_64 build. Building the same source with Rust 1.97.1 gives pot `63c730a2…e6ec` and factory `c68399df…de79`, the hashes recorded in Prompt 09A: the floating `stable` channel was the only cause of the earlier mismatch.
 
-## Testnet deployment
+## Testnet deployment (16 Dec 2026)
 
-Pending (Prompt 09B Phase 2).
+Stellar Testnet (`Test SDF Network ; September 2015`, protocol 30, RPC 30.0.1). Built and deployed from commit `eb8f45a`; the contract sources and `Cargo.lock` are unchanged since the reviewed commit `2901925`. Deployer: `keo-e1` (`GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2`); the factory has no admin, so the deployer holds no power over it. Evidence files: [deployment.json](../contracts/testnet/evidence/deployment.json), [acceptance.json](../contracts/testnet/evidence/acceptance.json).
+
+| Item                   | Value                                                                                                                                                                                                                                  |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Factory                | [`CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4`](https://stellar.expert/explorer/testnet/contract/CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4)                                                                |
+| Factory executable     | wasm `e818826658460d01826377ccd4754ceae3d140465dc21201a141354f9eb8d5a5`                                                                                                                                                                |
+| Pinned pot wasm        | `3d54961efd9312e25e32bb7ac60a503a06eb3ce129b0a4badc6b2bd329b48200`                                                                                                                                                                     |
+| Allowlist              | Circle testnet USDC only: SAC `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (D30)                                                                                                                                         |
+| Token identity         | Issuer `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` as listed on Circle's USDC address page (read 16 Dec); SAC ID derived from `USDC:<issuer>` matches; on-chain `decimals` 7, `symbol` USDC, executable `stellar_asset` |
+| Pot A (main)           | [`CDLEQ3X5WPPQEZ6UJXZHYUNB2OUD7AAVKRNRDH4IF5NB6FBS5STHE26B`](https://stellar.expert/explorer/testnet/contract/CDLEQ3X5WPPQEZ6UJXZHYUNB2OUD7AAVKRNRDH4IF5NB6FBS5STHE26B)                                                                |
+| Pot B (short deadline) | [`CB3TXI2VMDH74335KBMODL5AZ7ROSWFFVDVSYLPUTB274SAYKBO32XFH`](https://stellar.expert/explorer/testnet/contract/CB3TXI2VMDH74335KBMODL5AZ7ROSWFFVDVSYLPUTB274SAYKBO32XFH)                                                                |
+
+| Step                | Transaction                                                                                                                | Ledger  | Fee charged (XLM) | CPU instructions | Write bytes |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------- | ---------------- | ----------- |
+| upload pot wasm     | [`2dd389d0…`](https://stellar.expert/explorer/testnet/tx/2dd389d009c2f0579f49a15737085e4e38599c1c36f31aadc44b021ab554bcb4) | 6277375 | 1.9843645         | 5,818,273        | 5,704       |
+| upload factory wasm | [`3114058b…`](https://stellar.expert/explorer/testnet/tx/3114058be56296c22de8548e98222dc592a01982414b2856a5adf43061e610b0) | 6277376 | 3.2136844         | 9,626,194        | 10,236      |
+| deploy factory      | [`8905e728…`](https://stellar.expert/explorer/testnet/tx/8905e72877fdbb21fe98eadf9c6a3eaa38933fffb4c7001482291f8b3a891902) | 6277377 | 79.7638796        | 1,081,722        | 256         |
+
+Independent read-back through RPC after deployment: network passphrase, factory executable hash, `pot_wasm_hash()` and `allowed_tokens()` all equal the values above.
+
+Storage and TTL: the network's `max_entry_ttl` is 3,110,400 ledgers, equal to the contracts' 180-day `TTL_EXTEND`; host 30.0.1 clamps persistent and instance extensions to the maximum (only temporary entries would fail, and none are used). After the run (ledger 6,277,447) the factory instance and code live until ledger 9,387,776, the pot code until 9,387,802 and the pot instances until 9,387,802 (A) and 9,387,816 (B), about 180 days. The pot code was uploaded with the 7-day minimum (live until 6,398,334); the first pot constructor's instance extension also extended that shared code entry, which is why pot A's creation cost 50.24 XLM and pot B's 1.15 XLM.
+
+### Acceptance tests with ordinary accounts
+
+Accounts (Friendbot-funded; keys only in the Stellar CLI config, outside the repository): organizer `GANCSQWQ…43FX`, recipient `GBWJ3SYY…C6UM`, stranger `GAJWVUOK…YSWY`, members `GCCSD2MY…XATE` and `GBUVH7M7…HEHEM`; treasury `keo-e1`. Full keys are in `acceptance.json`. Ordinary-account signatures were used both ways: the recipient signed an address-credential authorization entry for `accept` A (submitted and paid by the treasury account, not the Keo sponsor service), and every other success was signed by its source account. Successes are submitted transactions whose status and resulting state were read back through RPC; expected failures are simulations (nothing was submitted to obtain a failure).
+
+| #                                                            | Transaction                                                                                                                | Ledger  | Fee charged (XLM) | Result      |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------- | ----------- |
+| 1 USDC trustline GBWJ3S                                      | [`bb835e8f…`](https://stellar.expert/explorer/testnet/tx/bb835e8f999d62260523b6b293b554e8aba5a38a78c671d55ecb9b272e0e3e18) | 6277389 | 0.0000100         |             |
+| 2 USDC trustline GCCSD2                                      | [`404c4e11…`](https://stellar.expert/explorer/testnet/tx/404c4e11b2343ee075b4e4651b3d078261148cccc2b177415705a0e029ce9ec7) | 6277390 | 0.0000100         |             |
+| 3 USDC trustline GBUVH7                                      | [`68d23987…`](https://stellar.expert/explorer/testnet/tx/68d239873073345e73686b1023698702097a8d348951836d2985110a80e23dd0) | 6277391 | 0.0000100         |             |
+| 4 treasury funds member1                                     | [`3eff6ba6…`](https://stellar.expert/explorer/testnet/tx/3eff6ba63b62bd3fa8ee8a17e842745431afbdb7027e037be5bdbd99dd7980da) | 6277398 | 0.0000100         |             |
+| 5 treasury funds member2                                     | [`7983f333…`](https://stellar.expert/explorer/testnet/tx/7983f333e71946e3d2eb65afa90ac5b46ff08fbf6dcbab2b5ae95167c07d74d1) | 6277399 | 0.0000100         |             |
+| 6 recipient accepts offer A (signed entry, treasury submits) | [`f71cb437…`](https://stellar.expert/explorer/testnet/tx/f71cb4371ac5b144a63bb92b3e1cf3bbc1a7944a44c0361dc938ef948f18bf65) | 6277401 | 0.0382823         | `f5b16bb1…` |
+| 7 organizer creates pot A                                    | [`72f05b98…`](https://stellar.expert/explorer/testnet/tx/72f05b98be1188c8dc171bb83abb6805a8b849b6aa85ce47d93e650ae3670f27) | 6277403 | 50.2398333        | `CDLEQ3X5…` |
+| 8 member pays 1500000 to CDLEQ3 #1                           | [`cadd94df…`](https://stellar.expert/explorer/testnet/tx/cadd94dfc33c72cb4151e7b92051182c34be9edef220dd0f01656e91f1d3c872) | 6277405 | 0.0404624         |             |
+| 9 member pays 1000000 to CDLEQ3 #2                           | [`043add2d…`](https://stellar.expert/explorer/testnet/tx/043add2dd6c55ea36c3d80ac7b112c05157b67d21f77ddf4d9eb51081c6fd73a) | 6277406 | 0.0006718         |             |
+| 10 member pays 500000 to CDLEQ3 #1                           | [`6555c47d…`](https://stellar.expert/explorer/testnet/tx/6555c47da25100c13fa0446f1f451d8475dd203ce992b3f90377397a819d57ad) | 6277407 | 0.0006718         |             |
+| 11 organizer releases pot A before the deadline              | [`63466194…`](https://stellar.expert/explorer/testnet/tx/63466194b2a9fe68223b20a7fe4d7c4f36c121fd4d5e24decf0a1a6348c54e6e) | 6277409 | 0.0008869         | `3000000`   |
+| 12 stranger releases empty pot A                             | [`201ed13e…`](https://stellar.expert/explorer/testnet/tx/201ed13e3105572c50f5d88b6ee7606c4f003ebefbf5e10951e027fa7416b7cb) | 6277410 | 0.0002380         | `0`         |
+| 13 member pays 500000 to CDLEQ3 #2                           | [`ac0c538e…`](https://stellar.expert/explorer/testnet/tx/ac0c538e6aa407e00b3b6ca0ed34257530efa6e7be45fb463b5105c75b459f02) | 6277411 | 0.0006718         |             |
+| 14 stranger releases late payment from pot A                 | [`8afdf89d…`](https://stellar.expert/explorer/testnet/tx/8afdf89dcd5c6f73b590fe644c87f0c8bb6017f3df9631903b8ba24ffe05b382) | 6277412 | 0.0008869         | `500000`    |
+| 15 recipient accepts offer C                                 | [`b49bda2d…`](https://stellar.expert/explorer/testnet/tx/b49bda2df0d5cb31255c136f9eba92fb7c4ee730a1df95c721854b89a89d6317) | 6277413 | 0.0378382         | `1afdcbf8…` |
+| 16 recipient revokes offer C                                 | [`9d31d4da…`](https://stellar.expert/explorer/testnet/tx/9d31d4daff913c56d740c0c095da9c2029e1bd4ad939d5dbbfda81f98f885258) | 6277414 | 0.0005371         |             |
+| 17 recipient accepts offer D (expires in 40 s)               | [`38086056…`](https://stellar.expert/explorer/testnet/tx/38086056a74349e59958a839057aef67839d6a67c17179c3eb73a2db706bf61b) | 6277415 | 0.0378382         | `74ecb3ec…` |
+| 18 recipient accepts offer B (source-account signature)      | [`d620f29c…`](https://stellar.expert/explorer/testnet/tx/d620f29c193aa77a680913114acf931b3287b140aab469e9cc2b1344387ec400) | 6277416 | 0.0378382         | `e4c464f5…` |
+| 19 organizer creates pot B (deadline in about 120 s)         | [`bec0ee3f…`](https://stellar.expert/explorer/testnet/tx/bec0ee3f1a484833b0d7d42a3ab71a4e7d1532eab5b9cd7f2a5290f540eb2ece) | 6277417 | 1.1545331         | `CB3TXI2V…` |
+| 20 organizer releases empty pot B                            | [`916dea95…`](https://stellar.expert/explorer/testnet/tx/916dea9562cfe40ab14c71ffd4bf896420385f0b555b1be0c9e146b3eabd336a) | 6277418 | 0.0002374         | `0`         |
+| 21 member pays 500000 to CB3TXI #1                           | [`c44ea817…`](https://stellar.expert/explorer/testnet/tx/c44ea817a0f0f1a8cb39cb22d07fcb81172db591a19d2b3e45c6b6e53c3eda57) | 6277419 | 0.0404624         |             |
+| 22 stranger releases pot B after the deadline                | [`42bc1fca…`](https://stellar.expert/explorer/testnet/tx/42bc1fca47432f87f8172ce2fa7ffe59bb02f91b65fe65a9725dbb6578318dff) | 6277442 | 0.0008869         | `500000`    |
+| 23 recipient returns 0.40 USDC to the treasury               | [`b3692cdc…`](https://stellar.expert/explorer/testnet/tx/b3692cdc776d8e1794a5daf15a2100755e28c57c35daca2247d31d6a7bf0e021) | 6277444 | 0.0000100         |             |
+
+Transactions 1 to 3 come from a first run that stopped after the trustlines because of a script bug (a balance query on accounts without a trustline); no USDC had moved.
+
+| Test (architecture)      | Shown                                                                                                                                                                                                                                                                            | How                             |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| 1 Unauthorized creation* | `create` before acceptance: `#10 NotAccepted`; stranger signing the recipient's `accept` entry, `create` without or with a stranger's signature in the organizer entry: `Error(Auth, InvalidAction)`                                                                             | Simulated                       |
+| 1 Accept, then create    | Recipient accepts exact offer A (tx 6); organizer creates pot A at the predicted `pot_address` (tx 7)                                                                                                                                                                            | Submitted                       |
+| 2 Altered terms*         | Acceptance of A cannot create A with another deadline, terms hash, salt, expiry, recipient or organizer (`#10`), or token (native XLM SAC, `#2 TokenNotAllowed`)                                                                                                                 | Simulated                       |
+| Revoked or expired       | Revoked acceptance C (txs 15, 16): `#10`; expired offer D (tx 17, 40 s window): `#3 OfferExpired`; signature past its expiration ledger: `Error(Auth, InvalidInput)`                                                                                                             | Simulated after submitted setup |
+| 9 Replay*                | Second `create` of A and a new `accept` of A: `#8 SaltUsed`; replaying the recipient's signed entry: `Error(Auth, ExistingValue)` (nonce consumed)                                                                                                                               | Simulated                       |
+| Verification rules       | Network, factory executable hash, `is_pot`, registry record = offer A, pot executable = pinned hash, `config()` = record and factory, token = Circle USDC; a non-pot address is not registered                                                                                   | Read-back                       |
+| 5 Missing authorization* | Stranger release of A before the deadline: `#1 NotAuthorized`; naming the organizer without its signature or with a stranger's: `Error(Auth, InvalidAction)`                                                                                                                     | Simulated                       |
+| Contributions            | Three USDC transfers to pot A's W addresses (member 1 twice, member 2 once; txs 8 to 10)                                                                                                                                                                                         | Submitted                       |
+| 6 Organizer release      | 3,000,000 base units to the fixed recipient (tx 11); recipient +3,000,000, pot 0                                                                                                                                                                                                 | Submitted, read-back            |
+| 7 Repeated releases*     | Empty public release returns 0, state unchanged (tx 12); late payment (tx 13) released by the stranger (tx 14)                                                                                                                                                                   | Submitted, read-back            |
+| 7 Zero balance           | Empty organizer release of pot B returns 0, `is_public` stays false, stranger still refused (`#1`)                                                                                                                                                                               | Submitted, simulated            |
+| 7 Deadline*              | Pot B: stranger refused at ledger time 1,797,410,749 < deadline 1,797,410,849 (simulated); stranger release succeeded in ledger 6,277,442, closed 15 s after the deadline (tx 22). The exact `deadline - 1` / `deadline` boundary was not hit live; it is covered by local tests | Simulated, submitted            |
+
+### Reconciliation (exact integer base units, 7 decimals)
+
+E3 accounting (`experiments/e3/lib.mjs`) rebuilt each pot from RPC `transfer` events alone, with every event fed twice to show replay safety:
+
+| Pot | Payments | Contributors | Per member                                           | Paid in   | `state().released` | Payouts | Balance after |
+| --- | -------- | ------------ | ---------------------------------------------------- | --------- | ------------------ | ------- | ------------- |
+| A   | 4        | 2            | #1: 2 payments, 2,000,000; #2: 2 payments, 1,500,000 | 3,500,000 | 3,500,000          | 2       | 0             |
+| B   | 1        | 1            | #1: 1 payment, 500,000                               | 500,000   | 500,000            | 1       | 0             |
+
+The recipient received exactly 4,000,000 (0.40 USDC) and returned it to the treasury (tx 23). Members ended at 0. Treasury USDC: 18.2975000 before and after.
+
+| Account                        | XLM at start (treasury: before deployment; others: Friendbot) | XLM after the run            | USDC after          |
+| ------------------------------ | ------------------------------------------------------------- | ---------------------------- | ------------------- |
+| `keo-e1` treasury and deployer | 9,999.2579474                                                 | 9,914.2577166                | 18.2975000          |
+| Organizer                      | 10,000.0000000                                                | 9,948.6045093                | none (no trustline) |
+| Recipient                      | 10,000.0000000                                                | 9,999.8859283                | 0                   |
+| Stranger                       | 10,000.0000000                                                | 9,999.9979882                | none (no trustline) |
+| Members 1, 2                   | 10,000.0000000 each                                           | 9,999.9183934; 9,999.9986464 | 0; 0                |
+
+Fees: deployment 84.9619285 XLM (factory deploy 79.76, almost all rent for 180 days of factory code and instance); acceptance run 51.6328367 XLM, of which 50.24 was pot A's creation (180-day rent on the shared pot code). Typical costs: `accept` 0.038 XLM (45-day acceptance entry), `create` 1.15 XLM, first transfer into a pot 0.040 XLM (new balance entry), later transfers 0.00067 XLM, `release` 0.00089 XLM, empty `release` 0.00024 XLM.
+
+### Reproduce (no secrets in the repository)
+
+```sh
+cd contracts
+../.tools/bin/stellar contract build --locked && node ../scripts/verify-wasm.mjs
+npm --prefix testnet ci
+node testnet/deploy.mjs       # refuses if testnet/evidence/deployment.json exists; needs CLI identity keo-e1 with XLM
+node testnet/acceptance.mjs   # creates keo09b-* identities via Friendbot; needs 0.40 USDC in keo-e1, all returned
+```
+
+A new deployment produces a new factory ID; move or rename the evidence file first. Read-only verification needs no identity (checked 16 Dec; prints the factory hash, then the pot hash twice):
+
+```sh
+for c in CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4 CDLEQ3X5WPPQEZ6UJXZHYUNB2OUD7AAVKRNRDH4IF5NB6FBS5STHE26B CB3TXI2VMDH74335KBMODL5AZ7ROSWFFVDVSYLPUTB274SAYKBO32XFH; do
+  .tools/bin/stellar contract info hash --contract-id $c --network testnet
+done
+```
+
+### Limitations
+
+- Ordinary (G) accounts only. Passkey smart-account `accept` and `create` are not shown (D23 proof due 20 Dec). Sponsored factory operations through the Keo sponsor (D18) are not shown.
+- Expected failures were simulated, not submitted. The exact deadline boundary was not demonstrated live.
+- The app-side verifier (`packages/shared`) and terms hash recomputation (D24) do not exist; the verification rules were checked by this script.
+- `KEOTEST` is not on this factory's allowlist; its factory is a later milestone. Unaudited contracts; testnet only.
+- The RPC keeps about 7 days of transactions; after that, use the explorer links or Horizon.
