@@ -1,0 +1,114 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Menu, X } from 'lucide-react';
+import { KeoLogo } from '../brand/Logo';
+import { LinkButton } from '../ui/Button';
+import { CREATE, isActive, PUBLIC_NAV, SIGN_IN } from '../../lib/navigation';
+
+/**
+ * Public header. `pathname` is passed in (not read here) so the design preview can render it in
+ * a frame; `framed` keeps it out of the page's sticky positioning.
+ */
+export function PublicHeader({ pathname, framed = false }: { pathname: string; framed?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+
+  // Close the menu after navigation.
+  useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        toggle.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const links = [...PUBLIC_NAV, SIGN_IN];
+
+  return (
+    <div className={`k-pubhead${framed ? ' k-pubhead--framed' : ''}`}>
+      <header className="k-pubhead__bar">
+        <div className="k-pubhead__inner">
+          <Link href="/" className="k-pubhead__logo" aria-label="Keo home">
+            <KeoLogo height={30} title={null} />
+          </Link>
+          <nav aria-label="Main" className="k-pubhead__nav">
+            <ul>
+              {PUBLIC_NAV.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className="k-pubhead__link"
+                    aria-current={isActive(pathname, item) ? 'page' : undefined}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="k-pubhead__actions">
+            <Link
+              href={SIGN_IN.href}
+              className="k-pubhead__link k-pubhead__signin"
+              aria-current={isActive(pathname, SIGN_IN) ? 'page' : undefined}
+            >
+              {SIGN_IN.label}
+            </Link>
+            <LinkButton
+              href={CREATE.href}
+              size="sm"
+              className="k-pubhead__create"
+              aria-label={CREATE.label}
+            >
+              <span className="k-pubhead__create-long" aria-hidden>
+                {CREATE.label}
+              </span>
+              <span className="k-pubhead__create-short" aria-hidden>
+                Create
+              </span>
+            </LinkButton>
+            <button
+              ref={toggle}
+              type="button"
+              className="k-icon-btn k-pubhead__toggle"
+              aria-expanded={open}
+              aria-controls={menuId}
+              aria-label={open ? 'Close menu' : 'Open menu'}
+              onClick={() => setOpen((o) => !o)}
+            >
+              {open ? <X aria-hidden size={22} /> : <Menu aria-hidden size={22} />}
+            </button>
+          </div>
+        </div>
+      </header>
+      <nav id={menuId} aria-label="Menu" className="k-pubhead__menu" hidden={!open}>
+        <ul>
+          {links.map((item) => (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                className="k-pubhead__menu-link"
+                aria-current={isActive(pathname, item) ? 'page' : undefined}
+                onClick={() => setOpen(false)}
+              >
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <LinkButton href={CREATE.href} block onClick={() => setOpen(false)}>
+          {CREATE.label}
+        </LinkButton>
+      </nav>
+    </div>
+  );
+}

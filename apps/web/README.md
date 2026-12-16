@@ -1,3 +1,8 @@
 # apps/web
 
-Planned: Next.js mobile-first web app (K01, K02, K05, K06, K08, K09, K12). Not started. Scaffolded after E4 and E5 decide the passkey and fee path.
+Next.js 16 App Router app. Design system, brand assets and navigation shells: [docs/design-system.md](../../docs/design-system.md).
+
+- `npm run dev` (from the repository root), then open `/` and the internal preview `/design`.
+- Route groups: `(public)` marketing pages, `(app)` authenticated-style shell (placeholders until the journeys land), `(link)` contribution links (`/c/demo-wedding`). `/api/health` is the status endpoint.
+- `/design` is disabled in production builds unless `KEO_DESIGN_PREVIEW=1`.
+- Tests: `npm run test:web`.

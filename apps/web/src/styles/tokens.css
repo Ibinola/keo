@@ -1,0 +1,241 @@
+/*
+ * Keo design tokens. Two layers:
+ *  1. Palette (--palette-*): raw brand colours. Never used directly by components.
+ *  2. Semantic (--color-*, --space-*, ...): what components use. A future dark theme overrides
+ *     only the semantic layer (see [data-theme='dark'] note at the end).
+ * Contrast figures are WCAG 2.x ratios against the surface named, checked by hand (docs/design-system.md).
+ */
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('/fonts/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('/fonts/inter-vietnamese-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301,
+    U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('/fonts/manrope-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('/fonts/manrope-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('/fonts/manrope-vietnamese-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301,
+    U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* Metric-matched fallbacks keep text from jumping when the web fonts arrive (CLS). Values are
+   derived from Next's bundled capsize metrics (next/dist/server/capsize-font-metrics.json). */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial');
+  ascent-override: 90.44%;
+  descent-override: 22.52%;
+  line-gap-override: 0%;
+  size-adjust: 107.12%;
+}
+@font-face {
+  font-family: 'Manrope Fallback';
+  src: local('Arial');
+  ascent-override: 103.31%;
+  descent-override: 29.07%;
+  line-gap-override: 0%;
+  size-adjust: 103.19%;
+}
+
+:root {
+  /* 1. Palette */
+  --palette-forest: #103d30;
+  --palette-forest-700: #0b2e24;
+  --palette-emerald: #187858;
+  --palette-emerald-700: #12604a;
+  --palette-emerald-800: #0e4f3c;
+  --palette-emerald-300: #5fbf98;
+  --palette-mint: #e5f4ec;
+  --palette-mint-200: #cbe8d9;
+  --palette-ivory: #faf8f3;
+  --palette-ivory-200: #f2efe7;
+  --palette-white: #ffffff;
+  --palette-amber: #e9a83c;
+  --palette-amber-800: #8a5a0b;
+  --palette-amber-100: #fcf1dd;
+  --palette-charcoal: #172a24;
+  --palette-muted: #5d6d66;
+  --palette-border: #dfe6e1;
+  --palette-border-strong: #7f8f88;
+  --palette-red: #b3261e;
+  --palette-red-100: #fbe9e7;
+  --palette-blue: #1f5f8b;
+  --palette-blue-100: #e6f0f7;
+
+  /* 2. Semantic colour */
+  --color-bg: var(--palette-ivory);
+  --color-surface: var(--palette-white);
+  --color-surface-sunken: var(--palette-ivory-200);
+  --color-surface-brand: var(--palette-forest);
+  --color-surface-brand-soft: var(--palette-mint);
+  --color-text: var(--palette-charcoal); /* 14.6:1 on ivory */
+  --color-text-muted: var(--palette-muted); /* 5.2:1 on ivory, 5.5:1 on white */
+  --color-text-on-brand: var(--palette-ivory);
+  --color-text-on-brand-muted: #b9d3c7; /* 8.1:1 on forest */
+  --color-text-link: var(--palette-emerald-700);
+  --color-border: var(--palette-border); /* decorative dividers only */
+  --color-border-control: var(--palette-border-strong); /* 3.4:1 on white: control boundaries */
+  --color-brand: var(--palette-emerald); /* 5.4:1 with white text */
+  --color-brand-hover: var(--palette-emerald-700);
+  --color-brand-pressed: var(--palette-emerald-800);
+  --color-brand-strong: var(--palette-forest);
+  --color-accent: var(--palette-amber); /* fills only; charcoal text on it is 7.3:1 */
+  --color-accent-text: var(--palette-amber-800);
+
+  --color-success: var(--palette-emerald-700);
+  --color-success-bg: var(--palette-mint);
+  --color-warning: var(--palette-amber-800); /* 5.4:1 on its background */
+  --color-warning-bg: var(--palette-amber-100);
+  --color-danger: var(--palette-red); /* 6.5:1 on white */
+  --color-danger-bg: var(--palette-red-100);
+  --color-danger-hover: #93201a;
+  --color-info: var(--palette-blue);
+  --color-info-bg: var(--palette-blue-100);
+  --color-neutral: var(--palette-muted);
+  --color-neutral-bg: var(--palette-ivory-200);
+
+  --color-hover-overlay: rgb(16 61 48 / 0.06);
+  --color-pressed-overlay: rgb(16 61 48 / 0.12);
+  --color-disabled-bg: #e9ece9;
+  --color-disabled-text: #6c7a74; /* 4.5:1 on its background; disabled is also signalled by cursor and aria */
+  --color-focus: var(--palette-emerald);
+  --color-focus-on-brand: var(--palette-amber);
+  --color-skeleton: #e8ebe6;
+  --color-skeleton-shine: #f4f5f1;
+  --color-scrim: rgb(11 46 36 / 0.5);
+
+  /* Typography */
+  --font-heading: 'Manrope', 'Manrope Fallback', ui-sans-serif, system-ui, sans-serif;
+  --font-body:
+    'Inter', 'Inter Fallback', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.875rem; /* 14 */
+  --text-md: 1rem; /* 16 body */
+  --text-lg: 1.125rem; /* 18 */
+  --text-xl: 1.25rem; /* 20 */
+  --text-2xl: 1.5rem; /* 24 */
+  --text-3xl: 1.875rem; /* 30 */
+  --text-4xl: 2.25rem; /* 36 */
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-body: 1.5;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-extrabold: 800;
+  --tracking-tight: -0.015em;
+  --tracking-caps: 0.06em;
+
+  /* Spacing (4 px grid) */
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Radii: restrained; full rounding only for avatars and the progress track. */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+
+  /* Elevation */
+  --shadow-1: 0 1px 2px rgb(23 42 36 / 0.06), 0 0 0 1px rgb(23 42 36 / 0.04);
+  --shadow-2: 0 2px 6px rgb(23 42 36 / 0.07), 0 8px 24px rgb(23 42 36 / 0.06);
+  --shadow-3: 0 12px 40px rgb(23 42 36 / 0.18);
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Sizing and layout. Breakpoints (media queries cannot read variables; see lib/tokens.ts):
+     sm 600px, md 900px, lg 1200px. */
+  --target-min: 44px;
+  --control-height: 48px;
+  --control-height-sm: 40px;
+  --content-narrow: 34rem;
+  --content-default: 46rem;
+  --content-wide: 72rem;
+  --sidebar-width: 15.5rem;
+  --sidebar-width-compact: 5.5rem;
+  --header-height: 4rem;
+  --bottom-nav-height: 4.25rem;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+
+  color-scheme: light;
+}
+
+/*
+ * Dark mode is prepared, not shipped: a later phase adds [data-theme='dark'] overriding only the
+ * semantic --color-* tokens above (surfaces to forest shades, text to ivory, brand to emerald-300).
+ * The .k-on-brand utility already exercises the dark-surface logo and focus variants.
+ */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}

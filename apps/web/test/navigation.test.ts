@@ -1,0 +1,52 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { APP_NAV, appTitle, CREATE, isActive, PUBLIC_NAV, SIGN_IN } from '../src/lib/navigation';
+
+const app = join(import.meta.dirname, '../src/app');
+
+/** Resolves a path to a page.tsx inside any route group, as Next does. */
+function hasPage(path: string): boolean {
+  const groups = readdirSync(app).filter((d) => /^\(.+\)$/.test(d));
+  const seg = path === '/' ? '' : path;
+  return [app, ...groups.map((g) => join(app, g))].some((dir) =>
+    existsSync(join(dir, seg, 'page.tsx')),
+  );
+}
+
+test('every navigation destination is a real route (no dead links)', () => {
+  for (const item of [...PUBLIC_NAV, SIGN_IN, CREATE, ...APP_NAV])
+    assert.ok(hasPage(item.href), `${item.href} has no page`);
+  assert.ok(hasPage('/'));
+  assert.ok(existsSync(join(app, '(link)/c/[code]/page.tsx')), 'contribution link route');
+  assert.ok(existsSync(join(app, 'api/health/route.ts')), '/api/health preserved');
+});
+
+test('app navigation has the five destinations in order, with Create in the middle', () => {
+  assert.deepEqual(
+    APP_NAV.map((i) => i.label),
+    ['Home', 'Collections', 'Create', 'Activity', 'Profile'],
+  );
+  assert.ok(
+    APP_NAV.every((i) => i.icon),
+    'every app destination has an icon',
+  );
+});
+
+test('active state: exact and prefix matching, trailing slashes, no false prefixes', () => {
+  const home = APP_NAV[0]!;
+  const collections = APP_NAV[1]!;
+  assert.equal(isActive('/home', home), true);
+  assert.equal(isActive('/home/', home), true);
+  assert.equal(isActive('/home/x', home), false);
+  assert.equal(isActive('/collections/abc', collections), true);
+  assert.equal(isActive('/collectionsx', collections), false);
+  assert.equal(isActive('/', home), false);
+});
+
+test('contextual titles follow the active destination', () => {
+  assert.equal(appTitle('/collections/demo'), 'Collections');
+  assert.equal(appTitle('/create'), 'Create a collection');
+  assert.equal(appTitle('/elsewhere'), 'Keo');
+});

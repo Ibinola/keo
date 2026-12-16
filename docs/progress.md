@@ -4,7 +4,7 @@ Handoff for a fresh session. Update after each meaningful task. Evidence and det
 
 ## Phase
 
-Gate 1 approved 16 Dec 2026. M1 contracts (K07, contract part of K14, on-chain part of K25) are implemented, tested and **deployed on Stellar Testnet** (Prompt 09B, [deployment.md](deployment.md)); Prompt 10 assurance review passed (K07 Verified, [assurance.md](assurance.md)). **Prompt 11 (16 Dec): real-passkey `factory.accept` and `factory.create` passed on Testnet** through the restricted sponsor (D35), so the K25 passkey authorization is technically proven. **Prompt 12 (16 Dec): application foundation built** (`packages/shared`, `packages/db`, `apps/web` shell; [foundation.md](foundation.md)). **Prompt 12A (16 Dec): foundation corrections and Terms V2** (D39, D40). No indexer, authentication, sponsor endpoint or customer screen exists yet; the customer journey (K02, K03, K06) is not built. Repository: <https://github.com/Ibinola/keo> (public, `main`).
+Gate 1 approved 16 Dec 2026. M1 contracts (K07, contract part of K14, on-chain part of K25) are implemented, tested and **deployed on Stellar Testnet** (Prompt 09B, [deployment.md](deployment.md)); Prompt 10 assurance review passed (K07 Verified, [assurance.md](assurance.md)). **Prompt 11 (16 Dec): real-passkey `factory.accept` and `factory.create` passed on Testnet** through the restricted sponsor (D35), so the K25 passkey authorization is technically proven. **Prompt 12 (16 Dec): application foundation built** (`packages/shared`, `packages/db`, `apps/web` shell; [foundation.md](foundation.md)). **Prompt 12A (16 Dec): foundation corrections and Terms V2** (D39, D40). **Prompt 13A (16 Dec): brand identity, design system and navigation shells** (D42, [design-system.md](design-system.md)); awaiting visual approval. No indexer, authentication, sponsor endpoint or customer screen exists yet; the customer journey (K02, K03, K06) is not built. Repository: <https://github.com/Ibinola/keo> (public, `main`).
 
 ## Experiment verdicts (all Stellar testnet, 15 and 16 Dec 2026)
 
@@ -95,6 +95,12 @@ D22, D23 (primary two-step on-chain acceptance only), D24, D25, D26, D27, and th
 - Event checkpoints no longer advance on unseen older events (`requestedCursor` continuation evidence, `backfillEvents`); grants are confirmed only by their own confirmed transaction (migration `0005`); canonical JSON rejects NFC key collisions and strict intent parsing refuses duplicate keys; local markers use exclusive no-follow creation. D41. Tests: `npm test` 107 (from 97); `npm run verify` and `verify:deployment` (74 verified) pass.
 - Limitation: opaque RPC cursor order is trusted to the future adapter (D41).
 
+## Prompt 13A design system (16 Dec)
+
+- Original "meeting point" symbol and wordmark (SVG sources, favicon, light, dark and mono variants), semantic tokens, Manrope and Inter vendored under OFL, Lucide icons (`lucide-react` 1.93.0, ISC; the only new dependency). Component set, typed navigation, public, app and contribution-link shells, and the internal `/design` preview with a role-switchable collection overview (mobile and desktop) built from the synthetic fixture through `@keo/shared`. Detail: [design-system.md](design-system.md), D42.
+- Checks: `npm run check` passes; `npm test` 107 plus 21 new web tests (`npm run test:web`); production build passes; `/design` returns 404 in production and 200 with `KEO_DESIGN_PREVIEW=1`; `/api/health` unchanged. Browser QA (built-in browser and headless Chrome): no horizontal overflow on any route at 320 to 1440 px, contrast sweep clean on product routes, keyboard checks of dialog, tabs, menu and amount validation.
+- Limitations: no screen-reader session run; app destinations are labelled placeholders; release in the composition is simulated and says so; share uses the device share sheet or copies; no dark theme; no customer journey, authentication or chain calls. Tagline choice open (product.md versus the 13A brief).
+
 ## Tooling
 
 - Project-local Stellar CLI 30.0.1 at `.tools/bin/stellar` (git-ignored). Global CLI is 27.1.0 and is not used. Soroban Rust SDK 30.0.0 refuses plain `cargo build`; use `stellar contract build`.
@@ -128,11 +134,16 @@ USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer
 
 ## Manual steps still required
 
-- Approve Prompt 13 (UI and design system).
+- Review the Prompt 13A design at `/design` and approve or request changes before 13B; choose the tagline.
 - Confirm eligibility, solo or team, and register on DoraHacks ([hackathon.md](hackathon.md)).
 - Faucet requests by 22 Dec (reCAPTCHA; only the maintainer can do them).
 - Start the market-validation calls (17 to 26 Dec).
 
+## Engineering follow-ups (independent findings, not yet implemented)
+
+- Prompt 15: extend the treasury grant database guard to INSERT as well as UPDATE, so a confirmed grant cannot be inserted directly without valid linked transaction evidence.
+- Prompt 16: store Stellar RPC continuation cursors independently from event identifiers; test differing cursor and final-event values against real Testnet pagination.
+
 ## Next task
 
-After approval, Prompt 13: UI/UX and design system on the foundation (handoff in [foundation.md](foundation.md)). Labelled demo state only: no authentication, sponsor, indexer or chain calls. Then, in order, authentication with passkeys at the hosted RP ID, the sponsor and grant endpoints on `transaction_requests`, the indexer on `commitEventPage`, and the app verifier. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval. Terms v2 is approved and built (D39); no pending terms decision.
+After the maintainer approves the 13A visuals, Prompt 13B: the marketing homepage and How it works on the approved design system, then the customer screens (create, invite, accept, join, contribute, dashboard, release, receipts) using `CollectionOverview`, the shared projections and labelled demo state only. Reuse `components/ui` and tokens; do not add a second icon set or UI framework; replace the `(app)` placeholders as each journey lands. No authentication, sponsor, indexer or chain calls in 13B. Then, in order, authentication with passkeys at the hosted RP ID, the sponsor and grant endpoints on `transaction_requests` (with the Prompt 15 guard), the indexer on `commitEventPage` (with the Prompt 16 cursor change), and the app verifier. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval.

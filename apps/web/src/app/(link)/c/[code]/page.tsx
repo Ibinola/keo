@@ -1,0 +1,64 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { KeoLogo } from '../../../../components/brand/Logo';
+import { Card } from '../../../../components/ui/Display';
+import { DemoLabel, LockedTerms, TestnetBanner } from '../../../../components/ui/Keo';
+import { PreviewNotice } from '../../../../components/shell/PreviewPage';
+import { DEMO_LINK_CODE, weddingDemo } from '../../../../lib/demo';
+
+export const metadata: Metadata = { title: "Nafiu's Wedding (demo)", robots: { index: false } };
+
+/**
+ * Contribution link shell: opens without app navigation or sign-in, so a visitor arriving from
+ * WhatsApp can understand the collection first. Shows only the public projection (totals).
+ */
+export default async function ContributionLink({ params }: { params: Promise<{ code: string }> }) {
+  const { code } = await params;
+  if (code !== DEMO_LINK_CODE) notFound();
+  const d = weddingDemo();
+  const pub = d.roles.public;
+  return (
+    <>
+      <TestnetBanner />
+      <div className="k-container k-container--narrow">
+        <header className="k-linkshell__bar">
+          <Link href="/" aria-label="Keo home">
+            <KeoLogo height={28} title={null} />
+          </Link>
+          <DemoLabel />
+        </header>
+        <main id="main" className="k-linkshell__main k-stack" tabIndex={-1}>
+          <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
+            <p className="k-eyebrow">You have been invited to contribute</p>
+            <h1>{d.title}</h1>
+            <p className="k-muted">
+              Organized by {d.organizer}. The money goes to {d.recipient}.
+            </p>
+          </div>
+          <Card className="k-stack">
+            <div className="k-amount-display k-amount-display--lg">
+              <span className="k-amount-display__label">Collected so far</span>
+              <span className="k-amount-display__value k-num">
+                <span className="k-sr-only">About </span>
+                {pub.collectedEstimates.NGN}
+                <span className="k-amount-display__note"> estimate</span>
+              </span>
+              <span className="k-amount-display__settlement k-num">
+                Exact amount: {pub.collected} from {pub.payments} payments
+              </span>
+            </div>
+            <p className="k-small">
+              {d.type} collection: {d.typeRule} Minimum {d.minimumEstimates.NGN} (estimate).
+            </p>
+            <LockedTerms recipient={d.recipient} />
+          </Card>
+          <PreviewNotice>
+            This is a demo link built from synthetic data. Joining and paying arrive in a later
+            build.
+          </PreviewNotice>
+        </main>
+      </div>
+    </>
+  );
+}

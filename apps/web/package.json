@@ -2,7 +2,7 @@
   "name": "@keo/web",
   "version": "0.0.0",
   "private": true,
-  "description": "Keo web application shell (Next.js App Router). UI design is Prompt 13.",
+  "description": "Keo web application (Next.js App Router): design system, navigation shells and design preview.",
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
@@ -13,6 +13,7 @@
   "dependencies": {
     "@keo/db": "*",
     "@keo/shared": "*",
+    "lucide-react": "1.93.0",
     "next": "16.5.2",
     "react": "19.1.10",
     "react-dom": "19.1.10",

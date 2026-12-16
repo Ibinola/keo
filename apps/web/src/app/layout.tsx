@@ -1,23 +1,50 @@
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { ToastProvider } from '../components/ui/Interactive';
+import '../styles/tokens.css';
+import '../styles/base.css';
+import '../styles/components.css';
+import '../styles/layout.css';
+import '../styles/preview.css';
 
-export const metadata = {
-  title: 'Keo',
+export const metadata: Metadata = {
+  title: { default: 'Keo: giving together, made simple', template: '%s · Keo' },
   description:
-    'Group contributions with automatic tracking and recipient-restricted payouts. Testnet only.',
+    'Collect contributions, track payments and send the money to the right person. Test version on the Stellar test network.',
+  applicationName: 'Keo',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#FAF8F3',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body
-        style={{
-          fontFamily: 'system-ui, sans-serif',
-          margin: '2rem auto',
-          maxWidth: '40rem',
-          padding: '0 1rem',
-        }}
-      >
-        {children}
+      <head>
+        <link
+          rel="preload"
+          href="/fonts/inter-latin-wght-normal.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/fonts/manrope-latin-wght-normal.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+      </head>
+      <body>
+        <a href="#main" className="k-skip-link">
+          Skip to content
+        </a>
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );

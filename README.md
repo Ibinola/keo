@@ -4,7 +4,7 @@
 
 Keo is a group contribution platform built on Stellar that automatically tracks contributions and restricts payouts to the intended recipient.
 
-> **Status: implementation is in progress. No customer-facing feature exists yet.** The repository holds the contracts, the application foundation (shared business logic, database, web shell; see [docs/foundation.md](docs/foundation.md)) and specifications. The [interactive walkthrough](https://claude.ai/artifact/5gETUFDUivKeYrnw9fPp5s) is a **simulated prototype** with pretend money; it is not an implementation.
+> **Status: implementation is in progress. No customer-facing feature exists yet.** The repository holds the contracts, the application foundation (shared business logic, database, web shell; see [docs/foundation.md](docs/foundation.md)), the design system and navigation shells with an internal `/design` preview built on synthetic data (see [docs/design-system.md](docs/design-system.md)) and specifications. The [interactive walkthrough](https://claude.ai/artifact/5gETUFDUivKeYrnw9fPp5s) is a **simulated prototype** with pretend money; it is not an implementation.
 
 ## Problem and audience
 
