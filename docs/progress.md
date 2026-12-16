@@ -90,6 +90,11 @@ D22, D23 (primary two-step on-chain acceptance only), D24, D25, D26, D27, and th
 - Hygiene: `apps/web/AGENTS.md` (Next.js agent notes written by `next dev`) is now tracked; `@eslint/js` 10.0.1 replaces the deprecated 10.0.0; Node floor 22.13 (ESLint 10 requires it; `.nvmrc` previously said 22.12).
 - Tests: `npm test` 97 (shared 66, database 31; previously 61). `npm run verify` passes in a clean copy after `npm ci`; `verify:deployment` 74 verified, 0 failed, 0 unavailable; production build and `/`, `/api/health` smoke test pass. Contract suites not rerun locally (no contract change; CI covers them).
 
+## Prompt 12B four corrections (16 Dec)
+
+- Event checkpoints no longer advance on unseen older events (`requestedCursor` continuation evidence, `backfillEvents`); grants are confirmed only by their own confirmed transaction (migration `0005`); canonical JSON rejects NFC key collisions and strict intent parsing refuses duplicate keys; local markers use exclusive no-follow creation. D41. Tests: `npm test` 107 (from 97); `npm run verify` and `verify:deployment` (74 verified) pass.
+- Limitation: opaque RPC cursor order is trusted to the future adapter (D41).
+
 ## Tooling
 
 - Project-local Stellar CLI 30.0.1 at `.tools/bin/stellar` (git-ignored). Global CLI is 27.1.0 and is not used. Soroban Rust SDK 30.0.0 refuses plain `cargo build`; use `stellar contract build`.

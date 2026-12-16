@@ -41,9 +41,16 @@ export interface CommitResult {
  *    concurrent worker, or a replay of an already-committed page, fails with CURSOR_CONFLICT and
  *    stores nothing (the transaction rolls back, events included).
  *  - the ledger never decreases (a database trigger enforces this too);
- *  - inside the same ledger the position may only move by recording a NEW final event: a page
- *    whose last event was already recorded cannot reposition the checkpoint, and an empty page
- *    cannot move it. A position is never dropped to null once known.
+ *  - a newly stored event is NOT evidence of forward progress. Events from a ledger below the
+ *    checkpoint are historical and are refused here (use `backfillEvents`, which never touches the
+ *    checkpoint). Events AT the checkpoint ledger can only move the checkpoint when the page is a
+ *    proven continuation: `requestedCursor` (the cursor the adapter actually sent to the RPC) must
+ *    equal the stored position. Without that evidence the events are stored and the checkpoint is
+ *    conservatively retained ('unchanged');
+ *  - an empty page cannot reposition inside a ledger; a position is never dropped to null.
+ * LIMIT (adapter guarantee): the database cannot order opaque RPC cursors. That a continuation
+ * page really lies after the stored cursor is guaranteed only by the future RPC adapter, which
+ * must pass the stored cursor to getEvents and report it here as `requestedCursor`.
  * `event_id` uniqueness per network keeps event insertion idempotent.
  */
 export async function commitEventPage(
@@ -53,6 +60,8 @@ export async function commitEventPage(
     stream: string;
     events: readonly IndexedEvent[];
     expectedPrevious: Checkpoint | null;
+    /** The cursor the adapter sent to the RPC for this page (null when it polled by ledger). */
+    requestedCursor?: string | null;
     lastLedger: number;
     lastEventId: string | null;
   },
@@ -77,6 +86,15 @@ export async function commitEventPage(
       : null;
     if (!same(current, p.expectedPrevious))
       throw new KeoError('CURSOR_CONFLICT', 'checkpoint is not the one this page continues from');
+
+    if (current && p.events.some((e) => e.ledger < current.lastLedger))
+      throw new KeoError('CURSOR_CONFLICT', 'historical events must use backfillEvents');
+    const continued =
+      current !== null &&
+      current.lastEventId !== null &&
+      (p.requestedCursor ?? null) === current.lastEventId;
+    const atCheckpointLedger =
+      current !== null && p.events.some((e) => e.ledger === current.lastLedger);
 
     let inserted = 0;
     let finalInserted = false;
@@ -120,6 +138,7 @@ export async function commitEventPage(
       );
       return result('advanced');
     }
+    if (atCheckpointLedger && !continued) return result('unchanged'); // stored, checkpoint retained
     if (next.lastLedger < current.lastLedger)
       throw new KeoError('CURSOR_CONFLICT', 'checkpoint would move to an earlier ledger');
     if (next.lastLedger === current.lastLedger) {
@@ -137,6 +156,46 @@ export async function commitEventPage(
       [p.network, p.stream, next.lastLedger, next.lastEventId],
     );
     return result('advanced');
+  });
+}
+
+/**
+ * Stores historical events (for example an older ledger range fetched later) without touching any
+ * checkpoint. Deduplicated by event id; atomic.
+ */
+export async function backfillEvents(
+  db: Db,
+  p: { network: 'testnet'; events: readonly IndexedEvent[] },
+): Promise<{ inserted: number; duplicates: number }> {
+  return db.transaction(async (tx) => {
+    let inserted = 0;
+    for (const e of p.events) {
+      const col = await tx.query<{ id: string }>(
+        'select id from collections where network = $1 and pot_address = $2',
+        [p.network, e.potAddress],
+      );
+      const r = await tx.query(
+        `insert into chain_events(network, event_id, collection_id, pot_address, name, token_contract_id, asset,
+           muxed_id, amount, ledger, tx_hash, closed_at)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) on conflict (network, event_id) do nothing returning id`,
+        [
+          p.network,
+          e.eventId,
+          col[0]?.id ?? null,
+          e.potAddress,
+          e.name,
+          e.tokenContractId,
+          e.asset,
+          e.muxedId === null ? null : e.muxedId.toString(),
+          toTransport(e.amountBase),
+          e.ledger,
+          e.txHash,
+          e.closedAt,
+        ],
+      );
+      inserted += r.length;
+    }
+    return { inserted, duplicates: p.events.length - inserted };
   });
 }
 

@@ -9,6 +9,8 @@ import {
   symlinkSync,
   existsSync,
   realpathSync,
+  lstatSync,
+  readFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -45,6 +47,7 @@ import {
   createUser,
   createDraft,
   commitEventPage,
+  backfillEvents,
   getCursor,
   createRequest,
   applyEvent,
@@ -55,6 +58,7 @@ import {
   reserveGrant,
   settleGrant,
   attachRequest,
+  GRANT_OPERATION,
   getTreasury,
   FACTORY_CONTRACT,
   POT_WASM_HASH,
@@ -296,7 +300,11 @@ test('upgrade: a frozen v1 collection survives migration byte for byte and still
     'select id, version, canonical, terms_hash from terms_snapshots order by canonical',
   );
 
-  assert.deepEqual(await migrate(db), ['0003_terms_v2.sql', '0004_integrity.sql']);
+  assert.deepEqual(await migrate(db), [
+    '0003_terms_v2.sql',
+    '0004_integrity.sql',
+    '0005_grant_settlement.sql',
+  ]);
   assert.deepEqual(
     await db.query(
       'select id, version, canonical, terms_hash from terms_snapshots order by canonical',
@@ -362,12 +370,14 @@ const page = (
   events: IndexedEvent[],
   prev: { lastLedger: number; lastEventId: string | null } | null,
   next: { lastLedger: number; lastEventId: string | null },
+  requestedCursor: string | null = null,
 ) =>
   commitEventPage(db, {
     network: 'testnet',
     stream: 'pots',
     events,
     expectedPrevious: prev,
+    requestedCursor,
     ...next,
   });
 
@@ -377,10 +387,33 @@ test('Prompt 12 defect: a checkpoint cannot move backwards within a ledger (or b
   await page(db, [ev('000010', 50), ev('000020', 50)], null, at);
   assert.deepEqual(await getCursor(db, 'testnet', 'pots'), at);
   // Reproduced: ledger 50 / 000020 replaced by ledger 50 / 000010.
+  // 12B case 1: a previously UNSEEN older event in the same ledger does not reposition the checkpoint.
+  const r1 = await page(db, [ev('000010x', 50)], at, { lastLedger: 50, lastEventId: '000010x' });
+  assert.equal(r1.outcome, 'unchanged');
+  assert.equal(r1.inserted, 1); // stored (idempotent facts), checkpoint conservatively retained
+  assert.deepEqual(await getCursor(db, 'testnet', 'pots'), at);
+  // 12B case 2: an unseen event from ledger 49 while declaring ledger 50 is historical: refused whole.
   assert.equal(
-    await code(() => page(db, [ev('000010', 50)], at, { lastLedger: 50, lastEventId: '000010' })),
+    await code(() => page(db, [ev('000009', 49)], at, { lastLedger: 50, lastEventId: '000009' })),
     'CURSOR_CONFLICT',
   );
+  assert.equal(await count(db, `chain_events where event_id = '000009'`), 0);
+  assert.equal(
+    await code(() =>
+      page(db, [ev('000009', 49)], at, { lastLedger: 51, lastEventId: null }, '000020'),
+    ),
+    'CURSOR_CONFLICT',
+  );
+  assert.deepEqual(await getCursor(db, 'testnet', 'pots'), at);
+  // Historical events are stored through backfill, which never moves the checkpoint.
+  assert.deepEqual(
+    await backfillEvents(db, { network: 'testnet', events: [ev('000009', 49), ev('000009', 49)] }),
+    {
+      inserted: 1,
+      duplicates: 1,
+    },
+  );
+  assert.deepEqual(await getCursor(db, 'testnet', 'pots'), at);
   assert.equal(
     await code(() => page(db, [], at, { lastLedger: 50, lastEventId: null })),
     'CURSOR_CONFLICT',
@@ -406,7 +439,8 @@ test('Prompt 12 defect: a checkpoint cannot move backwards within a ledger (or b
   );
   // Genuine forward progress, inside the ledger and onto the next, still works.
   assert.equal(
-    (await page(db, [ev('000030', 50)], at, { lastLedger: 50, lastEventId: '000030' })).outcome,
+    (await page(db, [ev('000030', 50)], at, { lastLedger: 50, lastEventId: '000030' }, '000020'))
+      .outcome,
     'advanced',
   );
   assert.equal(
@@ -465,6 +499,39 @@ test('stale workers, replays and concurrent workers cannot corrupt the checkpoin
   await db.close();
 });
 
+test('checkpoint: duplicate pages, empty pages, same-ledger pagination and forward progress', async () => {
+  const db = await fresh();
+  const p1 = { lastLedger: 7, lastEventId: 'c2' };
+  await page(db, [ev('c1', 7), ev('c2', 7)], null, p1);
+  // Duplicate page (already stored) from the current checkpoint: no change.
+  assert.equal((await page(db, [ev('c1', 7), ev('c2', 7)], p1, p1, 'c2')).outcome, 'unchanged');
+  // Page later in the SAME ledger, a proven continuation (cursor sent == stored): advances.
+  const p2 = { lastLedger: 7, lastEventId: 'c4' };
+  assert.equal((await page(db, [ev('c3', 7), ev('c4', 7)], p1, p2, 'c2')).outcome, 'advanced');
+  // The same events without continuation evidence are stored but cannot move the checkpoint.
+  assert.equal(
+    (await page(db, [ev('c5', 7)], p2, { lastLedger: 7, lastEventId: 'c5' })).outcome,
+    'unchanged',
+  );
+  assert.deepEqual(await getCursor(db, 'testnet', 'pots'), p2);
+  // Empty page inside the ledger cannot reposition; an empty page onto a later ledger can.
+  assert.equal(
+    (await page(db, [], p2, { lastLedger: 7, lastEventId: 'zz' }, 'c4')).outcome,
+    'unchanged',
+  );
+  // Events strictly after the checkpoint ledger advance without any continuation claim.
+  const p3 = { lastLedger: 9, lastEventId: 'd1' };
+  assert.equal((await page(db, [ev('d1', 9)], p2, p3)).outcome, 'advanced');
+  assert.equal((await page(db, [], p3, { lastLedger: 12, lastEventId: null })).outcome, 'advanced');
+  // A stale worker holding the old checkpoint is refused, storing nothing.
+  assert.equal(
+    await code(() => page(db, [ev('s1', 8)], p2, { lastLedger: 8, lastEventId: 's1' })),
+    'CURSOR_CONFLICT',
+  );
+  assert.equal(await count(db, `chain_events where event_id = 's1'`), 0);
+  await db.close();
+});
+
 // ------------------------------------------------------------------ treasury uniqueness
 const treasuryRow = (db: Db, assetId: string, address: string, session: string | null) =>
   createTreasury(db, {
@@ -516,7 +583,7 @@ test('treasury migration: duplicates in existing data stop the upgrade safely; n
   assert.equal(await count(db, `pg_trigger where tgname = 'transaction_requests_guard'`), 0);
   // After a person resolves the conflict by hand, the same migration applies.
   await db.query('delete from treasury_accounts where id = $1', [(rows[1] as { id: string }).id]);
-  assert.deepEqual(await migrate(db), ['0004_integrity.sql']);
+  assert.deepEqual(await migrate(db), ['0004_integrity.sql', '0005_grant_settlement.sql']);
   assert.ok(await rejects(() => treasuryRow(db, assetId, ADDR, null), /unique|duplicate/));
   await db.close();
 });
@@ -717,7 +784,8 @@ test('expiry needs proof: a retention gap keeps the request and the grant reserv
     idempotencyKey: 'grant-key-01',
     operation: 'grant.send',
     network: 'testnet',
-    intent: '{"grant":"1"}',
+    intent: JSON.stringify({ amount: '500000', wallet: 'G' + 'B'.repeat(55) }),
+    amountBase: 500_000n,
     assetId,
   });
   await attachRequest(db, grant, r.request.id);
@@ -937,5 +1005,301 @@ test('local reset: only a dedicated, Keo-marked development directory can be res
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+// ------------------------------------------------------------------ 12B: grant confirmation
+const WALLET = 'G' + 'B'.repeat(55);
+const grantSetup = async (db: Db, key = 'grant-key-01') => {
+  const b = await base(db);
+  const treasury = await treasuryRow(db, b.assetId, ADDR, null);
+  const grant = await reserveGrant(db, treasury, WALLET, 500_000n);
+  const mk = (o: Record<string, unknown> = {}) =>
+    createRequest(db, {
+      actorUserId: b.organizer,
+      idempotencyKey: key,
+      operation: GRANT_OPERATION,
+      network: 'testnet',
+      intent: JSON.stringify({ amount: '500000', wallet: WALLET }),
+      amountBase: 500_000n,
+      assetId: b.assetId,
+      ...o,
+    } as Parameters<typeof createRequest>[1]);
+  const run = async (id: string, upTo: 'signed' | 'uncertain') => {
+    await applyEvent(db, id, { type: 'request_authorization' });
+    await applyEvent(db, id, {
+      type: 'signed',
+      envelope: 'E',
+      hash: H,
+      maxTime: 10_300,
+      at: 10_000,
+    });
+    if (upTo === 'uncertain') {
+      await applyEvent(db, id, { type: 'send_started' });
+      await applyEvent(db, id, { type: 'send_unknown', error: 'timeout' });
+    }
+  };
+  return {
+    b,
+    treasury,
+    grant,
+    mk,
+    run,
+    committed: async () => (await getTreasury(db, treasury)).committedBase,
+  };
+};
+
+test('Prompt 12B: a grant is confirmed only by its own confirmed transaction', async () => {
+  const db = await fresh();
+  const { grant, mk, run, committed } = await grantSetup(db);
+  // No transaction yet: an unsubmitted reservation cannot be confirmed, but may be released.
+  assert.equal(await code(() => settleGrant(db, grant, 'confirmed')), 'TRANSACTION_UNCERTAIN');
+  assert.equal(await code(() => settleGrant(db, grant, 'uncertain')), 'TRANSACTION_STATE');
+  const req = (await mk()).request.id;
+  await attachRequest(db, grant, req);
+  // The reported bug: signed, sent, timed out (uncertain) must not confirm.
+  await run(req, 'uncertain');
+  assert.equal(await code(() => settleGrant(db, grant, 'confirmed')), 'TRANSACTION_UNCERTAIN');
+  assert.equal(await code(() => settleGrant(db, grant, 'failed')), 'TRANSACTION_UNCERTAIN');
+  assert.equal(await committed(), 500_000n);
+  assert.ok(
+    await rejects(
+      () => db.query(`update treasury_grants set status = 'confirmed' where id = $1`, [grant]),
+      /confirmed only by its confirmed transaction/,
+    ),
+  );
+  await settleGrant(db, grant, 'uncertain');
+  // Timeout recovery: the transaction turns out to have landed.
+  await reconcileRequest(db, req, { kind: 'found', success: true, ledger: 9, feeCharged: 1n });
+  await settleGrant(db, grant, 'confirmed');
+  assert.equal(await committed(), 500_000n); // spent, still counted until the next balance reading
+  assert.equal(await code(() => settleGrant(db, grant, 'confirmed')), 'CONFLICT'); // no double settlement
+  assert.equal(await code(() => settleGrant(db, grant, 'failed')), 'CONFLICT');
+  assert.ok(
+    await rejects(
+      () => db.query(`update treasury_grants set status = 'failed' where id = $1`, [grant]),
+      /final/,
+    ),
+  );
+  await db.close();
+});
+
+test('Prompt 12B: every non-confirmed transaction state refuses confirmation; only final failures release', async () => {
+  for (const finalState of [
+    'failed',
+    'expired',
+    'cancelled',
+    'prepared',
+    'awaiting',
+    'submitting',
+    'submitted',
+  ] as const) {
+    const db = await fresh();
+    const { grant, mk, committed } = await grantSetup(db);
+    const req = (await mk()).request.id;
+    await attachRequest(db, grant, req);
+    if (finalState === 'cancelled') await applyEvent(db, req, { type: 'cancel' });
+    else if (finalState === 'awaiting')
+      await applyEvent(db, req, { type: 'request_authorization' });
+    else if (finalState !== 'prepared') {
+      await applyEvent(db, req, { type: 'request_authorization' });
+      await applyEvent(db, req, {
+        type: 'signed',
+        envelope: 'E',
+        hash: H,
+        maxTime: 10_300,
+        at: 10_000,
+      });
+      if (finalState === 'failed') {
+        await applyEvent(db, req, { type: 'send_started' });
+        await applyEvent(db, req, { type: 'send_rejected', error: 'bad' });
+      } else if (finalState === 'expired') {
+        await reconcileRequest(db, req, {
+          kind: 'not_found',
+          latestLedgerCloseTime: 10_400,
+          oldestLedgerCloseTime: 1,
+          observedAt: 10_401,
+        });
+      } else if (finalState === 'submitted') {
+        await applyEvent(db, req, { type: 'send_started' });
+        await applyEvent(db, req, { type: 'send_accepted' });
+      }
+    }
+    assert.equal(
+      await code(() => settleGrant(db, grant, 'confirmed')),
+      'TRANSACTION_UNCERTAIN',
+      finalState,
+    );
+    const final = ['failed', 'expired', 'cancelled'].includes(finalState);
+    if (final) {
+      await settleGrant(db, grant, 'failed');
+      assert.equal(await committed(), 0n, finalState);
+    } else {
+      assert.equal(
+        await code(() => settleGrant(db, grant, 'failed')),
+        'TRANSACTION_UNCERTAIN',
+        finalState,
+      );
+      assert.equal(await committed(), 500_000n, finalState);
+    }
+    await db.close();
+  }
+});
+
+test("Prompt 12B: a request must be the grant's own (operation, asset, wallet, amount, session); one request per grant", async () => {
+  const db = await fresh();
+  const { treasury, grant, mk } = await grantSetup(db);
+  const other = await reserveGrant(db, treasury, 'G' + 'C'.repeat(55), 500_000n);
+  const s = await mkSession(db);
+  const asset2 = await ensureAsset(
+    db,
+    { ...CIRCLE_TESTNET_USDC, code: 'KEOTEST', key: 'x', contractId: 'C' + 'K'.repeat(55) },
+    'keotest',
+  );
+  const wrong: Array<[string, Record<string, unknown>]> = [
+    [
+      'other wallet',
+      {
+        idempotencyKey: 'grant-key-02',
+        intent: JSON.stringify({ amount: '500000', wallet: 'G' + 'D'.repeat(55) }),
+      },
+    ],
+    [
+      'other amount',
+      {
+        idempotencyKey: 'grant-key-03',
+        intent: JSON.stringify({ amount: '1', wallet: WALLET }),
+        amountBase: 1n,
+      },
+    ],
+    ['other asset', { idempotencyKey: 'grant-key-04', assetId: asset2 }],
+    ['other session', { idempotencyKey: 'grant-key-05', demoSessionId: s }],
+    ['other operation', { idempotencyKey: 'grant-key-06', operation: 'factory.create' }],
+  ];
+  for (const [name, o] of wrong) {
+    const r = await code(async () => {
+      const q = (await mk(o)).request.id;
+      await attachRequest(db, grant, q);
+    });
+    assert.ok(r !== null, name);
+  }
+  assert.equal(
+    (await db.query(`select 1 from treasury_grants where id = $1 and status = 'reserved'`, [grant]))
+      .length,
+    1,
+  );
+  const good = (await mk({ idempotencyKey: 'grant-key-07' })).request.id;
+  await attachRequest(db, grant, good);
+  assert.equal(await code(() => attachRequest(db, grant, good)), 'CONFLICT'); // already linked
+  assert.ok(
+    await rejects(
+      () =>
+        db.query(`update treasury_grants set transaction_request_id = $2 where id = $1`, [
+          other,
+          good,
+        ]),
+      /unique|duplicate/,
+    ),
+  );
+  assert.ok(
+    await rejects(
+      () => db.query(`update treasury_grants set amount_base = 1 where id = $1`, [grant]),
+      /cannot change/,
+    ),
+  );
+  // Malformed or ambiguous grant intents never create a request.
+  for (const intent of [
+    '{"amount":"500000","wallet":"' + WALLET + '","extra":1}',
+    '{"amount":"500000"}',
+    '{"amount":"500000","amount":"1","wallet":"' + WALLET + '"}',
+    '[]',
+    '{}',
+  ])
+    assert.equal(
+      await code(() => mk({ idempotencyKey: 'grant-key-08', intent })),
+      'INVALID_TERMS',
+      intent,
+    );
+  await db.close();
+});
+
+test('Prompt 12B: concurrent settlement settles once and adjusts committed once', async () => {
+  const db = await fresh();
+  const { grant, mk, run, committed } = await grantSetup(db);
+  const req = (await mk()).request.id;
+  await attachRequest(db, grant, req);
+  await run(req, 'signed');
+  await applyEvent(db, req, { type: 'send_started' });
+  await applyEvent(db, req, { type: 'send_unknown', error: 't' });
+  await reconcileRequest(db, req, {
+    kind: 'not_found',
+    latestLedgerCloseTime: 10_400,
+    oldestLedgerCloseTime: 1,
+    observedAt: 10_401,
+  });
+  const out = await Promise.allSettled([
+    settleGrant(db, grant, 'failed'),
+    settleGrant(db, grant, 'failed'),
+    settleGrant(db, grant, 'confirmed'),
+  ]);
+  assert.equal(out.filter((o) => o.status === 'fulfilled').length, 1);
+  assert.equal(await committed(), 0n);
+  await db.close();
+});
+
+// ------------------------------------------------------------------ 12B: marker safety
+test('Prompt 12B: markers never follow links, never overwrite, and reset leaves foreign targets alone', async () => {
+  const root = fixture();
+  try {
+    const victim = join(root, 'victim.txt');
+    writeFileSync(victim, 'dummy');
+    const local = join(root, '.local');
+    // Creation: a marker path that is a symlink (to a file, or dangling) is refused and not written through.
+    const d1 = join(local, 'one');
+    symlinkSync(victim, markerPath(d1));
+    assert.equal(await code(() => markNewLocalDatabase(d1)), 'DB_RESET_REFUSED');
+    assert.equal(readFileSync(victim, 'utf8'), 'dummy');
+    const d2 = join(local, 'two');
+    symlinkSync(join(root, 'missing-target'), markerPath(d2));
+    assert.equal(await code(() => markNewLocalDatabase(d2)), 'DB_RESET_REFUSED');
+    assert.equal(existsSync(join(root, 'missing-target')), false);
+    // Adoption: same, for an otherwise valid PGlite directory.
+    const d3 = join(local, 'three');
+    mkdirSync(d3);
+    writeFileSync(join(d3, 'PG_VERSION'), '17');
+    symlinkSync(victim, markerPath(d3));
+    assert.equal(await code(() => adoptLocalDatabase(d3)), 'DB_RESET_REFUSED');
+    assert.equal(readFileSync(victim, 'utf8'), 'dummy');
+    // Reset: a linked or malformed marker blocks deletion and the target is untouched.
+    assert.equal(await code(() => resetLocalDatabase(d3)), 'DB_RESET_REFUSED');
+    assert.ok(existsSync(join(d3, 'PG_VERSION')) && lstatSync(markerPath(d3)).isSymbolicLink());
+    assert.equal(readFileSync(victim, 'utf8'), 'dummy');
+    // Malformed marker file and a directory at the marker path.
+    const d4 = join(local, 'four');
+    writeFileSync(markerPath(d4), 'something else');
+    assert.equal(await code(() => markNewLocalDatabase(d4)), 'DB_RESET_REFUSED');
+    assert.equal(readFileSync(markerPath(d4), 'utf8'), 'something else');
+    const d5 = join(local, 'five');
+    mkdirSync(markerPath(d5));
+    assert.equal(await code(() => markNewLocalDatabase(d5)), 'DB_RESET_REFUSED');
+    // Valid existing marker is preserved (idempotent); legitimate adoption and reset still work.
+    const d6 = join(local, 'six');
+    markNewLocalDatabase(d6);
+    markNewLocalDatabase(d6);
+    mkdirSync(d6);
+    writeFileSync(join(d6, 'PG_VERSION'), '17');
+    adoptLocalDatabase(d6);
+    assert.ok(readFileSync(markerPath(d6), 'utf8').startsWith('keo-pglite-dev-database'));
+    resetLocalDatabase(d6);
+    assert.equal(existsSync(d6) || existsSync(markerPath(d6)), false);
+    // An unsafe parent (a link in place of .local) is refused.
+    const other = join(root, 'real-local');
+    mkdirSync(other);
+    const linked = join(root, 'linkedlocal');
+    symlinkSync(other, linked);
+    assert.equal(await code(() => markNewLocalDatabase(join(linked, 'x'))), 'DB_RESET_REFUSED');
+    assert.equal(existsSync(join(other, 'x.keo-dev-db')), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

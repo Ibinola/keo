@@ -83,17 +83,68 @@ export async function reserveGrant(
   });
 }
 
-export async function attachRequest(db: Db, grantId: string, requestId: string): Promise<void> {
-  await db.query(
-    "update treasury_grants set transaction_request_id = $2, status = 'submitted' where id = $1 and status = 'reserved'",
-    [grantId, requestId],
+/** The only transaction operation a treasury grant may be linked to. */
+export const GRANT_OPERATION = 'grant.send';
+
+/** Locks and validates that a request is THIS grant's own: operation, network, asset, amount, wallet, session. */
+async function lockedLinkedRequest(tx: Db, g: Raw, requestId: string): Promise<Raw> {
+  const r = (
+    await tx.query<Raw>(
+      `select id, status, operation, network, asset_id, amount_base::text as amount_base, intent, demo_session_id
+         from transaction_requests where id = $1 for update`,
+      [requestId],
+    )
+  )[0];
+  const t = one(
+    await tx.query<Raw>(
+      'select network, asset_id, demo_session_id from treasury_accounts where id = $1',
+      [g.treasury_id],
+    ),
   );
+  let wallet: unknown;
+  try {
+    wallet = (JSON.parse((r?.intent as string) ?? '{}') as { wallet?: unknown }).wallet;
+  } catch {
+    wallet = undefined;
+  }
+  if (
+    !r ||
+    r.operation !== GRANT_OPERATION ||
+    r.network !== t.network ||
+    r.asset_id !== t.asset_id ||
+    r.amount_base !== g.amount_base ||
+    wallet !== g.wallet_address ||
+    (r.demo_session_id ?? null) !== (t.demo_session_id ?? null)
+  )
+    throw new KeoError('CONFLICT', 'transaction request does not belong to this grant');
+  return r;
+}
+
+const GRANT_SELECT =
+  'select id, treasury_id, wallet_address, amount_base::text as amount_base, status, transaction_request_id from treasury_grants where id = $1 for update';
+
+/** Links a grant to its own transaction request (validated and locked); one request per grant. */
+export async function attachRequest(db: Db, grantId: string, requestId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const g = one(await tx.query<Raw>(GRANT_SELECT, [grantId]));
+    if (g.status !== 'reserved' || g.transaction_request_id)
+      throw new KeoError('CONFLICT', 'grant is not awaiting a transaction');
+    await lockedLinkedRequest(tx, g, requestId);
+    await tx.query(
+      "update treasury_grants set transaction_request_id = $2, status = 'submitted' where id = $1",
+      [grantId, requestId],
+    );
+  });
 }
 
 /**
- * Settles a grant. `failed` frees the reservation only when no attempt could still land: either
- * nothing was ever submitted, or the linked request provably failed, expired or was cancelled.
- * A timeout (uncertain) never releases the slot.
+ * Settles a grant, validating against the linked request under row locks (grant first, then
+ * request; request events lock only the request, so there is no cycle):
+ *  - confirmed: only when the grant's own linked request is confirmed;
+ *  - failed: an unsubmitted reservation may be released; a submitted one only when its request
+ *    provably failed, expired or was cancelled. Uncertain never releases;
+ *  - uncertain: only while the linked request may still land.
+ * Final grants cannot be settled again, so committed balances are adjusted exactly once.
  */
 export async function settleGrant(
   db: Db,
@@ -101,23 +152,19 @@ export async function settleGrant(
   outcome: 'confirmed' | 'failed' | 'uncertain',
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    const g = one(
-      await tx.query<Raw>(
-        'select id, treasury_id, amount_base::text as amount_base, status, transaction_request_id from treasury_grants where id = $1 for update',
-        [grantId],
-      ),
-    );
+    const g = one(await tx.query<Raw>(GRANT_SELECT, [grantId]));
     if (g.status === 'confirmed' || g.status === 'failed')
       throw new KeoError('CONFLICT', 'grant already settled');
-    if (outcome === 'failed' && g.transaction_request_id) {
-      const r = one(
-        await tx.query<{ status: string }>(
-          'select status from transaction_requests where id = $1',
-          [g.transaction_request_id],
-        ),
-      );
-      if (!releasesReservation(r.status as (typeof TX_STATUSES)[number]))
+    const linked = g.transaction_request_id as string | null;
+    const r = linked ? await lockedLinkedRequest(tx, g, linked) : null;
+    const status = r?.status as (typeof TX_STATUSES)[number] | undefined;
+    if (outcome === 'confirmed') {
+      if (!r || status !== 'confirmed') throw new KeoError('TRANSACTION_UNCERTAIN');
+    } else if (outcome === 'failed') {
+      if (r && !releasesReservation(status as (typeof TX_STATUSES)[number]))
         throw new KeoError('TRANSACTION_UNCERTAIN');
+    } else if (!r || !['submitting', 'submitted', 'uncertain'].includes(status as string)) {
+      throw new KeoError('TRANSACTION_STATE', 'uncertain needs a live linked transaction');
     }
     await tx.query('select 1 from treasury_accounts where id = $1 for update', [g.treasury_id]);
     await tx.query('update treasury_grants set status = $2, settled_at = now() where id = $1', [

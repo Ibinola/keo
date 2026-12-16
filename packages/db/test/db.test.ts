@@ -802,9 +802,11 @@ test('treasury grants: atomic reservation, one per wallet, limits, floor, no ear
     await createRequest(db, {
       actorUserId: b.organizer,
       idempotencyKey: 'grant-tx-0001',
-      operation: 'grant',
+      operation: 'grant.send',
       network: 'testnet',
-      intent: '{}',
+      intent: JSON.stringify({ amount: '100', wallet: w('A') }),
+      assetId: b.assetId,
+      amountBase: 100n,
     })
   ).request.id;
   await sign(db, req);

@@ -1,6 +1,6 @@
 # Application foundation (Prompt 12)
 
-What exists in the repository now, how to run it, and what is still pending. Decisions: D36 to D40 in [decisions.md](decisions.md). Nothing here is a customer screen or a blockchain integration yet.
+What exists in the repository now, how to run it, and what is still pending. Decisions: D36 to D41 in [decisions.md](decisions.md). Nothing here is a customer screen or a blockchain integration yet.
 
 ## Workspace
 
@@ -64,6 +64,7 @@ Awaiting integration: real authentication (the repositories take a `userId` that
 
 - `experiments/e4` still holds sponsor requests in memory. It must not carry product traffic; the durable store is `transaction_requests`.
 - Terms v1 collections frozen before Prompt 12A (none outside local development data) stay verifiable and are never rewritten; new collections use v2 (D39). The indexer, sponsor and grant workers must call `commitEventPage` with `expectedPrevious` and `createRequest` with the full context (D40); neither exists yet.
+- The indexer adapter must pass `requestedCursor` (the cursor it sent to `getEvents`) to `commitEventPage`, and use `backfillEvents` for older ranges; the database cannot verify opaque cursor order (D41).
 - A `commitEventPage` conflict means "reload the stored checkpoint and re-read"; position inside one ledger is trusted to the single worker holding the current checkpoint, because RPC cursors are opaque.
 - Local database directories made before Prompt 12A have no marker: `db:reset` refuses them until `db:adopt`.
 - Hosted Postgres behaviour is untested; PGlite is real PostgreSQL compiled to WebAssembly, but locking and RLS roles differ from Supabase.

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   KeoError,
   canonicalJson,
+  parseStrictJson,
   applyTxEvent,
   reconcile,
   recordResend,
@@ -13,6 +14,7 @@ import {
   type TxRequest,
   type TxStatus,
 } from '@keo/shared';
+import { GRANT_OPERATION } from './grants';
 import { audit, bigOrNull, num, one, type Db } from './util';
 
 type Raw = Record<string, unknown>;
@@ -68,6 +70,38 @@ export async function listUnsettled(db: Db): Promise<TxRequest[]> {
   return rows.map((r) => toReq(r, null));
 }
 
+const OPERATION_RE = /^[a-z]+(\.[a-z_]+)+$/;
+const STRKEY = /^[GC][A-Z2-7]{55}$/;
+
+/**
+ * Boundary validation for an intent: strict JSON (no duplicate or colliding keys), a non-empty
+ * object, a well-formed operation name, and for the one operation defined here (`grant.send`) its
+ * exact shape tied to the request's own amount and asset. Other operations are not invented:
+ * they only need an unambiguous, non-empty object until their services define a shape.
+ */
+function canonicalIntent(p: CreateRequestInput): string {
+  if (!OPERATION_RE.test(p.operation)) throw new KeoError('INVALID_TERMS', 'operation name');
+  const parsed = parseStrictJson(p.intent);
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))
+    throw new KeoError('INVALID_TERMS', 'intent must be a JSON object');
+  const o = parsed as Record<string, unknown>;
+  if (Object.keys(o).length === 0) throw new KeoError('INVALID_TERMS', 'intent is empty');
+  if (p.operation === GRANT_OPERATION) {
+    const keys = Object.keys(o).sort().join(',');
+    if (
+      keys !== 'amount,wallet' ||
+      typeof o.wallet !== 'string' ||
+      !STRKEY.test(o.wallet) ||
+      typeof o.amount !== 'string' ||
+      p.amountBase == null ||
+      o.amount !== p.amountBase.toString() ||
+      !p.assetId
+    )
+      throw new KeoError('INVALID_TERMS', 'grant intent');
+  }
+  return canonicalJson(parsed);
+}
+
 export interface CreateRequestInput {
   actorUserId: string;
   idempotencyKey: string;
@@ -96,14 +130,7 @@ export async function createRequest(
   db: Db,
   p: CreateRequestInput,
 ): Promise<{ request: TxRequest; created: boolean }> {
-  let canonical: string;
-  try {
-    const parsed: unknown = JSON.parse(p.intent);
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
-    canonical = canonicalJson(parsed);
-  } catch {
-    throw new KeoError('INVALID_TERMS', 'intent must be a JSON object');
-  }
+  const canonical = canonicalIntent(p);
   const sha = (t: string) => createHash('sha256').update(t, 'utf8').digest('hex');
   const intentHash = sha(canonical);
   const legacyHash = sha(p.intent);
