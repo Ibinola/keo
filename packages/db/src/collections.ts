@@ -3,8 +3,11 @@ import {
   transition,
   assertTermsEditable,
   assertRecipientEditable,
-  canonicalTerms,
-  termsHashHex,
+  deriveTermsV2,
+  assertTermsMatchSource,
+  canonicalTermsAny,
+  termsHashAnyHex,
+  verifyCanonicalText,
   resolveRole,
   projectCollection,
   computeAccounting,
@@ -17,7 +20,9 @@ import {
   type DisplayCurrency,
   type NormalizedTransfer,
   type RateSnapshot,
-  type TermsV1,
+  type TermsDoc,
+  type TermsSource,
+  type TermsV2,
   type AccountingInput,
   ROUNDING_POLICY,
 } from '@keo/shared/server';
@@ -206,46 +211,85 @@ export async function setRecipient(
   });
 }
 
+/** The persisted facts terms are derived from (and verified against), read inside the caller's transaction. */
+async function loadTermsSource(db: Db, c: CollectionRow): Promise<TermsSource> {
+  const r = one(
+    await db.query<Raw>(
+      `select col.network, col.entered_amount_minor::text as entered_minor, col.entered_currency,
+              a.contract_id as token, a.decimals, f.contract_id as factory,
+              rs.currency as rate_currency, rs.per_unit_micro::text as rate_micro, rs.source as rate_source,
+              rs.label as rate_label, rs.rounding_policy, rs.captured_at
+         from collections col
+         join assets a on a.id = col.asset_id
+         join factories f on f.id = col.factory_id
+         join rate_snapshots rs on rs.id = col.rate_snapshot_id
+        where col.id = $1`,
+      [c.id],
+    ),
+  );
+  return {
+    network: r.network as 'testnet',
+    type: c.type,
+    title: c.title,
+    amountBase: c.amountBase,
+    goalBase: c.goalBase,
+    expectedMembers: c.expectedMembers,
+    deadlineUnix: c.deadlineUnix,
+    tokenContract: r.token as string,
+    tokenDecimals: num(r.decimals),
+    factoryContract: r.factory as string,
+    enteredMinor: bigOrNull(r.entered_minor),
+    enteredCurrency: r.entered_currency as DisplayCurrency,
+    rate: {
+      currency: r.rate_currency as DisplayCurrency,
+      perUnitMicro: big(r.rate_micro),
+      source: r.rate_source as RateSnapshot['source'],
+      label: r.rate_label as string,
+      capturedAt: new Date(r.captured_at as string | Date).toISOString(),
+      rounding: r.rounding_policy as RateSnapshot['rounding'],
+    },
+  };
+}
+
+/** Derives (never accepts) the v2 terms document for a collection from its persisted facts. */
+export async function deriveStoredTerms(
+  db: Db,
+  collectionId: string,
+  secrets: { salt: string; blinding: string },
+): Promise<TermsV2> {
+  const c = await getCollection(db, collectionId);
+  return deriveTermsV2(await loadTermsSource(db, c), secrets);
+}
+
 /**
- * Freezes the terms: verifies the document against the stored columns, stores the exact canonical
- * text (the database re-checks its SHA-256) and moves the collection out of draft.
+ * Freezes the terms. The document is DERIVED here, from the persisted collection, asset, factory
+ * and rate-snapshot rows (Terms v2, D39): callers supply only the public deployment salt and the
+ * private blinding value. A `proposed` document (for example one built by a client) is accepted
+ * only if it equals the derived one field for field; any difference rejects the whole call and
+ * changes nothing. The database re-derives the same fields again before storing the snapshot.
  */
 export async function freezeTerms(
   db: Db,
   collectionId: string,
-  doc: TermsV1,
+  input: { salt: string; blinding: string; proposed?: Record<string, unknown> },
   next: 'send_invitation' | 'submit_acceptance',
   actorUserId: string,
-): Promise<{ termsHash: string; state: CollectionState }> {
+): Promise<{ termsHash: string; state: CollectionState; doc: TermsV2 }> {
   return db.transaction(async (tx) => {
     const c = await getCollection(tx, collectionId, true);
     assertTermsEditable(c.state);
-    const asset = one(
-      await tx.query<{ contract_id: string }>('select contract_id from assets where id = $1', [
-        c.assetId,
-      ]),
-    );
-    const factory = one(
-      await tx.query<{ contract_id: string }>('select contract_id from factories where id = $1', [
-        c.factoryId,
-      ]),
-    );
-    const matches =
-      doc.type === c.type &&
-      doc.amount_base === (c.amountBase ?? 0n).toString() &&
-      doc.goal_base === (c.goalBase ?? 0n).toString() &&
-      doc.expected_members === String(c.expectedMembers) &&
-      doc.deadline === String(c.deadlineUnix) &&
-      doc.title.normalize('NFC') === c.title.normalize('NFC') &&
-      doc.token === asset.contract_id &&
-      doc.factory === factory.contract_id;
-    if (!matches) throw new KeoError('INVALID_TERMS', 'terms document does not match the draft');
-    const canonical = canonicalTerms(doc);
-    const hash = termsHashHex(doc);
+    const src = await loadTermsSource(tx, c);
+    const doc = deriveTermsV2(src, { salt: input.salt, blinding: input.blinding });
+    if (input.proposed) {
+      if (canonicalTermsAny(input.proposed) !== canonicalTermsAny(doc))
+        throw new KeoError('INVALID_TERMS', 'proposed terms differ from the collection');
+    }
+    const canonical = canonicalTermsAny(doc);
+    const hash = termsHashAnyHex(doc);
     const state = transition(c.state, { type: next }, { selfCollection: c.isSelfCollection });
     const snap = one(
       await tx.query<{ id: string }>(
-        `insert into terms_snapshots(collection_id, version, canonical, terms_hash) values ($1,'1',$2,$3) returning id`,
+        `insert into terms_snapshots(collection_id, version, canonical, terms_hash) values ($1,'2',$2,$3) returning id`,
         [collectionId, canonical, hash],
       ),
     );
@@ -258,9 +302,9 @@ export async function freezeTerms(
       action: 'collection.terms_frozen',
       subjectType: 'collection',
       subjectId: collectionId,
-      details: { termsHash: hash, state },
+      details: { termsHash: hash, state, version: '2' },
     });
-    return { termsHash: hash, state };
+    return { termsHash: hash, state, doc };
   });
 }
 
@@ -298,8 +342,12 @@ export async function transitionCollection(
   });
 }
 
-/** Stored terms are re-verified against the commitment before they are ever returned. */
-export async function getVerifiedTerms(db: Db, collectionId: string): Promise<TermsV1> {
+/**
+ * Stored terms are re-verified before they are ever returned: the exact text must be canonical and
+ * hash to the commitment (v1 and v2), and every economic field must still agree with the persisted
+ * collection, asset, factory and rate snapshot. Any inconsistency is TERMS_MISMATCH.
+ */
+export async function getVerifiedTerms(db: Db, collectionId: string): Promise<TermsDoc> {
   const c = await getCollection(db, collectionId);
   if (!c.termsHash) throw new KeoError('NOT_FOUND');
   const snap = one(
@@ -308,8 +356,12 @@ export async function getVerifiedTerms(db: Db, collectionId: string): Promise<Te
       [collectionId, c.termsHash],
     ),
   );
-  const doc = JSON.parse(snap.canonical) as TermsV1;
-  if (termsHashHex(doc) !== c.termsHash) throw new KeoError('TERMS_MISMATCH');
+  const doc = verifyCanonicalText(snap.canonical, c.termsHash);
+  assertTermsMatchSource(
+    doc as unknown as Record<string, unknown>,
+    await loadTermsSource(db, c),
+    'TERMS_MISMATCH',
+  );
   return doc;
 }
 

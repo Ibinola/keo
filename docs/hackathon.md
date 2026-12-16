@@ -83,7 +83,7 @@ Each claim needs evidence a judge can reproduce. Experiment evidence (E1 to E7) 
 - [ ] `.env.example` without values; secret scan clean.
 - [ ] README "How to run": setup steps, environment variable names, the one demo command.
 - [ ] AI-assistance disclosure in the README and the submission text.
-- [ ] One documented demo command that works from a fresh clone on Node 22.12.
+- [ ] One documented demo command that works from a fresh clone on Node 22.13.
 - [ ] Hosted testnet link working.
 - [ ] Fresh-clone run by a second person.
 - [ ] Test results (CI link).

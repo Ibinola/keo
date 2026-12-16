@@ -1,11 +1,14 @@
 // Local development database commands: migrate | reset | seed | status. Local PGlite only.
-import { rmSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseServerEnv, isKeoError } from '@keo/shared';
 import {
   openPglite,
   migrate,
   resolveLocalDatabase,
+  resetLocalDatabase,
+  adoptLocalDatabase,
+  markNewLocalDatabase,
   createDemoSession,
   loadAccounting,
 } from '../src/index';
@@ -19,9 +22,20 @@ try {
 
 async function main() {
   const cmd = process.argv[2];
+  if (!['migrate', 'reset', 'seed', 'adopt'].includes(cmd ?? '')) {
+    console.error('usage: migrate | reset | seed | adopt');
+    process.exitCode = 2;
+    return;
+  }
   const dir = resolveLocalDatabase(parseServerEnv(process.env), root);
-  if (cmd === 'reset') rmSync(dir, { recursive: true, force: true });
+  if (cmd === 'adopt') {
+    adoptLocalDatabase(dir);
+    console.log('registered the existing directory as a Keo development database');
+    return;
+  }
+  if (cmd === 'reset') resetLocalDatabase(dir);
   mkdirSync(resolve(dir, '..'), { recursive: true });
+  markNewLocalDatabase(dir);
   const db = await openPglite(dir);
   try {
     if (cmd === 'migrate' || cmd === 'reset' || cmd === 'seed') {
@@ -34,10 +48,6 @@ async function main() {
       console.log(
         `seeded synthetic session ${s.sessionId}: ${a.registeredMembers} members, ${a.contributorCount} contributors, ${a.transactionCount} payments (synthetic rows, not blockchain evidence)`,
       );
-    }
-    if (!['migrate', 'reset', 'seed'].includes(cmd ?? '')) {
-      console.error('usage: migrate | reset | seed');
-      process.exitCode = 2;
     }
   } finally {
     await db.close();

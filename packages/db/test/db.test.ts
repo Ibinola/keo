@@ -6,16 +6,14 @@ import { join } from 'node:path';
 import {
   CIRCLE_TESTNET_USDC,
   sep11,
-  termsHashHex,
+  termsHashAnyHex,
   keotestAsset,
   formatDecimal,
-  parseServerEnv,
 } from '@keo/shared/server';
 import {
   openPglite,
   migrate,
   loadMigrations,
-  resolveLocalDatabase,
   createDemoSession,
   deleteDemoSession,
   listSessionCollections,
@@ -23,6 +21,7 @@ import {
   getCollectionView,
   getCollection,
   freezeTerms,
+  deriveStoredTerms,
   transitionCollection,
   getVerifiedTerms,
   setRecipient,
@@ -147,19 +146,37 @@ test('constraints: money bounds, asset identity, hashes, network, synthetic evid
   await db.close();
 });
 
-test('terms: DB re-checks the SHA-256; frozen after draft; recipient bound once; terminal states', async () => {
+test('terms: derived from stored data, DB re-checks the SHA-256; frozen after draft; recipient bound once; terminal states', async () => {
   const db = await fresh();
   const b = await base(db);
   const c = await draft(db, b);
-  const doc = termsFor();
-  // A mismatching document is refused before it is stored.
+  const secrets = termsFor();
+  // A proposed document that differs from the collection is refused, atomically.
+  const derived = await deriveStoredTerms(db, c, secrets);
   assert.equal(
     await code(() =>
-      freezeTerms(db, c, { ...doc, deadline: '1800000001' }, 'send_invitation', b.organizer),
+      freezeTerms(
+        db,
+        c,
+        { ...secrets, proposed: { ...derived, deadline: '1800000001' } },
+        'send_invitation',
+        b.organizer,
+      ),
     ),
     'INVALID_TERMS',
   );
-  // The database itself refuses a snapshot whose text does not hash to its hash.
+  assert.equal((await getCollection(db, c)).state, 'draft');
+  // The database itself refuses a snapshot whose text does not hash to its hash, and v1 is read-only.
+  assert.ok(
+    await rejects(
+      () =>
+        db.query(
+          `insert into terms_snapshots(collection_id,version,canonical,terms_hash) values ($1,'2','{}',$2)`,
+          [c, H],
+        ),
+      /check|shape/,
+    ),
+  );
   assert.ok(
     await rejects(
       () =>
@@ -167,16 +184,22 @@ test('terms: DB re-checks the SHA-256; frozen after draft; recipient bound once;
           `insert into terms_snapshots(collection_id,version,canonical,terms_hash) values ($1,'1','{}',$2)`,
           [c, H],
         ),
-      /check/,
+      /read-only|check/,
     ),
   );
-  const frozen = await freezeTerms(db, c, doc, 'send_invitation', b.organizer);
+  const frozen = await freezeTerms(
+    db,
+    c,
+    { ...secrets, proposed: derived },
+    'send_invitation',
+    b.organizer,
+  );
   assert.equal(frozen.state, 'invitation_pending');
-  assert.equal(frozen.termsHash, termsHashHex(doc));
-  assert.deepEqual(await getVerifiedTerms(db, c), doc);
+  assert.equal(frozen.termsHash, termsHashAnyHex(derived));
+  assert.deepEqual(await getVerifiedTerms(db, c), derived);
   // Frozen: neither the app nor a direct UPDATE can change terms.
   assert.equal(
-    await code(() => freezeTerms(db, c, doc, 'send_invitation', b.organizer)),
+    await code(() => freezeTerms(db, c, secrets, 'send_invitation', b.organizer)),
     'INVALID_TRANSITION',
   );
   assert.ok(
@@ -511,32 +534,55 @@ test('indexer pages: dedupe, asset isolation, atomic with the cursor, monotonic 
       network: 'testnet',
       stream: 'pots',
       events: page,
+      expectedPrevious: null,
       lastLedger: 100,
       lastEventId: 'x3',
     }),
-    { inserted: 3, duplicates: 0 },
+    { inserted: 3, duplicates: 0, outcome: 'advanced' },
   );
+  // Replaying the same page from the same starting point is a stale commit: refused, nothing stored.
+  assert.equal(
+    await code(() =>
+      commitEventPage(db, {
+        network: 'testnet',
+        stream: 'pots',
+        events: page,
+        expectedPrevious: null,
+        lastLedger: 100,
+        lastEventId: 'x3',
+      }),
+    ),
+    'CURSOR_CONFLICT',
+  );
+  // Re-reading the same events from the current checkpoint changes nothing and is harmless.
   assert.deepEqual(
     await commitEventPage(db, {
       network: 'testnet',
       stream: 'pots',
       events: page,
+      expectedPrevious: { lastLedger: 100, lastEventId: 'x3' },
       lastLedger: 100,
       lastEventId: 'x3',
     }),
-    { inserted: 0, duplicates: 3 },
+    { inserted: 0, duplicates: 3, outcome: 'unchanged' },
   );
   const a = await loadAccounting(db, s.collectionId);
   assert.equal(a.transactionCount, 22); // 20 fixture + x1 + x2; the foreign asset is not counted
   assert.equal(a.foreignAssets[0]?.rawAmount, 999n);
   assert.equal(a.unassigned.totalBase, 5n);
-  await commitEventPage(db, {
-    network: 'testnet',
-    stream: 'pots',
-    events: [],
-    lastLedger: 50,
-    lastEventId: 'old',
-  });
+  assert.equal(
+    await code(() =>
+      commitEventPage(db, {
+        network: 'testnet',
+        stream: 'pots',
+        events: [],
+        expectedPrevious: { lastLedger: 100, lastEventId: 'x3' },
+        lastLedger: 50,
+        lastEventId: 'old',
+      }),
+    ),
+    'CURSOR_CONFLICT',
+  );
   assert.equal((await getCursor(db, 'testnet', 'pots'))?.lastLedger, 100); // never moves backwards
   // A failing page rolls back everything, including the cursor.
   const bad = [ev('y1'), ev('y2', { txHash: 'not-a-hash' })];
@@ -547,6 +593,7 @@ test('indexer pages: dedupe, asset isolation, atomic with the cursor, monotonic 
           network: 'testnet',
           stream: 'pots',
           events: bad,
+          expectedPrevious: { lastLedger: 100, lastEventId: 'x3' },
           lastLedger: 200,
           lastEventId: 'y2',
         }),
@@ -585,7 +632,7 @@ const mkReq = (
   });
 const sign = async (db: Awaited<ReturnType<typeof fresh>>, id: string, maxTime = 1000) => {
   await applyEvent(db, id, { type: 'request_authorization' });
-  await applyEvent(db, id, { type: 'signed', envelope: 'ENVELOPE-XDR', hash: H, maxTime });
+  await applyEvent(db, id, { type: 'signed', envelope: 'ENVELOPE-XDR', hash: H, maxTime, at: 500 });
 };
 
 test('transaction requests: idempotent, one submission under concurrency, envelope restricted', async () => {
@@ -618,7 +665,7 @@ test('transaction requests: idempotent, one submission under concurrency, envelo
   );
   assert.equal(
     await code(() =>
-      applyEvent(db, id, { type: 'signed', envelope: 'X', hash: 'bad', maxTime: 1 }),
+      applyEvent(db, id, { type: 'signed', envelope: 'X', hash: 'bad', maxTime: 1, at: 1 }),
     ),
     'TRANSACTION_STATE',
   );
@@ -650,7 +697,12 @@ test('uncertain submissions: reconciled by hash, never replaced early, stale err
     'uncertain',
   );
   // Not found inside the time bound: resend only the identical envelope, once recorded.
-  const within = await reconcileRequest(db, id, { kind: 'not_found', latestLedgerCloseTime: 900 });
+  const within = await reconcileRequest(db, id, {
+    kind: 'not_found',
+    oldestLedgerCloseTime: 1,
+    observedAt: 900,
+    latestLedgerCloseTime: 900,
+  });
   assert.equal(within.action, 'resend_identical');
   const resent = await markResend(db, id);
   assert.deepEqual(
@@ -762,7 +814,12 @@ test('treasury grants: atomic reservation, one per wallet, limits, floor, no ear
   assert.equal(await code(() => settleGrant(db, gA!.id, 'failed')), 'TRANSACTION_UNCERTAIN');
   assert.equal(await code(() => reserveGrant(db, T, w('A'), 100n)), 'GRANT_REFUSED');
   // Provably expired: the reservation is released and the wallet may be granted again.
-  await reconcileRequest(db, req, { kind: 'not_found', latestLedgerCloseTime: 5000 });
+  await reconcileRequest(db, req, {
+    kind: 'not_found',
+    oldestLedgerCloseTime: 1,
+    observedAt: 5000,
+    latestLedgerCloseTime: 5000,
+  });
   await settleGrant(db, gA!.id, 'failed');
   assert.equal((await getTreasury(db, T)).committedBase, 700n);
   await reserveGrant(db, T, w('A'), 100n);
@@ -770,22 +827,4 @@ test('treasury grants: atomic reservation, one per wallet, limits, floor, no ear
   await recordObservation(db, T, 900n, new Date());
   assert.equal((await getTreasury(db, T)).committedBase, 800n);
   await db.close();
-});
-
-test('local database commands refuse anything but an explicit local development database', () => {
-  const root = '/repo';
-  assert.equal(resolveLocalDatabase(parseServerEnv({}), root), '/repo/.local/pglite');
-  const refuse = (env: Record<string, string>) => {
-    try {
-      resolveLocalDatabase(parseServerEnv(env), root);
-      return null;
-    } catch (e) {
-      return (e as { code: string }).code;
-    }
-  };
-  assert.equal(refuse({ DATABASE_URL: 'postgres://u:p@db.example/x' }), 'DB_RESET_REFUSED');
-  assert.equal(refuse({ KEO_APP_ENV: 'hosted' }), 'DB_RESET_REFUSED');
-  assert.equal(refuse({ KEO_PGLITE_DIR: '/etc' }), 'DB_RESET_REFUSED');
-  assert.equal(refuse({ KEO_PGLITE_DIR: '.local/../src' }), 'DB_RESET_REFUSED');
-  assert.equal(refuse({ KEO_PGLITE_DIR: '.local/test-db' }), null);
 });

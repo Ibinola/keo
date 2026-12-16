@@ -12,7 +12,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "migrate": "tsx scripts/cli.ts migrate",
     "reset": "tsx scripts/cli.ts reset",
-    "seed": "tsx scripts/cli.ts seed"
+    "seed": "tsx scripts/cli.ts seed",
+    "adopt": "tsx scripts/cli.ts adopt"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.3",

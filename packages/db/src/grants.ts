@@ -1,4 +1,11 @@
-import { KeoError, checkReservation, toTransport, type TreasuryPosition } from '@keo/shared';
+import {
+  KeoError,
+  checkReservation,
+  releasesReservation,
+  TX_STATUSES,
+  toTransport,
+  type TreasuryPosition,
+} from '@keo/shared';
 import { audit, big, one, type Db } from './util';
 
 export async function createTreasury(
@@ -109,7 +116,7 @@ export async function settleGrant(
           [g.transaction_request_id],
         ),
       );
-      if (!['failed', 'expired', 'cancelled'].includes(r.status))
+      if (!releasesReservation(r.status as (typeof TX_STATUSES)[number]))
         throw new KeoError('TRANSACTION_UNCERTAIN');
     }
     await tx.query('select 1 from treasury_accounts where id = $1 for update', [g.treasury_id]);

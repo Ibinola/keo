@@ -1,10 +1,14 @@
 import {
   CIRCLE_TESTNET_USDC,
-  demoRate,
-  buildTermsV1,
+  DEMO_RATES_PER_UNIT,
+  makeRate,
+  parseMinor,
+  requiredBaseFromEntered,
+  formatDecimal,
   randomHex32,
   KeoError,
   WEDDING_RATE,
+  type DisplayCurrency,
 } from '@keo/shared/server';
 import {
   openPglite,
@@ -44,6 +48,11 @@ export const rejects = async (f: () => Promise<unknown>, re: RegExp): Promise<bo
 };
 
 export const DEADLINE = 1_800_000_000;
+const META = {
+  source: 'demo',
+  label: 'Demo rate',
+  capturedAt: '2026-12-16T00:00:00.000Z',
+} as const;
 
 export async function base(db: Db) {
   const assetId = await ensureAsset(db, CIRCLE_TESTNET_USDC, 'circle-usdc');
@@ -57,39 +66,59 @@ export async function base(db: Db) {
 export async function draft(
   db: Db,
   b: Awaited<ReturnType<typeof base>>,
-  o: { self?: boolean; title?: string } = {},
+  o: {
+    self?: boolean;
+    title?: string;
+    type?: 'fixed' | 'minimum' | 'flexible';
+    currency?: DisplayCurrency;
+    entered?: string; // typed amount, e.g. "2,000"
+    rate?: string; // per settlement unit, e.g. "0.80"
+    amountBase?: bigint | null;
+    enteredMinor?: bigint;
+    rateId?: string;
+    goalBase?: bigint | null;
+    demoSessionId?: string | null;
+  } = {},
 ) {
+  const type = o.type ?? 'minimum';
+  const currency = o.currency ?? 'NGN';
+  const rateId =
+    o.rateId ??
+    (o.rate || o.currency
+      ? await saveRate(db, makeRate(currency, o.rate ?? DEMO_RATES_PER_UNIT[currency], META))
+      : b.rateId);
+  const rateRow = (
+    await db.query<{ per_unit_micro: string }>(
+      'select per_unit_micro::text from rate_snapshots where id = $1',
+      [rateId],
+    )
+  )[0]!;
+  const rate = makeRate(currency, formatDecimal(BigInt(rateRow.per_unit_micro), 6, 0), META);
+  const enteredMinor =
+    o.enteredMinor ?? (type === 'flexible' ? 0n : parseMinor(o.entered ?? '2,000'));
+  const amountBase =
+    o.amountBase !== undefined
+      ? o.amountBase
+      : type === 'flexible'
+        ? null
+        : requiredBaseFromEntered(enteredMinor, rate, 7);
   return createDraft(db, {
     organizerId: b.organizer,
     recipientId: o.self ? b.organizer : null,
     title: o.title ?? 'Test collection',
-    type: 'minimum',
+    type,
     assetId: b.assetId,
     factoryId: b.factoryId,
-    amountBase: 12_500_000n,
-    goalBase: null,
+    amountBase,
+    goalBase: o.goalBase ?? null,
     expectedMembers: 5,
     deadlineUnix: DEADLINE,
-    enteredMinor: 200_000n,
-    enteredCurrency: 'NGN',
-    rateId: b.rateId,
+    enteredMinor,
+    enteredCurrency: currency,
+    rateId,
+    demoSessionId: o.demoSessionId ?? null,
   });
 }
 
-export const termsFor = (title = 'Test collection') =>
-  buildTermsV1({
-    network: 'Test SDF Network ; September 2015',
-    factory: FACTORY_CONTRACT,
-    token: CIRCLE_TESTNET_USDC.contractId,
-    type: 'minimum',
-    amountBase: 12_500_000n,
-    enteredWhole: 2000n,
-    enteredCurrency: 'NGN',
-    rate: demoRate('NGN', '2026-12-16T00:00:00.000Z'),
-    expectedMembers: 5,
-    goalBase: 0n,
-    deadline: DEADLINE,
-    title,
-    salt: randomHex32(),
-    blinding: randomHex32(),
-  });
+/** Only the two random values come from the caller; everything else is derived from the database. */
+export const termsFor = () => ({ salt: randomHex32(), blinding: randomHex32() });

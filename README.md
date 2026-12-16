@@ -56,7 +56,7 @@ docs/           Product, architecture, requirements, decisions, experiments, hac
 
 ## Prerequisites
 
-- Node.js 22.12 or later (`.nvmrc` pins 22.12) and npm
+- Node.js 22.13 or later (`.nvmrc` pins 22.13) and npm
 - For contract builds: Rust 1.100.1 (pinned by `rust-toolchain.toml`) with the `wasm32v1-none` target, and Stellar CLI 30.0.1 (reference versions are listed in [docs/decisions.md](docs/decisions.md), D14)
 
 ## Setup that works today
@@ -65,7 +65,8 @@ docs/           Product, architecture, requirements, decisions, experiments, hac
 npm install
 npm run check        # format, lint, typecheck, docs
 npm test             # shared and database tests (in-memory PGlite, no services)
-npm run db:reset     # local database under .local/ (migrations from empty)
+npm run db:reset     # recreate .local/pglite from empty (only a Keo-marked dev database is ever deleted)
+npm run db:adopt     # one-off: mark an existing .local/pglite (made before the marker existed) as resettable
 npm run db:seed      # synthetic wedding session (made-up rows, not blockchain evidence)
 npm run dev          # web shell at http://localhost:3000, health at /api/health
 npm run build        # production build

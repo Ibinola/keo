@@ -9,6 +9,7 @@ import {
   enterRequiredAmount,
   viewInCurrency,
   parseMinor,
+  parseMoneyInput,
   formatMinor,
   wholeRate,
   KeoError,
@@ -92,5 +93,104 @@ test('invalid rates and currencies are rejected', () => {
   assert.equal(
     code(() => enterRequiredAmount(1n, 'GBP', ngn, 7)),
     'INVALID_RATE',
+  );
+});
+
+test('strict money input (Prompt 12A): accepted values', () => {
+  const ok: Array<[string, bigint]> = [
+    ['2000', 200_000n],
+    ['2,000', 200_000n],
+    ['2,000.50', 200_050n],
+    ['0.50', 50n],
+    ['10.25', 1_025n],
+    ['0.5', 50n],
+    ['1,234,567.89', 123_456_789n],
+    ['  75  ', 7_500n],
+    ['999,999', 99_999_900n],
+  ];
+  for (const [s, v] of ok) assert.equal(parseMinor(s), v, s);
+});
+
+test('strict money input: malformed, ambiguous and unsafe text is refused', () => {
+  const rejected = [
+    '1,50', // a decimal comma, not a thousands group
+    '2,,000',
+    '10,00,00', // lakh-style grouping
+    '1.2.3',
+    '1e3',
+    '1E3',
+    '1,2345',
+    ',500',
+    '500,',
+    '1,000,00',
+    '0,500',
+    '007',
+    '00.50',
+    '.50',
+    '5.',
+    '1 000',
+    '1_000',
+    '+5',
+    '--5',
+    '٣٤', // non-ASCII digits
+    '1٬000',
+    '1,000.505', // 3 decimals
+    '0x10',
+    'NaN',
+    'Infinity',
+    '₦2000',
+    '',
+    '   ',
+    '1'.repeat(41),
+  ];
+  for (const s of rejected) {
+    let c: string | null = null;
+    try {
+      parseMinor(s);
+    } catch (e) {
+      c = (e as KeoError).code;
+    }
+    assert.ok(c !== null, `should reject ${JSON.stringify(s)}`);
+  }
+  const codeOf = (s: string) => {
+    try {
+      parseMinor(s);
+    } catch (e) {
+      return (e as KeoError).code;
+    }
+    return null;
+  };
+  assert.equal(codeOf('-5'), 'AMOUNT_NEGATIVE');
+  assert.equal(codeOf('1,000.505'), 'AMOUNT_PRECISION');
+  assert.equal(codeOf('1,50'), 'INVALID_AMOUNT');
+});
+
+test('strict money input: zero, balance and range rules', () => {
+  const codeOf = (f: () => unknown) => {
+    try {
+      f();
+    } catch (e) {
+      return (e as KeoError).code;
+    }
+    return null;
+  };
+  assert.equal(
+    codeOf(() => parseMinor('0')),
+    'INVALID_AMOUNT',
+  ); // a required amount is positive
+  assert.equal(
+    codeOf(() => parseMinor('0.00')),
+    'INVALID_AMOUNT',
+  );
+  assert.equal(parseMinor('0', { allowZero: true }), 0n);
+  assert.equal(parseMinor('92,233,720,368,547,758.07'), 9_223_372_036_854_775_807n); // database bigint limit
+  assert.equal(
+    codeOf(() => parseMinor('92,233,720,368,547,758.08')),
+    'AMOUNT_OUT_OF_RANGE',
+  );
+  assert.equal(parseMoneyInput('1,000.0000001', 7), (10_000_000_001n * 1000n) / 1000n); // 7-decimal asset input
+  assert.equal(
+    codeOf(() => parseMoneyInput('1.00000001', 7)),
+    'AMOUNT_PRECISION',
   );
 });

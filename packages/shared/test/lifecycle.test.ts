@@ -219,7 +219,7 @@ const mk = (): TxRequest =>
   });
 const submitted = (): TxRequest => {
   let r = applyTxEvent(mk(), { type: 'request_authorization' });
-  r = applyTxEvent(r, { type: 'signed', envelope: 'XDR', hash: H, maxTime: 1000 });
+  r = applyTxEvent(r, { type: 'signed', envelope: 'XDR', hash: H, maxTime: 1000, at: 500 });
   r = applyTxEvent(r, { type: 'send_started' });
   return applyTxEvent(r, { type: 'send_accepted' });
 };
@@ -227,10 +227,12 @@ const submitted = (): TxRequest => {
 test('transaction machine: valid hash required; single first send; uncertain is not failure', () => {
   let r = applyTxEvent(mk(), { type: 'request_authorization' });
   assert.equal(
-    code(() => applyTxEvent(r, { type: 'signed', envelope: 'X', hash: '192,175', maxTime: 1 })),
+    code(() =>
+      applyTxEvent(r, { type: 'signed', envelope: 'X', hash: '192,175', maxTime: 1, at: 1 }),
+    ),
     'TRANSACTION_INVALID_HASH',
   );
-  r = applyTxEvent(r, { type: 'signed', envelope: 'XDR', hash: H, maxTime: 1000 });
+  r = applyTxEvent(r, { type: 'signed', envelope: 'XDR', hash: H, maxTime: 1000, at: 500 });
   r = applyTxEvent(r, { type: 'send_started' });
   assert.equal(
     code(() => applyTxEvent(r, { type: 'send_started' })),
@@ -275,11 +277,21 @@ test('RPC unavailable is never proof of failure; resend only inside the time bou
     [down.request.status, down.action, mayReplace(down.request)],
     ['uncertain', 'wait', false],
   );
-  const within = reconcile(u, { kind: 'not_found', latestLedgerCloseTime: 999 });
+  const within = reconcile(u, {
+    kind: 'not_found',
+    latestLedgerCloseTime: 999,
+    oldestLedgerCloseTime: 100,
+    observedAt: 999,
+  });
   assert.deepEqual([within.request.status, within.action], ['uncertain', 'resend_identical']);
   const again = recordResend(within.request);
   assert.deepEqual([again.sends, again.hash, again.envelope], [2, H, 'XDR']);
-  const late = reconcile(u, { kind: 'not_found', latestLedgerCloseTime: 1001 });
+  const late = reconcile(u, {
+    kind: 'not_found',
+    latestLedgerCloseTime: 1001,
+    oldestLedgerCloseTime: 100,
+    observedAt: 1001,
+  });
   assert.deepEqual([late.request.status, mayReplace(late.request)], ['expired', true]);
   const onChainFail = reconcile(u, { kind: 'found', success: false, ledger: 5, feeCharged: 10n });
   assert.deepEqual([onChainFail.request.status, mayReplace(onChainFail.request)], ['failed', true]);
@@ -296,7 +308,14 @@ test('cancel and expire only before anything was signed', () => {
     'TRANSACTION_STATE',
   );
   assert.equal(
-    code(() => reconcile(mk(), { kind: 'not_found', latestLedgerCloseTime: 1 })),
+    code(() =>
+      reconcile(mk(), {
+        kind: 'not_found',
+        latestLedgerCloseTime: 1,
+        oldestLedgerCloseTime: 1,
+        observedAt: 1,
+      }),
+    ),
     'TRANSACTION_STATE',
   );
 });

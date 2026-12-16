@@ -52,7 +52,7 @@ Contract versus app responsibilities stay as in [architecture.md](architecture.m
 
 ## Release integrity
 
-- Rust 1.100.1 (`rust-toolchain.toml`), Stellar CLI 30.0.1 (local `f2a7b741`; CI tarball SHA-256 pinned), Soroban SDK 30.0.0 (`Cargo.lock`), JS SDK 17.4.0 (`contracts/testnet/package-lock.json`), Node 22.12 (`.nvmrc`).
+- Rust 1.100.1 (`rust-toolchain.toml`), Stellar CLI 30.0.1 (local `f2a7b741`; CI tarball SHA-256 pinned), Soroban SDK 30.0.0 (`Cargo.lock`), JS SDK 17.4.0 (`contracts/testnet/package-lock.json`), Node 22.13 (`.nvmrc`).
 - Clean rebuild of the committed tree in a separate directory, 16 Dec: factory `e8188266…d5a5`, pot `3d54961e…8200`, equal to `contracts/release.sha256`. CI fails on any difference.
 - Deployed executables, factory pinned hash, USDC-only allowlist, registry records and pot configurations: verified on Testnet by `npm run verify:deployment` (below).
 - The deployed release is preserved apart from the build manifest: `deployments.json` and the evidence files keep the deployed hashes; an offline test fails if `release.sha256` changes without a new deployment entry or if a recorded evidence file changes.

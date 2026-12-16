@@ -4,7 +4,7 @@ Handoff for a fresh session. Update after each meaningful task. Evidence and det
 
 ## Phase
 
-Gate 1 approved 16 Dec 2026. M1 contracts (K07, contract part of K14, on-chain part of K25) are implemented, tested and **deployed on Stellar Testnet** (Prompt 09B, [deployment.md](deployment.md)); Prompt 10 assurance review passed (K07 Verified, [assurance.md](assurance.md)). **Prompt 11 (16 Dec): real-passkey `factory.accept` and `factory.create` passed on Testnet** through the restricted sponsor (D35), so the K25 passkey authorization is technically proven. **Prompt 12 (16 Dec): application foundation built** (`packages/shared`, `packages/db`, `apps/web` shell; [foundation.md](foundation.md)). No indexer, authentication, sponsor endpoint or customer screen exists yet; the customer journey (K02, K03, K06) is not built. Repository: <https://github.com/Ibinola/keo> (public, `main`).
+Gate 1 approved 16 Dec 2026. M1 contracts (K07, contract part of K14, on-chain part of K25) are implemented, tested and **deployed on Stellar Testnet** (Prompt 09B, [deployment.md](deployment.md)); Prompt 10 assurance review passed (K07 Verified, [assurance.md](assurance.md)). **Prompt 11 (16 Dec): real-passkey `factory.accept` and `factory.create` passed on Testnet** through the restricted sponsor (D35), so the K25 passkey authorization is technically proven. **Prompt 12 (16 Dec): application foundation built** (`packages/shared`, `packages/db`, `apps/web` shell; [foundation.md](foundation.md)). **Prompt 12A (16 Dec): foundation corrections and Terms V2** (D39, D40). No indexer, authentication, sponsor endpoint or customer screen exists yet; the customer journey (K02, K03, K06) is not built. Repository: <https://github.com/Ibinola/keo> (public, `main`).
 
 ## Experiment verdicts (all Stellar testnet, 15 and 16 Dec 2026)
 
@@ -82,10 +82,18 @@ D22, D23 (primary two-step on-chain acceptance only), D24, D25, D26, D27, and th
 - Tests: `npm test` 61 (shared 47, database 14); E3, E4/E5, E6 experiments 25 in E4 plus the rest; deployment verifier 17. See [foundation.md](foundation.md) for what is pending.
 - New decisions D36 (terms v1 cannot commit GBP or EUR entry; v2 needs approval), D37 (single event table, RLS default deny, PGlite only), D38 (tooling).
 
+## Prompt 12A foundation corrections and Terms V2 (16 Dec)
+
+- Fixed the defects an independent review reproduced: terms integrity (terms are derived from stored data and re-derived by the database; the reported ₦2,000 versus USD 10,000 case is a regression test), money parsing (`1,50` now refused), same-ledger checkpoint regression, duplicate non-demo treasuries, idempotency keys reusable across operations and collections, early `expired` classification, and unsafe local reset. Detail: D39, D40, [foundation.md](foundation.md).
+- Terms V2 (D39) replaces D36: exact minor-unit entry in NGN, USD, GBP and EUR, integer rates with stated precision and direction, same 32-byte SHA-256 commitment (no contract change or deployment). V1 verification is byte-compatible and unchanged; the seed and every new collection use V2. Independent Python-generated vectors for all four currencies and rounding boundaries.
+- Migrations `0003` and `0004` are forward-only; `0001` and `0002` untouched. Upgrade tested from the Prompt 12 schema, including a copy of the maintainer's real local database (their `.local/pglite` was not modified).
+- Hygiene: `apps/web/AGENTS.md` (Next.js agent notes written by `next dev`) is now tracked; `@eslint/js` 10.0.1 replaces the deprecated 10.0.0; Node floor 22.13 (ESLint 10 requires it; `.nvmrc` previously said 22.12).
+- Tests: `npm test` 97 (shared 66, database 31; previously 61). `npm run verify` passes in a clean copy after `npm ci`; `verify:deployment` 74 verified, 0 failed, 0 unavailable; production build and `/`, `/api/health` smoke test pass. Contract suites not rerun locally (no contract change; CI covers them).
+
 ## Tooling
 
 - Project-local Stellar CLI 30.0.1 at `.tools/bin/stellar` (git-ignored). Global CLI is 27.1.0 and is not used. Soroban Rust SDK 30.0.0 refuses plain `cargo build`; use `stellar contract build`.
-- Node 24.7.0 installed (project needs 22.12 or later; `.nvmrc` pins 22.12). Rust 1.100.1 pinned by `rust-toolchain.toml` (global default `stable` left at 1.97.1; `rustup` self-updated to 1.29.3 while installing 1.100.1). JS SDK 17.4.0. Google Chrome installed (used by E4 automation).
+- Node 24.7.0 installed (project needs 22.13 or later; `.nvmrc` pins 22.13). Rust 1.100.1 pinned by `rust-toolchain.toml` (global default `stable` left at 1.97.1; `rustup` self-updated to 1.29.3 while installing 1.100.1). JS SDK 17.4.0. Google Chrome installed (used by E4 automation).
 - Checks: `npm run check` (format, lint, typecheck, docs links and IDs), `npm test` (shared and database), `npm run verify` (all offline checks and the build), `npm run test:experiments` (E3, E4/E5 including the Prompt 11 sponsor, E6 tests; run `npm ci` in `experiments/e4` and `experiments/e6` first) `npm run test:contracts` (`contracts/`: locked wasm build, hash check against `contracts/release.sha256`, then 49 Rust tests) and `npm run test:e7` (E7 historical: 17 tests), `npm run test:deployment` (17 offline verifier and evidence tests) and `npm run verify:deployment` (read-only Testnet check; needs network). CI runs all of them plus contract fmt and clippy; the `contracts` job downloads Stellar CLI 30.0.1, checks its SHA-256 and verifies the wasm hashes against `contracts/release.sha256`.
 - Local state, git-ignored: `.tools/`, `experiments/e4/.local/` (sponsor key, logs), `.claude/settings.local.json` (commit and PR attribution disabled locally). Stellar identities `keo-e1` and `keo09b-{organizer,recipient,stranger,member1,member2}` are in `~/.config/stellar` (testnet only).
 
@@ -122,4 +130,4 @@ USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer
 
 ## Next task
 
-After approval, Prompt 13: UI/UX and design system on the foundation (handoff in [foundation.md](foundation.md)). Labelled demo state only: no authentication, sponsor, indexer or chain calls. Then, in order, authentication with passkeys at the hosted RP ID, the sponsor and grant endpoints on `transaction_requests`, the indexer on `commitEventPage`, and the app verifier. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval. Decide whether to approve a terms `v: "2"` for fractional-rate entry (D36).
+After approval, Prompt 13: UI/UX and design system on the foundation (handoff in [foundation.md](foundation.md)). Labelled demo state only: no authentication, sponsor, indexer or chain calls. Then, in order, authentication with passkeys at the hosted RP ID, the sponsor and grant endpoints on `transaction_requests`, the indexer on `commitEventPage`, and the app verifier. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval. Terms v2 is approved and built (D39); no pending terms decision.

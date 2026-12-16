@@ -26,6 +26,8 @@ export const ERROR_CODES = {
     'We are still confirming an earlier attempt. Please wait before trying again.',
   TRANSACTION_INVALID_HASH: 'The transaction reference is not valid.',
   TRANSACTION_STATE: 'That transaction cannot move to that state.',
+  CURSOR_CONFLICT:
+    'The event position is out of date. Reload and continue from the stored position.',
   GRANT_REFUSED: 'Test funds cannot be given to this wallet right now.',
   CONFIG_INVALID: 'The application is not configured correctly.',
   DB_RESET_REFUSED: 'Database reset is only allowed on an explicit local development database.',
@@ -45,6 +47,7 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   TERMS_LOCKED: 409,
   RECIPIENT_LOCKED: 409,
   INVITATION_EXPIRED: 410,
+  CURSOR_CONFLICT: 409,
   GRANT_REFUSED: 409,
   CONFIG_INVALID: 500,
   INTERNAL: 500,

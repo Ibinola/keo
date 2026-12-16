@@ -33,8 +33,10 @@ export interface TxRequest {
   hash: string | null;
   /** Signed envelope XDR: restricted server-side data kept only to allow a safe identical retry. */
   envelope: string | null;
-  /** Latest unix time the envelope can be included. */
+  /** Latest unix time (ledger close time) the envelope can be included. */
   maxTime: number | null;
+  /** Unix time the envelope was signed: no earlier ledger can contain this transaction. */
+  signedAt: number | null;
   sends: number;
   ledger: number | null;
   feeCharged: bigint | null;
@@ -46,7 +48,7 @@ export interface TxRequest {
 
 export type TxEvent =
   | { type: 'request_authorization' }
-  | { type: 'signed'; envelope: string; hash: string; maxTime: number }
+  | { type: 'signed'; envelope: string; hash: string; maxTime: number; at: number }
   | { type: 'send_started' }
   | { type: 'send_accepted' } // RPC PENDING or DUPLICATE
   | { type: 'send_rejected'; error: string } // RPC refused before inclusion
@@ -58,8 +60,56 @@ export type TxEvent =
 
 export type ReconcileEvidence =
   | { kind: 'found'; success: boolean; ledger: number; feeCharged: bigint }
-  | { kind: 'not_found'; latestLedgerCloseTime: number }
+  | {
+      kind: 'not_found';
+      /** Close time of the newest ledger the answering node had ingested. */
+      latestLedgerCloseTime: number;
+      /** Close time of the OLDEST ledger it still retains; null when unknown. */
+      oldestLedgerCloseTime: number | null;
+      /** Wall-clock unix time the answer was received (detects a lagging node). */
+      observedAt: number;
+    }
   | { kind: 'rpc_unavailable'; error: string };
+
+/**
+ * A node's NOT_FOUND proves non-inclusion only when ALL of these hold:
+ *  1. the node has ingested a ledger closing AFTER maxTime (nothing later can include it), and
+ *     ledgers are ingested in order, so every earlier ledger was searched;
+ *  2. its retained history reaches back to before the transaction was signed (minus a margin for
+ *     clock skew), so an included-then-pruned transaction cannot hide behind retention;
+ *  3. the evidence is coherent (oldest <= latest).
+ * Anything less leaves the request uncertain. Retention gaps, outages, lagging nodes and missing
+ * fields are never treated as expiry.
+ */
+export const RETENTION_MARGIN_SECONDS = 300;
+
+export type NotFoundVerdict =
+  | { verdict: 'expired' }
+  | { verdict: 'still_possible'; laggingNode: boolean }
+  | { verdict: 'insufficient'; reason: string };
+
+export function judgeNotFound(
+  r: Pick<TxRequest, 'maxTime' | 'signedAt'>,
+  ev: Extract<ReconcileEvidence, { kind: 'not_found' }>,
+): NotFoundVerdict {
+  const ok = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
+  if (!ok(ev.latestLedgerCloseTime) || !ok(ev.observedAt))
+    return { verdict: 'insufficient', reason: 'node answer is incomplete' };
+  if (r.maxTime === null || !ok(r.maxTime))
+    return { verdict: 'insufficient', reason: 'the transaction has no time bound' };
+  if (ev.latestLedgerCloseTime <= r.maxTime)
+    // The node has not reached the time bound. If real time has passed it, the node is lagging.
+    return { verdict: 'still_possible', laggingNode: ev.observedAt > r.maxTime };
+  if (!ok(ev.oldestLedgerCloseTime) || ev.oldestLedgerCloseTime > ev.latestLedgerCloseTime)
+    return { verdict: 'insufficient', reason: 'retained history is unknown' };
+  if (!ok(r.signedAt)) return { verdict: 'insufficient', reason: 'signing time is unknown' };
+  if (ev.oldestLedgerCloseTime > r.signedAt - RETENTION_MARGIN_SECONDS)
+    return {
+      verdict: 'insufficient',
+      reason: 'history no longer reaches back to the signing time',
+    };
+  return { verdict: 'expired' };
+}
 
 export type ReconcileAction = 'none' | 'wait' | 'resend_identical';
 
@@ -94,6 +144,7 @@ export function newTxRequest(
     hash: null,
     envelope: null,
     maxTime: null,
+    signedAt: null,
     sends: 0,
     ledger: null,
     feeCharged: null,
@@ -110,7 +161,22 @@ export function applyTxEvent(r: TxRequest, e: TxEvent): TxRequest {
     case 'signed':
       if (r.status !== 'awaiting_authorization') return bad(r, e);
       if (!HASH_RE.test(e.hash)) throw new KeoError('TRANSACTION_INVALID_HASH');
-      return { ...r, status: 'submitting', envelope: e.envelope, hash: e.hash, maxTime: e.maxTime };
+      if (
+        !Number.isSafeInteger(e.maxTime) ||
+        e.maxTime <= 0 ||
+        !Number.isSafeInteger(e.at) ||
+        e.at <= 0 ||
+        e.maxTime < e.at
+      )
+        throw new KeoError('TRANSACTION_STATE', 'time bound');
+      return {
+        ...r,
+        status: 'submitting',
+        envelope: e.envelope,
+        hash: e.hash,
+        maxTime: e.maxTime,
+        signedAt: e.at,
+      };
     case 'send_started':
       // The single first submission. A second one is refused: retries go through reconcile.
       if (r.status !== 'submitting' || r.sends > 0) return bad(r, e);
@@ -149,6 +215,8 @@ export function reconcile(
   if (!r.hash || !HASH_RE.test(r.hash)) throw new KeoError('TRANSACTION_INVALID_HASH');
   switch (ev.kind) {
     case 'found':
+      if (!Number.isSafeInteger(ev.ledger) || ev.ledger <= 0 || ev.feeCharged < 0n)
+        throw new KeoError('TRANSACTION_STATE', 'inclusion evidence');
       return ev.success
         ? {
             request: {
@@ -169,13 +237,24 @@ export function reconcile(
           };
     case 'rpc_unavailable': // never proof of failure
       return { request: withError(r, 'uncertain', `rpc unavailable: ${ev.error}`), action: 'wait' };
-    case 'not_found':
-      if (r.maxTime !== null && ev.latestLedgerCloseTime > r.maxTime)
+    case 'not_found': {
+      const j = judgeNotFound(r, ev);
+      if (j.verdict === 'expired')
         return {
           request: withError(r, 'expired', 'not included before its time bound'),
           action: 'none',
         };
-      return { request: { ...r, status: 'uncertain' }, action: 'resend_identical' };
+      if (j.verdict === 'insufficient')
+        return {
+          request: withError(r, 'uncertain', `cannot confirm non-inclusion: ${j.reason}`),
+          action: 'wait',
+        };
+      // Time bound not yet reached by the node. The identical envelope may be resent only while
+      // real time is also inside the bound; a lagging node means wait and ask another.
+      return j.laggingNode
+        ? { request: withError(r, 'uncertain', 'node is behind the time bound'), action: 'wait' }
+        : { request: { ...r, status: 'uncertain' }, action: 'resend_identical' };
+    }
   }
 }
 
@@ -190,6 +269,10 @@ export function recordResend(r: TxRequest): TxRequest {
  * May the user be asked to sign a replacement action? Never while the first attempt could still
  * land (submitting, submitted, uncertain) and never after it confirmed.
  */
+/** Only a provably final failure frees a reserved treasury grant; uncertain never does. */
+export const releasesReservation = (status: TxStatus): boolean =>
+  status === 'failed' || status === 'expired' || status === 'cancelled';
+
 export function mayReplace(r: TxRequest): boolean {
   if (r.status === 'uncertain' || r.status === 'submitting' || r.status === 'submitted')
     return false;

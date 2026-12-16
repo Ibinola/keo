@@ -1,5 +1,6 @@
 export * from './errors';
 export * from './money';
+export * from './canonical';
 export * from './currency';
 export * from './accounting';
 export * from './release';

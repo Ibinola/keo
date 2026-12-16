@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   KeoError,
+  canonicalJson,
   applyTxEvent,
   reconcile,
   recordResend,
@@ -16,7 +17,7 @@ import { audit, bigOrNull, num, one, type Db } from './util';
 
 type Raw = Record<string, unknown>;
 const COLS = `id, idempotency_key, actor_user_id, operation, network, intent, status, tx_hash, max_time, sends,
-  ledger, fee_charged::text as fee_charged, error, error_history, expires_at`;
+  ledger, fee_charged::text as fee_charged, error, error_history, expires_at, signed_at`;
 
 const toReq = (r: Raw, envelope: string | null): TxRequest => ({
   id: r.id as string,
@@ -29,6 +30,10 @@ const toReq = (r: Raw, envelope: string | null): TxRequest => ({
   hash: (r.tx_hash as string | null) ?? null,
   envelope,
   maxTime: r.max_time === null ? null : num(r.max_time),
+  signedAt:
+    r.signed_at === null || r.signed_at === undefined
+      ? null
+      : Math.floor(new Date(r.signed_at as string).getTime() / 1000),
   sends: num(r.sends),
   ledger: r.ledger === null ? null : num(r.ledger),
   feeCharged: bigOrNull(r.fee_charged),
@@ -63,28 +68,73 @@ export async function listUnsettled(db: Db): Promise<TxRequest[]> {
   return rows.map((r) => toReq(r, null));
 }
 
+export interface CreateRequestInput {
+  actorUserId: string;
+  idempotencyKey: string;
+  operation: string;
+  network: 'testnet';
+  /** Canonical JSON of the intended action (re-canonicalised here so formatting never matters). */
+  intent: string;
+  collectionId?: string | null;
+  /** Settlement asset, when the operation is about an asset but not a collection (grants). */
+  assetId?: string | null;
+  amountBase?: bigint | null;
+  offerDigest?: string | null;
+  expiresAtUnix?: number | null;
+  demoSessionId?: string | null;
+}
+
 /**
- * Idempotent creation. The same actor and key with the same intent returns the original request;
- * the same key with a different intent is refused, never silently merged.
+ * Idempotent creation. The key is bound to the COMPLETE authoritative context: actor, operation,
+ * network, session scope, collection, the collection's asset and frozen terms hash (read from the
+ * database, never from the caller), amount, offer and the canonical intent. An identical retry
+ * returns the stored request, whatever state it is in, and so never produces a second submission
+ * after an uncertain outcome. Any difference is IDEMPOTENCY_CONFLICT. Requests stored before
+ * migration 0004 carry no asset, terms, amount or offer and are compared on what they do have.
  */
 export async function createRequest(
   db: Db,
-  p: {
-    actorUserId: string;
-    idempotencyKey: string;
-    operation: string;
-    network: 'testnet';
-    intent: string;
-    collectionId?: string | null;
-    expiresAtUnix?: number | null;
-    demoSessionId?: string | null;
-  },
+  p: CreateRequestInput,
 ): Promise<{ request: TxRequest; created: boolean }> {
-  const intentHash = createHash('sha256').update(p.intent, 'utf8').digest('hex');
+  let canonical: string;
+  try {
+    const parsed: unknown = JSON.parse(p.intent);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
+    canonical = canonicalJson(parsed);
+  } catch {
+    throw new KeoError('INVALID_TERMS', 'intent must be a JSON object');
+  }
+  const sha = (t: string) => createHash('sha256').update(t, 'utf8').digest('hex');
+  const intentHash = sha(canonical);
+  const legacyHash = sha(p.intent);
+  if (p.offerDigest != null && !/^[0-9a-f]{64}$/.test(p.offerDigest))
+    throw new KeoError('INVALID_TERMS', 'offer digest');
   return db.transaction(async (tx) => {
+    let assetId = p.assetId ?? null;
+    let termsHash: string | null = null;
+    if (p.collectionId) {
+      const c = (
+        await tx.query<Raw>(
+          'select network, asset_id, terms_hash, demo_session_id from collections where id = $1',
+          [p.collectionId],
+        )
+      )[0];
+      // A collection of another network or demo session does not exist for this request.
+      if (
+        !c ||
+        c.network !== p.network ||
+        (c.demo_session_id ?? null) !== (p.demoSessionId ?? null)
+      )
+        throw new KeoError('NOT_FOUND');
+      if (assetId !== null && assetId !== c.asset_id) throw new KeoError('IDEMPOTENCY_CONFLICT');
+      assetId = c.asset_id as string;
+      termsHash = (c.terms_hash as string | null) ?? null;
+    }
+    const amount = p.amountBase == null ? null : toTransport(p.amountBase);
     const ins = await tx.query<Raw>(
-      `insert into transaction_requests(idempotency_key, actor_user_id, collection_id, operation, network, intent, intent_hash, expires_at, demo_session_id)
-       values ($1,$2,$3,$4,$5,$6,$7, case when $8::bigint is null then null else to_timestamp($8::bigint) end, $9)
+      `insert into transaction_requests(idempotency_key, actor_user_id, collection_id, operation, network, intent, intent_hash,
+         expires_at, demo_session_id, asset_id, terms_hash, amount_base, offer_digest, context_version)
+       values ($1,$2,$3,$4,$5,$6,$7, case when $8::bigint is null then null else to_timestamp($8::bigint) end, $9,$10,$11,$12,$13,2)
        on conflict (actor_user_id, idempotency_key) do nothing returning ${COLS}`,
       [
         p.idempotencyKey,
@@ -92,10 +142,14 @@ export async function createRequest(
         p.collectionId ?? null,
         p.operation,
         p.network,
-        p.intent,
+        canonical,
         intentHash,
         p.expiresAtUnix ?? null,
         p.demoSessionId ?? null,
+        assetId,
+        termsHash,
+        amount,
+        p.offerDigest ?? null,
       ],
     );
     if (ins[0]) {
@@ -106,12 +160,26 @@ export async function createRequest(
       return { request: toReq(ins[0], null), created: true };
     }
     const ex = one(
-      await tx.query<Raw & { intent_hash: string }>(
-        `select ${COLS}, intent_hash from transaction_requests where actor_user_id = $1 and idempotency_key = $2`,
+      await tx.query<Raw>(
+        `select ${COLS}, collection_id, demo_session_id, asset_id, terms_hash, amount_base::text as amount_base,
+           offer_digest, intent_hash, context_version from transaction_requests where actor_user_id = $1 and idempotency_key = $2`,
         [p.actorUserId, p.idempotencyKey],
       ),
     );
-    if (ex.intent_hash !== intentHash) throw new KeoError('IDEMPOTENCY_CONFLICT');
+    const v2 = num(ex.context_version) === 2;
+    const same =
+      ex.operation === p.operation &&
+      ex.network === p.network &&
+      (ex.collection_id ?? null) === (p.collectionId ?? null) &&
+      (ex.demo_session_id ?? null) === (p.demoSessionId ?? null) &&
+      (v2
+        ? ex.intent_hash === intentHash &&
+          (ex.asset_id ?? null) === assetId &&
+          (ex.terms_hash ?? null) === termsHash &&
+          (ex.amount_base ?? null) === amount &&
+          (ex.offer_digest ?? null) === (p.offerDigest ?? null)
+        : ex.intent_hash === legacyHash || ex.intent_hash === intentHash);
+    if (!same) throw new KeoError('IDEMPOTENCY_CONFLICT');
     return { request: toReq(ex, null), created: false };
   });
 }
@@ -121,11 +189,13 @@ async function persist(
   before: TxRequest,
   after: TxRequest,
   eventType: string,
+  detail: string | null = after.error,
 ): Promise<void> {
   const final = (TERMINAL as readonly string[]).includes(after.status);
   await tx.query(
     `update transaction_requests set status=$2, tx_hash=$3, envelope=$4, max_time=$5, sends=$6, ledger=$7,
-       fee_charged=$8, error=$9, error_history=$10::jsonb, updated_at=now() where id=$1`,
+       fee_charged=$8, error=$9, error_history=$10::jsonb,
+       signed_at = case when $11::bigint is null then null else to_timestamp($11::bigint) end, updated_at=now() where id=$1`,
     [
       after.id,
       after.status,
@@ -138,11 +208,12 @@ async function persist(
       after.feeCharged === null ? null : toTransport(after.feeCharged),
       after.error,
       JSON.stringify(after.errorHistory),
+      after.signedAt,
     ],
   );
   await tx.query(
     'insert into transaction_request_events(request_id, event_type, from_status, to_status, detail) values ($1,$2,$3,$4,$5)',
-    [after.id, eventType, before.status, after.status, after.error],
+    [after.id, eventType, before.status, after.status, detail],
   );
   if (before.status !== after.status)
     await audit(tx, {
@@ -177,6 +248,13 @@ export async function applyEvent(db: Db, id: string, event: TxEvent): Promise<Tx
   });
 }
 
+const describe = (e: ReconcileEvidence): string =>
+  e.kind === 'found'
+    ? `found ledger ${e.ledger} ${e.success ? 'success' : 'failed'}`
+    : e.kind === 'not_found'
+      ? `not_found latest_close=${e.latestLedgerCloseTime} oldest_close=${e.oldestLedgerCloseTime} observed=${e.observedAt}`
+      : `rpc_unavailable`;
+
 export async function reconcileRequest(
   db: Db,
   id: string,
@@ -185,7 +263,13 @@ export async function reconcileRequest(
   return db.transaction(async (tx) => {
     const before = await lock(tx, id);
     const r = reconcile(before, evidence);
-    await persist(tx, before, r.request, `reconcile:${evidence.kind}`);
+    await persist(
+      tx,
+      before,
+      r.request,
+      `reconcile:${evidence.kind}`,
+      `${r.action}: ${describe(evidence)}`.slice(0, 300),
+    );
     return r;
   });
 }

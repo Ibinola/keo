@@ -78,6 +78,46 @@ export function parseDecimal(input: string, decimals: number): bigint {
   return assertBaseUnits(v);
 }
 
+// Strict, locale-free input grammar for a human-typed amount (D08). One decimal point (".") is the
+// only decimal separator. "," is accepted ONLY as a thousands separator in correct 3-digit groups,
+// so "1,50" (a European decimal comma) is rejected rather than read as 150. No sign, exponent,
+// spaces, underscores or non-ASCII digits. Leading zeros are refused except for the single "0".
+const GROUPED_WHOLE = '(?:0|[1-9]\\d*|[1-9]\\d{0,2}(?:,\\d{3})+)';
+export const MAX_INPUT_LENGTH = 40;
+
+export interface MoneyInputOptions {
+  /** Accept 0. Default false: an entered amount is normally positive. */
+  allowZero?: boolean;
+}
+
+/**
+ * Parses what a person typed ("2000", "2,000", "2,000.50", "0.50") into integer minor/base units
+ * with `decimals` fractional digits. Throws INVALID_AMOUNT for any malformed or ambiguous text,
+ * AMOUNT_NEGATIVE for a minus sign, AMOUNT_PRECISION for too many decimals, AMOUNT_OUT_OF_RANGE
+ * above the i128 bound, and INVALID_AMOUNT for zero unless `allowZero`.
+ */
+export function parseMoneyInput(
+  input: string,
+  decimals: number,
+  opts: MoneyInputOptions = {},
+): bigint {
+  if (typeof input !== 'string') throw new KeoError('INVALID_AMOUNT', 'not a string');
+  const s = input.trim();
+  if (s.length === 0 || s.length > MAX_INPUT_LENGTH)
+    throw new KeoError('INVALID_AMOUNT', s.slice(0, 40));
+  if (s.startsWith('-')) throw new KeoError('AMOUNT_NEGATIVE', s.slice(0, 40));
+  const m = new RegExp(`^(${GROUPED_WHOLE})(?:\\.(\\d+))?$`).exec(s);
+  if (!m) throw new KeoError('INVALID_AMOUNT', s.slice(0, 40));
+  const frac = m[2] ?? '';
+  if (frac.length > decimals) throw new KeoError('AMOUNT_PRECISION', s.slice(0, 40));
+  const v = assertBaseUnits(
+    BigInt((m[1] as string).replaceAll(',', '') + frac.padEnd(decimals, '0')),
+  );
+  if (v === 0n && !opts.allowZero)
+    throw new KeoError('INVALID_AMOUNT', 'amount must be above zero');
+  return v;
+}
+
 /** Print base units as a plain decimal string with trailing zeros trimmed (at least `minFrac`). */
 export function formatDecimal(base: bigint, decimals: number, minFrac = 0): string {
   assertBaseUnits(base);

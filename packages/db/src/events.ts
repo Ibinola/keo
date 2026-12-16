@@ -1,4 +1,4 @@
-import { toTransport } from '@keo/shared';
+import { KeoError, toTransport } from '@keo/shared';
 import { audit, type Db } from './util';
 
 export interface IndexedEvent {
@@ -14,9 +14,37 @@ export interface IndexedEvent {
   closedAt: string;
 }
 
+export interface Checkpoint {
+  lastLedger: number;
+  /** The RPC's own position text for that ledger. Opaque: only ever compared for equality. */
+  lastEventId: string | null;
+}
+
+const same = (a: Checkpoint | null, b: Checkpoint | null): boolean =>
+  a === null || b === null
+    ? a === b
+    : a.lastLedger === b.lastLedger && a.lastEventId === b.lastEventId;
+
+export interface CommitResult {
+  inserted: number;
+  duplicates: number;
+  /** advanced: the checkpoint moved; unchanged: events stored but no forward position to record. */
+  outcome: 'advanced' | 'unchanged';
+}
+
 /**
- * One database transaction per page (D25): events and the cursor commit together or not at all.
- * `event_id` uniqueness per network makes replays harmless; the cursor never moves backwards.
+ * One database transaction per page (D25): events and the checkpoint commit together or not at all.
+ *
+ * Checkpoint progression is a compare-and-set chain, because Stellar RPC cursors are opaque and
+ * are never ordered by comparing their text:
+ *  - `expectedPrevious` must equal the stored checkpoint (null for the first page). A stale or
+ *    concurrent worker, or a replay of an already-committed page, fails with CURSOR_CONFLICT and
+ *    stores nothing (the transaction rolls back, events included).
+ *  - the ledger never decreases (a database trigger enforces this too);
+ *  - inside the same ledger the position may only move by recording a NEW final event: a page
+ *    whose last event was already recorded cannot reposition the checkpoint, and an empty page
+ *    cannot move it. A position is never dropped to null once known.
+ * `event_id` uniqueness per network keeps event insertion idempotent.
  */
 export async function commitEventPage(
   db: Db,
@@ -24,13 +52,35 @@ export async function commitEventPage(
     network: 'testnet';
     stream: string;
     events: readonly IndexedEvent[];
+    expectedPrevious: Checkpoint | null;
     lastLedger: number;
     lastEventId: string | null;
   },
-): Promise<{ inserted: number; duplicates: number }> {
+): Promise<CommitResult> {
+  const next: Checkpoint = { lastLedger: p.lastLedger, lastEventId: p.lastEventId };
+  if (!Number.isSafeInteger(next.lastLedger) || next.lastLedger < 0)
+    throw new KeoError('CURSOR_CONFLICT', 'checkpoint ledger');
+  if (next.lastEventId !== null && (next.lastEventId.length === 0 || next.lastEventId.length > 200))
+    throw new KeoError('CURSOR_CONFLICT', 'checkpoint position');
+  for (const e of p.events)
+    if (e.ledger > next.lastLedger)
+      throw new KeoError('CURSOR_CONFLICT', 'an event lies beyond the checkpoint');
   return db.transaction(async (tx) => {
+    const row = (
+      await tx.query<{ last_ledger: unknown; last_event_id: string | null }>(
+        'select last_ledger, last_event_id from indexer_cursors where network = $1 and stream = $2 for update',
+        [p.network, p.stream],
+      )
+    )[0];
+    const current: Checkpoint | null = row
+      ? { lastLedger: Number(row.last_ledger), lastEventId: row.last_event_id }
+      : null;
+    if (!same(current, p.expectedPrevious))
+      throw new KeoError('CURSOR_CONFLICT', 'checkpoint is not the one this page continues from');
+
     let inserted = 0;
-    for (const e of p.events) {
+    let finalInserted = false;
+    for (const [i, e] of p.events.entries()) {
       const col = await tx.query<{ id: string }>(
         'select id from collections where network = $1 and pot_address = $2',
         [p.network, e.potAddress],
@@ -55,15 +105,38 @@ export async function commitEventPage(
         ],
       );
       inserted += r.length;
+      if (i === p.events.length - 1) finalInserted = r.length === 1;
+    }
+    const result = (outcome: CommitResult['outcome']): CommitResult => ({
+      inserted,
+      duplicates: p.events.length - inserted,
+      outcome,
+    });
+
+    if (current === null) {
+      await tx.query(
+        'insert into indexer_cursors(network, stream, last_ledger, last_event_id) values ($1,$2,$3,$4)',
+        [p.network, p.stream, next.lastLedger, next.lastEventId],
+      );
+      return result('advanced');
+    }
+    if (next.lastLedger < current.lastLedger)
+      throw new KeoError('CURSOR_CONFLICT', 'checkpoint would move to an earlier ledger');
+    if (next.lastLedger === current.lastLedger) {
+      if (same(current, next)) return result('unchanged');
+      if (next.lastEventId === null)
+        throw new KeoError('CURSOR_CONFLICT', 'checkpoint would lose its position');
+      const last = p.events[p.events.length - 1];
+      if (!last) return result('unchanged'); // an empty page cannot reposition inside a ledger
+      if (last.eventId !== next.lastEventId || !finalInserted)
+        throw new KeoError('CURSOR_CONFLICT', 'checkpoint would not advance past new events');
     }
     await tx.query(
-      `insert into indexer_cursors(network, stream, last_ledger, last_event_id) values ($1,$2,$3,$4)
-       on conflict (network, stream) do update set last_ledger = excluded.last_ledger,
-         last_event_id = excluded.last_event_id, updated_at = now()
-       where excluded.last_ledger >= indexer_cursors.last_ledger`,
-      [p.network, p.stream, p.lastLedger, p.lastEventId],
+      `update indexer_cursors set last_ledger = $3, last_event_id = $4, updated_at = now()
+        where network = $1 and stream = $2`,
+      [p.network, p.stream, next.lastLedger, next.lastEventId],
     );
-    return { inserted, duplicates: p.events.length - inserted };
+    return result('advanced');
   });
 }
 

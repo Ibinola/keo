@@ -5,7 +5,7 @@
   "description": "Keo is a group contribution platform built on Stellar that automatically tracks contributions and restricts payouts to the intended recipient.",
   "license": "MIT",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.13.0"
   },
   "workspaces": [
     "apps/*",
@@ -25,6 +25,7 @@
     "db:migrate": "npm run migrate -w @keo/db",
     "db:reset": "npm run reset -w @keo/db",
     "db:seed": "npm run seed -w @keo/db",
+    "db:adopt": "npm run adopt -w @keo/db",
     "verify": "npm run check && npm test && npm run test:experiments && npm run test:deployment && npm run build",
     "test:experiments": "node --test experiments/e3/test/*.test.mjs && npm --prefix experiments/e4 test && npm --prefix experiments/e6 test",
     "test:contracts": "cd contracts && ../.tools/bin/stellar contract build --locked && node ../scripts/verify-wasm.mjs && cargo test --locked",
@@ -33,7 +34,7 @@
     "verify:deployment": "npm --prefix contracts/testnet ci --no-audit --no-fund --silent && node contracts/testnet/verify.mjs"
   },
   "devDependencies": {
-    "@eslint/js": "10.0.0",
+    "@eslint/js": "10.0.1",
     "@types/node": "22.20.8",
     "eslint": "10.17.0",
     "prettier": "^3.6.2",

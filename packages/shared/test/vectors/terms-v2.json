@@ -1,0 +1,95 @@
+{
+  "note": "Independently generated with Python (fractions, hashlib); salt 01x32, blinding 02x32 are published test values",
+  "vectors": [
+    {
+      "name": "ngn",
+      "currency": "NGN",
+      "rate": "1600",
+      "entered": "2000",
+      "type": "minimum",
+      "amountBase": "12500000",
+      "canonical": "{\"amount_base\":\"12500000\",\"blinding\":\"0202020202020202020202020202020202020202020202020202020202020202\",\"deadline\":\"1800000000\",\"entered_currency\":\"NGN\",\"entered_decimals\":\"2\",\"entered_minor\":\"200000\",\"expected_members\":\"10\",\"factory\":\"CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4\",\"goal_base\":\"125000000\",\"network\":\"Test SDF Network ; September 2015\",\"rate_captured_at\":\"2026-12-16T00:00:00.000Z\",\"rate_decimals\":\"6\",\"rate_direction\":\"entered_currency_per_settlement_unit\",\"rate_micro\":\"1600000000\",\"rate_source\":\"demo\",\"rounding\":\"required-ceil-contribution-half-up-v1\",\"salt\":\"0101010101010101010101010101010101010101010101010101010101010101\",\"settlement_decimals\":\"7\",\"title\":\"Nafiu's Wedding\",\"token\":\"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\",\"type\":\"minimum\",\"v\":\"2\"}",
+      "hash": "bfc28d93a68ce87cb0b332ec98843e3362864282acb3cef427414d930a9346db"
+    },
+    {
+      "name": "usd",
+      "currency": "USD",
+      "rate": "1",
+      "entered": "1.25",
+      "type": "fixed",
+      "amountBase": "12500000",
+      "canonical": "{\"amount_base\":\"12500000\",\"blinding\":\"0202020202020202020202020202020202020202020202020202020202020202\",\"deadline\":\"1800000000\",\"entered_currency\":\"USD\",\"entered_decimals\":\"2\",\"entered_minor\":\"125\",\"expected_members\":\"10\",\"factory\":\"CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4\",\"goal_base\":\"125000000\",\"network\":\"Test SDF Network ; September 2015\",\"rate_captured_at\":\"2026-12-16T00:00:00.000Z\",\"rate_decimals\":\"6\",\"rate_direction\":\"entered_currency_per_settlement_unit\",\"rate_micro\":\"1000000\",\"rate_source\":\"demo\",\"rounding\":\"required-ceil-contribution-half-up-v1\",\"salt\":\"0101010101010101010101010101010101010101010101010101010101010101\",\"settlement_decimals\":\"7\",\"title\":\"Nafiu's Wedding\",\"token\":\"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\",\"type\":\"fixed\",\"v\":\"2\"}",
+      "hash": "e7a4847b8b5a1af126337e8738ac31733e7e81723e902281e4fa99cc4239b0de"
+    },
+    {
+      "name": "gbp",
+      "currency": "GBP",
+      "rate": "0.80",
+      "entered": "1.00",
+      "type": "minimum",
+      "amountBase": "12500000",
+      "canonical": "{\"amount_base\":\"12500000\",\"blinding\":\"0202020202020202020202020202020202020202020202020202020202020202\",\"deadline\":\"1800000000\",\"entered_currency\":\"GBP\",\"entered_decimals\":\"2\",\"entered_minor\":\"100\",\"expected_members\":\"10\",\"factory\":\"CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4\",\"goal_base\":\"125000000\",\"network\":\"Test SDF Network ; September 2015\",\"rate_captured_at\":\"2026-12-16T00:00:00.000Z\",\"rate_decimals\":\"6\",\"rate_direction\":\"entered_currency_per_settlement_unit\",\"rate_micro\":\"800000\",\"rate_source\":\"demo\",\"rounding\":\"required-ceil-contribution-half-up-v1\",\"salt\":\"0101010101010101010101010101010101010101010101010101010101010101\",\"settlement_decimals\":\"7\",\"title\":\"Nafiu's Wedding\",\"token\":\"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\",\"type\":\"minimum\",\"v\":\"2\"}",
+      "hash": "941f4b1f5d17e92753104a5a97ad3a02fceced382ddbf009ad4890053898d979"
+    },
+    {
+      "name": "eur",
+      "currency": "EUR",
+      "rate": "0.92",
+      "entered": "1.15",
+      "type": "fixed",
+      "amountBase": "12500000",
+      "canonical": "{\"amount_base\":\"12500000\",\"blinding\":\"0202020202020202020202020202020202020202020202020202020202020202\",\"deadline\":\"1800000000\",\"entered_currency\":\"EUR\",\"entered_decimals\":\"2\",\"entered_minor\":\"115\",\"expected_members\":\"10\",\"factory\":\"CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4\",\"goal_base\":\"125000000\",\"network\":\"Test SDF Network ; September 2015\",\"rate_captured_at\":\"2026-12-16T00:00:00.000Z\",\"rate_decimals\":\"6\",\"rate_direction\":\"entered_currency_per_settlement_unit\",\"rate_micro\":\"920000\",\"rate_source\":\"demo\",\"rounding\":\"required-ceil-contribution-half-up-v1\",\"salt\":\"0101010101010101010101010101010101010101010101010101010101010101\",\"settlement_decimals\":\"7\",\"title\":\"Nafiu's Wedding\",\"token\":\"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\",\"type\":\"fixed\",\"v\":\"2\"}",
+      "hash": "7a46f2ed9f9d549591c0df7d41c21bc7c50093e6e68b6a326d5d9ad906717539"
+    },
+    {
+      "name": "gbp-one-pence",
+      "currency": "GBP",
+      "rate": "0.80",
+      "entered": "0.01",
+      "type": "fixed",
+      "amountBase": "125000",
+      "canonical": "{\"amount_base\":\"125000\",\"blinding\":\"0202020202020202020202020202020202020202020202020202020202020202\",\"deadline\":\"1800000000\",\"entered_currency\":\"GBP\",\"entered_decimals\":\"2\",\"entered_minor\":\"1\",\"expected_members\":\"10\",\"factory\":\"CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4\",\"goal_base\":\"125000000\",\"network\":\"Test SDF Network ; September 2015\",\"rate_captured_at\":\"2026-12-16T00:00:00.000Z\",\"rate_decimals\":\"6\",\"rate_direction\":\"entered_currency_per_settlement_unit\",\"rate_micro\":\"800000\",\"rate_source\":\"demo\",\"rounding\":\"required-ceil-contribution-half-up-v1\",\"salt\":\"0101010101010101010101010101010101010101010101010101010101010101\",\"settlement_decimals\":\"7\",\"title\":\"Nafiu's Wedding\",\"token\":\"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\",\"type\":\"fixed\",\"v\":\"2\"}",
+      "hash": "f28d8c28c49df88d6f39841b40d74471517858bd266299a1cbf06bca7338af2b"
+    },
+    {
+      "name": "eur-one-cent",
+      "currency": "EUR",
+      "rate": "0.92",
+      "entered": "0.01",
+      "type": "minimum",
+      "amountBase": "108696",
+      "canonical": "{\"amount_base\":\"108696\",\"blinding\":\"0202020202020202020202020202020202020202020202020202020202020202\",\"deadline\":\"1800000000\",\"entered_currency\":\"EUR\",\"entered_decimals\":\"2\",\"entered_minor\":\"1\",\"expected_members\":\"10\",\"factory\":\"CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4\",\"goal_base\":\"125000000\",\"network\":\"Test SDF Network ; September 2015\",\"rate_captured_at\":\"2026-12-16T00:00:00.000Z\",\"rate_decimals\":\"6\",\"rate_direction\":\"entered_currency_per_settlement_unit\",\"rate_micro\":\"920000\",\"rate_source\":\"demo\",\"rounding\":\"required-ceil-contribution-half-up-v1\",\"salt\":\"0101010101010101010101010101010101010101010101010101010101010101\",\"settlement_decimals\":\"7\",\"title\":\"Nafiu's Wedding\",\"token\":\"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\",\"type\":\"minimum\",\"v\":\"2\"}",
+      "hash": "957f2df73e23cb538caafb8555379e08f0e7526a806866bf8db2548657ff5050"
+    },
+    {
+      "name": "ngn-one-kobo",
+      "currency": "NGN",
+      "rate": "1600",
+      "entered": "0.01",
+      "type": "fixed",
+      "amountBase": "63",
+      "canonical": "{\"amount_base\":\"63\",\"blinding\":\"0202020202020202020202020202020202020202020202020202020202020202\",\"deadline\":\"1800000000\",\"entered_currency\":\"NGN\",\"entered_decimals\":\"2\",\"entered_minor\":\"1\",\"expected_members\":\"10\",\"factory\":\"CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4\",\"goal_base\":\"125000000\",\"network\":\"Test SDF Network ; September 2015\",\"rate_captured_at\":\"2026-12-16T00:00:00.000Z\",\"rate_decimals\":\"6\",\"rate_direction\":\"entered_currency_per_settlement_unit\",\"rate_micro\":\"1600000000\",\"rate_source\":\"demo\",\"rounding\":\"required-ceil-contribution-half-up-v1\",\"salt\":\"0101010101010101010101010101010101010101010101010101010101010101\",\"settlement_decimals\":\"7\",\"title\":\"Nafiu's Wedding\",\"token\":\"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\",\"type\":\"fixed\",\"v\":\"2\"}",
+      "hash": "52ed00ee4b83e0a63be0cb46054184074686bd6be7e422d0af96e49a95cc54a1"
+    },
+    {
+      "name": "ngn-six-decimal-rate",
+      "currency": "NGN",
+      "rate": "1612.345678",
+      "entered": "2500.50",
+      "type": "minimum",
+      "amountBase": "15508461",
+      "canonical": "{\"amount_base\":\"15508461\",\"blinding\":\"0202020202020202020202020202020202020202020202020202020202020202\",\"deadline\":\"1800000000\",\"entered_currency\":\"NGN\",\"entered_decimals\":\"2\",\"entered_minor\":\"250050\",\"expected_members\":\"10\",\"factory\":\"CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4\",\"goal_base\":\"125000000\",\"network\":\"Test SDF Network ; September 2015\",\"rate_captured_at\":\"2026-12-16T00:00:00.000Z\",\"rate_decimals\":\"6\",\"rate_direction\":\"entered_currency_per_settlement_unit\",\"rate_micro\":\"1612345678\",\"rate_source\":\"demo\",\"rounding\":\"required-ceil-contribution-half-up-v1\",\"salt\":\"0101010101010101010101010101010101010101010101010101010101010101\",\"settlement_decimals\":\"7\",\"title\":\"Nafiu's Wedding\",\"token\":\"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\",\"type\":\"minimum\",\"v\":\"2\"}",
+      "hash": "8e2f546e76def1f7a619d7d7b84ae37d56f7f3f918d9b5294e7a98c64b7f2047"
+    },
+    {
+      "name": "flexible-usd",
+      "currency": "USD",
+      "rate": "1",
+      "entered": "0",
+      "type": "flexible",
+      "amountBase": "0",
+      "canonical": "{\"amount_base\":\"0\",\"blinding\":\"0202020202020202020202020202020202020202020202020202020202020202\",\"deadline\":\"1800000000\",\"entered_currency\":\"USD\",\"entered_decimals\":\"2\",\"entered_minor\":\"0\",\"expected_members\":\"10\",\"factory\":\"CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4\",\"goal_base\":\"0\",\"network\":\"Test SDF Network ; September 2015\",\"rate_captured_at\":\"2026-12-16T00:00:00.000Z\",\"rate_decimals\":\"6\",\"rate_direction\":\"entered_currency_per_settlement_unit\",\"rate_micro\":\"1000000\",\"rate_source\":\"demo\",\"rounding\":\"required-ceil-contribution-half-up-v1\",\"salt\":\"0101010101010101010101010101010101010101010101010101010101010101\",\"settlement_decimals\":\"7\",\"title\":\"Nafiu's Wedding\",\"token\":\"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\",\"type\":\"flexible\",\"v\":\"2\"}",
+      "hash": "cde51586c0afd26b98636c457e6ba2d9fdfe4d09b4b81e0cffe6405af61b9cb8"
+    }
+  ]
+}

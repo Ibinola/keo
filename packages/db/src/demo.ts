@@ -4,11 +4,10 @@ import {
   WEDDING_PAYMENTS,
   WEDDING_RATE,
   WEDDING_TERMS,
-  buildTermsV1,
   randomHex32,
   sep11,
-  canonicalTerms,
-  termsHashHex,
+  canonicalTermsV2,
+  termsHashAnyHex,
   type Network,
 } from '@keo/shared/server';
 import { audit, one, type Db } from './util';
@@ -19,6 +18,7 @@ import {
   ensureFactory,
   saveRate,
   getCollection,
+  deriveStoredTerms,
 } from './collections';
 import { addMember } from './members';
 
@@ -89,33 +89,21 @@ export async function createDemoSession(
       synthetic: true,
       demoSessionId: sessionId,
     });
-    const doc = buildTermsV1({
-      network: 'Test SDF Network ; September 2015',
-      factory: FACTORY_CONTRACT,
-      token: CIRCLE_TESTNET_USDC.contractId,
-      type: 'minimum',
-      amountBase: WEDDING_TERMS.amountBase!,
-      enteredWhole: 2000n,
-      enteredCurrency: 'NGN',
-      rate: WEDDING_RATE,
-      expectedMembers: 20,
-      goalBase: 0n,
-      deadline,
-      title: "Nafiu's Wedding (synthetic)",
+    const doc = await deriveStoredTerms(tx, collectionId, {
       salt: randomHex32(),
       blinding: randomHex32(),
     });
     // Synthetic seeding: written straight to the active state. No chain operation took place.
     const snap = one(
       await tx.query<{ id: string }>(
-        `insert into terms_snapshots(collection_id, version, canonical, terms_hash) values ($1,'1',$2,$3) returning id`,
-        [collectionId, canonicalTerms(doc), termsHashHex(doc)],
+        `insert into terms_snapshots(collection_id, version, canonical, terms_hash) values ($1,'2',$2,$3) returning id`,
+        [collectionId, canonicalTermsV2(doc), termsHashAnyHex(doc)],
       ),
     );
     const pot = `SYNTHETIC-POT-${sessionId}`;
     await tx.query(
       `update collections set terms_snapshot_id=$2, terms_hash=$3, salt=$4, state='active', pot_address=$5, activated_at=$6 where id=$1`,
-      [collectionId, snap.id, termsHashHex(doc), doc.salt, pot, now.toISOString()],
+      [collectionId, snap.id, termsHashAnyHex(doc), doc.salt, pot, now.toISOString()],
     );
     for (const m of WEDDING_MEMBERS) {
       const userId = m.name === 'Dorcas' ? organizerId : null;

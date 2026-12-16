@@ -1,7 +1,14 @@
 // Display currencies and labelled demo rates (D12). Rates never touch the chain: the settlement
 // amount is fixed in base units at activation; display values are estimates (AGENTS.md).
 import { KeoError } from './errors';
-import { assertBaseUnits, ceilDiv, parseDecimal, roundHalfUpDiv } from './money';
+import {
+  assertBaseUnits,
+  ceilDiv,
+  parseDecimal,
+  parseMoneyInput,
+  roundHalfUpDiv,
+  type MoneyInputOptions,
+} from './money';
 
 export const DISPLAY_CURRENCIES = ['NGN', 'GBP', 'USD', 'EUR'] as const;
 export type DisplayCurrency = (typeof DISPLAY_CURRENCIES)[number];
@@ -122,9 +129,17 @@ export function formatMinor(minor: bigint, currency: DisplayCurrency): string {
   return `${CURRENCY_SYMBOL[currency]}${grouped}${frac === '00' ? '' : `.${frac}`}`;
 }
 
-/** Parse a user-entered display amount ("2000", "12.50") into minor units. */
-export function parseMinor(input: string): bigint {
-  return parseDecimal(input.replace(/,/g, ''), MINOR_DECIMALS);
+/** The largest entered amount in minor units: the database stores it as a signed 64-bit integer. */
+export const MAX_ENTERED_MINOR = 9_223_372_036_854_775_807n;
+
+/**
+ * Parse a user-entered display amount ("2000", "2,000.50") into minor units. Strict (see
+ * `parseMoneyInput`): "1,50", "2,,000", "10,00,00", "1.2.3" and "1e3" are all refused.
+ */
+export function parseMinor(input: string, opts: MoneyInputOptions = {}): bigint {
+  const v = parseMoneyInput(input, MINOR_DECIMALS, opts);
+  if (v > MAX_ENTERED_MINOR) throw new KeoError('AMOUNT_OUT_OF_RANGE', 'entered amount');
+  return v;
 }
 
 /**
