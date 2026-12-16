@@ -60,9 +60,16 @@ for (const [name, { file, sha256: want }] of Object.entries(entry.evidence)) {
     ),
   );
 }
-const files = Object.fromEntries(
-  Object.entries(entry.evidence).map(([name, { file }]) => [name, JSON.parse(read(`./${file}`))]),
-);
+const { files, superseded } = V.loadEvidence(entry, (f) => JSON.parse(read(`./${f}`)));
+for (const name of superseded)
+  add(
+    V.result(
+      'evidence',
+      `${entry.evidence[name].file} superseded`,
+      V.INFO,
+      entry.evidence[name].note ?? 'kept unchanged; not used as expectations',
+    ),
+  );
 const X = V.expectations(entry, files);
 
 const releaseNow = Object.fromEntries(
@@ -351,6 +358,29 @@ for (const p of X.pots) {
 // ---- 3. Recorded transactions (RPC and Horizon)
 const allTxs = X.runs.flatMap((r) => r.txs);
 const ops = new Map();
+const envelopes = new Map();
+// Smart-account authorization entries of an envelope, in the shape the evidence records.
+function decodeAuth(envelopeB64) {
+  const env = xdr.TransactionEnvelope.fromXDR(envelopeB64, 'base64');
+  return env.v1.tx.operations[0].body.invokeHostFunctionOp.auth.map((a) => {
+    const c = a.credentials.address ?? a.credentials.addressV2;
+    const field = (k) => (c?.signature.map ?? []).find((m) => m.key.sym?.toString() === k)?.val;
+    return {
+      address: c ? Address.fromScAddress(c.address).toString() : null,
+      fn: a.rootInvocation.function.contractFn?.functionName?.toString() ?? null,
+      signers: (field('signers')?.map ?? []).map((m) => {
+        const key = m.key.vec?.[2]?.bytes?.value;
+        return {
+          kind: m.key.vec?.[0]?.sym?.toString() ?? m.key.type,
+          verifier: m.key.vec?.[1] ? Address.fromScVal(m.key.vec[1]).toString() : null,
+          credentialSha: key
+            ? sha256(Buffer.from(Buffer.from(key).subarray(65)).toString('base64url')).slice(0, 16)
+            : null,
+        };
+      }),
+    };
+  });
+}
 async function txSources(t) {
   let r = null;
   let h = null;
@@ -369,6 +399,7 @@ async function txSources(t) {
       ? { found: false, elderLedger: horizonElder }
       : { found: true, successful: x.successful, ledger: x.ledger, feeCharged: x.fee_charged };
     if (!x.notFound) {
+      envelopes.set(t.hash, { envelope: x.envelope_xdr, feeAccount: x.fee_account });
       const o = await getJson(`${HORIZON_URL}/transactions/${t.hash}/operations?limit=200`);
       ops.set(t.hash, o._embedded.records);
     }
@@ -379,6 +410,10 @@ async function txSources(t) {
 }
 for (let i = 0; i < allTxs.length; i += 4)
   results.push(...(await Promise.all(allTxs.slice(i, i + 4).map(txSources))));
+for (const t of allTxs.filter((x) => Array.isArray(x.auth))) {
+  const e = envelopes.get(t.hash);
+  add(V.checkAuthorization(t, e && { feeAccount: e.feeAccount, auth: decodeAuth(e.envelope) }));
+}
 
 // ---- 4. Payment reconciliation from the recorded acceptance transactions (Horizon)
 const accTxs = X.runs.filter((r) => r.source !== 'deployment').flatMap((r) => r.txs);

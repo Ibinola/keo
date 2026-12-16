@@ -4,7 +4,7 @@ Handoff for a fresh session. Update after each meaningful task. Evidence and det
 
 ## Phase
 
-Gate 1 approved by the maintainer 16 Dec 2026. M1 contracts (K07, contract part of K14, on-chain part of K25) are implemented, tested locally (Prompt 09A) and **deployed on Stellar Testnet** with ordinary-account acceptance tests (Prompt 09B, [deployment.md](deployment.md)). Prompt 10 internal assurance review done 16 Dec ([assurance.md](assurance.md)): K07 Verified against its documented Testnet contract criteria; K14 contract behaviour verified, app pending; K25 ordinary-account acceptance verified, passkey path pending. Passkey and sponsored factory calls are not shown. No app, indexer or shared package exists yet. Repository: <https://github.com/Ibinola/keo> (public, `main`, CI green).
+Gate 1 approved 16 Dec 2026. M1 contracts (K07, contract part of K14, on-chain part of K25) are implemented, tested and **deployed on Stellar Testnet** (Prompt 09B, [deployment.md](deployment.md)); Prompt 10 assurance review passed (K07 Verified, [assurance.md](assurance.md)). **Prompt 11 (16 Dec): real-passkey `factory.accept` and `factory.create` passed on Testnet** through the restricted sponsor (D35), so the K25 passkey authorization is technically proven. No app, indexer, database or shared package exists yet; the customer journey (K02, K03, K06) is not built. Repository: <https://github.com/Ibinola/keo> (public, `main`).
 
 ## Experiment verdicts (all Stellar testnet, 15 and 16 Dec 2026)
 
@@ -39,11 +39,11 @@ D22, D23 (primary two-step on-chain acceptance only), D24, D25, D26, D27, and th
 - Verified SDK behaviour: a deploying contract is not implicitly authorized for `require_auth` in the new contract's constructor; the factory authorizes the exact constructor call. Constructor failures surface as `Error(Context, InvalidAction)`. `events().all()` covers only the latest invocation.
 - Security fix during review: deployment salt is bound to the organizer, so an observer of an `accept` cannot occupy that pot address.
 - The 09A local hashes (pot `63c730a2…`, factory `c68399df…`) came from a stale Rust 1.97.1 and are superseded by the D29 release hashes.
-- Not done: passkey `accept`/`create`, `packages/shared` terms hash (D24 v1 spec in [architecture.md](architecture.md)), app verification and sponsor allowlist.
+- Not done at 09A: passkey `accept`/`create` (done in Prompt 11), `packages/shared` terms hash (D24 v1 spec in [architecture.md](architecture.md)), app verification and sponsor allowlist.
 
 ### Unresolved risks
 
-- Passkey `factory.accept` unproven until the M2 run (deadline 20 Dec); if it fails, stop for a maintainer decision (no approved fallback).
+- Passkey `factory.accept` and `create`: proven on Testnet 16 Dec (Prompt 11); app integration remains.
 - Treasury below floor; about 96 USDC more needed by 22 Dec, manual faucet only.
 - Hosting provider and Supabase project not chosen or created (maintainer accounts needed).
 - PGlite is a new dependency, added only at K19; if it fails, fresh clones need another no-Docker Postgres option.
@@ -66,23 +66,33 @@ D22, D23 (primary two-step on-chain acceptance only), D24, D25, D26, D27, and th
 - `npm run verify:deployment` (read-only, RPC and Horizon, no keys): 50 verified, 0 failed, 0 unavailable at ledger 6,277,730. `npm run test:deployment`: 13 offline tests. Evidence provenance in `contracts/testnet/deployments.json`; future runs write per-run files (D31). The changed `deploy.mjs` and `acceptance.mjs` are syntax-checked and unit-tested but not run against the network.
 - Fees by run: deployment 84.9619285, interrupted acceptance 0.0000300, complete acceptance 51.6328067, combined 136.5947652 XLM (26 transactions).
 
+## Prompt 11 passkey proof (16 Dec)
+
+- Dorcas (organizer) `CDGAEZA2…4W7F` and Nafiu (recipient) `CBNUCIJQ…CEX7`: two new Touch ID passkeys (RP ID `localhost`, built-in browser, one Mac) controlling OZ smart accounts, deployed by the sponsor. Nafiu accepted and Dorcas created "Nafiu's Wedding" (Minimum, 12,500,000 base units = ₦2,000 at ₦1,600): pot `CDSAT4QDYWTDWHZNWDIT5WCKVXWY7SNZ2MQMDLW5VALFXOFORYXWDTOV`, registered, pinned wasm, record and config match the offer, D24 terms hash recomputes. A second offer was accepted and revoked (D34). Sponsor paid 1.4111595 XLM for the four factory transactions; the users hold 0 XLM. Detail, hashes and limitations: [deployment.md](deployment.md).
+- Harness bug: the sponsor stored `Uint8Array.toString('hex')` (decimal list) as the hash, so all four successful transactions were reported uncertain. Confirmed read-only (39/39 checks); nothing resubmitted. Fixed in `experiments/e4/submission.mjs` with regression tests.
+- Decisions recorded: F5 self-collection allowed (D32, regression test), F6 recipient receiving capability (D33), F7 revocation confirmation (D34), sponsored factory operations (D35); D26 status reconciled (architecture approved; `KEOTEST` factory separate).
+- Prompt 10 corrections: atomic, collision-resistant evidence files; verifier resolves each pot's own recipient, organizer and asset and checks passkey authorizations; checksum wording fixed.
+- Checks: contracts 49 (factory 28, pot 21), E4/E5 24, deployment 17 offline; `verify:deployment` 74 verified, 0 failed, 0 unavailable.
+
 ## Tooling
 
 - Project-local Stellar CLI 30.0.1 at `.tools/bin/stellar` (git-ignored). Global CLI is 27.1.0 and is not used. Soroban Rust SDK 30.0.0 refuses plain `cargo build`; use `stellar contract build`.
 - Node 24.7.0 installed (project needs 22.12 or later; `.nvmrc` pins 22.12). Rust 1.100.1 pinned by `rust-toolchain.toml` (global default `stable` left at 1.97.1; `rustup` self-updated to 1.29.3 while installing 1.100.1). JS SDK 17.4.0. Google Chrome installed (used by E4 automation).
-- Checks: `npm run check` (format, docs links and IDs), `npm run test:experiments` (E3, E5, E6 tests; run `npm ci` in `experiments/e4` and `experiments/e6` first) `npm run test:contracts` (`contracts/`: locked wasm build, hash check against `contracts/release.sha256`, then 47 Rust tests) and `npm run test:e7` (E7 historical: 17 tests), `npm run test:deployment` (13 offline verifier and evidence tests) and `npm run verify:deployment` (read-only Testnet check; needs network). CI runs all of them plus contract fmt and clippy; the `contracts` job downloads Stellar CLI 30.0.1, checks its SHA-256 and verifies the wasm hashes against `contracts/release.sha256`.
+- Checks: `npm run check` (format, docs links and IDs), `npm run test:experiments` (E3, E4/E5 including the Prompt 11 sponsor, E6 tests; run `npm ci` in `experiments/e4` and `experiments/e6` first) `npm run test:contracts` (`contracts/`: locked wasm build, hash check against `contracts/release.sha256`, then 49 Rust tests) and `npm run test:e7` (E7 historical: 17 tests), `npm run test:deployment` (17 offline verifier and evidence tests) and `npm run verify:deployment` (read-only Testnet check; needs network). CI runs all of them plus contract fmt and clippy; the `contracts` job downloads Stellar CLI 30.0.1, checks its SHA-256 and verifies the wasm hashes against `contracts/release.sha256`.
 - Local state, git-ignored: `.tools/`, `experiments/e4/.local/` (sponsor key, logs), `.claude/settings.local.json` (commit and PR attribution disabled locally). Stellar identities `keo-e1` and `keo09b-{organizer,recipient,stranger,member1,member2}` are in `~/.config/stellar` (testnet only).
 
 ## Testnet accounts and balances (16 Dec 2026, end of Prompt 09B)
 
-| Item                                                               | Identifier                                                 | Balance                           |
-| ------------------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------- |
-| Experiment account `keo-e1` (E6 treasury)                          | `GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2` | 18.2975 USDC, 9914.2577 XLM       |
-| E1 pot (cannot release)                                            | `CBDZN4JTFPKX6TA5PDNLS3TVFXBJGCTS55V5OKMETVT3LLVF2PFU5AXM` | 1.6425 USDC, unrecoverable        |
-| Wallet from Touch ID run (E6 grant recipient)                      | `CDDUJ6Y6K5REUWXRJUYHDJUY34B4XRBLQ62V3RETROM3YJAI2GORDFQH` | 0.025 USDC, 0 XLM                 |
-| Wallet from first automated run                                    | `CADKUSUTIXEHR4TA4DTDYMMDDLLYPMQNYKZJKCXW6SK2L53PP5RJU24M` | 0.015 USDC (virtual passkey gone) |
-| Wallet from failed first run                                       | `CDPL7KKPEFRDT7UHL6GJKORGGANZLVKTMULJ4DA2RK5I4Z26GWEYIRXM` | 0.02 USDC, stranded               |
-| Sponsor `GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736` | key in `experiments/e4/.local/`                            | about 9,999.73 test XLM           |
+| Item                                                               | Identifier                                                 | Balance                                  |
+| ------------------------------------------------------------------ | ---------------------------------------------------------- | ---------------------------------------- |
+| Experiment account `keo-e1` (E6 treasury)                          | `GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2` | 18.2975 USDC, 9914.2577 XLM              |
+| E1 pot (cannot release)                                            | `CBDZN4JTFPKX6TA5PDNLS3TVFXBJGCTS55V5OKMETVT3LLVF2PFU5AXM` | 1.6425 USDC, unrecoverable               |
+| Wallet from Touch ID run (E6 grant recipient)                      | `CDDUJ6Y6K5REUWXRJUYHDJUY34B4XRBLQ62V3RETROM3YJAI2GORDFQH` | 0.025 USDC, 0 XLM                        |
+| Wallet from first automated run                                    | `CADKUSUTIXEHR4TA4DTDYMMDDLLYPMQNYKZJKCXW6SK2L53PP5RJU24M` | 0.015 USDC (virtual passkey gone)        |
+| Wallet from failed first run                                       | `CDPL7KKPEFRDT7UHL6GJKORGGANZLVKTMULJ4DA2RK5I4Z26GWEYIRXM` | 0.02 USDC, stranded                      |
+| Sponsor `GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736` | key in `experiments/e4/.local/`                            | 9,998.0656949 test XLM (after Prompt 11) |
+| Dorcas, Nafiu passkey wallets (Prompt 11)                          | `CDGAEZA2…4W7F`, `CBNUCIJQ…CEX7`                           | 0 XLM, 0 USDC                            |
+| Prompt 11 pot "Nafiu's Wedding"                                    | `CDSAT4QDYWTDWHZNWDIT5WCKVXWY7SNZ2MQMDLW5VALFXOFORYXWDTOV` | 0                                        |
 
 E7 pots A, B, C (`CC7WSKPS…4IUK`, `CBGHPYJT…4FXC`, `CDZRPBBT…2D4W`) hold 0; the E7 test recipient `GCBZ3BW3…UNOS` holds 11.1095678 KEOTEST and 0 USDC (the 0.05 USDC was returned to the treasury). Generated E7 keys were not saved.
 
@@ -90,18 +100,18 @@ USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer
 
 ## Blockers and open items
 
-- No technical blockers. Prompt 11 waits for maintainer approval. Integration blocker: passkey `factory.accept` and `create` (D23, 20 Dec).
-- Open decision: organizer as recipient (F5 in [assurance.md](assurance.md)).
-- Prerequisites before M6: hosting account, Supabase project, funded treasury, approval of D26.
+- No technical blockers. Passkey `accept`/`create` proven (D23 milestone met 16 Dec, ahead of 20 Dec).
+- Not built: production authentication, production sponsor (persistent request store and rate limits), recipient receiving-capability check (D33), app verifier and terms hash in `packages/shared`.
+- Prerequisites before M6: hosting account, Supabase project, funded treasury (about 96 USDC more by 22 Dec, manual faucet). D26 architecture approved; `KEOTEST` factory not deployed.
 - Optional: OpenZeppelin Relayer API key if Channels should replace the Keo sponsor (D18).
 
 ## Manual steps still required
 
-- Review the Prompt 10 findings ([assurance.md](assurance.md)), decide F5 and approve Prompt 11.
+- Approve Prompt 12.
 - Confirm eligibility, solo or team, and register on DoraHacks ([hackathon.md](hackathon.md)).
 - Faucet requests by 22 Dec (reCAPTCHA; only the maintainer can do them).
 - Start the market-validation calls (17 to 26 Dec).
 
 ## Next task
 
-After approval (Prompt 11): the 20 Dec passkey proof against the deployed factory `CBQJTPET…MTZ4` (D23). A passkey smart account (E4 kit, real Touch ID) signs the recipient's `factory.accept` and a passkey organizer signs `factory.create`, each submitted by a sponsor that simulates first and applies an operation-specific fee cap (no global limit increase). Record the run with the per-run evidence files, add it to `deployments.json`, and extend `verify:deployment` to its pot. If the passkey path fails, stop for a maintainer decision (no approved fallback). The `keo09b-*` accounts hold only test XLM (USDC trustlines on recipient and members, 0 USDC). Do not start E8, E9, the app, indexer, hosting or the `KEOTEST` factory before approval.
+After approval, Prompt 12: application foundation, database and shared logic. Create `packages/shared` first: integer money and D08 rounding, D24 v1 terms canonicalization and hash (move `experiments/e4/terms.mjs` there with test vectors), offer encoding (`experiments/e4/factory-policy.mjs` golden vector), payment classification from E3, statuses including D34 revocation states, and the D33 receiving-capability rules. Then the app skeleton and the database schema (D25, D26: Postgres, PGlite for fresh clones), with the sponsor policy (D35) ported into the app server with a persistent request store that reconciles uncertain submissions by hash (`submission.mjs`). Passkeys must use the hosted RP ID once a domain exists. Do not start hosting, the indexer, the `KEOTEST` factory, E8 or E9 before approval.

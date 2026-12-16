@@ -1,0 +1,438 @@
+{
+  "kind": "passkey",
+  "title": "Prompt 11: real-passkey factory acceptance and creation",
+  "dryRun": false,
+  "fixture": "TEST FIXTURE. Stellar Testnet only; test USDC has no value; names are role labels.",
+  "date": "2026-12-16T10:18:38.586Z",
+  "network": "Test SDF Network ; September 2015",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "source": {
+    "commit": "1fe8d4761702adcf712ced4bf33f0b75803d8dfd",
+    "dirty": true
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0",
+    "smart-account-kit": "0.11.1",
+    "@simplewebauthn/browser": "13.3.0",
+    "stellarCli": "stellar 30.0.1 (f2a7b74175c34585f3b30a1abf42a2d41cbcc390)",
+    "node": "v24.7.0"
+  },
+  "authentication": {
+    "method": "WebAuthn platform authenticator, user verification required (Touch ID)",
+    "origin": "http://localhost:5174",
+    "rpId": "localhost",
+    "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Claude/19.9903.1 Chrome/156.0.8078.129 Safari/537.36",
+    "limitations": [
+      "Both credentials live on one Mac and one maintainer performs both roles: this shows two separate accounts and credentials, not two independent people or cross-device use.",
+      "The RP ID is localhost; these passkeys cannot be used on any hosted origin. A hosted app needs its own RP ID (its domain) and new credentials.",
+      "Local harness and sponsor, not the production app, authentication service or sponsor."
+    ]
+  },
+  "factory": "CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4",
+  "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "sponsor": {
+    "address": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+    "treasury": "GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2"
+  },
+  "policy": {
+    "ops": {
+      "accept": {
+        "signer": "recipient",
+        "maxFee": 3000000
+      },
+      "revoke": {
+        "signer": "recipient",
+        "maxFee": 3000000
+      },
+      "create": {
+        "signer": "organizer",
+        "maxFee": 30000000
+      }
+    },
+    "signatureLedgers": 60,
+    "accountWasmHash": "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1"
+  },
+  "accounts": [
+    {
+      "role": "dorcas",
+      "name": "Dorcas",
+      "partyRole": "organizer",
+      "address": "CDGAEZA2INMSTLTWYJA7YKKM7QT54XCFZR744CAXRXONLGDZIEUX4W7F",
+      "wasmHash": "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
+      "credentialSha": "9cf8d14ad438ec2a",
+      "deployTx": "367ee0017be142d72b5392abfce4d6a6fbad91bc7e8d2bc19bf23e0d432ac180"
+    },
+    {
+      "role": "nafiu",
+      "name": "Nafiu",
+      "partyRole": "recipient",
+      "address": "CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7",
+      "wasmHash": "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
+      "credentialSha": "e9872cb7397643ac",
+      "deployTx": "e0c148795b86ab20cec7c318c3f484ce8093feff055db1d6a34e4e4c345c33b3"
+    }
+  ],
+  "offers": {
+    "main": {
+      "offer": {
+        "organizer": "CDGAEZA2INMSTLTWYJA7YKKM7QT54XCFZR744CAXRXONLGDZIEUX4W7F",
+        "recipient": "CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7",
+        "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "deadline": "1800008519",
+        "terms_hash": "068b31e49ab7cd6856b7efc6f8e525cfb32891f02805db588c99679d1c278a09",
+        "salt": "7d8fb418c2e7a1146a93401f0fe66f388d70b6cf1194f4655fdf627de7757d42",
+        "expires_at": "1797589319"
+      },
+      "terms": {
+        "v": "1",
+        "network": "Test SDF Network ; September 2015",
+        "factory": "CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4",
+        "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "salt": "7d8fb418c2e7a1146a93401f0fe66f388d70b6cf1194f4655fdf627de7757d42",
+        "type": "minimum",
+        "amount_base": "12500000",
+        "entered_amount": "2000",
+        "entered_currency": "NGN",
+        "demo_rate": "1600",
+        "expected_members": "10",
+        "goal_base": "125000000",
+        "deadline": "1800008519",
+        "title": "Nafiu's Wedding",
+        "blinding": "7107ba501a9f4fe387242000e79cf6d379099cf0029f43725407105a6228a65a"
+      },
+      "canonicalTerms": "{\"amount_base\":\"12500000\",\"blinding\":\"7107ba501a9f4fe387242000e79cf6d379099cf0029f43725407105a6228a65a\",\"deadline\":\"1800008519\",\"demo_rate\":\"1600\",\"entered_amount\":\"2000\",\"entered_currency\":\"NGN\",\"expected_members\":\"10\",\"factory\":\"CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4\",\"goal_base\":\"125000000\",\"network\":\"Test SDF Network ; September 2015\",\"salt\":\"7d8fb418c2e7a1146a93401f0fe66f388d70b6cf1194f4655fdf627de7757d42\",\"title\":\"Nafiu's Wedding\",\"token\":\"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\",\"type\":\"minimum\",\"v\":\"1\"}",
+      "termsNote": "Test fixture: the blinding is published on purpose so anyone can recompute terms_hash. Production keeps it private (D24).",
+      "digest": "e0dbb8f129464bf58cc86bfa5953e93eef1af5f8c08b2c324df5661e16b45669",
+      "predictedPot": "CDSAT4QDYWTDWHZNWDIT5WCKVXWY7SNZ2MQMDLW5VALFXOFORYXWDTOV",
+      "createdAtLedger": 6278573
+    },
+    "revocable": {
+      "offer": {
+        "organizer": "CDGAEZA2INMSTLTWYJA7YKKM7QT54XCFZR744CAXRXONLGDZIEUX4W7F",
+        "recipient": "CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7",
+        "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "deadline": "1800008519",
+        "terms_hash": "d9e166287248358719adda173173d402016f6a648d7d041c87189de1a7b97f3b",
+        "salt": "d984508c85902f39901836b510e8332d360e1cd46e8f0006a683d0223a1dfd2a",
+        "expires_at": "1797589319"
+      },
+      "terms": {
+        "v": "1",
+        "network": "Test SDF Network ; September 2015",
+        "factory": "CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4",
+        "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "salt": "d984508c85902f39901836b510e8332d360e1cd46e8f0006a683d0223a1dfd2a",
+        "type": "minimum",
+        "amount_base": "12500000",
+        "entered_amount": "2000",
+        "entered_currency": "NGN",
+        "demo_rate": "1600",
+        "expected_members": "10",
+        "goal_base": "125000000",
+        "deadline": "1800008519",
+        "title": "Nafiu's Wedding (revocation check)",
+        "blinding": "b195b2f11b5aef7685168453de95b5c316b5836a7b81318069fdd07c407376f5"
+      },
+      "canonicalTerms": "{\"amount_base\":\"12500000\",\"blinding\":\"b195b2f11b5aef7685168453de95b5c316b5836a7b81318069fdd07c407376f5\",\"deadline\":\"1800008519\",\"demo_rate\":\"1600\",\"entered_amount\":\"2000\",\"entered_currency\":\"NGN\",\"expected_members\":\"10\",\"factory\":\"CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4\",\"goal_base\":\"125000000\",\"network\":\"Test SDF Network ; September 2015\",\"salt\":\"d984508c85902f39901836b510e8332d360e1cd46e8f0006a683d0223a1dfd2a\",\"title\":\"Nafiu's Wedding (revocation check)\",\"token\":\"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\",\"type\":\"minimum\",\"v\":\"1\"}",
+      "termsNote": "Test fixture: the blinding is published on purpose so anyone can recompute terms_hash. Production keeps it private (D24).",
+      "digest": "cdf7ee0d01f1cc710ec5d8d91b8edc024dd477d9069b026903c551d0e5812973",
+      "predictedPot": "CDP2XQ7XZCGUL43DFTIGL2Y7GJXQXLMUZCU5ADLRQ7ITUG45BZ5LM5B4",
+      "createdAtLedger": 6278573
+    }
+  },
+  "requests": [
+    {
+      "at": "2026-12-16T10:33:46.461Z",
+      "event": "prepare",
+      "op": "accept",
+      "offerId": "main",
+      "result": "prepared",
+      "requestId": "27cd991f8147e155a48e89c5da71724f"
+    },
+    {
+      "at": "2026-12-16T10:35:18.895Z",
+      "event": "prepare",
+      "op": "accept",
+      "offerId": "main",
+      "result": "prepared",
+      "requestId": "95fdf27dae48125c13d237ce3e884805"
+    },
+    {
+      "at": "2026-12-16T10:36:47.358Z",
+      "event": "prepare",
+      "op": "create",
+      "offerId": "main",
+      "result": "prepared",
+      "requestId": "bbe0219e001c74ff461cf895ca007241"
+    },
+    {
+      "at": "2026-12-16T10:36:52.402Z",
+      "event": "submit",
+      "ok": false,
+      "requestId": "95fdf27dae48125c13d237ce3e884805",
+      "op": "accept",
+      "offerId": "main",
+      "signer": "CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7",
+      "status": "uncertain",
+      "hash": "192,175,207,128,39,93,99,233,78,66,62,88,233,36,108,10,214,135,189,137,198,41,10,159,202,168,24,248,141,77,130,245",
+      "ledger": null,
+      "feeCharged": null,
+      "maxFee": "1425639",
+      "minResourceFee": "1425539",
+      "instructions": 6104386,
+      "value": null,
+      "error": "not confirmed within 60 s"
+    },
+    {
+      "at": "2026-12-16T10:37:49.387Z",
+      "event": "prepare",
+      "op": "create",
+      "offerId": "main",
+      "result": "prepared",
+      "requestId": "1f801b2d870303dc91e09e8589a2018e"
+    },
+    {
+      "at": "2026-12-16T10:39:15.834Z",
+      "event": "submit",
+      "ok": false,
+      "requestId": "1f801b2d870303dc91e09e8589a2018e",
+      "op": "create",
+      "offerId": "main",
+      "signer": "CDGAEZA2INMSTLTWYJA7YKKM7QT54XCFZR744CAXRXONLGDZIEUX4W7F",
+      "status": "uncertain",
+      "hash": "210,206,253,28,194,108,26,29,78,238,128,27,22,238,102,58,72,152,75,222,115,3,15,96,10,103,40,104,161,95,246,20",
+      "ledger": null,
+      "feeCharged": null,
+      "maxFee": "14343450",
+      "minResourceFee": "14343350",
+      "instructions": 7192286,
+      "value": null,
+      "error": "not confirmed within 60 s"
+    },
+    {
+      "at": "2026-12-16T11:03:21.122Z",
+      "event": "prepare",
+      "op": "accept",
+      "offerId": "revocable",
+      "result": "prepared",
+      "requestId": "36c0e2b480f69612b585d4a49553c5bc"
+    },
+    {
+      "at": "2026-12-16T11:04:45.671Z",
+      "event": "submit",
+      "ok": false,
+      "requestId": "36c0e2b480f69612b585d4a49553c5bc",
+      "op": "accept",
+      "offerId": "revocable",
+      "signer": "CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7",
+      "status": "uncertain",
+      "hash": "8,86,151,18,113,55,29,239,174,192,155,72,112,102,51,87,116,110,166,14,239,254,11,54,124,167,26,248,110,105,185,116",
+      "ledger": null,
+      "feeCharged": null,
+      "maxFee": "454859",
+      "minResourceFee": "454759",
+      "instructions": 6101513,
+      "value": null,
+      "error": "not confirmed within 60 s"
+    },
+    {
+      "at": "2026-12-16T11:05:24.544Z",
+      "event": "prepare",
+      "op": "revoke",
+      "offerId": "revocable",
+      "result": "prepared",
+      "requestId": "69bac9e016484384c5b73cbaef50e842"
+    },
+    {
+      "at": "2026-12-16T11:06:45.278Z",
+      "event": "submit",
+      "ok": false,
+      "requestId": "69bac9e016484384c5b73cbaef50e842",
+      "op": "revoke",
+      "offerId": "revocable",
+      "signer": "CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7",
+      "status": "uncertain",
+      "hash": "22,3,157,10,102,161,234,122,237,92,135,234,244,119,93,115,0,221,215,144,200,162,189,14,190,128,102,247,135,102,217,228",
+      "ledger": null,
+      "feeCharged": null,
+      "maxFee": "16900",
+      "minResourceFee": "16800",
+      "instructions": 5947907,
+      "value": null,
+      "error": "not confirmed within 60 s"
+    }
+  ],
+  "txs": [
+    {
+      "label": "dorcas wallet deployment (passkey registration, sponsor-paid)",
+      "hash": "367ee0017be142d72b5392abfce4d6a6fbad91bc7e8d2bc19bf23e0d432ac180",
+      "ledger": 6278570,
+      "feeCharged": "426370",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "link": "https://stellar.expert/explorer/testnet/tx/367ee0017be142d72b5392abfce4d6a6fbad91bc7e8d2bc19bf23e0d432ac180"
+    },
+    {
+      "label": "nafiu wallet deployment (passkey registration, sponsor-paid)",
+      "hash": "e0c148795b86ab20cec7c318c3f484ce8093feff055db1d6a34e4e4c345c33b3",
+      "ledger": 6278573,
+      "feeCharged": "426370",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "link": "https://stellar.expert/explorer/testnet/tx/e0c148795b86ab20cec7c318c3f484ce8093feff055db1d6a34e4e4c345c33b3"
+    }
+  ],
+  "checks": [
+    {
+      "name": "dorcas smart account runs the approved account wasm; deployment sponsor-paid",
+      "ok": true,
+      "method": "RPC code read and Horizon transaction",
+      "detail": "wasm c514d35ea67eaea9…, fee account GC7ZLFZR…"
+    },
+    {
+      "name": "nafiu smart account runs the approved account wasm; deployment sponsor-paid",
+      "ok": true,
+      "method": "RPC code read and Horizon transaction",
+      "detail": "wasm c514d35ea67eaea9…, fee account GC7ZLFZR…"
+    },
+    {
+      "name": "before acceptance: create main refused (NotAccepted)",
+      "ok": true,
+      "method": "read-only simulation",
+      "detail": "Error(Contract, #10)"
+    },
+    {
+      "name": "accept an offer whose expiry has passed is refused",
+      "ok": true,
+      "method": "read-only simulation",
+      "detail": "Error(Contract, #3)"
+    },
+    {
+      "name": "sponsor refuses: release is not sponsored",
+      "ok": true,
+      "method": "live sponsor endpoint",
+      "detail": "operation release is not sponsored"
+    },
+    {
+      "name": "sponsor refuses: unknown offer id",
+      "ok": true,
+      "method": "live sponsor endpoint",
+      "detail": "unknown offer"
+    },
+    {
+      "name": "sponsor refuses: inherited property name as operation",
+      "ok": true,
+      "method": "live sponsor endpoint",
+      "detail": "operation toString is not sponsored"
+    },
+    {
+      "name": "cancelled biometric approval (accept main): nothing submitted",
+      "ok": true,
+      "method": "page reported the WebAuthn error; request abandoned unsigned",
+      "detail": "NotAllowedError: The operation either timed out or was not allowed. See: https://www.w3.org/TR/webauthn-2/#sctn-privacy-considerations-client."
+    },
+    {
+      "name": "accept: the genuine passkey signature with one bit flipped is refused",
+      "ok": true,
+      "method": "read-only simulation",
+      "detail": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "accept: the genuine passkey signature over changed offer terms (deadline + 1 s) is refused",
+      "ok": true,
+      "method": "read-only simulation",
+      "detail": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "accept: the genuine passkey signature presented as the other party's authorization is refused",
+      "ok": true,
+      "method": "read-only simulation",
+      "detail": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "accept: the genuine passkey signature passes enforce-mode simulation",
+      "ok": true,
+      "method": "read-only simulation (enforce)",
+      "detail": "min resource fee 1425536"
+    },
+    {
+      "name": "create: the genuine passkey signature with one bit flipped is refused",
+      "ok": true,
+      "method": "read-only simulation",
+      "detail": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "create: the genuine passkey signature over changed offer terms (deadline + 1 s) is refused",
+      "ok": true,
+      "method": "read-only simulation",
+      "detail": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "create: the genuine passkey signature presented as the other party's authorization is refused",
+      "ok": true,
+      "method": "read-only simulation",
+      "detail": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "create: the genuine passkey signature passes enforce-mode simulation",
+      "ok": true,
+      "method": "read-only simulation (enforce)",
+      "detail": "min resource fee 14343348"
+    },
+    {
+      "name": "accept: the genuine passkey signature with one bit flipped is refused",
+      "ok": true,
+      "method": "read-only simulation",
+      "detail": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "accept: the genuine passkey signature over changed offer terms (deadline + 1 s) is refused",
+      "ok": true,
+      "method": "read-only simulation",
+      "detail": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "accept: the genuine passkey signature presented as the other party's authorization is refused",
+      "ok": true,
+      "method": "read-only simulation",
+      "detail": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "accept: the genuine passkey signature passes enforce-mode simulation",
+      "ok": true,
+      "method": "read-only simulation (enforce)",
+      "detail": "min resource fee 454759"
+    }
+  ],
+  "balances": {
+    "before accept main": {
+      "sponsorXlm": "9999.4768544",
+      "dorcasXlm": "0",
+      "dorcasUsdc": "0",
+      "nafiuXlm": "0",
+      "nafiuUsdc": "0"
+    },
+    "before create main": {
+      "sponsorXlm": "9999.3531681",
+      "dorcasXlm": "0",
+      "dorcasUsdc": "0",
+      "nafiuXlm": "0",
+      "nafiuUsdc": "0"
+    },
+    "before accept revocable": {
+      "sponsorXlm": "9998.1061480",
+      "dorcasXlm": "0",
+      "dorcasUsdc": "0",
+      "nafiuXlm": "0",
+      "nafiuUsdc": "0"
+    },
+    "before revoke revocable": {
+      "sponsorXlm": "9998.0668775",
+      "dorcasXlm": "0",
+      "dorcasUsdc": "0",
+      "nafiuXlm": "0",
+      "nafiuUsdc": "0"
+    }
+  },
+  "pots": [],
+  "runId": "20261216T101838Z-a303c7",
+  "status": "running"
+}

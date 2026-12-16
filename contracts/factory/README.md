@@ -80,11 +80,12 @@ All run the built wasm of both contracts. Organizer, recipient and stranger are 
 | 5 to 8 Release rules         | `release_rules_on_a_factory_pot`, `deadline_boundary_on_a_factory_pot` (signed entries); the full set is in the pot tests                                                                                                                       |
 | 9 Acceptance replay          | `consumed_acceptance_and_used_salt_cannot_create_again`, `consumed_acceptance_cannot_be_revoked_and_configuration_never_changes`, `signed_entry_cannot_be_replayed_or_used_after_its_expiry`, `another_organizer_cannot_take_an_offers_address` |
 | 10 Constructor               | `pot_constructor_cannot_run_again`; pot tests `constructor_requires_the_named_factory`, `reinitialization_is_impossible`                                                                                                                        |
+| F5 self-collection (D32)     | `self_collection_still_requires_its_own_acceptance_and_pays_only_that_account`                                                                                                                                                                  |
 | Additional                   | expiry at the exact second, validity window, revocation, duplicate acceptance, failed deployment and failed constructor roll back, deadlines and parties, multiple pots, TTLs, restoration                                                      |
 
 ## Not verified locally
 
-- Passkey (secp256r1/WebAuthn) smart account signing `accept` and `create`: due on testnet by 20 Dec (D23). If it fails, no weaker fallback exists until the maintainer approves one.
+- Passkey (secp256r1/WebAuthn) smart account signing `accept`, `create` and `revoke`: not in `cargo test`; shown on Testnet with real Touch ID passkeys and the restricted sponsor in Prompt 11 ([docs/deployment.md](../../docs/deployment.md)).
 - Classic G-account signatures on the factory path, real fees and network TTL limits: shown on testnet 16 Dec ([docs/deployment.md](../../docs/deployment.md)), outside `cargo test`.
-- Sponsor allowlist and app-side verification (`packages/shared`, web app): not built.
+- Production sponsor and app-side verification (`packages/shared`, web app): not built. A Testnet harness sponsor for `accept`, `revoke` and `create` exists in `experiments/e4` (D35).
 - Unaudited. Testnet only.

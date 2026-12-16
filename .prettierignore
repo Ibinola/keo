@@ -1,3 +1,5 @@
 package-lock.json
 target/
 node_modules/
+# Evidence files are immutable; their SHA-256 values are recorded in deployments.json
+contracts/testnet/evidence/

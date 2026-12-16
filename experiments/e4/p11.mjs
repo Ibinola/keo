@@ -51,6 +51,38 @@ const json = (v) =>
     2,
   );
 
+// Address-credential summaries from a transaction envelope: who authorized which call, and the
+// smart account's signer map (sizes only; no assertion bytes are stored).
+export function authOf(envelopeB64) {
+  const env = xdr.TransactionEnvelope.fromXDR(envelopeB64, 'base64');
+  return env.v1.tx.operations[0].body.invokeHostFunctionOp.auth.map((a) => {
+    const c = a.credentials.address ?? a.credentials.addressV2;
+    if (!c) return { type: a.credentials.type };
+    const field = (k) => (c.signature.map ?? []).find((m) => m.key.sym?.toString() === k)?.val;
+    return {
+      type: a.credentials.type,
+      address: Address.fromScAddress(c.address).toString(),
+      fn: a.rootInvocation.function.contractFn?.functionName?.toString() ?? null,
+      signatureExpirationLedger: c.signatureExpirationLedger,
+      contextRuleIds: (field('context_rule_ids')?.vec ?? []).map((v) => v.u32),
+      signers: (field('signers')?.map ?? []).map((m) => ({
+        kind: m.key.vec?.[0]?.sym?.toString() ?? m.key.type,
+        verifier: m.key.vec?.[1] ? Address.fromScVal(m.key.vec[1]).toString() : null,
+        // OZ WebAuthn key data: 65-byte uncompressed P-256 key (0x04…) + credential ID bytes.
+        publicKeyBytes: m.key.vec?.[2]?.bytes?.value?.length ?? null,
+        p256Uncompressed: m.key.vec?.[2]?.bytes?.value?.[0] === 4,
+        credentialSha: m.key.vec?.[2]
+          ? createHash('sha256')
+              .update(Buffer.from(m.key.vec[2].bytes.value.subarray(65)).toString('base64url'))
+              .digest('hex')
+              .slice(0, 16)
+          : null,
+        proofBytes: m.val.bytes?.value?.length ?? null,
+      })),
+    };
+  });
+}
+
 // dryRun: debugging only (for example with a virtual authenticator). Evidence goes to .local/,
 // and submit stops after the read-only enforce-mode checks: nothing is ever sent.
 export function createP11(kp, { dryRun = false } = {}) {
@@ -137,30 +169,6 @@ export function createP11(kp, { dryRun = false } = {}) {
       envelope: r.envelope_xdr,
     };
   }
-  // Address-credential summaries from the transaction envelope: who authorized, with what kind of
-  // signature (the smart account's signer map, sizes only; no assertion bytes are stored).
-  function authOf(envelopeB64) {
-    const env = xdr.TransactionEnvelope.fromXDR(envelopeB64, 'base64');
-    return env.v1.tx.operations[0].body.invokeHostFunctionOp.auth.map((a) => {
-      const c = a.credentials.address ?? a.credentials.addressV2;
-      if (!c) return { type: a.credentials.type };
-      const field = (k) => (c.signature.map ?? []).find((m) => m.key.sym?.toString() === k)?.val;
-      return {
-        type: a.credentials.type,
-        address: Address.fromScAddress(c.address).toString(),
-        fn: a.rootInvocation.function.contractFn?.functionName?.toString() ?? null,
-        signatureExpirationLedger: c.signatureExpirationLedger,
-        contextRuleIds: (field('context_rule_ids')?.vec ?? []).map((v) => v.u32),
-        signers: (field('signers')?.map ?? []).map((m) => ({
-          kind: m.key.vec?.[0]?.sym?.toString() ?? m.key.type,
-          verifier: m.key.vec?.[1] ? Address.fromScVal(m.key.vec[1]).toString() : null,
-          publicKeyBytes: m.key.vec?.[2]?.bytes?.value?.length ?? null,
-          proofBytes: m.val.bytes?.value?.length ?? null,
-        })),
-      };
-    });
-  }
-
   async function balances(label) {
     const out = {};
     const s = await (await fetch(`${HORIZON}/accounts/${kp.publicKey()}`)).json();

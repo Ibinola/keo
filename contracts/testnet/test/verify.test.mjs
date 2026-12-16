@@ -13,9 +13,7 @@ const here = (p) => new URL(p, import.meta.url);
 const load = (p) => JSON.parse(readFileSync(here(p), 'utf8'));
 const manifest = load('../deployments.json');
 const active = manifest.deployments.findLast((d) => d.status === 'active');
-const files = Object.fromEntries(
-  Object.entries(active.evidence).map(([name, { file }]) => [name, load(`../${file}`)]),
-);
+const { files } = V.loadEvidence(active, (f) => load(`../${f}`));
 const { deployment, acceptance } = files;
 const X = V.expectations(active, files);
 
@@ -43,8 +41,11 @@ test('fees stay separate per run; the combined total is reported apart', () => {
   assert.equal(by['acceptance-2026-12-16-interrupted'].status, 'interrupted');
   assert.equal(by['acceptance-2026-12-16'].stroops, 516_328_067n);
   assert.equal(by['acceptance-2026-12-16'].count, 20);
-  assert.equal(f.combined.count, 26);
-  assert.equal(f.combined.stroops, 849_619_285n + 300n + 516_328_067n);
+  assert.equal(by['passkey-2026-12-16'].stroops, 852_740n, 'two sponsored wallet deployments');
+  assert.equal(by['passkey-2026-12-16-factory'].stroops, 14_111_595n);
+  assert.equal(by['passkey-2026-12-16-factory'].count, 4);
+  assert.equal(f.combined.count, 32);
+  assert.equal(f.combined.stroops, 849_619_285n + 300n + 516_328_067n + 852_740n + 14_111_595n);
   // The historical file's own total covers its complete run only.
   assert.equal(BigInt(acceptance.feesTotalStroops), by['acceptance-2026-12-16'].stroops);
 });
@@ -168,6 +169,7 @@ test('expectations come from the recorded evidence', () => {
     [
       ['A', 'CDLEQ3X5WPPQEZ6UJXZHYUNB2OUD7AAVKRNRDH4IF5NB6FBS5STHE26B', 6277403],
       ['B', 'CB3TXI2VMDH74335KBMODL5AZ7ROSWFFVDVSYLPUTB274SAYKBO32XFH', 6277417],
+      ['P11', 'CDSAT4QDYWTDWHZNWDIT5WCKVXWY7SNZ2MQMDLW5VALFXOFORYXWDTOV', 6278767],
     ],
   );
   assert.equal('expires_at' in X.pots[0].record, false);
@@ -327,4 +329,59 @@ test('each pot is verified against its own recipient, organizer and asset', () =
     }),
   );
   assert.throws(() => V.expectations(manifestEntry, { deployment: synthetic.deployment }));
+});
+
+test('Prompt 11 evidence: passkey pot per its own offer; superseded files never set expectations', () => {
+  const p = X.pots.find((x) => x.label === 'P11');
+  assert.equal(p.organizer, 'CDGAEZA2INMSTLTWYJA7YKKM7QT54XCFZR744CAXRXONLGDZIEUX4W7F');
+  assert.equal(p.recipient, 'CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7');
+  assert.notEqual(p.recipient, X.pots[0].recipient, 'different recipient from the 09B pots');
+  assert.deepEqual(p.end, V.EMPTY_END);
+  const { superseded } = V.loadEvidence(active, (f) => load(`../${f}`));
+  assert.deepEqual(superseded, ['passkeyrecoveryFirst', 'passkeyrecoverySecond']);
+  const factoryRun = X.runs.find((r) => r.id === 'passkey-2026-12-16-factory');
+  assert.deepEqual(
+    factoryRun.txs.map((t) => [t.op, t.hash.slice(0, 8), t.originalStatus]),
+    [
+      ['accept', 'c0afcf80', 'uncertain'],
+      ['create', 'd2cefd1c', 'uncertain'],
+      ['accept', '08569712', 'uncertain'],
+      ['revoke', '16039d0a', 'uncertain'],
+    ],
+  );
+  for (const t of factoryRun.txs) assert.match(t.hash, /^[0-9a-f]{64}$/);
+  const passkey = files.passkey;
+  assert.equal(passkey.status, 'running', 'original run file left as the harness wrote it');
+  assert.equal(files.passkeyrecovery.original.sha256, active.evidence.passkey.sha256);
+  assert.deepEqual(files.passkeyrecovery.summary.failed, []);
+});
+
+test('authorization: envelope must match the recorded signer, function, credential and fee payer', () => {
+  const rec = {
+    run: 'r',
+    label: 'accept',
+    hash: 'ab'.repeat(32),
+    feeAccount: 'GSPONSOR',
+    auth: [
+      {
+        address: 'CNAFIU',
+        fn: 'accept',
+        signers: [
+          { kind: 'External', verifier: 'CVERIFY', credentialSha: '1111', proofBytes: 344 },
+        ],
+      },
+    ],
+  };
+  const env = (o = {}) => ({
+    feeAccount: 'GSPONSOR',
+    auth: [{ ...rec.auth[0], signers: [{ ...rec.auth[0].signers[0] }], ...o }],
+  });
+  assert.equal(V.checkAuthorization(rec, env()).status, V.VERIFIED);
+  assert.equal(V.checkAuthorization(rec, null).status, V.UNAVAILABLE);
+  assert.equal(V.checkAuthorization(rec, env({ address: 'CDORCAS' })).status, V.FAILED);
+  assert.equal(V.checkAuthorization(rec, env({ fn: 'create' })).status, V.FAILED);
+  const otherKey = env();
+  otherKey.auth[0].signers[0].credentialSha = '2222';
+  assert.equal(V.checkAuthorization(rec, otherKey).status, V.FAILED, 'another passkey');
+  assert.equal(V.checkAuthorization(rec, { ...env(), feeAccount: 'GUSER' }).status, V.FAILED);
 });

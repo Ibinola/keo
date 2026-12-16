@@ -1,0 +1,448 @@
+{
+  "kind": "passkeyrecovery",
+  "title": "Prompt 11 recovery: read-only confirmation of the passkey run’s uncertain transactions",
+  "date": "2026-12-16T11:13:41.355Z",
+  "network": "Test SDF Network ; September 2015",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "source": {
+    "commit": "1fe8d4761702adcf712ced4bf33f0b75803d8dfd",
+    "dirty": true
+  },
+  "original": {
+    "file": "contracts/testnet/evidence/passkey-20261216T101838Z-a303c7.json",
+    "sha256": "2884175a4f58969f6c8b12a8cf1bb4cf2ca94147189fdcefc04f5b92977a9bc8",
+    "runId": "20261216T101838Z-a303c7",
+    "status": "running",
+    "note": "Left exactly as the harness wrote it (status running, four outcomes uncertain)."
+  },
+  "rootCause": "SDK 17 Transaction.hash() returns a Uint8Array; Uint8Array.prototype.toString ignores 'hex' and gives comma-separated decimals. The sponsor stored and polled that string; getTransaction errors were swallowed, so all four successful transactions timed out as uncertain after 60 s. Nothing was resubmitted and no second signature was requested. Fixed in experiments/e4/submission.mjs (explicit conversion, 64-hex validation, RPC hash cross-check, counted poll errors, reconcile-by-hash before any resend).",
+  "method": "Read-only: RPC getTransaction and Horizon per hash; envelope hash recomputed; envelope authorization decoded; factory, pot and token views; enforce-mode simulations of replayed signed entries. No key loaded, nothing submitted.",
+  "txs": [
+    {
+      "label": "Nafiu accepts main (passkey, sponsor-paid)",
+      "op": "accept",
+      "offer": "main",
+      "hash": "c0afcf80275d63e94e423e58e9246c0ad687bd89c6290a9fcaa818f88d4d82f5",
+      "ledger": 6278738,
+      "feeCharged": "1236863",
+      "maxFee": "1425639",
+      "minResourceFee": "1425539",
+      "instructions": 6104386,
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "source": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "auth": [
+        {
+          "type": "sorobanCredentialsAddressV2",
+          "address": "CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7",
+          "fn": "accept",
+          "signatureExpirationLedger": 6278792,
+          "contextRuleIds": [
+            0
+          ],
+          "signers": [
+            {
+              "kind": "External",
+              "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+              "publicKeyBytes": 97,
+              "proofBytes": 344
+            }
+          ]
+        }
+      ],
+      "value": "e0dbb8f129464bf58cc86bfa5953e93eef1af5f8c08b2c324df5661e16b45669",
+      "originalStatus": "uncertain",
+      "originalRecordedHash": "192,175,207,128,39,93,99,233,78,66,62,88,233,36,108,10,214,135,189,137,198,41,10,159,202,168,24,248,141,77,130,245",
+      "originalRequestId": "95fdf27dae48125c13d237ce3e884805",
+      "link": "https://stellar.expert/explorer/testnet/tx/c0afcf80275d63e94e423e58e9246c0ad687bd89c6290a9fcaa818f88d4d82f5"
+    },
+    {
+      "label": "Dorcas creates main (passkey, sponsor-paid)",
+      "op": "create",
+      "offer": "main",
+      "hash": "d2cefd1cc26c1a1d4eee801b16ee663a48984bde73030f600a672868a15ff614",
+      "ledger": 6278767,
+      "feeCharged": "12470201",
+      "maxFee": "14343450",
+      "minResourceFee": "14343350",
+      "instructions": 7192286,
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "source": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "auth": [
+        {
+          "type": "sorobanCredentialsAddressV2",
+          "address": "CDGAEZA2INMSTLTWYJA7YKKM7QT54XCFZR744CAXRXONLGDZIEUX4W7F",
+          "fn": "create",
+          "signatureExpirationLedger": 6278822,
+          "contextRuleIds": [
+            0
+          ],
+          "signers": [
+            {
+              "kind": "External",
+              "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+              "publicKeyBytes": 97,
+              "proofBytes": 344
+            }
+          ]
+        }
+      ],
+      "value": "CDSAT4QDYWTDWHZNWDIT5WCKVXWY7SNZ2MQMDLW5VALFXOFORYXWDTOV",
+      "originalStatus": "uncertain",
+      "originalRecordedHash": "210,206,253,28,194,108,26,29,78,238,128,27,22,238,102,58,72,152,75,222,115,3,15,96,10,103,40,104,161,95,246,20",
+      "originalRequestId": "1f801b2d870303dc91e09e8589a2018e",
+      "link": "https://stellar.expert/explorer/testnet/tx/d2cefd1cc26c1a1d4eee801b16ee663a48984bde73030f600a672868a15ff614"
+    },
+    {
+      "label": "Nafiu accepts revocable (passkey, sponsor-paid)",
+      "op": "accept",
+      "offer": "revocable",
+      "hash": "0856971271371defaec09b4870663357746ea60eeffe0b367ca71af86e69b974",
+      "ledger": 6279072,
+      "feeCharged": "392705",
+      "maxFee": "454859",
+      "minResourceFee": "454759",
+      "instructions": 6101513,
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "source": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "auth": [
+        {
+          "type": "sorobanCredentialsAddressV2",
+          "address": "CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7",
+          "fn": "accept",
+          "signatureExpirationLedger": 6279129,
+          "contextRuleIds": [
+            0
+          ],
+          "signers": [
+            {
+              "kind": "External",
+              "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+              "publicKeyBytes": 97,
+              "proofBytes": 344
+            }
+          ]
+        }
+      ],
+      "value": "cdf7ee0d01f1cc710ec5d8d91b8edc024dd477d9069b026903c551d0e5812973",
+      "originalStatus": "uncertain",
+      "originalRecordedHash": "8,86,151,18,113,55,29,239,174,192,155,72,112,102,51,87,116,110,166,14,239,254,11,54,124,167,26,248,110,105,185,116",
+      "originalRequestId": "36c0e2b480f69612b585d4a49553c5bc",
+      "link": "https://stellar.expert/explorer/testnet/tx/0856971271371defaec09b4870663357746ea60eeffe0b367ca71af86e69b974"
+    },
+    {
+      "label": "Nafiu revokes revocable (passkey, sponsor-paid)",
+      "op": "revoke",
+      "offer": "revocable",
+      "hash": "16039d0a66a1ea7aed5c87eaf4775d7300ddd790c8a2bd0ebe8066f78766d9e4",
+      "ledger": 6279097,
+      "feeCharged": "11826",
+      "maxFee": "16900",
+      "minResourceFee": "16800",
+      "instructions": 5947907,
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "source": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "auth": [
+        {
+          "type": "sorobanCredentialsAddressV2",
+          "address": "CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7",
+          "fn": "revoke",
+          "signatureExpirationLedger": 6279153,
+          "contextRuleIds": [
+            0
+          ],
+          "signers": [
+            {
+              "kind": "External",
+              "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+              "publicKeyBytes": 97,
+              "proofBytes": 344
+            }
+          ]
+        }
+      ],
+      "value": null,
+      "originalStatus": "uncertain",
+      "originalRecordedHash": "22,3,157,10,102,161,234,122,237,92,135,234,244,119,93,115,0,221,215,144,200,162,189,14,190,128,102,247,135,102,217,228",
+      "originalRequestId": "69bac9e016484384c5b73cbaef50e842",
+      "link": "https://stellar.expert/explorer/testnet/tx/16039d0a66a1ea7aed5c87eaf4775d7300ddd790c8a2bd0ebe8066f78766d9e4"
+    }
+  ],
+  "checks": [
+    {
+      "name": "original run recorded exactly four submissions, all uncertain",
+      "ok": true,
+      "method": "original evidence file",
+      "detail": "accept main: uncertain; create main: uncertain; accept revocable: uncertain; revoke revocable: uncertain"
+    },
+    {
+      "name": "accept main: recorded bytes decode to a 64-hex hash",
+      "ok": true,
+      "method": "decode",
+      "detail": "c0afcf80275d63e94e423e58e9246c0ad687bd89c6290a9fcaa818f88d4d82f5"
+    },
+    {
+      "name": "accept main: confirmed SUCCESS by RPC and Horizon at the same ledger and fee",
+      "ok": true,
+      "method": "RPC getTransaction and Horizon",
+      "detail": "ledger 6278738, fee 1236863 stroops"
+    },
+    {
+      "name": "accept main: envelope hashes to the recorded hash",
+      "ok": true,
+      "method": "recomputed",
+      "detail": null
+    },
+    {
+      "name": "accept main: sponsor is source and fee payer; fee within the accept cap",
+      "ok": true,
+      "method": "Horizon transaction",
+      "detail": "max fee 1425639, cap 3000000"
+    },
+    {
+      "name": "accept main: one address-credential entry from the recipient, factory.accept, one WebAuthn signer",
+      "ok": false,
+      "method": "transaction envelope",
+      "detail": "{\"type\":\"sorobanCredentialsAddressV2\",\"address\":\"CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7\",\"fn\":\"accept\",\"signatureExpirationLedger\":6278792,\"contextRuleIds\":[0],\"signers\":[{\"kind\":\"External\",\"verifier\":\"CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F\",\"publicKeyBytes\":97,\"proofBytes\":344}]}"
+    },
+    {
+      "name": "create main: recorded bytes decode to a 64-hex hash",
+      "ok": true,
+      "method": "decode",
+      "detail": "d2cefd1cc26c1a1d4eee801b16ee663a48984bde73030f600a672868a15ff614"
+    },
+    {
+      "name": "create main: confirmed SUCCESS by RPC and Horizon at the same ledger and fee",
+      "ok": true,
+      "method": "RPC getTransaction and Horizon",
+      "detail": "ledger 6278767, fee 12470201 stroops"
+    },
+    {
+      "name": "create main: envelope hashes to the recorded hash",
+      "ok": true,
+      "method": "recomputed",
+      "detail": null
+    },
+    {
+      "name": "create main: sponsor is source and fee payer; fee within the create cap",
+      "ok": true,
+      "method": "Horizon transaction",
+      "detail": "max fee 14343450, cap 30000000"
+    },
+    {
+      "name": "create main: one address-credential entry from the organizer, factory.create, one WebAuthn signer",
+      "ok": false,
+      "method": "transaction envelope",
+      "detail": "{\"type\":\"sorobanCredentialsAddressV2\",\"address\":\"CDGAEZA2INMSTLTWYJA7YKKM7QT54XCFZR744CAXRXONLGDZIEUX4W7F\",\"fn\":\"create\",\"signatureExpirationLedger\":6278822,\"contextRuleIds\":[0],\"signers\":[{\"kind\":\"External\",\"verifier\":\"CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F\",\"publicKeyBytes\":97,\"proofBytes\":344}]}"
+    },
+    {
+      "name": "accept revocable: recorded bytes decode to a 64-hex hash",
+      "ok": true,
+      "method": "decode",
+      "detail": "0856971271371defaec09b4870663357746ea60eeffe0b367ca71af86e69b974"
+    },
+    {
+      "name": "accept revocable: confirmed SUCCESS by RPC and Horizon at the same ledger and fee",
+      "ok": true,
+      "method": "RPC getTransaction and Horizon",
+      "detail": "ledger 6279072, fee 392705 stroops"
+    },
+    {
+      "name": "accept revocable: envelope hashes to the recorded hash",
+      "ok": true,
+      "method": "recomputed",
+      "detail": null
+    },
+    {
+      "name": "accept revocable: sponsor is source and fee payer; fee within the accept cap",
+      "ok": true,
+      "method": "Horizon transaction",
+      "detail": "max fee 454859, cap 3000000"
+    },
+    {
+      "name": "accept revocable: one address-credential entry from the recipient, factory.accept, one WebAuthn signer",
+      "ok": false,
+      "method": "transaction envelope",
+      "detail": "{\"type\":\"sorobanCredentialsAddressV2\",\"address\":\"CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7\",\"fn\":\"accept\",\"signatureExpirationLedger\":6279129,\"contextRuleIds\":[0],\"signers\":[{\"kind\":\"External\",\"verifier\":\"CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F\",\"publicKeyBytes\":97,\"proofBytes\":344}]}"
+    },
+    {
+      "name": "revoke revocable: recorded bytes decode to a 64-hex hash",
+      "ok": true,
+      "method": "decode",
+      "detail": "16039d0a66a1ea7aed5c87eaf4775d7300ddd790c8a2bd0ebe8066f78766d9e4"
+    },
+    {
+      "name": "revoke revocable: confirmed SUCCESS by RPC and Horizon at the same ledger and fee",
+      "ok": true,
+      "method": "RPC getTransaction and Horizon",
+      "detail": "ledger 6279097, fee 11826 stroops"
+    },
+    {
+      "name": "revoke revocable: envelope hashes to the recorded hash",
+      "ok": true,
+      "method": "recomputed",
+      "detail": null
+    },
+    {
+      "name": "revoke revocable: sponsor is source and fee payer; fee within the revoke cap",
+      "ok": true,
+      "method": "Horizon transaction",
+      "detail": "max fee 16900, cap 3000000"
+    },
+    {
+      "name": "revoke revocable: one address-credential entry from the recipient, factory.revoke, one WebAuthn signer",
+      "ok": false,
+      "method": "transaction envelope",
+      "detail": "{\"type\":\"sorobanCredentialsAddressV2\",\"address\":\"CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7\",\"fn\":\"revoke\",\"signatureExpirationLedger\":6279153,\"contextRuleIds\":[0],\"signers\":[{\"kind\":\"External\",\"verifier\":\"CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F\",\"publicKeyBytes\":97,\"proofBytes\":344}]}"
+    },
+    {
+      "name": "main: acceptance consumed (is_accepted false)",
+      "ok": true,
+      "method": "is_accepted view",
+      "detail": null
+    },
+    {
+      "name": "main: pot = create return value = predicted address",
+      "ok": true,
+      "method": "return value and pot_address",
+      "detail": "CDSAT4QDYWTDWHZNWDIT5WCKVXWY7SNZ2MQMDLW5VALFXOFORYXWDTOV"
+    },
+    {
+      "name": "main: pot registered",
+      "ok": true,
+      "method": "is_pot view",
+      "detail": "CDSAT4QDYWTDWHZNWDIT5WCKVXWY7SNZ2MQMDLW5VALFXOFORYXWDTOV"
+    },
+    {
+      "name": "main: registry record = offer (organizer Dorcas, recipient Nafiu, USDC, deadline, terms hash, salt, ledger)",
+      "ok": true,
+      "method": "pot view",
+      "detail": "{ \"created_ledger\": 6278767, \"deadline\": \"1800008519\", \"organizer\": \"CDGAEZA2INMSTLTWYJA7YKKM7QT54XCFZR744CAXRXONLGDZIEUX4W7F\", \"recipient\": \"CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7\", \"salt\": \"7d8fb418c2e7a1146a93401f0fe66f388d70b6cf1194f4655fdf627de7757d42\", \"terms_hash\": \"068b31e49ab7cd6856b7efc6f8e525cfb32891f02805db588c99679d1c278a09\", \"token\": \"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA\" }"
+    },
+    {
+      "name": "main: pot configuration = record + factory, 7 decimals",
+      "ok": true,
+      "method": "pot config view",
+      "detail": null
+    },
+    {
+      "name": "main: pot runs the pinned pot wasm",
+      "ok": true,
+      "method": "RPC code read",
+      "detail": "3d54961efd9312e25e32bb7ac60a503a06eb3ce129b0a4badc6b2bd329b48200"
+    },
+    {
+      "name": "main: terms_hash recomputes from the published canonical terms (D24 v1)",
+      "ok": true,
+      "method": "sha256 of canonical JSON",
+      "detail": "068b31e49ab7cd6856b7efc6f8e525cfb32891f02805db588c99679d1c278a09"
+    },
+    {
+      "name": "main: Minimum ₦2,000 at ₦1,600/USDC = 12,500,000 base units",
+      "ok": true,
+      "method": "terms document",
+      "detail": null
+    },
+    {
+      "name": "revocable: acceptance gone after revoke (F7: confirmed on-chain and by view)",
+      "ok": true,
+      "method": "is_accepted view",
+      "detail": null
+    },
+    {
+      "name": "duplicate creation of main refused (SaltUsed)",
+      "ok": true,
+      "method": "read-only simulation",
+      "detail": "Error(Contract, #8)"
+    },
+    {
+      "name": "create from the revoked offer refused (NotAccepted)",
+      "ok": true,
+      "method": "read-only simulation",
+      "detail": "Error(Contract, #10)"
+    },
+    {
+      "name": "replaying Dorcas's consumed create signature refused",
+      "ok": true,
+      "method": "enforce-mode simulation",
+      "detail": "HostError: Error(Auth, InvalidInput)"
+    },
+    {
+      "name": "replaying Nafiu's consumed main acceptance signature refused",
+      "ok": true,
+      "method": "enforce-mode simulation",
+      "detail": "HostError: Error(Auth, InvalidInput)"
+    },
+    {
+      "name": "replaying Nafiu's revocable acceptance signature cannot undo the revocation",
+      "ok": true,
+      "method": "enforce-mode simulation",
+      "detail": "HostError: Error(Auth, InvalidInput)"
+    },
+    {
+      "name": "sponsor paid exactly the four fees since the first factory transaction",
+      "ok": true,
+      "method": "Horizon balance and history",
+      "detail": "9999.4768544 - 14111595 stroops = 9998.0656949"
+    },
+    {
+      "name": "Dorcas paid nothing: 0 XLM and 0 USDC before and after",
+      "ok": true,
+      "method": "token balance views",
+      "detail": "{\"xlm\":\"0\",\"usdc\":\"0\"}"
+    },
+    {
+      "name": "Nafiu paid nothing: 0 XLM and 0 USDC before and after",
+      "ok": true,
+      "method": "token balance views",
+      "detail": "{\"xlm\":\"0\",\"usdc\":\"0\"}"
+    },
+    {
+      "name": "Dorcas and Nafiu are distinct accounts with distinct credentials",
+      "ok": true,
+      "method": "original evidence",
+      "detail": "Dorcas CDGAEZA2INMSTLTWYJA7YKKM7QT54XCFZR744CAXRXONLGDZIEUX4W7F, Nafiu CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7"
+    }
+  ],
+  "pots": [
+    {
+      "label": "P11",
+      "address": "CDSAT4QDYWTDWHZNWDIT5WCKVXWY7SNZ2MQMDLW5VALFXOFORYXWDTOV",
+      "offer": {
+        "organizer": "CDGAEZA2INMSTLTWYJA7YKKM7QT54XCFZR744CAXRXONLGDZIEUX4W7F",
+        "recipient": "CBNUCIJQG6QMSE3XMND5HYSVDEA23H2I23IO7NYGL334WCIFYAYNCEX7",
+        "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "deadline": "1800008519",
+        "terms_hash": "068b31e49ab7cd6856b7efc6f8e525cfb32891f02805db588c99679d1c278a09",
+        "salt": "7d8fb418c2e7a1146a93401f0fe66f388d70b6cf1194f4655fdf627de7757d42",
+        "expires_at": "1797589319"
+      },
+      "createdLedger": 6278767
+    }
+  ],
+  "balances": {
+    "sponsorBefore": "9999.4768544",
+    "sponsorNow": "9998.0656949",
+    "dorcas": {
+      "xlm": "0",
+      "usdc": "0"
+    },
+    "nafiu": {
+      "xlm": "0",
+      "usdc": "0"
+    }
+  },
+  "feesTotalStroops": "14111595",
+  "summary": {
+    "checks": 39,
+    "passed": 35,
+    "failed": [
+      "accept main: one address-credential entry from the recipient, factory.accept, one WebAuthn signer",
+      "create main: one address-credential entry from the organizer, factory.create, one WebAuthn signer",
+      "accept revocable: one address-credential entry from the recipient, factory.accept, one WebAuthn signer",
+      "revoke revocable: one address-credential entry from the recipient, factory.revoke, one WebAuthn signer"
+    ],
+    "transactions": 4
+  },
+  "runId": "20261216T111341Z-94be51",
+  "status": "complete"
+}

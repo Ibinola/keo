@@ -278,6 +278,50 @@ export function expectations(manifestEntry, files) {
   };
 }
 
+/**
+ * Evidence files of a manifest entry. Files marked `superseded` (kept unchanged because evidence
+ * is never deleted or rewritten) are checked for integrity only, never used as expectations.
+ */
+export function loadEvidence(manifestEntry, readJson) {
+  const files = {};
+  const superseded = [];
+  for (const [name, e] of Object.entries(manifestEntry.evidence)) {
+    if (e.superseded) superseded.push(name);
+    else files[name] = readJson(e.file);
+  }
+  return { files, superseded };
+}
+
+/**
+ * Recorded smart-account authorization of one transaction against its envelope on Horizon:
+ * same fee payer, and per entry the same address, function, signer kind, verifier contract and
+ * credential (short SHA-256 of the WebAuthn credential ID held in the signer key).
+ */
+export function checkAuthorization(rec, actual) {
+  const name = `${rec.run} · ${rec.label} ${rec.hash.slice(0, 8)} authorization`;
+  if (!actual) return result('authorization', name, UNAVAILABLE, 'envelope not readable');
+  const pick = (a) =>
+    a.map((e) => ({
+      address: e.address,
+      fn: e.fn,
+      signers: (e.signers ?? []).map((x) => [x.kind, x.verifier, x.credentialSha ?? null]),
+    }));
+  const want = JSON.stringify(pick(rec.auth));
+  const got = JSON.stringify(pick(actual.auth));
+  const problems = [];
+  if (want !== got) problems.push(`envelope auth ${got}`);
+  if (rec.feeAccount && actual.feeAccount !== rec.feeAccount)
+    problems.push(`fee account ${actual.feeAccount}`);
+  if (problems.length) return result('authorization', name, FAILED, problems.join('; '));
+  const e = rec.auth[0];
+  return result(
+    'authorization',
+    name,
+    VERIFIED,
+    `${e.address.slice(0, 8)}… signed ${e.fn} with ${e.signers.length} ${e.signers[0]?.kind ?? ''} signer (credential ${e.signers[0]?.credentialSha ?? '?'}); fee paid by ${actual.feeAccount.slice(0, 8)}…`,
+  );
+}
+
 /** Counts per status and the exit code: 1 if anything failed, 2 if only unavailable remains. */
 export function summarize(results) {
   const counts = Object.fromEntries(

@@ -1,5 +1,5 @@
 {
-  "description": "Provenance of every Keo Testnet deployment. Append a new entry for a new deployment; never edit a recorded one or its evidence files. Their SHA-256 values are checked offline (npm run test:deployment) and by npm run verify:deployment.",
+  "description": "Provenance of every Keo Testnet deployment. Append a new entry for a new deployment; within an entry, evidence files and runs are append-only. Never edit or remove a recorded item or its evidence file (superseded files stay, marked superseded). Their SHA-256 values are checked offline (npm run test:deployment) and by npm run verify:deployment.",
   "deployments": [
     {
       "id": "testnet-usdc-2026-12-16",
@@ -15,6 +15,28 @@
         "acceptance": {
           "file": "evidence/acceptance.json",
           "sha256": "80d25691aa1c42de6654cc52feeff80958fb841376998c089ceed8b981af3211"
+        },
+        "passkey": {
+          "file": "evidence/passkey-20261216T101838Z-a303c7.json",
+          "sha256": "2884175a4f58969f6c8b12a8cf1bb4cf2ca94147189fdcefc04f5b92977a9bc8",
+          "note": "Prompt 11 real-passkey run as the harness left it: status running, four factory outcomes recorded uncertain (hash-conversion bug)."
+        },
+        "passkeyrecoveryFirst": {
+          "file": "evidence/passkeyrecovery-20261216T111341Z-94be51.json",
+          "sha256": "aeac3afd94b1e4fc15664a80199cc277693fb196d0afd2b6d195c0fab384e07e",
+          "superseded": true,
+          "note": "Superseded: its authorization check wrongly expected a 65-byte signer key; four checks failed falsely."
+        },
+        "passkeyrecoverySecond": {
+          "file": "evidence/passkeyrecovery-20261216T111421Z-298186.json",
+          "sha256": "6f40908a8d3e8c82907a20ad33fc9ad9f0b2cc703054a4d705f3d69b645bab46",
+          "superseded": true,
+          "note": "Superseded: same faulty check, rerun by an operator sequencing error."
+        },
+        "passkeyrecovery": {
+          "file": "evidence/passkeyrecovery-20261216T111448Z-05ca92.json",
+          "sha256": "f5e748337b67712cf78cbe7be1ab241640969bb8ec8a75849c4aeaf42f1e1799",
+          "note": "Read-only reconciliation of the four Prompt 11 factory transactions: 39 of 39 checks passed."
         }
       },
       "runs": [
@@ -36,6 +58,20 @@
           "status": "complete",
           "source": "acceptance",
           "txsField": "txs"
+        },
+        {
+          "id": "passkey-2026-12-16",
+          "status": "incomplete",
+          "source": "passkey",
+          "txsField": "txs",
+          "note": "Prompt 11, source commit 1fe8d47: two sponsored passkey wallet deployments. The same run's four factory transactions were sent once each, succeeded, and were recorded uncertain; they are listed in the next run entry."
+        },
+        {
+          "id": "passkey-2026-12-16-factory",
+          "status": "complete",
+          "source": "passkeyrecovery",
+          "txsField": "txs",
+          "note": "The four sponsored, passkey-signed factory transactions of the Prompt 11 run (accept, create, accept, revoke), confirmed read-only by RPC and Horizon. No transaction was resubmitted."
         }
       ]
     }

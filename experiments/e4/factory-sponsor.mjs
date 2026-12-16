@@ -24,12 +24,12 @@ import {
   scValToNative,
 } from '@stellar/stellar-sdk';
 import * as P from './factory-policy.mjs';
+import { createSubmitter, txHashHex } from './submission.mjs';
 
 export const RPC_URL = 'https://soroban-testnet.stellar.org';
 export const server = new rpc.Server(RPC_URL);
 const LOCAL = new URL('./.local/', import.meta.url);
 const TX_TIMEOUT = 60; // seconds: the envelope's max time
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const short = (e) =>
   String(e?.message ?? e)
     .split('\n')[0]
@@ -76,7 +76,7 @@ export async function simulateCall(kp, fn, offer, auth) {
   };
 }
 
-export function createFactorySponsor(kp, { limits = P.FACTORY_LIMITS } = {}) {
+export function createFactorySponsor(kp, { limits = P.FACTORY_LIMITS, rpcServer = server } = {}) {
   mkdirSync(LOCAL, { recursive: true });
   const offers = new Map(); // offer id -> offer (sponsor-held; clients name only the id)
   const requests = new Map(); // request id -> record
@@ -160,49 +160,15 @@ export function createFactorySponsor(kp, { limits = P.FACTORY_LIMITS } = {}) {
     }
   }
 
-  // Envelope submission with D25-style durability: the signed envelope and hash are recorded
-  // before sending, so a timeout is resolved by getTransaction, not by signing a new transaction.
-  async function sendAndPoll(rec) {
-    const tx = TransactionBuilder.fromXDR(rec.envelope, limits.network);
-    let sent;
-    try {
-      sent = await server.sendTransaction(tx);
-    } catch (e) {
-      rec.status = 'uncertain';
-      rec.error = short(e);
-      return rec;
-    }
-    if (sent.status === 'ERROR') {
-      rec.status = 'failed';
-      rec.error = `send error ${sent.errorResult?.result?.type ?? ''}`.trim();
-      return rec;
-    }
-    for (let i = 0; i < 40; i++) {
-      await sleep(1500);
-      const r = await server.getTransaction(rec.hash).catch(() => null);
-      if (!r || r.status === 'NOT_FOUND') continue;
-      if (r.status === 'SUCCESS') {
-        rec.status = 'success';
-        rec.ledger = r.ledger;
-        rec.value = r.returnValue ? scValToNative(r.returnValue) : null;
-        if (Buffer.isBuffer(rec.value) || rec.value instanceof Uint8Array)
-          rec.value = Buffer.from(rec.value).toString('hex');
-        rec.feeCharged = String(r.resultXdr.feeCharged);
-      } else {
-        rec.status = 'failed';
-        rec.ledger = r.ledger;
-        rec.error = `transaction ${r.status}`;
-      }
-      return rec;
-    }
-    rec.status = 'uncertain';
-    rec.error = 'not confirmed within 60 s';
-    return rec;
-  }
+  // D25-style durability: the signed envelope and hash are recorded before sending, so a timeout
+  // is reconciled by getTransaction, never by signing a new transaction (submission.mjs).
+  const submitter = createSubmitter({ server: rpcServer, network: limits.network });
 
   async function submit({ requestId, signedEntry }, ip = 'local') {
     const rec = requests.get(requestId);
     if (!rec) return { ok: false, errorCode: 'POLICY_REJECTED', error: 'unknown request' };
+    // Single use: a request already sent (or uncertain) is never sent again from here; an
+    // uncertain one is reconciled by resolve(), which checks its hash first.
     if (rec.status !== 'prepared')
       return { ok: rec.status === 'success', replay: true, ...publicOutcome(rec) };
     const why = limited(ip, rec.signer);
@@ -231,7 +197,7 @@ export function createFactorySponsor(kp, { limits = P.FACTORY_LIMITS } = {}) {
         status: 'submitting',
         signedEntry: signed.toXDR('base64'),
         envelope: assembled.toXDR(),
-        hash: assembled.hash().toString('hex'),
+        hash: txHashHex(assembled),
         maxTime: Number(assembled.timeBounds.maxTime),
         maxFee: assembled.fee,
         minResourceFee: String(sim.minResourceFee),
@@ -248,7 +214,7 @@ export function createFactorySponsor(kp, { limits = P.FACTORY_LIMITS } = {}) {
       log({ event: 'refused', id: rec.id, op: rec.op, reason: e.message });
       return { ok: false, errorCode: 'POLICY_REJECTED', error: e.message };
     }
-    await sendAndPoll(rec);
+    await submitter.send(rec);
     log({ event: rec.status, id: rec.id, op: rec.op, hash: rec.hash, ledger: rec.ledger });
     return { ok: rec.status === 'success', ...publicOutcome(rec) };
   }
@@ -257,14 +223,7 @@ export function createFactorySponsor(kp, { limits = P.FACTORY_LIMITS } = {}) {
   async function resolve(requestId) {
     const rec = requests.get(requestId);
     if (!rec || rec.status !== 'uncertain') return rec ? publicOutcome(rec) : null;
-    const r = await server.getTransaction(rec.hash);
-    if (r.status !== 'NOT_FOUND') {
-      rec.status = r.status === 'SUCCESS' ? 'success' : 'failed';
-      rec.ledger = r.ledger;
-      if (r.status === 'SUCCESS') rec.feeCharged = String(r.resultXdr.feeCharged);
-    } else if (Number(r.latestLedgerCloseTime) > rec.maxTime) {
-      rec.status = 'expired'; // provably never included; a fresh signature is needed
-    } else await sendAndPoll(rec);
+    await submitter.resolve(rec);
     log({ event: `resolved-${rec.status}`, id: rec.id, hash: rec.hash });
     return publicOutcome(rec);
   }
