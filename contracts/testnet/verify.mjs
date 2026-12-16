@@ -60,9 +60,10 @@ for (const [name, { file, sha256: want }] of Object.entries(entry.evidence)) {
     ),
   );
 }
-const deployment = JSON.parse(read(`./${entry.evidence.deployment.file}`));
-const acceptance = JSON.parse(read(`./${entry.evidence.acceptance.file}`));
-const X = V.expectations(entry, deployment, acceptance);
+const files = Object.fromEntries(
+  Object.entries(entry.evidence).map(([name, { file }]) => [name, JSON.parse(read(`./${file}`))]),
+);
+const X = V.expectations(entry, files);
 
 const releaseNow = Object.fromEntries(
   read('../release.sha256')
@@ -79,8 +80,8 @@ add(
     'current contracts/release.sha256 vs deployed release',
     V.INFO,
     sameRelease
-      ? 'identical: the current source builds the deployed executables'
-      : 'different: the current source is not what this deployment runs',
+      ? 'identical hashes: the published checksum manifest matches the deployed release. This compares checksums only, not an independent rebuild (npm run test:contracts rebuilds and compares)'
+      : 'different: the published checksum manifest is not what this deployment runs',
   ),
 );
 
@@ -320,6 +321,14 @@ for (const p of X.pots) {
         : 'organizer, recipient, token, deadline, terms hash, salt, ledger',
     );
   });
+  add(
+    check(
+      'registry',
+      `pot ${p.label} settlement token = approved asset`,
+      p.token === X.token.contract,
+      `${p.token.slice(0, 8)}…; recipient ${p.recipient.slice(0, 8)}…, organizer ${p.organizer.slice(0, 8)}…`,
+    ),
+  );
   await attempt('registry', `pot ${p.label} configuration`, async () => {
     const { created_ledger: _c, salt: _s, ...rest } = p.record;
     const want = { ...rest, factory: X.factory, decimals: X.token.decimals };
@@ -372,7 +381,7 @@ for (let i = 0; i < allTxs.length; i += 4)
   results.push(...(await Promise.all(allTxs.slice(i, i + 4).map(txSources))));
 
 // ---- 4. Payment reconciliation from the recorded acceptance transactions (Horizon)
-const accTxs = X.runs.filter((r) => r.source === 'acceptance').flatMap((r) => r.txs);
+const accTxs = X.runs.filter((r) => r.source !== 'deployment').flatMap((r) => r.txs);
 const missing = accTxs.filter((t) => !ops.has(t.hash));
 const transfers = accTxs.flatMap((t) =>
   (ops.get(t.hash) ?? []).flatMap((o) => V.horizonTransfers(o.id, o.asset_balance_changes)),
@@ -393,9 +402,9 @@ for (const p of X.pots) {
   const known = new Set(Object.keys(p.end.summary.settlement.members));
   const rc = V.reconcilePot(transfers, {
     pot: p.address,
-    recipient: X.recipient,
-    token: X.token.contract,
-    asset: `USDC:${X.token.issuer}`,
+    recipient: p.recipient,
+    token: p.token,
+    asset: `${X.token.symbol}:${X.token.issuer}`,
     known,
   });
   const sameMembers =
@@ -438,18 +447,20 @@ add(
     `${fees.combined.count} transactions, ${V.formatUnits(fees.combined.stroops)} XLM`,
   ),
 );
-const complete = fees.runs.find(
-  (r) => r.status === 'complete' && X.runs.find((x) => x.id === r.id).source === 'acceptance',
-);
-if (complete && acceptance.feesTotalStroops != null)
+for (const [name, f] of Object.entries(files)) {
+  const complete = fees.runs.filter(
+    (r) => r.status === 'complete' && X.runs.find((x) => x.id === r.id).source === name,
+  );
+  if (complete.length !== 1 || f.feesTotalStroops == null) continue;
   add(
     check(
       'fees',
-      'acceptance.json feesTotalStroops covers the complete run only',
-      BigInt(acceptance.feesTotalStroops) === complete.stroops,
-      `${V.formatUnits(BigInt(acceptance.feesTotalStroops))} XLM`,
+      `${entry.evidence[name].file.split('/').pop()} feesTotalStroops covers its complete run only`,
+      BigInt(f.feesTotalStroops) === complete[0].stroops,
+      `${V.formatUnits(BigInt(f.feesTotalStroops))} XLM`,
     ),
   );
+}
 
 // ---- Report
 const commit = (() => {

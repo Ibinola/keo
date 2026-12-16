@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createRunWriter, runId, sourceProvenance } from './evidence-files.mjs';
+import { createRunWriter, uniqueRunId, sourceProvenance } from './evidence-files.mjs';
 import {
   rpc,
   contract,
@@ -210,7 +210,7 @@ export const sign = (entry, kp, untilLedger) => authorizeEntry(entry, kp, untilL
 // ---- Evidence (Prompt 10): one file per run, never overwritten; see evidence-files.mjs.
 const EVIDENCE = new URL('./evidence/', import.meta.url).pathname;
 export const evidenceRun = (kind) => {
-  const w = createRunWriter(EVIDENCE, kind, runId(), json);
+  const w = createRunWriter(EVIDENCE, kind, uniqueRunId(), json);
   return {
     ...w,
     source: sourceProvenance(root),

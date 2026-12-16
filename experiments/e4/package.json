@@ -4,7 +4,8 @@
   "type": "module",
   "description": "E4/E5 throwaway: passkey smart account pays a pot W address; project-controlled testnet fee sponsor.",
   "scripts": {
-    "build": "esbuild web/main.js --bundle --format=esm --platform=browser --outfile=web/dist/app.js",
+    "build": "esbuild web/main.js --bundle --format=esm --platform=browser --outfile=web/dist/app.js && esbuild web/p11.js --bundle --format=esm --platform=browser --outfile=web/dist/p11.js",
+    "p11": "npm run build && KEO_P11=1 node server.mjs",
     "start": "npm run build && node server.mjs",
     "test": "node --test test/*.test.mjs"
   },

@@ -61,13 +61,13 @@ Needs Rust per `rust-toolchain.toml` (with `wasm32v1-none`) and the project-loca
 ```sh
 cd contracts
 ../.tools/bin/stellar contract build   # both wasm files; the tests embed them
-cargo test --locked                    # factory 27, pot 21
+cargo test --locked                    # factory 28, pot 21
 cargo fmt --all --check && cargo clippy --locked --all-targets -- -D warnings
 ```
 
 From the repository root: `npm run test:contracts`. CI runs all of this and prints the wasm SHA-256 values.
 
-## Tests (27, `src/test.rs`)
+## Tests (28, `src/test.rs`)
 
 All run the built wasm of both contracts. Organizer, recipient and stranger are test smart accounts whose `__check_auth` verifies a real ed25519 signature over the payload the host computes; every security-sensitive call gets an explicit signed `SorobanAuthorizationEntry`. That is real cryptography inside the test host, but not a passkey (secp256r1/WebAuthn) wallet and not a classic account. Fixture preparation (minting, issuer freeze and unfreeze, and reaching validation for addresses that cannot sign) uses SDK mock authorization, reset before the call under test. One test uses recording mode (`mock_all_auths`) only to show classic G addresses are accepted, and asserts exactly which address authorized which call; it is not authorization evidence.
 

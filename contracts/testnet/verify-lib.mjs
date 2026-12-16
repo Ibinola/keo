@@ -199,38 +199,81 @@ export function ttl(liveUntil, latest) {
   return { level: days <= 0 ? 'archived' : days < 30 ? 'low' : 'ok', days: Math.floor(days) };
 }
 
-/** Expected deployment facts, derived from the evidence files and the manifest entry. */
-export function expectations(manifestEntry, deployment, acceptance) {
-  const created = (pot) => acceptance.txs.find((t) => t.value === pot);
-  const record = (offer, pot) => {
-    const { expires_at: _e, ...rest } = offer;
-    return { ...rest, created_ledger: created(pot).ledger };
-  };
-  const pot = (label, address, offer) => ({
+/** Live-state baseline of a pot that has received nothing: no payments, no payouts. */
+export const EMPTY_END = Object.freeze({
+  released: '0',
+  payouts: 0,
+  balance: '0',
+  summary: {
+    uniqueEvents: 0,
+    settlement: {
+      payments: 0,
+      total: '0',
+      members: {},
+      unknownMembers: {},
+      unassigned: { payments: 0, total: '0' },
+    },
+    foreignAssets: [],
+  },
+});
+
+/**
+ * One pot's expected facts, all resolved from its own accepted offer: organizer, recipient and
+ * settlement token are per pot, never shared across pots or taken from another pot's offer.
+ */
+export function potExpectation(label, address, offer, createdLedger, end = EMPTY_END) {
+  const { expires_at: _e, ...rest } = offer;
+  return {
     label,
     address,
-    record: record(offer, address),
-    end: acceptance.reconciliation[label],
+    organizer: offer.organizer,
+    recipient: offer.recipient,
+    token: offer.token,
+    record: { ...rest, created_ledger: createdLedger },
+    end,
+  };
+}
+
+/**
+ * Expected deployment facts, derived from the manifest entry and its evidence files
+ * (`files[name]` is the parsed file listed under `evidence[name]`). Pots come from the 09B
+ * acceptance layout (`potA`/`offerA`, `potB`/`offerB`) and from any later file's `pots` array.
+ */
+export function expectations(manifestEntry, files) {
+  const { deployment } = files;
+  const pots = [];
+  const legacy = files.acceptance;
+  for (const L of ['A', 'B']) {
+    const address = legacy?.[`pot${L}`];
+    if (!address) continue;
+    const created = legacy.txs.find((t) => t.value === address);
+    pots.push(
+      potExpectation(L, address, legacy[`offer${L}`], created.ledger, legacy.reconciliation[L]),
+    );
+  }
+  for (const [name, f] of Object.entries(files)) {
+    if (name === 'acceptance' || name === 'deployment') continue;
+    for (const p of f.pots ?? [])
+      pots.push(potExpectation(p.label, p.address, p.offer, p.createdLedger, p.end ?? EMPTY_END));
+  }
+  const labels = pots.map((p) => p.label);
+  if (new Set(labels).size !== labels.length) throw new Error(`duplicate pot labels: ${labels}`);
+  const runs = manifestEntry.runs.map((r) => {
+    const src = files[r.source];
+    if (!src?.[r.txsField]) throw new Error(`run ${r.id}: no ${r.source}.${r.txsField}`);
+    return {
+      id: r.id,
+      status: r.status,
+      source: r.source,
+      txs: src[r.txsField].map((t) => ({ ...t, run: r.id })),
+    };
   });
-  const runs = manifestEntry.runs.map((r) => ({
-    id: r.id,
-    status: r.status,
-    source: r.source,
-    txs: (r.source === 'deployment' ? deployment : acceptance)[r.txsField].map((t) => ({
-      ...t,
-      run: r.id,
-    })),
-  }));
   return {
     network: manifestEntry.network,
     factory: deployment.factory,
     release: deployment.release,
     token: deployment.token,
-    pots: [
-      pot('A', acceptance.potA, acceptance.offerA),
-      pot('B', acceptance.potB, acceptance.offerB),
-    ],
-    recipient: acceptance.offerA.recipient,
+    pots,
     runs,
   };
 }

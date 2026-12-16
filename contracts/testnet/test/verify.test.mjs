@@ -3,19 +3,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as V from '../verify-lib.mjs';
-import { runId, evidenceName, createRunWriter } from '../evidence-files.mjs';
+import { runId, uniqueRunId, evidenceName, createRunWriter } from '../evidence-files.mjs';
 
 const here = (p) => new URL(p, import.meta.url);
 const load = (p) => JSON.parse(readFileSync(here(p), 'utf8'));
 const manifest = load('../deployments.json');
 const active = manifest.deployments.findLast((d) => d.status === 'active');
-const deployment = load(`../${active.evidence.deployment.file}`);
-const acceptance = load(`../${active.evidence.acceptance.file}`);
-const X = V.expectations(active, deployment, acceptance);
+const files = Object.fromEntries(
+  Object.entries(active.evidence).map(([name, { file }]) => [name, load(`../${file}`)]),
+);
+const { deployment, acceptance } = files;
+const X = V.expectations(active, files);
 
 const rec = { run: 'r', label: 'pay', hash: 'ab'.repeat(32), ledger: 100, feeCharged: '6718' };
 const ok = { status: 'SUCCESS', ledger: 100, feeCharged: 6718 };
@@ -225,4 +227,104 @@ test('run evidence: unique names, no overwrite, no writes after completion', () 
   assert.throws(() => createRunWriter(dir, 'acceptance', id), /never overwritten/);
   writeFileSync(join(dir, evidenceName('deployment', id)), '{}');
   assert.throws(() => createRunWriter(dir, 'deployment', id), /never overwritten/);
+});
+
+test('run evidence: exclusive reservation, collision-resistant ids, atomic writes', () => {
+  const d = new Date('2026-12-16T08:43:53.087Z');
+  assert.equal(uniqueRunId(d, 'a1b2c3'), '20261216T084353Z-a1b2c3');
+  assert.match(uniqueRunId(d), /^20261216T084353Z-[0-9a-f]{6}$/);
+  assert.notEqual(uniqueRunId(d), uniqueRunId(d), 'same second, different ids');
+  assert.equal(
+    evidenceName('passkey', '20261216T084353Z-a1b2c3'),
+    'passkey-20261216T084353Z-a1b2c3.json',
+  );
+  assert.throws(() => evidenceName('passkey', '20261216T084353Z-XYZ'));
+  const dir = mkdtempSync(join(tmpdir(), 'keo-evidence-'));
+  const id = uniqueRunId(d);
+  const w = createRunWriter(dir, 'passkey', id);
+  assert.equal(readFileSync(w.file, 'utf8'), '', 'the name is reserved before any data exists');
+  assert.throws(() => createRunWriter(dir, 'passkey', id), /never overwritten/);
+  w.write({ step: 1 });
+  w.write({ step: 2 });
+  assert.equal(JSON.parse(readFileSync(w.file, 'utf8')).step, 2);
+  assert.deepEqual(
+    readdirSync(dir).filter((f) => f.endsWith('.tmp')),
+    [],
+    'no temporary files left behind',
+  );
+  // A file replaced by someone else (or completed elsewhere) is never written over.
+  writeFileSync(w.file, JSON.stringify({ runId: id, status: 'complete' }));
+  assert.throws(() => w.write({ step: 3 }), /refusing to overwrite/);
+  assert.equal(JSON.parse(readFileSync(w.file, 'utf8')).status, 'complete');
+});
+
+test('each pot is verified against its own recipient, organizer and asset', () => {
+  const offer = (recipient, organizer) => ({
+    organizer,
+    recipient,
+    token: 'CUSDC',
+    deadline: 10n,
+    terms_hash: 'aa'.repeat(32),
+    salt: 'bb'.repeat(32),
+    expires_at: 5n,
+  });
+  const manifestEntry = {
+    network: 'n',
+    runs: [
+      { id: 'd', status: 'complete', source: 'deployment', txsField: 'transactions' },
+      { id: 'p', status: 'complete', source: 'passkey', txsField: 'txs' },
+    ],
+  };
+  const synthetic = {
+    deployment: { factory: 'CF', release: {}, token: { contract: 'CUSDC' }, transactions: [] },
+    passkey: {
+      txs: [{ label: 'create', hash: 'cc'.repeat(32), ledger: 7, feeCharged: '1', value: 'CP1' }],
+      pots: [
+        { label: 'P1', address: 'CP1', offer: offer('CREC1', 'CORG'), createdLedger: 7 },
+        { label: 'P2', address: 'CP2', offer: offer('CREC2', 'CREC2'), createdLedger: 8 },
+      ],
+    },
+  };
+  const Y = V.expectations(manifestEntry, synthetic);
+  assert.deepEqual(
+    Y.pots.map((p) => [p.label, p.recipient, p.organizer, p.token, p.record.created_ledger]),
+    [
+      ['P1', 'CREC1', 'CORG', 'CUSDC', 7],
+      ['P2', 'CREC2', 'CREC2', 'CUSDC', 8],
+    ],
+  );
+  assert.equal('expires_at' in Y.pots[1].record, false);
+  assert.deepEqual(Y.pots[0].end, V.EMPTY_END, 'a pot without recorded activity expects none');
+  assert.deepEqual(
+    Y.runs.map((r) => r.txs.length),
+    [0, 1],
+  );
+  // A payout from P1 to P2's recipient is a payout to someone else, not to P1's recipient.
+  const usdc = {
+    asset_type: 'credit_alphanum4',
+    asset_code: 'USDC',
+    asset_issuer: 'GI',
+    type: 'transfer',
+  };
+  const t = V.horizonTransfers('9', [{ ...usdc, from: 'CP1', to: 'CREC2', amount: '0.01' }]);
+  const opts = (p) => ({
+    pot: p.address,
+    recipient: p.recipient,
+    token: p.token,
+    asset: 'USDC:GI',
+    known: new Set(),
+  });
+  assert.equal(V.reconcilePot(t, opts(Y.pots[0])).toOthers, 1);
+  assert.equal(V.reconcilePot(t, opts(Y.pots[1])).payouts, 0);
+  // Duplicate labels and missing run sources are refused rather than guessed.
+  assert.throws(() =>
+    V.expectations(manifestEntry, {
+      ...synthetic,
+      passkey: {
+        ...synthetic.passkey,
+        pots: [synthetic.passkey.pots[0], synthetic.passkey.pots[0]],
+      },
+    }),
+  );
+  assert.throws(() => V.expectations(manifestEntry, { deployment: synthetic.deployment }));
 });

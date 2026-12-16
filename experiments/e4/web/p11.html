@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Keo P11: passkey factory proof (Testnet harness)</title>
+    <style>
+      body {
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        max-width: 760px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      button {
+        font: inherit;
+        padding: 0.5rem 0.9rem;
+        margin: 0.2rem 0.4rem 0.2rem 0;
+      }
+      pre {
+        background: #f4f4f4;
+        padding: 0.75rem;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      .warn {
+        color: #8a4b00;
+      }
+      #review {
+        border: 2px solid #333;
+        padding: 0.75rem 1rem;
+        margin: 1rem 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Keo Prompt 11: passkey factory proof</h1>
+    <p class="warn">
+      Stellar Testnet only. Local integration harness, not the Keo app. Dorcas and Nafiu are role
+      labels for two separate passkeys on this Mac.
+    </p>
+    <h2>1. Wallets (each creates a new passkey)</h2>
+    <button data-wallet="dorcas">Create Dorcas's passkey wallet</button>
+    <button data-wallet="nafiu">Create Nafiu's passkey wallet</button>
+    <h2>2. Approvals (each authorizes one Testnet operation)</h2>
+    <button data-role="nafiu" data-op="accept" data-offer="main">
+      Nafiu: review and accept "Nafiu's Wedding"
+    </button>
+    <button data-role="dorcas" data-op="create" data-offer="main">
+      Dorcas: review and create "Nafiu's Wedding"
+    </button>
+    <br />
+    <button data-role="nafiu" data-op="accept" data-offer="revocable">
+      Nafiu: accept the revocation-check offer
+    </button>
+    <button data-role="nafiu" data-op="revoke" data-offer="revocable">
+      Nafiu: revoke the revocation-check offer
+    </button>
+    <div id="review" hidden>
+      <strong id="who"></strong>
+      <p id="what"></p>
+      <p id="mismatch" class="warn" hidden>This entry is not for this wallet. Approval disabled.</p>
+      <pre id="detail"></pre>
+      <button id="approve">Approve with passkey</button>
+      <button id="cancel">Decline</button>
+    </div>
+    <pre id="log">Ready.</pre>
+    <script type="module" src="/p11.js"></script>
+  </body>
+</html>

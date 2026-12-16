@@ -462,6 +462,47 @@ fn recipient_accepts_organizer_creates_and_pot_is_registered() {
     assert_eq!(cfg.decimals, 7);
 }
 
+/// F5 (maintainer decision, Prompt 11): organizer and recipient may be the same account. The
+/// contract is unchanged; this pins that a self-collection still needs that account's own stored
+/// acceptance before `create`, nobody else can accept for it, and payouts reach only it.
+#[test]
+fn self_collection_still_requires_its_own_acceptance_and_pays_only_that_account() {
+    let c = setup();
+    let o = Offer {
+        recipient: c.org.addr.clone(),
+        ..c.offer(42)
+    };
+    assert_eq!(c.create(&o), Err(ferr(Error::NotAccepted)));
+    assert!(denied(
+        c.accept_with(&[c.offer_entry(&c.stranger, "accept", &o)], &o)
+    ));
+    assert!(!c.client().is_accepted(&o));
+    c.accept_with(&[c.offer_entry(&c.org, "accept", &o)], &o)
+        .unwrap();
+    assert!(c.client().is_accepted(&o));
+    let p = c.create(&o).unwrap();
+    assert!(!c.client().is_accepted(&o), "acceptance consumed");
+    let r = c.client().pot(&p).unwrap();
+    assert_eq!(
+        (r.organizer.clone(), r.recipient.clone()),
+        (c.org.addr.clone(), c.org.addr.clone())
+    );
+    let cfg = pot::Client::new(&c.env, &p).config();
+    assert_eq!(
+        (cfg.organizer, cfg.recipient),
+        (c.org.addr.clone(), c.org.addr.clone())
+    );
+    assert_eq!(c.create(&o), Err(ferr(Error::SaltUsed)), "no second pot");
+    c.pay(&c.usdc, &p, 1_000);
+    let na = Err(soroban_sdk::Error::from_contract_error(1)); // pot NotAuthorized
+    assert_eq!(c.release(&p, &c.stranger), na);
+    assert_eq!(c.release(&p, &c.rec), na);
+    let tok = TokenClient::new(&c.env, &c.usdc);
+    assert_eq!(c.release(&p, &c.org), Ok(1_000));
+    assert_eq!(tok.balance(&c.org.addr), 1_000);
+    assert_eq!(tok.balance(&c.rec.addr), 0);
+}
+
 // ---- Acceptance test 1: unauthorized creation ----
 
 #[test]
