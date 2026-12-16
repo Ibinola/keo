@@ -1,4 +1,7 @@
+# Exact version pinned for reproducible contract wasm (D29). Change only together with
+# contracts/release.sha256 (verified by CI and scripts/verify-wasm.mjs).
 [toolchain]
-channel = "stable"
+channel = "1.100.1"
 targets = ["wasm32v1-none"]
 components = ["rustfmt", "clippy"]
+profile = "minimal"

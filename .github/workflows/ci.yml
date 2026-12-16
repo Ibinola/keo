@@ -27,8 +27,10 @@ jobs:
       STELLAR_CLI_SHA256: 48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f
     steps:
       - uses: actions/checkout@v4
-      - name: Rust toolchain (rust-toolchain.toml)
-        run: rustup toolchain install
+      - name: Rust toolchain (pinned in rust-toolchain.toml)
+        run: |
+          rustup toolchain install
+          rustc --version
       - name: Stellar CLI (pinned, checksum verified)
         run: |
           f=stellar-cli-${STELLAR_CLI}-x86_64-unknown-linux-gnu.tar.gz
@@ -39,13 +41,13 @@ jobs:
       - name: Keo factory and pot build, format, lint and tests
         working-directory: contracts
         run: |
-          ../.tools/bin/stellar contract build
-          sha256sum target/wasm32v1-none/release/*.wasm
+          ../.tools/bin/stellar contract build --locked
+          (cd target/wasm32v1-none/release && sha256sum -c ../../../release.sha256)
           cargo fmt --all --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
       - name: E7 experiment build and tests (historical evidence)
         working-directory: experiments/e7/pot
         run: |
-          ../../../.tools/bin/stellar contract build
-          cargo test
+          ../../../.tools/bin/stellar contract build --locked
+          cargo test --locked

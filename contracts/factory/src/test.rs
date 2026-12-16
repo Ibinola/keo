@@ -2,10 +2,21 @@
 //!
 //! Both contracts run from their built wasm. Organizer, recipient and stranger are `SigAccount`
 //! smart accounts whose `__check_auth` verifies a real ed25519 signature over the payload the host
-//! computes (network id, nonce, signature expiry, invocation tree). Each security-sensitive call gets
-//! an explicit, signed `SorobanAuthorizationEntry` via `set_auths`; nothing uses `mock_all_auths`.
-//! This is real cryptography inside the test host, but not a passkey (secp256r1/WebAuthn) wallet and
-//! not a classic Stellar account; those are verified on testnet (Prompt 09B, D23 passkey proof).
+//! computes (network id, nonce, signature expiry, invocation tree).
+//!
+//! Three authorization modes, kept apart:
+//! - Signed authorization: every `accept`, `create` and `release` whose authorization is under test
+//!   gets an explicit, ed25519-signed `SorobanAuthorizationEntry` via `set_auths`.
+//! - Fixture preparation: minting test tokens and freezing or unfreezing the recipient as the asset
+//!   issuer use `mock_auths` (one named signer) or `mock_all_auths`, then reset with `set_auths(&[])`
+//!   before the call under test. `mock_auths` also reaches input validation for addresses that cannot
+//!   sign (`invalid_parties_are_rejected`).
+//! - Recording mode: `ordinary_account_addresses_are_accepted` uses `mock_all_auths` and asserts the
+//!   exact recorded authorizations. It is not evidence that a signature is checked.
+//!
+//! The signed mode is real cryptography inside the test host, but not a passkey (secp256r1/WebAuthn)
+//! wallet and not a classic Stellar account. Classic-account signatures are verified on testnet
+//! (docs/deployment.md); passkey `accept` waits for the D23 passkey proof.
 //! Build first: `stellar contract build` in `contracts/`.
 extern crate std;
 use super::*;

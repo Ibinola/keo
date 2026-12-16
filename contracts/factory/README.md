@@ -42,13 +42,17 @@ Archived persistent entries cannot be recreated, only restored; the network rest
 
 ## Verifying a pot (requirements for the app and the sponsor)
 
-Treat a pot as a Keo collection only if all of these hold, using the **configured** factory ID for the network, never a factory address read from the pot or supplied by a caller:
+Treat a pot as a Keo collection only if all of these hold. Trusted inputs come from Keo's configuration for the network (the deployment record in [docs/deployment.md](../../docs/deployment.md)), never from the pot, a caller or a link:
 
-1. `factory.is_pot(pot)` is true, and `factory.pot(pot)` equals the expected organizer, recipient, token, deadline, terms hash and salt of the stored draft.
-2. The pot's executable is wasm with the factory's `pot_wasm_hash()`, which equals the hash published in the README for that deployment.
-3. `pot.config()` matches the record and names the configured factory.
+1. Network: the RPC reports the configured network passphrase (testnet: `Test SDF Network ; September 2015`).
+2. Factory: the configured factory ID's executable is wasm with the published factory hash, and its `pot_wasm_hash()` and `allowed_tokens()` equal the published values.
+3. Registry: `factory.is_pot(pot)` is true, and `factory.pot(pot)` equals the stored draft's organizer, recipient, token, deadline, terms hash and salt.
+4. Pot code: the pot's executable is wasm with the published pot hash (equal to the factory's `pot_wasm_hash()`).
+5. Configuration: `pot.config()` matches the registry record and names the configured factory.
+6. Asset: the token is the approved asset configured for this network (Circle testnet USDC for this factory), not merely any allowlisted entry.
+7. Terms: the terms hash equals the canonical hash recomputed from the stored terms (D24, `packages/shared`, not built yet).
 
-The pot address is predictable before deployment (`pot_address`). Keo shows, guides payments to and sponsors only a pot whose `created` event or registry record exists and matches; never a predicted address. A pot with the right code but not in the registry is counterfeit (tested).
+The pot address is predictable before deployment (`pot_address`). Keo shows, guides payments to and sponsors only a pot whose `created` event or registry record exists and matches; never a predicted address. A pot with the right code but not in the registry is counterfeit (tested). Checks 1 to 6 were run by hand on testnet against the deployed factory; the app verifier does not exist yet.
 
 ## Build and test
 
@@ -65,7 +69,7 @@ From the repository root: `npm run test:contracts`. CI runs all of this and prin
 
 ## Tests (26, `src/test.rs`)
 
-All run the built wasm of both contracts. Organizer, recipient and stranger are test smart accounts whose `__check_auth` verifies a real ed25519 signature over the payload the host computes; every security-sensitive call gets an explicit signed `SorobanAuthorizationEntry`. That is real cryptography inside the test host, but not a passkey (secp256r1/WebAuthn) wallet and not a classic account. One test uses recording mode only to show classic G addresses are accepted, and asserts exactly which address authorized which call; it is not authorization evidence.
+All run the built wasm of both contracts. Organizer, recipient and stranger are test smart accounts whose `__check_auth` verifies a real ed25519 signature over the payload the host computes; every security-sensitive call gets an explicit signed `SorobanAuthorizationEntry`. That is real cryptography inside the test host, but not a passkey (secp256r1/WebAuthn) wallet and not a classic account. Fixture preparation (minting, issuer freeze and unfreeze, and reaching validation for addresses that cannot sign) uses SDK mock authorization, reset before the call under test. One test uses recording mode (`mock_all_auths`) only to show classic G addresses are accepted, and asserts exactly which address authorized which call; it is not authorization evidence.
 
 | Architecture acceptance test | Tests                                                                                                                                                                                      |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

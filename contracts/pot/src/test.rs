@@ -1,8 +1,14 @@
 //! Pot contract tests. Every pot is deployed from the built wasm by a contract acting as its factory,
-//! so the constructor's `factory.require_auth()` runs exactly as in production. Release calls use
-//! `mock_auths` with one named signer and exact arguments, never `mock_all_auths`: a call succeeds only
-//! if that address authorized that invocation. These are SDK test authorizations, not cryptographic
-//! signatures; signed entries are exercised in the factory tests.
+//! so the constructor's `factory.require_auth()` runs exactly as in production.
+//!
+//! Authorization modes:
+//! - Calls under test (`release`, member `transfer`) use `mock_auths` with one named signer and exact
+//!   arguments: a call succeeds only if that address authorized that invocation. These are SDK test
+//!   authorizations, not cryptographic signatures; signed entries are exercised in the factory tests.
+//! - Fixture preparation (minting, issuer freeze and unfreeze, a foreign-asset mint) uses
+//!   `mock_all_auths`, reset with `set_auths(&[])` before the call under test.
+//! - `reinitialization_is_impossible` uses `mock_all_auths` on purpose: the constructor stays
+//!   unreachable even when every authorization is granted.
 //! Build first: `stellar contract build` in `contracts/`.
 #![allow(clippy::too_many_arguments)] // test deployer mirrors the constructor
 extern crate std;

@@ -25,7 +25,7 @@ Keo pot: holds one collection's contributions; the only exit is `release` to the
 
 ## Build and test
 
-See the [factory README](../factory/README.md#build-and-test). Pot tests: 21 in `src/test.rs`, deploying the built wasm through a test contract acting as factory, with `mock_auths` naming one signer and exact arguments (SDK test authorization, not signatures). Signed release paths run in the factory tests.
+See the [factory README](../factory/README.md#build-and-test). Pot tests: 21 in `src/test.rs`, deploying the built wasm through a test contract acting as factory, with `mock_auths` naming one signer and exact arguments for calls under test (SDK test authorization, not signatures); fixture preparation and the reinitialization test use `mock_all_auths`. Signed release paths run in the factory tests.
 
 ## Not verified locally
 
