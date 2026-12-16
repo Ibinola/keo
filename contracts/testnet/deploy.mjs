@@ -1,7 +1,8 @@
 // Prompt 09B Phase 2: upload the verified pot wasm and deploy one immutable, USDC-only factory on
 // Stellar Testnet, then read everything back independently. Deployer: CLI identity keo-e1.
-// Usage (from contracts/, after `stellar contract build --locked`): node testnet/deploy.mjs
-import { existsSync } from 'node:fs';
+// Usage (from contracts/, after `stellar contract build --locked`):
+//   node testnet/deploy.mjs --new-deployment
+// Writes evidence/deployment-<run id>.json (never overwrites); add it to deployments.json by hand.
 import { randomBytes } from 'node:crypto';
 import { Operation, Address, Asset } from '@stellar/stellar-sdk';
 import {
@@ -17,12 +18,14 @@ import {
   submit,
   instanceOf,
   codeEntry,
-  writeEvidence,
+  evidenceRun,
   print,
 } from './lib.mjs';
 
-if (existsSync(new URL('./evidence/deployment.json', import.meta.url)))
-  throw new Error('evidence/deployment.json exists: the factory is already deployed');
+// A deployment is recorded in deployments.json; a new factory needs an explicit flag.
+if (!process.argv.includes('--new-deployment'))
+  throw new Error('deployments.json already records an active factory; pass --new-deployment');
+const run = evidenceRun('deployment');
 
 const horizon = async (g) => {
   const a = await (await fetch(`https://horizon-testnet.stellar.org/accounts/${g}`)).json();
@@ -113,8 +116,9 @@ print('readback', { ok, ...readback });
 if (!ok) throw new Error('read-back mismatch');
 
 const after = await horizon(deployer.publicKey());
-const file = writeEvidence('deployment', {
+run.complete({
   date: new Date().toISOString(),
+  source: run.source,
   network: net,
   deployer: deployer.publicKey(),
   release: {
@@ -130,4 +134,4 @@ const file = writeEvidence('deployment', {
   readback,
   deployerBalances: { before, after },
 });
-print('evidence', file);
+print('evidence', run.path);

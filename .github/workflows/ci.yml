@@ -20,6 +20,7 @@ jobs:
       - run: npm ci
         working-directory: experiments/e6
       - run: npm run test:experiments
+      - run: npm run test:deployment
   contracts:
     runs-on: ubuntu-latest
     env:

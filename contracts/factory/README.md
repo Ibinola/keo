@@ -36,7 +36,7 @@ There is no admin, setter, pause, upgrade, wasm parameter, acceptance bypass or 
 | ---------------------- | ---------- | ----------------------------------------------- | ----------------------- |
 | Wasm hash, allowlist   | instance   | extend below 30 days to 180 days on every write | never                   |
 | Acceptance (by digest) | persistent | 45 days on accept (logical window is 30 days)   | on `create` or `revoke` |
-| Pot record (by pot)    | persistent | 180 days on create                              | never                   |
+| Pot record (by pot)    | persistent | 180 days on create, not extended by reads       | never                   |
 
 Archived persistent entries cannot be recreated, only restored; the network restores them automatically when they are in the footprint (protocol 23), and the SDK test host does the same. Restoration brings back exactly the last value: a deleted acceptance stays deleted, a restored acceptance is still bound by `expires_at`, and a restored pot record still blocks its salt.
 
@@ -52,7 +52,7 @@ Treat a pot as a Keo collection only if all of these hold. Trusted inputs come f
 6. Asset: the token is the approved asset configured for this network (Circle testnet USDC for this factory), not merely any allowlisted entry.
 7. Terms: the terms hash equals the canonical hash recomputed from the stored terms (D24, `packages/shared`, not built yet).
 
-The pot address is predictable before deployment (`pot_address`). Keo shows, guides payments to and sponsors only a pot whose `created` event or registry record exists and matches; never a predicted address. A pot with the right code but not in the registry is counterfeit (tested). Checks 1 to 6 were run by hand on testnet against the deployed factory; the app verifier does not exist yet.
+The pot address is predictable before deployment (`pot_address`). Keo shows, guides payments to and sponsors only a pot whose `created` event or registry record exists and matches; never a predicted address. A pot with the right code but not in the registry is counterfeit (tested). Checks 1 to 6 run read-only against the deployed factory with `npm run verify:deployment` (reference implementation `contracts/testnet/verify.mjs`, CLI only); the app verifier does not exist yet. An archived registry record or pot instance (after about 180 idle days) is unavailable until restored, never counterfeit.
 
 ## Build and test
 
@@ -61,26 +61,26 @@ Needs Rust per `rust-toolchain.toml` (with `wasm32v1-none`) and the project-loca
 ```sh
 cd contracts
 ../.tools/bin/stellar contract build   # both wasm files; the tests embed them
-cargo test --locked                    # factory 26, pot 21
+cargo test --locked                    # factory 27, pot 21
 cargo fmt --all --check && cargo clippy --locked --all-targets -- -D warnings
 ```
 
 From the repository root: `npm run test:contracts`. CI runs all of this and prints the wasm SHA-256 values.
 
-## Tests (26, `src/test.rs`)
+## Tests (27, `src/test.rs`)
 
 All run the built wasm of both contracts. Organizer, recipient and stranger are test smart accounts whose `__check_auth` verifies a real ed25519 signature over the payload the host computes; every security-sensitive call gets an explicit signed `SorobanAuthorizationEntry`. That is real cryptography inside the test host, but not a passkey (secp256r1/WebAuthn) wallet and not a classic account. Fixture preparation (minting, issuer freeze and unfreeze, and reaching validation for addresses that cannot sign) uses SDK mock authorization, reset before the call under test. One test uses recording mode (`mock_all_auths`) only to show classic G addresses are accepted, and asserts exactly which address authorized which call; it is not authorization evidence.
 
-| Architecture acceptance test | Tests                                                                                                                                                                                      |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1 Unauthorized creation      | `create_requires_the_organizers_signature`, `create_requires_a_matching_recipient_acceptance`                                                                                              |
-| 2 Altered terms              | `acceptance_of_x_cannot_create_y` (deadline, token, terms hash, salt, expiry, recipient, organizer), `signatures_bind_arguments_contract_and_network`                                      |
-| 3 Unapproved code or asset   | `factory_deploys_only_its_pinned_wasm` (executable hash, exact interface), `unsupported_asset_is_refused`, `factory_configuration_is_validated`                                            |
-| 4 Counterfeit pot            | `counterfeit_pots_are_not_registered`                                                                                                                                                      |
-| 5 to 8 Release rules         | `release_rules_on_a_factory_pot`, `deadline_boundary_on_a_factory_pot` (signed entries); the full set is in the pot tests                                                                  |
-| 9 Acceptance replay          | `consumed_acceptance_and_used_salt_cannot_create_again`, `signed_entry_cannot_be_replayed_or_used_after_its_expiry`, `another_organizer_cannot_take_an_offers_address`                     |
-| 10 Constructor               | `pot_constructor_cannot_run_again`; pot tests `constructor_requires_the_named_factory`, `reinitialization_is_impossible`                                                                   |
-| Additional                   | expiry at the exact second, validity window, revocation, duplicate acceptance, failed deployment and failed constructor roll back, deadlines and parties, multiple pots, TTLs, restoration |
+| Architecture acceptance test | Tests                                                                                                                                                                                                                                           |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 Unauthorized creation      | `create_requires_the_organizers_signature`, `create_requires_a_matching_recipient_acceptance`                                                                                                                                                   |
+| 2 Altered terms              | `acceptance_of_x_cannot_create_y` (deadline, token, terms hash, salt, expiry, recipient, organizer), `signatures_bind_arguments_contract_and_network`                                                                                           |
+| 3 Unapproved code or asset   | `factory_deploys_only_its_pinned_wasm` (executable hash, exact interface), `unsupported_asset_is_refused`, `factory_configuration_is_validated`                                                                                                 |
+| 4 Counterfeit pot            | `counterfeit_pots_are_not_registered`                                                                                                                                                                                                           |
+| 5 to 8 Release rules         | `release_rules_on_a_factory_pot`, `deadline_boundary_on_a_factory_pot` (signed entries); the full set is in the pot tests                                                                                                                       |
+| 9 Acceptance replay          | `consumed_acceptance_and_used_salt_cannot_create_again`, `consumed_acceptance_cannot_be_revoked_and_configuration_never_changes`, `signed_entry_cannot_be_replayed_or_used_after_its_expiry`, `another_organizer_cannot_take_an_offers_address` |
+| 10 Constructor               | `pot_constructor_cannot_run_again`; pot tests `constructor_requires_the_named_factory`, `reinitialization_is_impossible`                                                                                                                        |
+| Additional                   | expiry at the exact second, validity window, revocation, duplicate acceptance, failed deployment and failed constructor roll back, deadlines and parties, multiple pots, TTLs, restoration                                                      |
 
 ## Not verified locally
 

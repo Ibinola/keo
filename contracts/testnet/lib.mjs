@@ -1,9 +1,10 @@
 // Shared helpers for the Prompt 09B Testnet deployment and acceptance runs. No secrets are printed
 // or written: keys stay in the Stellar CLI's config directory (outside the repository) and only
 // public keys, contract IDs and transaction data reach the evidence files.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { createRunWriter, runId, sourceProvenance } from './evidence-files.mjs';
 import {
   rpc,
   contract,
@@ -206,13 +207,16 @@ export async function recordAuth(submitter, op, signerAddress) {
 }
 export const sign = (entry, kp, untilLedger) => authorizeEntry(entry, kp, untilLedger, PASS);
 
-// ---- Evidence
-export function writeEvidence(name, data) {
-  const dir = new URL('./evidence/', import.meta.url).pathname;
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(`${dir}${name}.json`, `${json(data)}\n`);
-  return `contracts/testnet/evidence/${name}.json`;
-}
-export const loadEvidence = (name) =>
-  JSON.parse(readFileSync(new URL(`./evidence/${name}.json`, import.meta.url), 'utf8'));
+// ---- Evidence (Prompt 10): one file per run, never overwritten; see evidence-files.mjs.
+const EVIDENCE = new URL('./evidence/', import.meta.url).pathname;
+export const evidenceRun = (kind) => {
+  const w = createRunWriter(EVIDENCE, kind, runId(), json);
+  return {
+    ...w,
+    source: sourceProvenance(root),
+    path: `contracts/testnet/evidence/${w.file.split('/').pop()}`,
+  };
+};
+export const readEvidence = (file) =>
+  JSON.parse(readFileSync(new URL(file, new URL('../../', import.meta.url)), 'utf8'));
 export const print = (k, v) => console.log(k, typeof v === 'string' ? v : json(v));

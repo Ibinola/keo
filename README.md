@@ -26,7 +26,7 @@ One shareable collection link. Each member gets a personal payment address, so e
 | Receipts, WhatsApp summary, explorer links        | Prototype only                                                      |
 | Reproducible test funding and one-command demo    | Not started                                                         |
 
-Requirement IDs and statuses: [docs/requirements.md](docs/requirements.md). Nothing here is Verified. Keo's factory is deployed on Stellar Testnet with ordinary-account acceptance tests (contract IDs, wasm hashes and transactions: [docs/deployment.md](docs/deployment.md)); there are no product transactions from an app or hosted URLs yet.
+Requirement IDs and statuses: [docs/requirements.md](docs/requirements.md). Only K07 (the contracts, against their Testnet criteria) is Verified; nothing user-facing is. Keo's factory is deployed on Stellar Testnet with ordinary-account acceptance tests (contract IDs, wasm hashes and transactions: [docs/deployment.md](docs/deployment.md)); there are no product transactions from an app or hosted URLs yet.
 
 ## Testnet contracts
 
@@ -35,7 +35,7 @@ Requirement IDs and statuses: [docs/requirements.md](docs/requirements.md). Noth
 | Factory (USDC only) | [`CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4`](https://stellar.expert/explorer/testnet/contract/CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4) | `e818826658460d01826377ccd4754ceae3d140465dc21201a141354f9eb8d5a5` |
 | Pot (pinned code)   | Deployed only by the factory; example pot [`CDLEQ3X5…E26B`](https://stellar.expert/explorer/testnet/contract/CDLEQ3X5WPPQEZ6UJXZHYUNB2OUD7AAVKRNRDH4IF5NB6FBS5STHE26B)  | `3d54961efd9312e25e32bb7ac60a503a06eb3ce129b0a4badc6b2bd329b48200` |
 
-Reproducible build (Rust 1.100.1, Stellar CLI 30.0.1, CI checks the hashes), acceptance-test transactions with ordinary accounts, fees and limitations: [docs/deployment.md](docs/deployment.md). Passkey and sponsored factory calls are not shown yet.
+Reproducible build (Rust 1.100.1, Stellar CLI 30.0.1, CI checks the hashes), acceptance-test transactions with ordinary accounts, fees and limitations: [docs/deployment.md](docs/deployment.md). Check it yourself, read-only and without keys: `npm run verify:deployment`. Internal review findings (not a professional audit): [docs/assurance.md](docs/assurance.md). Passkey and sponsored factory calls are not shown yet.
 
 ## Why Stellar
 
@@ -56,7 +56,7 @@ docs/           Product, architecture, requirements, decisions, experiments, hac
 ## Prerequisites
 
 - Node.js 22.12 or later (`.nvmrc` pins 22.12) and npm
-- For later phases: Rust (stable) with the `wasm32v1-none` target, and Stellar CLI 30.0.1 (reference versions are listed in [docs/decisions.md](docs/decisions.md), D14)
+- For contract builds: Rust 1.100.1 (pinned by `rust-toolchain.toml`) with the `wasm32v1-none` target, and Stellar CLI 30.0.1 (reference versions are listed in [docs/decisions.md](docs/decisions.md), D14)
 
 ## Setup that works today
 
@@ -64,6 +64,8 @@ docs/           Product, architecture, requirements, decisions, experiments, hac
 npm install
 npm run check   # formats and docs checks
 npm run test:contracts   # needs Rust and .tools/bin/stellar 30.0.1; see contracts/factory/README.md
+npm run test:deployment  # offline tests of the deployment verifier
+npm run verify:deployment   # read-only check of the Testnet deployment (network access, no keys)
 ```
 
 `npm run demo` does not exist yet.

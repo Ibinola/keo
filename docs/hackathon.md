@@ -65,9 +65,9 @@ Other:
 
 ## Evidence checklist
 
-Each claim needs evidence a judge can reproduce. Nothing below exists yet for the product; experiment evidence (E1 to E7) is not product evidence.
+Each claim needs evidence a judge can reproduce. Experiment evidence (E1 to E7) is not product evidence.
 
-- [ ] Factory and pot contract IDs and deployment hashes.
+- [x] Factory and pot contract IDs and deployment hashes ([deployment.md](deployment.md); read-only check `npm run verify:deployment`, 16 Dec).
 - [ ] Hashes for a payment, a top-up, a direct transfer, a failed early release and a release.
 - [ ] Payments matched to members (indexer test and event samples).
 - [ ] Recipient-only payout (contract tests, failed-call log, release hash).

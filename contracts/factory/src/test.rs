@@ -688,6 +688,26 @@ fn consumed_acceptance_and_used_salt_cannot_create_again() {
     assert_eq!(pot::Client::new(&c.env, &p).config().recipient, c.rec.addr);
 }
 
+/// Prompt 10 regression: a consumed or already revoked acceptance cannot be revoked, revocation
+/// never touches a registered pot, and use never changes the factory configuration (D22).
+#[test]
+fn consumed_acceptance_cannot_be_revoked_and_configuration_never_changes() {
+    let c = setup();
+    let hash = c.client().pot_wasm_hash();
+    let tokens = c.client().allowed_tokens();
+    let (o, p) = c.accepted_and_created(1);
+    let record = c.client().pot(&p);
+    assert_eq!(c.revoke_by(&c.rec, &o), Err(ferr(Error::NotAccepted)));
+    assert!(c.client().is_pot(&p));
+    assert_eq!(c.client().pot(&p), record);
+    let o2 = c.offer(2);
+    c.accept(&o2).unwrap();
+    c.revoke_by(&c.rec, &o2).unwrap();
+    assert_eq!(c.revoke_by(&c.rec, &o2), Err(ferr(Error::NotAccepted)));
+    assert_eq!(c.client().pot_wasm_hash(), hash);
+    assert_eq!(c.client().allowed_tokens(), tokens);
+}
+
 /// Someone who sees a recipient's acceptance cannot occupy that pot address with their own offer.
 #[test]
 fn another_organizer_cannot_take_an_offers_address() {

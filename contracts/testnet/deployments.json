@@ -1,0 +1,43 @@
+{
+  "description": "Provenance of every Keo Testnet deployment. Append a new entry for a new deployment; never edit a recorded one or its evidence files. Their SHA-256 values are checked offline (npm run test:deployment) and by npm run verify:deployment.",
+  "deployments": [
+    {
+      "id": "testnet-usdc-2026-12-16",
+      "status": "active",
+      "network": "Test SDF Network ; September 2015",
+      "sourceCommit": "eb8f45aef378245dd418319910c7be1fd4635a7e",
+      "evidenceCommit": "f0594124f880d18a864876b147adae19263f602a",
+      "evidence": {
+        "deployment": {
+          "file": "evidence/deployment.json",
+          "sha256": "23537bd94bb9377b6b351995221a8bd04f4bc4f95ac84c7c3fbe01d1096afef1"
+        },
+        "acceptance": {
+          "file": "evidence/acceptance.json",
+          "sha256": "80d25691aa1c42de6654cc52feeff80958fb841376998c089ceed8b981af3211"
+        }
+      },
+      "runs": [
+        {
+          "id": "deploy-2026-12-16",
+          "status": "complete",
+          "source": "deployment",
+          "txsField": "transactions"
+        },
+        {
+          "id": "acceptance-2026-12-16-interrupted",
+          "status": "interrupted",
+          "source": "acceptance",
+          "txsField": "earlierRunTxs",
+          "note": "First acceptance run; stopped after three trustlines (script bug), no USDC moved. Stored in acceptance.json under earlierRunTxs."
+        },
+        {
+          "id": "acceptance-2026-12-16",
+          "status": "complete",
+          "source": "acceptance",
+          "txsField": "txs"
+        }
+      ]
+    }
+  ]
+}

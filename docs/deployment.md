@@ -24,7 +24,7 @@ Reproducibility, checked 16 Dec: the same hashes come from a macOS arm64 build, 
 
 ## Testnet deployment (16 Dec 2026)
 
-Stellar Testnet (`Test SDF Network ; September 2015`, protocol 30, RPC 30.0.1). Built and deployed from commit `eb8f45a`; the contract sources and `Cargo.lock` are unchanged since the reviewed commit `2901925`. Deployer: `keo-e1` (`GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2`); the factory has no admin, so the deployer holds no power over it. Evidence files: [deployment.json](../contracts/testnet/evidence/deployment.json), [acceptance.json](../contracts/testnet/evidence/acceptance.json).
+Stellar Testnet (`Test SDF Network ; September 2015`, protocol 30, RPC 30.0.1). Built and deployed from commit `eb8f45a`; the contract sources and `Cargo.lock` are unchanged since the reviewed commit `2901925`. Deployer: `keo-e1` (`GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2`); the factory has no admin, so the deployer holds no power over it. Evidence files: [deployment.json](../contracts/testnet/evidence/deployment.json), [acceptance.json](../contracts/testnet/evidence/acceptance.json); their provenance (source commit `eb8f45a`, evidence commit `f059412`, SHA-256 of each file, the three runs) is recorded in [deployments.json](../contracts/testnet/deployments.json) (D31). These files are historical and never edited.
 
 | Item                   | Value                                                                                                                                                                                                                                  |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -76,7 +76,7 @@ Accounts (Friendbot-funded; keys only in the Stellar CLI config, outside the rep
 | 22 stranger releases pot B after the deadline                | [`42bc1fca…`](https://stellar.expert/explorer/testnet/tx/42bc1fca47432f87f8172ce2fa7ffe59bb02f91b65fe65a9725dbb6578318dff) | 6277442 | 0.0008869         | `500000`    |
 | 23 recipient returns 0.40 USDC to the treasury               | [`b3692cdc…`](https://stellar.expert/explorer/testnet/tx/b3692cdc776d8e1794a5daf15a2100755e28c57c35daca2247d31d6a7bf0e021) | 6277444 | 0.0000100         |             |
 
-Transactions 1 to 3 come from a first run that stopped after the trustlines because of a script bug (a balance query on accounts without a trustline); no USDC had moved.
+Transactions 1 to 3 come from a first run that stopped after the trustlines because of a script bug (a balance query on accounts without a trustline); no USDC had moved. They are stored in `acceptance.json` under `earlierRunTxs` and are a separate, interrupted run (`acceptance-2026-12-16-interrupted`); transactions 4 to 23 are the complete run.
 
 | Test (architecture)      | Shown                                                                                                                                                                                                                                                                            | How                             |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
@@ -112,7 +112,24 @@ The recipient received exactly 4,000,000 (0.40 USDC) and returned it to the trea
 | Stranger                       | 10,000.0000000                                                | 9,999.9979882                | none (no trustline) |
 | Members 1, 2                   | 10,000.0000000 each                                           | 9,999.9183934; 9,999.9986464 | 0; 0                |
 
-Fees: deployment 84.9619285 XLM (factory deploy 79.76, almost all rent for 180 days of factory code and instance); acceptance run 51.6328367 XLM, of which 50.24 was pot A's creation (180-day rent on the shared pot code). Typical costs: `accept` 0.038 XLM (45-day acceptance entry), `create` 1.15 XLM, first transfer into a pot 0.040 XLM (new balance entry), later transfers 0.00067 XLM, `release` 0.00089 XLM, empty `release` 0.00024 XLM.
+Fees, by run (corrected in Prompt 10; the 09B text gave the combined acceptance figure as the run's own):
+
+| Run                                  | Transactions | Fees (XLM)  |
+| ------------------------------------ | ------------ | ----------- |
+| Deployment                           | 3            | 84.9619285  |
+| Acceptance, interrupted (trustlines) | 3            | 0.0000300   |
+| Acceptance, complete                 | 20           | 51.6328067  |
+| All recorded runs                    | 26           | 136.5947652 |
+
+The factory deploy (79.76) is almost all rent for 180 days of factory code and instance; pot A's creation (50.24) includes 180-day rent on the shared pot code. `feesTotalStroops` in `acceptance.json` covers the complete run only. Typical costs: `accept` 0.038 XLM (45-day acceptance entry), `create` 1.15 XLM, first transfer into a pot 0.040 XLM (new balance entry), later transfers 0.00067 XLM, `release` 0.00089 XLM, empty `release` 0.00024 XLM.
+
+### Read-only verification
+
+```sh
+npm run verify:deployment            # add -- --json for a machine-readable report
+```
+
+No wallet, keys, signing, faucet or submitted transaction: only RPC simulations of view functions, RPC ledger-entry and transaction reads, and public Horizon reads (override with `KEO_RPC_URL`, `KEO_HORIZON_URL`). It checks the evidence files against [deployments.json](../contracts/testnet/deployments.json); network identity; factory and pot executables against the deployed release; the pinned pot hash and USDC-only allowlist; the token's derived contract ID, decimals and type; registry membership, records and pot configuration; every recorded transaction's status, ledger and fee on RPC and Horizon; per-member payment reconciliation and payouts from Horizon's balance changes; live pot state; and storage lifetimes. Results are `verified`, `changed` (a live value moved in a way the contracts allow, such as a later payment), `failed`, `unavailable` or `info`. Unavailable is never a pass: exit code 0 means nothing failed or was unavailable, 1 means a failure, 2 means some evidence could not be read. RPC keeps transactions about 7 days; Horizon keeps Testnet history from ledger 128, so transaction checks keep working after RPC retention ends. A Testnet reset would make the deployment checks fail, correctly. The live balance and state checks describe the time of the run; immutable facts (executables, configuration, registry, recorded transactions) do not change. Validation rules have offline tests: `npm run test:deployment`. Results on 16 Dec: [assurance.md](assurance.md#read-only-verification-npm-run-verifydeployment).
 
 ### Reproduce (no secrets in the repository)
 
@@ -120,17 +137,11 @@ Fees: deployment 84.9619285 XLM (factory deploy 79.76, almost all rent for 180 d
 cd contracts
 ../.tools/bin/stellar contract build --locked && node ../scripts/verify-wasm.mjs
 npm --prefix testnet ci
-node testnet/deploy.mjs       # refuses if testnet/evidence/deployment.json exists; needs CLI identity keo-e1 with XLM
-node testnet/acceptance.mjs   # creates keo09b-* identities via Friendbot; needs 0.40 USDC in keo-e1, all returned
+node testnet/deploy.mjs --new-deployment   # a new factory; needs CLI identity keo-e1 with XLM
+node testnet/acceptance.mjs                 # creates keo09b-* identities via Friendbot; needs 0.40 USDC in keo-e1, all returned
 ```
 
-A new deployment produces a new factory ID; move or rename the evidence file first. Read-only verification needs no identity (checked 16 Dec; prints the factory hash, then the pot hash twice):
-
-```sh
-for c in CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4 CDLEQ3X5WPPQEZ6UJXZHYUNB2OUD7AAVKRNRDH4IF5NB6FBS5STHE26B CB3TXI2VMDH74335KBMODL5AZ7ROSWFFVDVSYLPUTB274SAYKBO32XFH; do
-  .tools/bin/stellar contract info hash --contract-id $c --network testnet
-done
-```
+Since Prompt 10 each run writes its own `evidence/<kind>-<UTC run id>.json` with its source commit and status (`running`, then `complete`); nothing is overwritten and no run copies another's transactions. `acceptance.mjs` reads `evidence/deployment.json` unless `--deployment <file>` (a path from the repository root) names another. A new deployment or run is added to `deployments.json` by hand, as a new entry. These script changes are syntax-checked and unit-tested, but have not been run against the network (no transactions in Prompt 10).
 
 ### Limitations
 

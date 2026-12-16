@@ -3,7 +3,8 @@
 // through RPC; expected failures are simulations only (nothing is submitted to obtain a failure).
 // Accounts: CLI identities keo09b-* (created and Friendbot-funded once, keys outside the repo) and
 // keo-e1 as USDC treasury. Every USDC unit used is returned to the treasury at the end.
-// Usage (from contracts/): node testnet/acceptance.mjs
+// Usage (from contracts/): node testnet/acceptance.mjs [--deployment <evidence file>]
+// Writes evidence/acceptance-<run id>.json with this run's transactions only (never overwrites).
 import { createHash, randomBytes } from 'node:crypto';
 import {
   Operation,
@@ -33,12 +34,17 @@ import {
   ledgerTime,
   latest,
   sleep,
-  writeEvidence,
-  loadEvidence,
+  evidenceRun,
+  readEvidence,
   print,
 } from './lib.mjs';
 
-const dep = loadEvidence('deployment');
+const argv = process.argv.slice(2);
+const depFile = argv.includes('--deployment')
+  ? argv[argv.indexOf('--deployment') + 1]
+  : 'contracts/testnet/evidence/deployment.json';
+const dep = readEvidence(depFile);
+const run = evidenceRun('acceptance');
 const FACTORY = dep.factory;
 const wasm = releaseWasm();
 const { factory: fspec, pot: pspec } = await specs();
@@ -46,18 +52,16 @@ if ((await network()).passphrase !== PASS) throw new Error('wrong network');
 
 const ev = {
   date: new Date().toISOString(),
+  source: run.source,
+  deployment: depFile,
   factory: FACTORY,
   release: dep.release,
   txs: [],
   checks: [],
 };
-// Transactions of an earlier, interrupted run (trustlines only) are kept, not repeated.
-try {
-  ev.earlierRunTxs = loadEvidence('acceptance').txs;
-} catch {
-  ev.earlierRunTxs = [];
-}
-const save = () => writeEvidence('acceptance', ev);
+// Only this run's transactions are recorded. An interrupted run keeps its own file (status
+// "running"); link it in deployments.json instead of copying its transactions here.
+const save = () => run.write(ev);
 const tx = async (label, src, op, opts) => {
   const r = await submit(label, src, op, opts);
   ev.txs.push(r);
@@ -620,6 +624,7 @@ check(
   ev.balancesAfter.treasury.usdc === ev.balancesBefore.treasury.usdc,
   ev.balancesAfter.treasury.usdc,
 );
+// Fees of this run only.
 ev.feesTotalStroops = String(ev.txs.reduce((a, t) => a + BigInt(t.feeCharged), 0n));
 ev.summary = {
   transactions: ev.txs.length,
@@ -627,5 +632,6 @@ ev.summary = {
   failed: ev.checks.filter((c) => !c.pass).length,
 };
 print('summary', ev.summary);
-print('evidence', save());
+run.complete(ev);
+print('evidence', run.path);
 print('explorer', `${EXPLORER}/contract/${FACTORY}`);
