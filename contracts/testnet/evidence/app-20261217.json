@@ -1,0 +1,191 @@
+{
+  "description": "Prompt 15 production app on localhost, virtual passkeys, Stellar Testnet. No USDC grant.",
+  "wallets": [
+    {
+      "address": "CB6H7UUTX2KDBOIMOV6UZXVCYUB25RFO5MH3EJ5GSKFEJF5MJS3GGWKO",
+      "role": "organizer",
+      "signer": {
+        "kind": "External",
+        "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+        "credentialSha": "9613f4d68e688319"
+      }
+    },
+    {
+      "address": "CCNT45J6KZNTTXQ6SXIIW72ESY3RF4VJIOLLZ6TVGHADBQZSTKY5TTEW",
+      "role": "recipient",
+      "signer": {
+        "kind": "External",
+        "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+        "credentialSha": "725e54a1ed82c0c1"
+      }
+    }
+  ],
+  "pots": [
+    {
+      "label": "P15",
+      "address": "CB5MGZGTBJYYXZJ3J5ZEHGFJPNXMK4WLRO342LO6EH2FB7ZWVSWSI6G5",
+      "createdLedger": 6296078,
+      "offer": {
+        "deadline": "1800956340",
+        "expires_at": "1798108827",
+        "organizer": "CB6H7UUTX2KDBOIMOV6UZXVCYUB25RFO5MH3EJ5GSKFEJF5MJS3GGWKO",
+        "recipient": "CCNT45J6KZNTTXQ6SXIIW72ESY3RF4VJIOLLZ6TVGHADBQZSTKY5TTEW",
+        "salt": "c10764c665019737548a55eebbfe3bc12bde5f3e0bfe88e1a96058b7ca0cbad9",
+        "terms_hash": "3222a0a57eae9b205f734e4320da4d1789573c9600cedbf160095cbbfe8520ec",
+        "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+      }
+    },
+    {
+      "label": "P15-self",
+      "address": "CB6MALST664OOX6KGCDBJW5XQCNBS562ZU7FU2PX3LS5J7H4ZEVXUT5S",
+      "createdLedger": 6296082,
+      "offer": {
+        "deadline": "1800956340",
+        "expires_at": "1798108851",
+        "organizer": "CB6H7UUTX2KDBOIMOV6UZXVCYUB25RFO5MH3EJ5GSKFEJF5MJS3GGWKO",
+        "recipient": "CB6H7UUTX2KDBOIMOV6UZXVCYUB25RFO5MH3EJ5GSKFEJF5MJS3GGWKO",
+        "salt": "5e210701e16779e8046cf8029d43f0aa3225829c731267bf982a746dba05b83d",
+        "terms_hash": "7b73030aef1f79b5c3b1e77c8e21422342d2e95c595861550e44c50ef5a41aaa",
+        "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+      }
+    }
+  ],
+  "txs": [
+    {
+      "label": "Organizer wallet",
+      "hash": "c0de6f4fb814b2f9bc2ca0416ff582ed09cb15ef7e4504365f47994dc05497d1",
+      "ledger": 6296068,
+      "feeCharged": "507178",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    },
+    {
+      "label": "Recipient wallet",
+      "hash": "32109b71accad7acbfab5901a2f1b0584807f17a5bae9137da4b88fa4a5912f8",
+      "ledger": 6296070,
+      "feeCharged": "507178",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    },
+    {
+      "label": "Accept",
+      "hash": "d8fb3a763aa635f4284f33d34ee7e6de3e90ce447ea42df68b4292254575c969",
+      "ledger": 6296072,
+      "feeCharged": "1479101",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "auth": [
+        {
+          "address": "CCNT45J6KZNTTXQ6SXIIW72ESY3RF4VJIOLLZ6TVGHADBQZSTKY5TTEW",
+          "fn": "accept",
+          "signers": [
+            {
+              "kind": "External",
+              "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+              "credentialSha": "725e54a1ed82c0c1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Revoke",
+      "hash": "896ed60d3c6f836815ae54d436dcbb91cd5842702f3837c5b8d8b3de0fe5ef09",
+      "ledger": 6296074,
+      "feeCharged": "11844",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "auth": [
+        {
+          "address": "CCNT45J6KZNTTXQ6SXIIW72ESY3RF4VJIOLLZ6TVGHADBQZSTKY5TTEW",
+          "fn": "revoke",
+          "signers": [
+            {
+              "kind": "External",
+              "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+              "credentialSha": "725e54a1ed82c0c1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Accept again",
+      "hash": "6702e9e48efff153514b20a038c4f4dfb5f047baf67754aa5058b02023e55d23",
+      "ledger": 6296076,
+      "feeCharged": "468148",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "auth": [
+        {
+          "address": "CCNT45J6KZNTTXQ6SXIIW72ESY3RF4VJIOLLZ6TVGHADBQZSTKY5TTEW",
+          "fn": "accept",
+          "signers": [
+            {
+              "kind": "External",
+              "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+              "credentialSha": "725e54a1ed82c0c1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Create",
+      "hash": "30c863ab171becc0c481a6d13b280d780b6dcc461b492286ecf645fd81b3ccf4",
+      "ledger": 6296078,
+      "feeCharged": "14944835",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "auth": [
+        {
+          "address": "CB6H7UUTX2KDBOIMOV6UZXVCYUB25RFO5MH3EJ5GSKFEJF5MJS3GGWKO",
+          "fn": "create",
+          "signers": [
+            {
+              "kind": "External",
+              "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+              "credentialSha": "9613f4d68e688319"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Self accept",
+      "hash": "ec0bb3b64296cbfd84ba5a7705e0b3dca518521e725645e7fd70ae9b51552301",
+      "ledger": 6296080,
+      "feeCharged": "468148",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "auth": [
+        {
+          "address": "CB6H7UUTX2KDBOIMOV6UZXVCYUB25RFO5MH3EJ5GSKFEJF5MJS3GGWKO",
+          "fn": "accept",
+          "signers": [
+            {
+              "kind": "External",
+              "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+              "credentialSha": "9613f4d68e688319"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Self create",
+      "hash": "fb911b4b9f19cae83bfa547487b0960621a3eb71e290a4f43cd23d7e946a4147",
+      "ledger": 6296082,
+      "feeCharged": "13933863",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736",
+      "auth": [
+        {
+          "address": "CB6H7UUTX2KDBOIMOV6UZXVCYUB25RFO5MH3EJ5GSKFEJF5MJS3GGWKO",
+          "fn": "create",
+          "signers": [
+            {
+              "kind": "External",
+              "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+              "credentialSha": "9613f4d68e688319"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "accountWasmHash": "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
+  "feesTotalStroops": "32320295"
+}

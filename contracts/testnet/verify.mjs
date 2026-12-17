@@ -195,6 +195,7 @@ await attempt('network', 'Horizon network passphrase', async () => {
 });
 
 // ---- 2. Executables, configuration, token, registry, storage lifetime
+const wallets = files.app?.wallets ?? [];
 const potsKeys = X.pots.flatMap((p) => [
   [`instance ${p.label}`, instanceKey(p.address)],
   [`registry ${p.label}`, registryKey(X.factory, p.address)],
@@ -207,6 +208,7 @@ await attempt('contracts', 'ledger entries', async () => {
     ['pot code', codeKey(X.release.pot)],
     ['token instance', instanceKey(X.token.contract)],
     ...potsKeys,
+    ...wallets.map((w) => [w.address, instanceKey(w.address)]),
   ]);
   const f = led.get('factory instance');
   if (!f)
@@ -225,6 +227,23 @@ await attempt('contracts', 'ledger entries', async () => {
   );
 });
 if (led) {
+  for (const w of wallets) {
+    await attempt('contracts', w.role + ' wallet', async () => {
+      const e = led.get(w.address);
+      if (!e) return V.result('contracts', w.role + ' wallet', V.UNAVAILABLE, 'archived or absent');
+      const rule = await view(w.address, 'get_context_rule', [xdr.ScVal.scvU32(0)]);
+      const [kind, verifier, key] = rule.signers[0] ?? [];
+      const matches =
+        executableOf(e).hash === files.app.accountWasmHash &&
+        rule.signers.length === 1 &&
+        kind === w.signer.kind &&
+        verifier === w.signer.verifier &&
+        key?.length > 65 &&
+        sha256(Buffer.from(key).subarray(65).toString('base64url')).slice(0, 16) ===
+          w.signer.credentialSha;
+      return check('contracts', w.role + ' wallet code and default passkey', matches, w.address);
+    });
+  }
   for (const p of X.pots) {
     const e = led.get(`instance ${p.label}`);
     add(

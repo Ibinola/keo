@@ -88,6 +88,10 @@ Stellar Testnet steps in the app (optional): set `FEE_SPONSOR_SECRET`, `KEO_ENVE
 
 Passkeys: open the app at `http://localhost:3000` (not `127.0.0.1`, which is a different site for passkeys) and choose **Sign in**, then **Create your Keo account**. Your device's own passkey prompt (fingerprint, face or device unlock) creates the account; Keo never receives biometric data. A passkey made here works only for this local app. In this test version a lost passkey cannot be recovered. Signing in never approves a payment, a collection or a payout. Without signing in, the demonstration still works and stores its made-up data only in your browser.
 
+Use **Check again** to recover an unfinished network operation. Viewing status alone never sends a transaction. If self-collection approval expires before the deadline, accept the original terms again and approve opening separately.
+
+For live browser tests, export the test credentials in the test process. Leave the treasury unset to check disabled grants. With a treasury, set `KEO_E2E_GRANT=refused` for an underfunded account or `KEO_E2E_GRANT=confirmed` to send **5 test USDC** and verify a duplicate returns the same transaction. A network outage fails either test.
+
 ## Development status
 
 Current phase and next task: [docs/progress.md](docs/progress.md). Contributor and agent instructions: [AGENTS.md](AGENTS.md). Hackathon rules and checklists: [docs/hackathon.md](docs/hackathon.md).

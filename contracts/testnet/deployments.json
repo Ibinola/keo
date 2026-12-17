@@ -37,6 +37,10 @@
           "file": "evidence/passkeyrecovery-20261216T111448Z-05ca92.json",
           "sha256": "f5e748337b67712cf78cbe7be1ab241640969bb8ec8a75849c4aeaf42f1e1799",
           "note": "Read-only reconciliation of the four Prompt 11 factory transactions: 39 of 39 checks passed."
+        },
+        "app": {
+          "file": "evidence/app-20261217.json",
+          "sha256": "4a1dbb0f1230e496784927b5cd50eed615c5edf450efaf370add872b2a26a6f5"
         }
       },
       "runs": [
@@ -72,6 +76,12 @@
           "source": "passkeyrecovery",
           "txsField": "txs",
           "note": "The four sponsored, passkey-signed factory transactions of the Prompt 11 run (accept, create, accept, revoke), confirmed read-only by RPC and Horizon. No transaction was resubmitted."
+        },
+        {
+          "id": "app-2026-12-17",
+          "status": "complete",
+          "source": "app",
+          "txsField": "txs"
         }
       ]
     }

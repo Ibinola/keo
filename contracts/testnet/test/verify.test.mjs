@@ -44,8 +44,12 @@ test('fees stay separate per run; the combined total is reported apart', () => {
   assert.equal(by['passkey-2026-12-16'].stroops, 852_740n, 'two sponsored wallet deployments');
   assert.equal(by['passkey-2026-12-16-factory'].stroops, 14_111_595n);
   assert.equal(by['passkey-2026-12-16-factory'].count, 4);
-  assert.equal(f.combined.count, 32);
-  assert.equal(f.combined.stroops, 849_619_285n + 300n + 516_328_067n + 852_740n + 14_111_595n);
+  assert.equal(by['app-2026-12-17'].stroops, 32_320_295n);
+  assert.equal(f.combined.count, 40);
+  assert.equal(
+    f.combined.stroops,
+    849_619_285n + 300n + 516_328_067n + 852_740n + 14_111_595n + 32_320_295n,
+  );
   // The historical file's own total covers its complete run only.
   assert.equal(BigInt(acceptance.feesTotalStroops), by['acceptance-2026-12-16'].stroops);
 });
@@ -170,6 +174,8 @@ test('expectations come from the recorded evidence', () => {
       ['A', 'CDLEQ3X5WPPQEZ6UJXZHYUNB2OUD7AAVKRNRDH4IF5NB6FBS5STHE26B', 6277403],
       ['B', 'CB3TXI2VMDH74335KBMODL5AZ7ROSWFFVDVSYLPUTB274SAYKBO32XFH', 6277417],
       ['P11', 'CDSAT4QDYWTDWHZNWDIT5WCKVXWY7SNZ2MQMDLW5VALFXOFORYXWDTOV', 6278767],
+      ['P15', 'CB5MGZGTBJYYXZJ3J5ZEHGFJPNXMK4WLRO342LO6EH2FB7ZWVSWSI6G5', 6296078],
+      ['P15-self', 'CB6MALST664OOX6KGCDBJW5XQCNBS562ZU7FU2PX3LS5J7H4ZEVXUT5S', 6296082],
     ],
   );
   assert.equal('expires_at' in X.pots[0].record, false);
@@ -384,4 +390,26 @@ test('authorization: envelope must match the recorded signer, function, credenti
   otherKey.auth[0].signers[0].credentialSha = '2222';
   assert.equal(V.checkAuthorization(rec, otherKey).status, V.FAILED, 'another passkey');
   assert.equal(V.checkAuthorization(rec, { ...env(), feeAccount: 'GUSER' }).status, V.FAILED);
+});
+
+test('app run ties each offer and passkey to its own participant', () => {
+  const {
+    wallets: [org, rec],
+    pots: [pair, self],
+    txs,
+  } = files.app;
+  assert.equal(txs.length, 8);
+  assert.notEqual(org.address, rec.address);
+  assert.deepEqual(
+    [pair.offer.organizer, pair.offer.recipient, self.offer.organizer, self.offer.recipient],
+    [org.address, rec.address, org.address, org.address],
+  );
+  assert.equal(txs[6].ledger, 6296080);
+  assert.equal(new Set(txs.map((t) => t.feeAccount)).size, 1);
+  for (const [i, w] of [rec, rec, rec, org, org, org].entries()) {
+    const [a] = txs[i + 2].auth;
+    assert.equal(a.address, w.address);
+    assert.equal(a.fn, ['accept', 'revoke', 'accept', 'create', 'accept', 'create'][i]);
+    assert.deepEqual(a.signers, [w.signer]);
+  }
 });

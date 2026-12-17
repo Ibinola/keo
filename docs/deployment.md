@@ -203,9 +203,10 @@ Verdict: **passed with a virtual passkey**. The signed-in app (production build,
 | Recipient `factory.revoke` (D34)                | [896ed60d…ef09](https://stellar.expert/explorer/testnet/tx/896ed60d3c6f836815ae54d436dcbb91cd5842702f3837c5b8d8b3de0fe5ef09) | 6,296,074 | 11,844        | 3,000,000  |
 | Recipient `factory.accept` (new offer)          | [6702e9e4…5d23](https://stellar.expert/explorer/testnet/tx/6702e9e48efff153514b20a038c4f4dfb5f047baf67754aa5058b02023e55d23) | 6,296,076 | 468,148       | 3,000,000  |
 | Organizer `factory.create`, pot `CB5MGZGT…I6G5` | [30c863ab…ccf4](https://stellar.expert/explorer/testnet/tx/30c863ab171becc0c481a6d13b280d780b6dcc461b492286ecf645fd81b3ccf4) | 6,296,078 | 14,944,835    | 30,000,000 |
+| Self-collection `accept`                        | [ec0bb3b6…2301](https://stellar.expert/explorer/testnet/tx/ec0bb3b64296cbfd84ba5a7705e0b3dca518521e725645e7fd70ae9b51552301) | 6,296,080 | 468,148       | 3,000,000  |
 | Self-collection `create`, pot `CB6MALST…UT5S`   | [fb911b4b…4147](https://stellar.expert/explorer/testnet/tx/fb911b4b9f19cae83bfa547487b0960621a3eb71e290a4f43cd23d7e946a4147) | 6,296,082 | 13,933,863    | 30,000,000 |
 
-The self-collection's `accept` is in the same run (shown under the collection's technical proof); it is not listed here because the run's evidence printout records accept, revoke and create only for the two-party collection. Full pot IDs: two-party `CB5MGZGTBJYYXZJ3J5ZEHGFJPNXMK4WLRO342LO6EH2FB7ZWVSWSI6G5`, self `CB6MALST664OOX6KGCDBJW5XQCNBS562ZU7FU2PX3LS5J7H4ZEVXUT5S`. Sponsor balance afterwards: 9,989.7640294 XLM.
+The self-collection acceptance was recovered from the sponsor history and matched to the identical offer in the next creation. Run `npm run verify:deployment` to check [all eight transactions](../contracts/testnet/evidence/app-20261217.json), both wallet executables and default signer fingerprints, and both registered pots. Full pot IDs: two-party `CB5MGZGTBJYYXZJ3J5ZEHGFJPNXMK4WLRO342LO6EH2FB7ZWVSWSI6G5`, self `CB6MALST664OOX6KGCDBJW5XQCNBS562ZU7FU2PX3LS5J7H4ZEVXUT5S`. Sponsor balance afterwards: 9,989.7640294 XLM.
 
 **Grant.** The request was refused with `GRANT_REFUSED`: the treasury `keo-e1` holds 18.2975 USDC, below the 20 USDC floor. No limit was lowered, no faucet called and no other asset used. No grant transaction exists yet.
 
