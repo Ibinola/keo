@@ -83,6 +83,19 @@ export class SoftAuthenticator {
     return b64u(this.credentialId);
   }
 
+  /** The credential's COSE_Key (EC2, P-256, ES256), as a relying party stores it. */
+  coseKey(): Buffer {
+    return cbor(
+      new Map<Cbor, Cbor>([
+        [1, 2],
+        [3, -7],
+        [-1, 1],
+        [-2, this.pub.x],
+        [-3, this.pub.y],
+      ]),
+    );
+  }
+
   private authData(rpId: string, o: Overrides, attested: boolean): Buffer {
     let flags = 0;
     if (o.up ?? true) flags |= 0x01;

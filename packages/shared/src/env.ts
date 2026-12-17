@@ -25,6 +25,8 @@ const schema = z.object({
   // Privileged secrets: optional here, required only by the milestone that uses them.
   FEE_SPONSOR_SECRET: optionalStr,
   TEST_FUNDS_TREASURY_SECRET: optionalStr,
+  // 32 random bytes, base64: encrypts signed envelopes at rest (AES-256-GCM).
+  KEO_ENVELOPE_KEY: optionalStr,
 });
 
 export type ServerEnv = z.infer<typeof schema>;

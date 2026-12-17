@@ -2,7 +2,7 @@
 // re-derived on the server from the stored draft (never from the browser), exactly as the 13C
 // action does, and Terms V2 is derived from database rows by @keo/db freezeTerms. The private
 // blinding value stays in the database. Off-chain only: nothing is sent, signed or deployed, the
-// recipient is not bound, and the collection is NOT active.
+// recipient is not bound (a self-collection binds the organizer), and the collection is NOT active.
 import { randomBytes } from 'node:crypto';
 import { demoRate, KeoError, randomHex32, WEDDING_CAPTURED_AT } from '@keo/shared/server';
 import {
@@ -52,13 +52,8 @@ export async function lockDraftForAccount(
   }
   const d = parseDraft({ ...row.body, revision: row.revision });
   if (!d || d.state !== 'draft') throw new KeoError('NOT_FOUND');
-  if (d.input.recipientKind === 'self')
-    return {
-      ok: false,
-      step: 3,
-      message:
-        'Collecting for yourself needs your own approval on the Stellar test network, which is not available in this build yet. Your draft is saved.',
-    };
+  // D32: a self-collection skips the invitation and check code; both on-chain approvals remain.
+  const self = d.input.recipientKind === 'self';
   const input = { ...d.input, acknowledged: d.input.acknowledged === true };
   const bad = validateAll(input, now);
   if (bad) return { ok: false, step: bad.step, message: 'One of your answers needs another look.' };
@@ -84,9 +79,10 @@ export async function lockDraftForAccount(
     salt: randomHex32(),
     blinding: randomHex32(),
     publicCode: newPublicCode(),
+    selfCollection: self,
     lockedBody: (termsHash, collectionId): Draft & { collectionId: string } => ({
       ...d,
-      state: 'invitation_pending',
+      state: self ? 'draft' : 'invitation_pending',
       step: 4,
       collectionId,
       frozen: {

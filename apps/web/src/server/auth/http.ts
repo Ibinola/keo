@@ -86,6 +86,8 @@ const makeLimiters = () => ({
   ceremony: new RateLimiter(30, 60_000),
   verify: new RateLimiter(20, 60_000),
   write: new RateLimiter(120, 60_000),
+  // Sponsored chain steps (Prompt 15); durable daily limits are enforced again in the database.
+  chain: new RateLimiter(20, 60_000),
 });
 const limiterHolder = globalThis as { [LIMITERS]?: ReturnType<typeof makeLimiters> };
 const limiters = (limiterHolder[LIMITERS] ??= makeLimiters());
@@ -94,7 +96,7 @@ const limiters = (limiterHolder[LIMITERS] ??= makeLimiters());
  * Client key for rate limiting. Only a proxy the deployment explicitly trusts may supply it;
  * locally every request shares one bucket per route group.
  */
-function clientKey(req: NextRequest): string {
+export function clientKey(req: NextRequest): string {
   if (process.env.KEO_TRUST_PROXY === '1') {
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
     if (ip && ip.length <= 64) return ip;

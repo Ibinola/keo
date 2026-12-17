@@ -121,21 +121,31 @@ test('locking re-derives terms on the server, creates one owned collection, and 
   assert.deepEqual(s.roles, ['organizing']);
 });
 
-test('invalid drafts and self-collections are not locked; nothing is created', async () => {
+test('invalid drafts are not locked; a self-collection locks with the organizer as recipient', async () => {
   const { db, dorcas } = await setup();
   await createAccountDraft(db, dorcas, 'bad123', {
     ...draft('bad123', { input: input({ amount: '' }) }),
   });
   const bad = await lockDraftForAccount(db, dorcas, 'bad123', 1, NOW);
   assert.equal(bad.ok, false);
+  await saveAccountDraft(db, dorcas, 'bad123', { ...draft('bad123') }, 1);
+  assert.equal(await code(() => lockDraftForAccount(db, dorcas, 'bad123', 1, NOW)), 'CONFLICT');
+  assert.equal((await db.query('select id from collections')).length, 0);
+  // D32: collecting for yourself skips the invitation; both on-chain approvals are still needed.
   await createAccountDraft(db, dorcas, 'self12', {
     ...draft('self12', { input: input({ recipientKind: 'self' }) }),
   });
   const self = await lockDraftForAccount(db, dorcas, 'self12', 1, NOW);
-  assert.equal(self.ok, false);
-  await saveAccountDraft(db, dorcas, 'bad123', { ...draft('bad123') }, 1);
-  assert.equal(await code(() => lockDraftForAccount(db, dorcas, 'bad123', 1, NOW)), 'CONFLICT');
-  assert.equal((await db.query('select id from collections')).length, 0);
+  assert.ok(self.ok);
+  if (!self.ok) return;
+  const c = await getAccountCollection(db, self.collectionId, dorcas);
+  assert.equal(c.state, 'draft');
+  const row = await db.query<{ recipient_id: string; is_self_collection: boolean }>(
+    'select recipient_id, is_self_collection from collections where id = $1',
+    [self.collectionId],
+  );
+  assert.equal(row[0]!.recipient_id, dorcas);
+  assert.equal(row[0]!.is_self_collection, true);
 });
 
 test('public codes are opaque, lowercase alphanumeric and distinct', () => {
