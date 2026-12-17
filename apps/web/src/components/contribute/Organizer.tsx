@@ -5,7 +5,13 @@
 // the recipient. Organizer permissions do not depend on whether they have contributed.
 import { ArrowRight, HandCoins } from 'lucide-react';
 import { DEMO_LINK_CODE } from '../../lib/demo';
-import { accountingFor, attemptsOf, paidBy, partOf } from '../../lib/participation';
+import {
+  accountingFor,
+  attemptsOf,
+  paidBy,
+  partOf,
+  resolveIdentity,
+} from '../../lib/participation';
 import { useParticipation } from '../../lib/participation-store';
 import { settle } from '../../lib/draft';
 import { LinkButton } from '../ui/Button';
@@ -24,7 +30,7 @@ export function OrganizerContributeCard({ id }: { id: string }) {
   const data = useParticipation();
   if (!ctx || data === undefined || !ctx.active) return null;
   const part = partOf(data, code);
-  const number = part.device.organizer ?? ctx.organizerMember ?? undefined;
+  const number = resolveIdentity(ctx, part, 'organizer');
   const paid = number ? paidBy(accountingFor(ctx, part), number) : 0n;
   const count = number ? attemptsOf(part, number).length : 0;
   return (
@@ -66,7 +72,7 @@ export function WeddingOrganizer() {
   const data = useParticipation();
   if (!ctx || data === undefined) return <LoadingCard label="Opening your collection" />;
   const part = partOf(data, DEMO_LINK_CODE);
-  const number = ctx.organizerMember ?? '1';
+  const number = resolveIdentity(ctx, part, 'organizer') ?? '1';
   return (
     <div className="k-stack k-detail">
       <DemoLabel>Example · made-up data</DemoLabel>
@@ -79,7 +85,7 @@ export function WeddingOrganizer() {
         <Progress ctx={ctx} part={part} number={number} />
         <div className="k-row">
           <LinkButton href="/demo?as=organizer" variant="secondary">
-            Full organizer view
+            Guided demo (fixed figures)
           </LinkButton>
           <LinkButton href={`/c/${DEMO_LINK_CODE}`} variant="outline">
             Open the contribution page

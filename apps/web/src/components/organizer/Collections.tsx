@@ -13,6 +13,7 @@ import {
   filterCollections,
   sortForAttention,
   summaryFromDraft,
+  withLiveProgress,
   type CollectionFilter,
   type CollectionSummary,
 } from '../../lib/collections';
@@ -30,8 +31,9 @@ function useAll(seeds: CollectionSummary[], hideSeeds: boolean): CollectionSumma
     if (drafts === undefined || part === undefined) return undefined;
     const local = [...drafts]
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .map((d) => summaryFromDraft(d, hasJoined(part, `new-${d.id}`)));
-    return [...local, ...(hideSeeds ? [] : seeds)];
+      .map((d) => withLiveProgress(summaryFromDraft(d, hasJoined(part, `new-${d.id}`)), d, part));
+    const live = (hideSeeds ? [] : seeds).map((s) => withLiveProgress(s, null, part));
+    return [...local, ...live];
   }, [drafts, part, seeds, hideSeeds]);
 }
 

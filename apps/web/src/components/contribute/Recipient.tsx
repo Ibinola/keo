@@ -26,7 +26,7 @@ import {
 import { getDraft, saveDraft, useDraft } from '../../lib/draft-store';
 import { accountingFor, ctxForDraft, estimateText, partOf } from '../../lib/participation';
 import { useParticipation } from '../../lib/participation-store';
-import { TYPE_COPY } from '../../lib/present';
+import { RELEASE_UNLOCK_NOTE, releaseRule, TYPE_COPY } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { Checkbox } from '../ui/Field';
 import { DemoControls } from '../ui/DemoControls';
@@ -273,15 +273,8 @@ function Review({ draft, name, who, act, notice }: P) {
           <li>You can take back your approval until the collection opens.</li>
         </ul>
         <h3 className="k-card-title">Who decides when it is sent</h3>
-        <ul className="k-ul">
-          <li>
-            Before the closing date, and before any money has been sent, only {ORGANIZER} can send
-            it.
-          </li>
-          <li>After the closing date, anyone can start the payout. It always goes to you.</li>
-          <li>If more arrives after the first payout, anyone can send that on to you too.</li>
-          <li>A goal, if there is one, never holds the money back.</li>
-        </ul>
+        <p>{releaseRule({ organizer: ORGANIZER, recipient: name, viewer: 'recipient' })}</p>
+        <p className="k-small">{RELEASE_UNLOCK_NOTE}</p>
         <Disclosure summary="What is checked where">
           <p>
             In the full version a Stellar smart contract enforces who the money goes to, that the
@@ -590,9 +583,9 @@ function Overview({ draft }: { draft: Draft }) {
           ]}
         />
         <p className="k-small">
-          Until the closing date only {ORGANIZER} can start the payout. After it, anyone can. The
-          money always goes to you.
+          {releaseRule({ organizer: ORGANIZER, recipient: ctx.recipient, viewer: 'recipient' })}
         </p>
+        <p className="k-xs k-muted">{RELEASE_UNLOCK_NOTE}</p>
         <Notice tone="neutral">
           Sending a payout is not part of this demonstration yet, so nothing can be released here.
         </Notice>

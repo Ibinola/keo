@@ -23,7 +23,9 @@ import {
   seedSummaries,
   statusView,
   summaryFromDraft,
+  withLiveProgress,
 } from '../src/lib/collections';
+import { releaseRule } from '../src/lib/present';
 import {
   accountingFor,
   continueAs,
@@ -35,6 +37,8 @@ import {
   joinMember,
   openAttempt,
   paidBy,
+  resolveIdentity,
+  liveProgress,
   POT,
   ASSET,
   planContribution,
@@ -490,4 +494,108 @@ test('draft restoration keeps raw expected-contributors text for correction', ()
   const back = drafts.getDraft(d.id) as Draft;
   assert.equal(back.input.expectedMembers, '2.5');
   assert.ok(validateStep(1, back.input, Date.now()).expectedMembers);
+});
+
+// ------------------------------------------------------------------- 13D.1 regressions
+const FIVE_THOUSAND = 31_250_000n; // ₦5,000 at the demo rate
+
+test('13D.1 identity: the organizer is always the fixture member 1, never Yusuf or a stored mapping', () => {
+  const ctx = ctxForWedding();
+  assert.equal(resolveIdentity(ctx, emptyPart(), 'organizer'), '1');
+  // a previously persisted wrong mapping (the reproduced bug) is ignored, never trusted
+  const bad: Part = { ...emptyPart(), device: { organizer: '4' } };
+  assert.equal(resolveIdentity(ctx, bad, 'organizer'), '1');
+  assert.equal(joinMember(ctx, bad, 'organizer', 'Yusuf', '').number, '1');
+  // returning Yusuf cannot be applied to the organizer perspective, nor can a contributor be Dorcas
+  assert.throws(() => continueAs(ctx, emptyPart(), 'organizer', '4'), KeoError);
+  assert.throws(() => continueAs(ctx, emptyPart(), 'contributor', '1'), KeoError);
+  const yusuf = continueAs(ctx, emptyPart(), 'contributor', '4');
+  assert.equal(resolveIdentity(ctx, yusuf, 'contributor'), '4');
+  assert.equal(resolveIdentity(ctx, yusuf, 'organizer'), '1');
+  // a contributor mapping pointing at the organizer is refused
+  assert.equal(
+    resolveIdentity(ctx, { ...emptyPart(), device: { contributor: '1' } }, 'contributor'),
+    undefined,
+  );
+  // history is not rewritten: the earlier payment stays with member 4
+  const old = pay(ctx, bad, '4', FIVE_THOUSAND).part;
+  assert.equal(
+    paidBy(accountingFor(ctx, old), '4'),
+    paidBy(accountingFor(ctx, emptyPart()), '4') + FIVE_THOUSAND,
+  );
+  assert.equal(estimateText(paidBy(accountingFor(ctx, old), '1'), 'NGN'), '₦3,000');
+});
+
+test('13D.1 wedding: Dorcas gives ₦5,000 and every projection agrees', () => {
+  const ctx = ctxForWedding();
+  const base = accountingFor(ctx, emptyPart());
+  const before = seedSummaries().find((x) => x.id === 'demo-wedding');
+  assert.equal(before?.progress?.collected, '₦54,000 · 33.75 test USDC');
+  assert.deepEqual(liveProgress(ctx, emptyPart()), before?.progress, 'seed and projection match');
+  let part = emptyPart();
+  part = pay(ctx, part, '1', FIVE_THOUSAND).part;
+  const acc = accountingFor(ctx, part);
+  assert.equal(acc.collectedBase, 368_750_000n);
+  assert.equal(estimateText(acc.collectedBase, 'NGN'), '₦59,000');
+  assert.equal(acc.transactionCount, 21);
+  assert.equal(acc.contributorCount, 19);
+  assert.equal(acc.expectedMembers, 20);
+  assert.equal(estimateText(paidBy(acc, '1'), 'NGN'), '₦8,000');
+  assert.equal(paidBy(acc, '4'), paidBy(base, '4'), 'Yusuf unchanged');
+  // the listing/home summary comes from the same accounting
+  const data = { v: 1 as const, byCode: { 'demo-wedding': part } };
+  const after = withLiveProgress(before!, null, data);
+  assert.equal(after.progress?.collected, '₦59,000 · 36.875 test USDC');
+  assert.equal(after.progress?.people, '19 of 20 contributed');
+  assert.equal(before?.progress?.collected, '₦54,000 · 33.75 test USDC', 'baseline not mutated');
+  assert.equal(accountingFor(ctx, emptyPart()).collectedBase, 337_500_000n);
+});
+
+test('13D.1 pending, uncertain and failed payments never change any projection', () => {
+  const ctx = ctxForWedding();
+  for (const outcome of ['pending', 'uncertain', 'fail'] as const) {
+    const part = pay(ctx, emptyPart(), '1', FIVE_THOUSAND, outcome).part;
+    assert.deepEqual(liveProgress(ctx, part), liveProgress(ctx, emptyPart()), outcome);
+  }
+  const open = pay(ctx, emptyPart(), '1', FIVE_THOUSAND, 'uncertain');
+  const settled = resolveAttempt(open.part, open.attempt.id, 'confirmed', '');
+  assert.equal(liveProgress(ctx, settled).collected, '₦59,000 · 36.875 test USDC');
+  assert.equal(accountingFor(ctx, settled).transactionCount, 21, 'counted once');
+});
+
+test('13D.1 local collection: organizer gets one number, separate from a contributor', async () => {
+  const { ctx } = await activeCtx();
+  let part = emptyPart();
+  const org = joinMember(ctx, part, 'organizer', 'Whoever', '2026-12-17T10:00:00Z');
+  part = org.part;
+  assert.equal(org.number, '1');
+  assert.equal(joinMember(ctx, part, 'organizer', 'Other', '').created, false);
+  const con = join(ctx, part, 'Dorcas'); // same display name: never merged by name
+  assert.equal(con.number, '2');
+  part = con.part;
+  assert.equal(resolveIdentity(ctx, part, 'organizer'), '1');
+  assert.equal(resolveIdentity(ctx, part, 'contributor'), '2');
+  part = pay(ctx, part, '2', 12_500_000n).part;
+  assert.equal(
+    paidBy(accountingFor(ctx, part), '1'),
+    0n,
+    'the contributor payment is not the organizer’s',
+  );
+  assert.equal(accountingFor(ctx, part).expectedMembers, 10);
+});
+
+test('13D.1 release wording follows D04 from each perspective', () => {
+  const r = releaseRule({ organizer: 'Dorcas', recipient: 'Nafiu', viewer: 'recipient' });
+  assert.equal(
+    r,
+    'Before the closing date, only Dorcas can send the first payout to you. After the first payout or the closing date, anyone can send the remaining contributions to you. The recipient cannot be changed.',
+  );
+  assert.match(
+    releaseRule({ organizer: 'Dorcas', recipient: 'Nafiu', viewer: 'other' }),
+    /only Dorcas can send the first payout to Nafiu.*to Nafiu\./,
+  );
+  assert.match(
+    releaseRule({ organizer: 'Dorcas', recipient: 'Dorcas', viewer: 'organizer', self: true }),
+    /only you can send the first payout to yourself.*to you\./,
+  );
 });

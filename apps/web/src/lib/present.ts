@@ -243,3 +243,23 @@ export const CURRENCY_NAMES: Record<DisplayCurrency, string> = {
   USD: 'US dollar',
   EUR: 'Euro',
 };
+
+/**
+ * D04 release rule in everyday words, from the viewer's perspective. Only a successful payout of
+ * more than zero unlocks release for everyone; the recipient can never be changed.
+ */
+export function releaseRule(o: {
+  organizer: string;
+  recipient: string;
+  viewer: 'organizer' | 'recipient' | 'other';
+  self?: boolean;
+}): string {
+  const org = o.viewer === 'organizer' ? 'you' : o.organizer;
+  const rec =
+    o.viewer === 'recipient' || (o.self && o.viewer === 'organizer') ? 'you' : o.recipient;
+  const first = org === 'you' && rec === 'you' ? 'yourself' : rec;
+  return `Before the closing date, only ${org} can send the first payout to ${first}. After the first payout or the closing date, anyone can send the remaining contributions to ${rec}. The recipient cannot be changed.`;
+}
+
+export const RELEASE_UNLOCK_NOTE =
+  'Only a successful payout of more than zero unlocks this for everyone. An empty or failed payout unlocks nothing, and a goal never holds the money back.';

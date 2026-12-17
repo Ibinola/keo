@@ -36,6 +36,7 @@ import {
   openAttempt,
   OUTCOME_LABEL,
   paidBy,
+  resolveIdentity,
   partOf,
   planContribution,
   resolveAttempt,
@@ -49,7 +50,7 @@ import {
   type Selection,
 } from '../../lib/participation';
 import { getPart, newAttemptId, updatePart, useParticipation } from '../../lib/participation-store';
-import { memberStatusView } from '../../lib/present';
+import { memberStatusView, releaseRule } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { Segmented } from '../ui/Choice';
 import { DemoControls } from '../ui/DemoControls';
@@ -81,7 +82,7 @@ function useJourney(code: string, as: Identity) {
   const part = partOf(data, code);
   const ready = ctx !== undefined && data !== undefined;
   const acc = ctx ? accountingFor(ctx, part) : null;
-  const number = part.device[as];
+  const number = ctx ? resolveIdentity(ctx, part, as) : undefined;
   return { ctx, ready, part, acc, number };
 }
 
@@ -183,7 +184,7 @@ export function Progress({
   );
 }
 
-function Who({ ctx }: { ctx: Ctx }) {
+function Who({ ctx, viewer }: { ctx: Ctx; viewer?: 'organizer' }) {
   return (
     <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
       <h2 className="k-card-title">Who receives the money</h2>
@@ -191,6 +192,14 @@ function Who({ ctx }: { ctx: Ctx }) {
         {ctx.recipientIsOrganizer
           ? `${ctx.organizer} organized this and receives the money.`
           : `${ctx.recipient} receives the money. ${ctx.organizer} organizes the collection but cannot send it anywhere else.`}
+      </p>
+      <p className="k-small">
+        {releaseRule({
+          organizer: ctx.organizer,
+          recipient: ctx.recipient,
+          viewer: viewer ?? 'other',
+          self: ctx.recipientIsOrganizer,
+        })}
       </p>
       <LockedTerms recipient={ctx.recipient} />
     </div>
@@ -261,7 +270,7 @@ export function History({
 
 export function Landing({ code }: { code: string }) {
   const { ctx, ready, part, number } = useJourney(code, 'contributor');
-  const orgNumber = part.device.organizer;
+  const orgNumber = ctx ? resolveIdentity(ctx, part, 'organizer') : undefined;
   if (!ready) return <LoadingCard label="Opening the collection" />;
   if (!ctx || !ctx.active) return <Unavailable ctx={ctx ?? null} home="/" />;
   const name = number ? memberName(ctx, part, number) : null;
@@ -428,7 +437,7 @@ export function PayFlow({
 
   // ---------------------------------------------------------------------- join (name only)
   if (!number) {
-    if (as === 'organizer' && !ctx.organizerMember) {
+    if (as === 'organizer') {
       return (
         <OrganizerJoin
           onJoin={() => {
@@ -891,7 +900,7 @@ export function PayFlow({
         </Card>
       )}
       <Card className="k-stack">
-        <Who ctx={ctx} />
+        <Who ctx={ctx} viewer={as === 'organizer' ? 'organizer' : undefined} />
       </Card>
       {attemptsOf(part, number).length > 0 && (
         <History
@@ -1076,15 +1085,18 @@ export function ReceiptView({
   const { ctx, ready, part } = useJourney(code, as);
   const [copied, setCopied] = useState(false);
   if (!ready) return <LoadingCard label="Opening the receipt" />;
+  const a = part.attempts.find((x) => x.id === id);
+  // Attribution and the way back come from the payment's own member, never from the URL: the
+  // `as` parameter cannot move a receipt between the organizer and contributor perspectives.
+  const orgId = ctx ? resolveIdentity(ctx, part, 'organizer') : undefined;
+  const conId = ctx ? resolveIdentity(ctx, part, 'contributor') : undefined;
+  const mine = a && (a.memberNumber === orgId || a.memberNumber === conId);
   const home =
-    as === 'organizer' && ctx
+    ctx && a && a.memberNumber === orgId
       ? ctx.kind === 'demo'
         ? `/collections/${code}`
         : `/collections/${code.replace(/^new-/, '')}`
       : `/c/${code}`;
-  const a = part.attempts.find((x) => x.id === id);
-  const mine =
-    a && (a.memberNumber === part.device.contributor || a.memberNumber === part.device.organizer);
   if (!ctx || !a || !mine)
     return (
       <StatePanel

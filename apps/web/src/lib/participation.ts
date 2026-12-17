@@ -91,7 +91,7 @@ export const partOf = (d: ParticipationData | undefined, code: string): Part =>
   d?.byCode[code] ?? emptyPart();
 export const hasJoined = (d: ParticipationData | undefined, code: string): boolean => {
   const p = d?.byCode[code];
-  return Boolean(p && (p.device.contributor || p.device.organizer));
+  return Boolean(p && (p.members.length > 0 || p.device.contributor));
 };
 
 // ----------------------------------------------------------------------------------- context
@@ -205,7 +205,25 @@ export function nameProblem(raw: string): string | null {
   return null;
 }
 
-/** Joins as a contributor or organizer, or returns the member this device already has (no duplicates). */
+/**
+ * The member number a perspective acts as. Derived, never trusted from a stored mapping, and never
+ * matched by display name. The organizer is the fixture's own member (the example wedding) or the
+ * one organizer-kind member of this collection; the contributor perspective can never resolve to
+ * the organizer's number, so one perspective cannot overwrite or impersonate the other.
+ * SIMULATED identity: authenticated ownership is a Prompt 14 requirement.
+ */
+export function resolveIdentity(ctx: Ctx, part: Part, kind: Identity): string | undefined {
+  const org = ctx.organizerMember ?? part.members.find((m) => m.kind === 'organizer')?.number;
+  if (kind === 'organizer') return org;
+  const n = part.device.contributor;
+  if (!n || n === org) return undefined;
+  const known =
+    ctx.baseMembers.some((m) => m.memberNumber === n) ||
+    part.members.some((m) => m.number === n && m.kind === 'contributor');
+  return known ? n : undefined;
+}
+
+/** Joins as a contributor or organizer, or returns the member this perspective already has (no duplicates). */
 export function joinMember(
   ctx: Ctx,
   part: Part,
@@ -213,14 +231,8 @@ export function joinMember(
   name: string,
   nowIso: string,
 ): { part: Part; number: string; created: boolean } {
-  const existing = part.device[kind];
+  const existing = resolveIdentity(ctx, part, kind);
   if (existing) return { part, number: existing, created: false };
-  if (kind === 'organizer' && ctx.organizerMember)
-    return {
-      part: { ...part, device: { ...part.device, organizer: ctx.organizerMember } },
-      number: ctx.organizerMember,
-      created: false,
-    };
   const problem = nameProblem(name);
   if (problem) throw new KeoError('INVALID_TERMS', problem);
   const number = nextMemberNumber(ctx, part);
@@ -229,7 +241,7 @@ export function joinMember(
     part: {
       ...part,
       members: [...part.members, member],
-      device: { ...part.device, [kind]: number },
+      device: kind === 'contributor' ? { ...part.device, contributor: number } : part.device,
     },
     number,
     created: true,
@@ -238,6 +250,8 @@ export function joinMember(
 
 /** Demonstration only: act as a member the fixture already contains (a returning contributor). */
 export function continueAs(ctx: Ctx, part: Part, kind: Identity, number: string): Part {
+  if (kind !== 'contributor' || number === ctx.organizerMember)
+    throw new KeoError('INVALID_TERMS', 'only a contributor can continue as a fixture member');
   if (!ctx.baseMembers.some((m) => m.memberNumber === number))
     throw new KeoError('INVALID_TERMS', 'unknown member');
   return { ...part, device: { ...part.device, [kind]: number } };
@@ -411,6 +425,21 @@ export const estimateText = (base: bigint, currency: DisplayCurrency): string =>
     displayMinorFromBase(base, demoRate(currency, WEDDING_CAPTURED_AT), ASSET.decimals),
     currency,
   );
+
+// ------------------------------------------------------------------------------ live progress
+
+/** One progress projection for every screen that summarises a collection (list, home, detail). */
+export function liveProgress(ctx: Ctx, part: Part): { collected: string; people: string } {
+  const acc = accountingFor(ctx, part);
+  const n = acc.contributorCount;
+  return {
+    collected: `${estimateText(acc.collectedBase, ctx.entryCurrency)} · ${settle(acc.collectedBase)}`,
+    people:
+      ctx.terms.type === 'flexible'
+        ? `${n} ${n === 1 ? 'person' : 'people'} contributed`
+        : `${n} of ${ctx.terms.expectedMembers} contributed`,
+  };
+}
 
 // ---------------------------------------------------------------------------------- attempts
 

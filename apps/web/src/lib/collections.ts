@@ -13,6 +13,13 @@ import {
   settle,
   type Draft,
 } from './draft';
+import {
+  ctxForDraft,
+  ctxForWedding,
+  liveProgress,
+  partOf,
+  type ParticipationData,
+} from './participation';
 import { TYPE_COPY, type Tone } from './present';
 
 export type MyRole = 'organizing' | 'contributing' | 'receiving';
@@ -315,4 +322,20 @@ export function sortForAttention(list: CollectionSummary[]): CollectionSummary[]
     if (att) return att;
     return (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '');
   });
+}
+
+/**
+ * Replaces any stored or seeded progress with the shared accounting projection (fixture rows plus
+ * this browser's confirmed payments, each counted once). `draft` is the local draft behind a
+ * summary, or null for the example wedding.
+ */
+export function withLiveProgress(
+  s: CollectionSummary,
+  draft: Draft | null,
+  data: ParticipationData,
+): CollectionSummary {
+  if (s.state !== 'active') return s;
+  const ctx = draft ? ctxForDraft(draft) : s.id === DEMO_LINK_CODE ? ctxForWedding() : null;
+  if (!ctx) return s;
+  return { ...s, progress: liveProgress(ctx, partOf(data, ctx.code)) };
 }

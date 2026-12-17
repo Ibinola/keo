@@ -28,6 +28,11 @@ export default async function Demo({ searchParams }: { searchParams: Promise<{ a
           See the same collection through four sets of eyes. The group of 20 is made up, and no
           money is sent.
         </p>
+        <p className="k-small k-muted">
+          This walkthrough always shows the original example figures. It does not include payments
+          you add yourself: to try those, open the{' '}
+          <Link href="/c/demo-wedding">interactive example collection</Link>.
+        </p>
       </div>
       <nav aria-label="Demo perspective" className="k-demo__roles">
         <ul>
