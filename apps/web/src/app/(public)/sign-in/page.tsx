@@ -9,7 +9,8 @@ export const metadata: Metadata = { title: 'Sign in', robots: { index: false } }
 /** Why a protected destination asked for sign-in (never echoes the URL itself). */
 function reasonFor(next: string): string | null {
   if (next.startsWith('/c/')) return 'Joining a collection is linked to your Keo account.';
-  if (next.startsWith('/invite/')) return 'Invitations are linked to your Keo account.';
+  if (next === '/invite' || next.startsWith('/invite/'))
+    return 'Invitations are linked to your Keo account.';
   if (next.startsWith('/collections/'))
     return 'This collection is visible only to the people in it.';
   if (next === '/profile') return 'Your profile belongs to your Keo account.';

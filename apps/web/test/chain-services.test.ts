@@ -240,6 +240,10 @@ test('acceptance and activation: roles, passkey binding, replay, check code, pot
 
   const acc = await prepared(w, yusuf, id, 'factory.accept');
   assert.equal(acc.credentialId, yusuf.key.id);
+  // The approval shows the exact terms but never the private blinding value.
+  assert.equal(JSON.stringify(acc).includes('blinding'), false);
+  assert.equal(acc.terms.amountBase, '12500000');
+  assert.equal(acc.terms.recipient, (await walletStatus(w.deps, yusuf.id)).address);
   // Another account cannot use the request; a different passkey or challenge is refused.
   assert.equal(
     await code(() =>

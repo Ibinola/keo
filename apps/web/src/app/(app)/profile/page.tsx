@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { getWalletStatus, listCredentials } from '@keo/db';
+import { listCredentials } from '@keo/db';
 import { PageHeader } from '../../../components/shell/AppShell';
-import { Card, Notice, SummaryList } from '../../../components/ui/Display';
+import { Card, SummaryList } from '../../../components/ui/Display';
 import { Disclosure } from '../../../components/ui/Keo';
 import { ProfileName, SignOutControls } from '../../../components/auth/ProfileControls';
+import { WalletPanel } from '../../../components/chain/ChainSteps';
 import { getCurrentSession } from '../../../server/auth/http';
 import { getDb } from '../../../server/db';
 
@@ -24,13 +25,10 @@ export default async function Page() {
   const s = await getCurrentSession();
   if (!s) redirect('/sign-in?next=/profile');
   const db = await getDb();
-  const [passkeys, wallet] = await Promise.all([
-    listCredentials(db, s.accountId),
-    getWalletStatus(db, s.accountId),
-  ]);
+  const passkeys = await listCredentials(db, s.accountId);
   return (
     <>
-      <PageHeader title="Profile" description="Your name, passkeys and sign-in." />
+      <PageHeader title="Profile" description="Your name, passkeys, test wallet and sign-in." />
       <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-5)' }}>
         <Card className="k-stack">
           <h2 className="k-card-title">Your name</h2>
@@ -72,15 +70,7 @@ export default async function Page() {
 
         <Card className="k-stack">
           <h2 className="k-card-title">Test network wallet</h2>
-          {wallet.status === 'deployed' && wallet.address ? (
-            <SummaryList items={[{ term: 'Address', detail: wallet.address }]} />
-          ) : (
-            <Notice tone="neutral" title="Not set up yet">
-              Your account will get a Stellar test-network wallet controlled by your passkey in a
-              later step. It has not been created, so it has no address yet, and nothing has been
-              sent or signed. Signing in never approves a payment.
-            </Notice>
-          )}
+          <WalletPanel />
         </Card>
 
         <Card className="k-stack">

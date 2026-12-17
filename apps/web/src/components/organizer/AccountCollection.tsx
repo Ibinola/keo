@@ -1,6 +1,6 @@
 // A real collection RECORD as the signed-in account is allowed to see it (Prompt 14). Server
-// component: the data is already the server's role projection (projectForRoles). Live steps that
-// are not built yet are stated plainly; nothing here is simulated or presented as on-chain.
+// component: the data is already the server's role projection (projectForRoles). Network steps
+// (Prompt 15) live in CollectionSteps; contributions are not built yet and say so plainly.
 import type { AccountCollectionDetail } from '@keo/db';
 import { formatDay, settle } from '../../lib/draft';
 import { statusView } from '../../lib/collections';
@@ -8,6 +8,7 @@ import { TYPE_COPY } from '../../lib/present';
 import { LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { Disclosure } from '../ui/Keo';
+import { CollectionSteps } from '../chain/ChainSteps';
 
 export function rolesLabel(r: AccountCollectionDetail['view']['roles']): string {
   const out: string[] = [];
@@ -24,14 +25,24 @@ export function AccountCollection({
   c: AccountCollectionDetail;
   origin: string | null;
 }) {
+  const self = c.view.roles.organizer && c.view.roles.recipient;
   const status =
-    c.state === 'invitation_pending'
+    c.state === 'invitation_pending' || (self && c.state === 'draft')
       ? {
           label: 'Terms locked',
           tone: 'info' as const,
-          detail: 'Saved to your account. The recipient has not been invited yet.',
+          detail: self
+            ? 'Saved to your account. Approve it twice with your passkey to open it.'
+            : 'Saved to your account. The recipient joins and accepts with their passkey.',
         }
-      : statusView(c.state, { self: false, recipient: 'the recipient' });
+      : c.state === 'active'
+        ? {
+            label: 'Active',
+            tone: 'success' as const,
+            detail:
+              'Open on the Stellar test network. Paying in is not available in this build yet.',
+          }
+        : statusView(c.state, { self, recipient: 'the recipient' });
   const v = c.view;
   const active = c.state === 'active';
   return (
@@ -61,29 +72,28 @@ export function AccountCollection({
         />
       </Card>
 
-      {!active && v.roles.organizer && (
-        <Notice tone="neutral" title="What happens next">
-          Inviting the recipient, their acceptance on the Stellar test network and opening the
-          collection for contributions are not available in this build yet. Nothing has been sent,
-          signed or created on the network. Your locked terms are kept in your account until then.
-        </Notice>
+      {(v.roles.organizer || v.roles.recipient) && (
+        <CollectionSteps
+          collectionId={c.id}
+          origin={origin}
+          roles={{ organizer: v.roles.organizer, recipient: v.roles.recipient }}
+        />
       )}
 
-      {active && c.publicCode && (
-        <Card className="k-stack">
-          <h2 className="k-card-title">Contribution link</h2>
-          <p className="k-muted">
-            Anyone with this link sees the totals. People join with their own Keo account.
-          </p>
-          <p className="k-num">{`${origin ?? ''}/c/${c.publicCode}`}</p>
-        </Card>
+      {active && (
+        <Notice tone="neutral" title="Contributions">
+          Paying in is not available in this build yet. Nothing is collected until it is.
+        </Notice>
       )}
 
       <Disclosure summary="Technical proof">
         <SummaryList
           items={[
             { term: 'Terms fingerprint (Terms V2, SHA-256)', detail: c.termsHash ?? 'Not locked' },
-            { term: 'Network', detail: 'Stellar test network (not yet deployed)' },
+            {
+              term: 'Network',
+              detail: active ? 'Stellar test network' : 'Stellar test network (not opened yet)',
+            },
           ]}
         />
       </Disclosure>

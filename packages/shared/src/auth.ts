@@ -86,7 +86,7 @@ const RETURN_PREFIXES = [
   '/profile',
   '/activity',
   '/c/',
-  '/invite/',
+  '/invite', // the real invitation keeps its token in the fragment, never in the path
 ];
 const PROBE = 'https://keo.invalid';
 

@@ -4,6 +4,11 @@
 //
 // Usage: npm run build && npm run test:e2e   (needs Google Chrome; starts its own server on
 // port 3200 with a throwaway database at .local/e2e, removed before and after the run).
+//
+// Offline by default: the chain secrets are blanked, so every network step must fail closed.
+// KEO_E2E_TESTNET=1 (with FEE_SPONSOR_SECRET, KEO_ENVELOPE_KEY and optionally
+// TEST_FUNDS_TREASURY_SECRET in the environment) also runs the real Stellar Testnet journey:
+// wallets, invitation, acceptance, check code, revocation, activation and a self-collection.
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -15,6 +20,8 @@ const WEB = resolve(ROOT, 'apps', 'web');
 const PORT = 3200;
 const BASE = `http://localhost:${PORT}`;
 const DB_DIR = '.local/e2e';
+const TESTNET = process.env.KEO_E2E_TESTNET === '1';
+const evidence = [];
 const results = [];
 let serverLog = '';
 
@@ -31,6 +38,9 @@ function startServer() {
         KEO_PGLITE_DIR: DB_DIR,
         KEO_WEBAUTHN_ORIGINS: BASE,
         DATABASE_URL: '',
+        ...(TESTNET
+          ? {}
+          : { FEE_SPONSOR_SECRET: '', TEST_FUNDS_TREASURY_SECRET: '', KEO_ENVELOPE_KEY: '' }),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true, // own process group, so stop() also ends next-server's child process
@@ -243,7 +253,11 @@ try {
     assert.equal(new URL(page.url()).pathname, '/profile');
     await page.getByRole('heading', { name: 'Profile' }).waitFor();
     assert.equal(await page.getByLabel('Name').inputValue(), 'Dorcas');
-    await page.getByText('Not set up yet').waitFor(); // wallet pending, no address
+    // Wallet: offline the server says it cannot reach the network; nothing is created.
+    await page
+      .getByText(TESTNET ? 'Set up my test wallet' : 'Not available on this server')
+      .first()
+      .waitFor();
   });
 
   await step(
@@ -321,11 +335,68 @@ try {
       const res = await page.goto(`/collections/${draftCollection}`);
       assert.equal(res.status(), 200, page.url());
       await page.getByText('Terms locked').first().waitFor();
-      await page.getByText('Nothing has been sent').waitFor();
+      if (!TESTNET) await page.getByText('Nothing has been sent').first().waitFor();
       const again = await call(page, '/api/drafts/e2ewed01/lock', 'POST', { expectedRevision: 1 });
       assert.equal(again.body.collectionId, draftCollection, 'idempotent');
     },
   );
+
+  await step('a recipient invitation binds only on the invitee’s explicit choice', async () => {
+    const r = await call(page, `/api/collections/${draftCollection}/chain`, 'POST', {
+      action: 'invite',
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.match(r.body.token, /^[A-Za-z0-9_-]{43}$/);
+    // The organizer cannot take the recipient role with their own link.
+    await page.goto(`/invite#${r.body.token}`);
+    await page.getByText('This is your own invitation').waitFor();
+    assert.equal(new URL(page.url()).hash, '', 'token removed from the address bar');
+    // A second person in another browser signs up from the link and joins explicitly.
+    const yusuf = await person(browser);
+    await yusuf.page.goto(`/invite#${r.body.token}`);
+    await yusuf.page.getByRole('link', { name: 'Continue' }).waitFor();
+    // The token waits in this tab's session storage while the person creates an account.
+    await createAccount(yusuf, 'Yusuf', '/invite');
+    await yusuf.page.getByRole('button', { name: 'Join as recipient' }).waitFor();
+    assert.equal(
+      (await yusuf.page.goto(`/collections/${draftCollection}`)).status(),
+      404,
+      'not before joining',
+    );
+    await yusuf.page.goto('/invite');
+    await yusuf.page.getByRole('button', { name: 'Join as recipient' }).click();
+    await yusuf.page.waitForURL((u) => u.pathname === `/collections/${draftCollection}`);
+    await yusuf.page.getByText('Recipient').first().waitFor();
+    // The link is single use: another person cannot use it afterwards.
+    const amina = await person(browser);
+    await createAccount(amina, 'Amina');
+    const reuse = await call(amina.page, '/api/recipient-invitations', 'POST', {
+      token: r.body.token,
+      decision: 'bind',
+    });
+    assert.notEqual(reuse.status, 200);
+    if (!TESTNET) {
+      // Offline, network steps fail closed with a plain message and nothing is signed.
+      const prep = await call(yusuf.page, `/api/collections/${draftCollection}/chain`, 'POST', {
+        action: 'prepare',
+        operation: 'accept',
+      });
+      assert.equal(prep.status, 503);
+      assert.equal(prep.body.error.code, 'CHAIN_NOT_CONFIGURED');
+    }
+    // Replacement: a new invitation releases the unaccepted recipient; a decline binds nobody.
+    const again = await call(page, `/api/collections/${draftCollection}/chain`, 'POST', {
+      action: 'invite',
+    });
+    assert.equal(again.status, 200);
+    assert.equal((await yusuf.page.goto(`/collections/${draftCollection}`)).status(), 404);
+    await amina.page.goto(`/invite#${again.body.token}`);
+    await amina.page.getByRole('button', { name: 'Decline' }).click();
+    await amina.page.waitForURL((u) => u.pathname === '/collections');
+    assert.equal((await amina.page.goto(`/collections/${draftCollection}`)).status(), 404);
+    await yusuf.context.close();
+    await amina.context.close();
+  });
 
   await step(
     'the create form saves to the account and locks terms from the review step',
@@ -458,6 +529,145 @@ try {
     },
   );
 
+  if (TESTNET) {
+    const T = 150_000; // Testnet steps: simulation, signing, inclusion and read-back
+    const org = await person(browser);
+    const rec = await person(browser);
+    const progress = (p, id) => call(p.page, `/api/collections/${id}/chain`).then((r) => r.body);
+    const passkeyStep = async (p, id, open, approve) => {
+      await p.page.goto(`/collections/${id}`);
+      await p.page.getByRole('button', { name: open }).click({ timeout: T });
+      // After the approval is processed the page reloads itself; wait for that reload.
+      await Promise.all([
+        p.page.waitForEvent('load', { timeout: T }),
+        p.page.getByRole('button', { name: approve }).click({ timeout: T }),
+      ]);
+    };
+    let live = null;
+
+    await step('testnet: each account deploys its passkey wallet, verified on-chain', async () => {
+      await createAccount(org, 'Dorcas live');
+      await createAccount(rec, 'Yusuf live');
+      for (const p of [org, rec]) {
+        await p.page.goto('/profile');
+        await p.page.getByRole('button', { name: 'Set up my test wallet' }).click();
+        await p.page.getByText('Ready').waitFor({ timeout: T });
+        const w = (await call(p.page, '/api/wallet')).body.wallet;
+        assert.equal(w.status, 'deployed');
+        evidence.push(['wallet', w.address, w.txHash]);
+      }
+    });
+
+    await step('testnet: grant fails closed when the treasury is below its floor', async () => {
+      const r = await call(org.page, '/api/wallet', 'POST', { action: 'grant' });
+      evidence.push(['grant', r.status, r.body?.error?.code ?? r.body?.grant?.status]);
+      assert.ok([200, 409, 503].includes(r.status), JSON.stringify(r.body));
+    });
+
+    await step(
+      'testnet: invite, accept, check code, revoke (D34), accept again, open',
+      async () => {
+        const d = await call(org.page, '/api/drafts', 'POST', {
+          draft: draftBody('e2elive1', 'Live wedding'),
+        });
+        assert.equal(d.status, 201);
+        const l = await call(org.page, '/api/drafts/e2elive1/lock', 'POST', {
+          expectedRevision: 1,
+        });
+        live = l.body.collectionId;
+        const inv = await call(org.page, `/api/collections/${live}/chain`, 'POST', {
+          action: 'invite',
+        });
+        await rec.page.goto(`/invite#${inv.body.token}`);
+        await rec.page.getByRole('button', { name: 'Join as recipient' }).click();
+        await rec.page.waitForURL((u) => u.pathname === `/collections/${live}`);
+        // Wrong role is refused by the server.
+        const wrong = await call(org.page, `/api/collections/${live}/chain`, 'POST', {
+          action: 'prepare',
+          operation: 'accept',
+        });
+        assert.equal(wrong.status, 403);
+        await passkeyStep(rec, live, 'Review and accept', 'Approve with passkey');
+        await rec.page.getByRole('button', { name: /check code/ }).waitFor({ timeout: T });
+        assert.equal((await progress(rec, live)).state, 'accepted');
+        // Withdraw, confirmed and read back from the factory, then invite again and accept again.
+        await passkeyStep(rec, live, 'Withdraw my acceptance', 'Withdraw with passkey');
+        for (let i = 0; i < 30 && (await progress(rec, live)).state !== 'revoked'; i++)
+          await rec.page.waitForTimeout(3000);
+        assert.equal((await progress(org, live)).state, 'revoked');
+        const inv2 = await call(org.page, `/api/collections/${live}/chain`, 'POST', {
+          action: 'invite',
+        });
+        await rec.page.goto(`/invite#${inv2.body.token}`);
+        await rec.page.getByRole('button', { name: 'Join as recipient' }).click();
+        await rec.page.waitForURL((u) => u.pathname === `/collections/${live}`);
+        await passkeyStep(rec, live, 'Review and accept', 'Approve with passkey');
+        await rec.page.getByRole('button', { name: /check code/ }).click({ timeout: T });
+        const code = (
+          await rec.page
+            .locator('.k-num')
+            .filter({ hasText: /^\d{6}$/ })
+            .first()
+            .textContent()
+        ).trim();
+        await org.page.goto(`/collections/${live}`);
+        await org.page.getByLabel('Check code').fill(code === '000000' ? '111111' : '000000');
+        await org.page.getByRole('button', { name: 'Confirm code' }).click();
+        await org.page.getByText('That check code does not match').waitFor({ timeout: 20_000 });
+        await org.page.getByLabel('Check code').fill(code);
+        await org.page.getByRole('button', { name: 'Confirm code' }).click();
+        await passkeyStep(org, live, 'Review and open', 'Open with passkey');
+        await org.page.getByText('Open on the test network').waitFor({ timeout: T });
+        const p = await progress(org, live);
+        assert.equal(p.state, 'active');
+        evidence.push(['pot', p.potAddress, p.createdTxHash]);
+        for (const r of p.requests) evidence.push([r.operation, r.status, r.hash]);
+        // The recipient sees the same active collection.
+        assert.equal((await progress(rec, live)).state, 'active');
+        // Mobile and desktop: no overflow on the real collection and wallet screens. Screenshots
+        // for review go to .local (git-ignored, not committed).
+        for (const [who, p, path] of [
+          ['org', org, `/collections/${live}`],
+          ['rec', rec, `/collections/${live}`],
+          ['org', org, '/profile'],
+        ]) {
+          await noOverflow(p.page, path);
+          for (const width of [375, 1440]) {
+            await p.page.setViewportSize({ width, height: 1000 });
+            await p.page.goto(path);
+            await p.page
+              .getByText(path === '/profile' ? 'Ready' : 'Open on the test network')
+              .first()
+              .waitFor({ timeout: T });
+            const name = path === '/profile' ? 'profile' : 'active';
+            await p.page.screenshot({
+              path: resolve(ROOT, '.local', `shot-${who}-${name}-${width}.png`),
+              fullPage: true,
+            });
+          }
+          await p.page.setViewportSize({ width: 1280, height: 900 });
+        }
+      },
+    );
+
+    await step('testnet: a self-collection needs both passkey approvals', async () => {
+      const d = draftBody('e2eself1', 'My own fund');
+      d.input.recipientKind = 'self';
+      await call(org.page, '/api/drafts', 'POST', { draft: d });
+      const l = await call(org.page, '/api/drafts/e2eself1/lock', 'POST', { expectedRevision: 1 });
+      assert.equal(l.body.ok, true, JSON.stringify(l.body));
+      const id = l.body.collectionId;
+      await passkeyStep(org, id, 'Review and accept', 'Approve with passkey');
+      await org.page.getByRole('button', { name: 'Review and open' }).waitFor({ timeout: T });
+      await passkeyStep(org, id, 'Review and open', 'Open with passkey');
+      await org.page.getByText('Open on the test network').waitFor({ timeout: T });
+      const p = await progress(org, id);
+      evidence.push(['self-pot', p.potAddress, p.createdTxHash]);
+    });
+    await org.context.close();
+    await rec.context.close();
+  }
+
   await step('no horizontal overflow at 320, 375, 390 and 1440 px', async () => {
     for (const path of [
       '/sign-in',
@@ -466,6 +676,7 @@ try {
       '/home',
       '/collections',
       '/create',
+      '/invite',
     ])
       await noOverflow(page, path);
   });
@@ -475,6 +686,10 @@ try {
   rmSync(resolve(ROOT, DB_DIR), { recursive: true, force: true });
 }
 
+if (evidence.length) {
+  console.log('\nTestnet evidence (public identifiers):');
+  for (const e of evidence) console.log(`  ${e.join(' ')}`);
+}
 const failed = results.filter((r) => r[0] === 'FAIL');
 console.log(
   `\n${results.length - failed.length} passed, ${failed.length} failed (virtual authenticator)`,

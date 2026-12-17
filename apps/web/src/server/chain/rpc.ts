@@ -63,9 +63,19 @@ const short = (e: unknown) =>
 export const contractError = (s: string) => /Error\(Contract, #\d+\)/.exec(s)?.[0] ?? null;
 const ZERO = StrKey.encodeEd25519PublicKey(Buffer.alloc(32));
 
+/** Read-only calls are retried once after a short pause; sends are never retried here. */
+async function twice<T>(f: () => Promise<T>): Promise<T> {
+  try {
+    return await f();
+  } catch {
+    await new Promise((r) => setTimeout(r, 800));
+    return f();
+  }
+}
+
 export function createRpc(url: string, network: string): ChainRpc {
   const server = new rpc.Server(url, { allowHttp: false });
-  return {
+  const raw: ChainRpc = {
     async latestLedger() {
       // getTransaction of an unknown hash reports the latest ledger and its close time together.
       const t = await server.getTransaction('0'.repeat(64));
@@ -146,5 +156,14 @@ export function createRpc(url: string, network: string): ChainRpc {
         ? { ok: true, value: sim.result.retval }
         : { ok: false, error: 'no return value' };
     },
+  };
+  return {
+    ...raw,
+    latestLedger: () => twice(() => raw.latestLedger()),
+    sourceAccount: (pk) => twice(() => raw.sourceAccount(pk)),
+    simulate: (tx, mode) => twice(() => raw.simulate(tx, mode)),
+    getTransaction: (h) => twice(() => raw.getTransaction(h)),
+    wasmHashOf: (id) => twice(() => raw.wasmHashOf(id)),
+    view: (id, fn, args) => twice(() => raw.view(id, fn, args)),
   };
 }

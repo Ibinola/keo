@@ -165,7 +165,43 @@ export interface PreparedApproval {
   rpId: string;
   offerDigest: string;
   expiresAtUnix: number;
-  terms: TermsDoc;
+  /** What the passkey approves, in full. Private terms fields (the blinding value) never leave. */
+  terms: ApprovalTerms;
+}
+
+export interface ApprovalTerms {
+  title: string;
+  type: string;
+  amountBase: string;
+  goalBase: string;
+  expectedMembers: string;
+  deadlineUnix: number;
+  settlementDecimals: number;
+  token: string;
+  factory: string;
+  network: string;
+  termsHash: string;
+  organizer: string;
+  recipient: string;
+}
+
+function approvalTerms(doc: TermsDoc, offer: OfferRow): ApprovalTerms {
+  const d = doc as unknown as Record<string, string | undefined>;
+  return {
+    title: d.title ?? '',
+    type: d.type ?? '',
+    amountBase: d.amount_base ?? '0',
+    goalBase: d.goal_base ?? '0',
+    expectedMembers: d.expected_members ?? '',
+    deadlineUnix: Number(offer.deadline),
+    settlementDecimals: Number(d.settlement_decimals ?? 7),
+    token: offer.token,
+    factory: d.factory ?? '',
+    network: d.network ?? 'testnet',
+    termsHash: offer.termsHash,
+    organizer: offer.organizer,
+    recipient: offer.recipient,
+  };
 }
 
 function roleFor(op: FactoryOp, c: ChainCollection, accountId: string) {
@@ -319,7 +355,7 @@ function view(
     rpId,
     offerDigest: offer.digest,
     expiresAtUnix: Number(offer.expiresAt),
-    terms,
+    terms: approvalTerms(terms, offer),
   };
 }
 

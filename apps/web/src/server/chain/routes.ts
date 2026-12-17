@@ -5,7 +5,9 @@ import 'server-only';
 import type { NextRequest } from 'next/server';
 import {
   cancelRecipientInvitation,
+  getVerifiedTerms,
   inviteRecipient,
+  readRecipientInvitation,
   latestRecipientInvitation,
   respondToRecipientInvitation,
 } from '@keo/db';
@@ -135,8 +137,49 @@ export async function approvalAction(
 
 export async function respondToInvitation(accountId: string, body: Record<string, unknown>) {
   const decision = body.decision;
+  if (typeof body.token !== 'string') throw new KeoError('INVITATION_INVALID');
+  const db = await getDb();
+  if (decision === 'view') return invitationView(accountId, body.token);
   if (decision !== 'bind' && decision !== 'decline')
     throw new KeoError('REQUEST_REFUSED', 'decision');
-  if (typeof body.token !== 'string') throw new KeoError('INVITATION_INVALID');
-  return respondToRecipientInvitation(await getDb(), { token: body.token, accountId, decision });
+  return respondToRecipientInvitation(db, { token: body.token, accountId, decision });
+}
+
+/**
+ * What the invitation holder sees before answering: the collection's name, organizer and the
+ * locked terms in plain figures. The token travels in the request body (never a URL).
+ */
+async function invitationView(accountId: string, token: string) {
+  const db = await getDb();
+  const v = await readRecipientInvitation(db, token, accountId);
+  const c = (
+    await db.query<{ title: string; organizer: string; organizer_id: string; state: string }>(
+      `select c.title, u.display_name as organizer, c.organizer_id, c.state
+         from collections c join users u on u.id = c.organizer_id where c.id = $1`,
+      [v.collectionId],
+    )
+  )[0];
+  if (!c) throw new KeoError('NOT_FOUND');
+  const show = v.status === 'open' || v.boundToYou;
+  const t = show
+    ? ((await getVerifiedTerms(db, v.collectionId)) as unknown as Record<string, string>)
+    : null;
+  return {
+    status: v.status,
+    expiresAt: v.expiresAt,
+    boundToYou: v.boundToYou,
+    youAreOrganizer: c.organizer_id === accountId,
+    collectionId: show ? v.collectionId : null,
+    title: show ? c.title : null,
+    organizer: show ? c.organizer : null,
+    terms: t
+      ? {
+          type: t.type ?? '',
+          amountBase: t.amount_base ?? '0',
+          goalBase: t.goal_base ?? '0',
+          deadlineUnix: Number(t.deadline ?? 0),
+          expectedMembers: t.expected_members ?? '',
+        }
+      : null,
+  };
 }
