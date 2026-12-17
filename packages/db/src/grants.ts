@@ -41,12 +41,26 @@ const position = (t: Raw): TreasuryPosition => ({
   committedBase: big(t.committed_base),
 });
 
-/** Atomic reservation: row lock, per-wallet uniqueness, per-wallet limit and treasury floor. */
+/** D19 hosted-demo limits, enforced under the treasury row lock with the reservation itself. */
+export interface GrantLimits {
+  userId: string;
+  /** SHA-256 of the client key (IP behind a trusted proxy, otherwise a shared local bucket). */
+  clientKeyHash: string;
+  perClientPerDay: number; // D19: 3
+  perDay: number; // D19: 40
+}
+
+/**
+ * Atomic reservation: row lock, per-wallet and per-account uniqueness (for life, a provably failed
+ * grant frees the slot), per-wallet amount limit, treasury floor with pending reservations
+ * counted, and the D19 daily limits per client and overall. All or nothing.
+ */
 export async function reserveGrant(
   db: Db,
   treasuryId: string,
   walletAddress: string,
   amountBase: bigint,
+  limits?: GrantLimits,
 ): Promise<string> {
   return db.transaction(async (tx) => {
     const t = one(
@@ -59,14 +73,36 @@ export async function reserveGrant(
       "select 1 from treasury_grants where treasury_id = $1 and wallet_address = $2 and status <> 'failed'",
       [treasuryId, walletAddress],
     );
+    let accountAlreadyReserved = false;
+    if (limits) {
+      const counts = one(
+        await tx.query<{ mine: string; client: string; day: string }>(
+          `select count(*) filter (where user_id = $2 and status <> 'failed')::text as mine,
+                  count(*) filter (where client_key_hash = $3 and reserved_at > now() - interval '1 day')::text as client,
+                  count(*) filter (where reserved_at > now() - interval '1 day')::text as day
+             from treasury_grants where treasury_id = $1`,
+          [treasuryId, limits.userId, limits.clientKeyHash],
+        ),
+      );
+      accountAlreadyReserved = Number(counts.mine) > 0;
+      if (Number(counts.client) >= limits.perClientPerDay)
+        throw new KeoError('GRANT_REFUSED', 'daily limit for this connection');
+      if (Number(counts.day) >= limits.perDay) throw new KeoError('GRANT_REFUSED', 'daily limit');
+    }
     checkReservation(position(t), amountBase, {
       perWalletBase: big(t.per_wallet_base),
-      walletAlreadyReserved: existing.length > 0,
+      walletAlreadyReserved: existing.length > 0 || accountAlreadyReserved,
     });
     const g = one(
       await tx.query<{ id: string }>(
-        'insert into treasury_grants(treasury_id, wallet_address, amount_base) values ($1,$2,$3) returning id',
-        [treasuryId, walletAddress, toTransport(amountBase)],
+        'insert into treasury_grants(treasury_id, wallet_address, amount_base, user_id, client_key_hash) values ($1,$2,$3,$4,$5) returning id',
+        [
+          treasuryId,
+          walletAddress,
+          toTransport(amountBase),
+          limits?.userId ?? null,
+          limits?.clientKeyHash ?? null,
+        ],
       ),
     );
     await tx.query(
@@ -219,4 +255,42 @@ export async function getTreasury(db: Db, id: string) {
     ),
   );
   return position(t);
+}
+
+export async function findTreasury(
+  db: Db,
+  p: { assetId: string; address: string },
+): Promise<string | null> {
+  const r = await db.query<{ id: string }>(
+    `select id from treasury_accounts where network = 'testnet' and asset_id = $1 and address = $2 and demo_session_id is null`,
+    [p.assetId, p.address],
+  );
+  return r[0]?.id ?? null;
+}
+
+export interface GrantSummary {
+  id: string;
+  status: 'reserved' | 'submitted' | 'uncertain' | 'confirmed' | 'failed';
+  amountBase: bigint;
+  requestId: string | null;
+  reservedAt: string;
+}
+
+/** The account's latest grant (any status), for the profile screen and retries. */
+export async function latestGrantOf(db: Db, userId: string): Promise<GrantSummary | null> {
+  const r = (
+    await db.query<Raw>(
+      `select id, status, amount_base::text as amount_base, transaction_request_id, reserved_at
+         from treasury_grants where user_id = $1 order by reserved_at desc limit 1`,
+      [userId],
+    )
+  )[0];
+  if (!r) return null;
+  return {
+    id: r.id as string,
+    status: r.status as GrantSummary['status'],
+    amountBase: big(r.amount_base),
+    requestId: (r.transaction_request_id as string | null) ?? null,
+    reservedAt: new Date(r.reserved_at as string).toISOString(),
+  };
 }

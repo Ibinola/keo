@@ -168,6 +168,8 @@ export interface LockInput {
   salt: string;
   blinding: string;
   publicCode: string;
+  /** D32 self-collection: the organizer is also the recipient (no invitation, own acceptance). */
+  selfCollection?: boolean;
   /** The draft body to store once locked (state and frozen-terms summary). */
   lockedBody: (termsHash: string, collectionId: string) => object;
 }
@@ -177,7 +179,7 @@ export interface LockInput {
  * Terms V2 derived and re-verified from stored rows (freezeTerms). One transaction; repeating
  * it after success returns the same collection (no duplicate). This is off-chain only: no
  * invitation is sent, nothing is signed, no contract is called, the collection is not active.
- * Self-collections are refused here (their on-chain acceptance step is not available yet).
+ * A self-collection (D32) binds the organizer as recipient and stays a draft with frozen terms.
  */
 export async function lockAccountDraft(
   db: Db,
@@ -230,7 +232,7 @@ export async function lockAccountDraft(
     const rateId = await saveRate(tx, p.rate);
     const collectionId = await createDraft(tx, {
       organizerId: p.ownerId,
-      recipientId: null,
+      recipientId: p.selfCollection ? p.ownerId : null,
       title: p.title,
       type: p.type,
       assetId,
@@ -251,7 +253,7 @@ export async function lockAccountDraft(
       tx,
       collectionId,
       { salt: p.salt, blinding: p.blinding },
-      'send_invitation',
+      p.selfCollection ? 'none' : 'send_invitation',
       p.ownerId,
     );
     const next = num(cur.revision) + 1;

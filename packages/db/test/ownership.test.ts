@@ -39,7 +39,7 @@ import {
   type Db,
   type LockInput,
 } from '../src/index';
-import { code, fresh } from './helpers';
+import { code, confirmedCreate, fresh } from './helpers';
 
 const b64 = () => randomBytes(32).toString('base64url');
 
@@ -117,6 +117,7 @@ async function activeWedding(db: Db) {
   await redeemInvitation(db, inv.token, nafiu);
   for (const type of ['submit_acceptance', 'acceptance_confirmed', 'submit_activation'] as const)
     await transitionCollection(db, lock.collectionId, { type });
+  await confirmedCreate(db, lock.collectionId, dorcas, TX);
   await transitionCollection(
     db,
     lock.collectionId,
@@ -164,7 +165,7 @@ test('migrations: fresh, repeated (no-op) and upgrade from the Prompt 12B schema
     `insert into wallets(user_id, network, address, kind) select id, 'testnet', $1, 'smart-account' from users`,
     [POT],
   );
-  assert.deepEqual(await migrate(old, all), ['0006_accounts.sql']);
+  assert.deepEqual(await migrate(old, all), ['0006_accounts.sql', '0007_chain.sql']);
   const w = await old.query<{ status: string }>('select status from wallets');
   assert.equal(w[0]!.status, 'deployed', 'an existing wallet with an address keeps its meaning');
   // A pending wallet never has an address, and a deployed one always does.

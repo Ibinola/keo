@@ -18,6 +18,8 @@ import {
   ensureFactory,
   saveRate,
   createDraft,
+  createRequest,
+  applyEvent,
   FACTORY_CONTRACT,
   POT_WASM_HASH,
   type Db,
@@ -122,3 +124,52 @@ export async function draft(
 
 /** Only the two random values come from the caller; everything else is derived from the database. */
 export const termsFor = () => ({ salt: randomHex32(), blinding: randomHex32() });
+
+/**
+ * Test fixture: a request driven to `confirmed` through the state machine (no chain), so chain
+ * evidence exists exactly as migration 0007 requires. Only for tests.
+ */
+export async function confirmedRequest(
+  db: Db,
+  p: {
+    actor: string;
+    operation: string;
+    hash: string;
+    intent?: Record<string, unknown>;
+    collectionId?: string;
+    offerDigest?: string;
+    assetId?: string;
+    amountBase?: bigint;
+  },
+) {
+  const { request } = await createRequest(db, {
+    actorUserId: p.actor,
+    idempotencyKey: `${p.operation}-${p.hash.slice(0, 16)}`,
+    operation: p.operation,
+    network: 'testnet',
+    intent: JSON.stringify(p.intent ?? { test: 'confirmed', hash: p.hash }),
+    collectionId: p.collectionId ?? null,
+    offerDigest: p.offerDigest ?? null,
+    assetId: p.assetId ?? null,
+    amountBase: p.amountBase ?? null,
+  });
+  const at = Math.floor(Date.now() / 1000);
+  await applyEvent(db, request.id, { type: 'request_authorization' });
+  await applyEvent(db, request.id, {
+    type: 'signed',
+    envelope: 'AAAA',
+    hash: p.hash,
+    maxTime: at + 60,
+    at,
+  });
+  await applyEvent(db, request.id, { type: 'send_started' });
+  await applyEvent(db, request.id, { type: 'send_accepted' });
+  await applyEvent(db, request.id, {
+    type: 'reconciled',
+    evidence: { kind: 'found', success: true, ledger: 100, feeCharged: 1n },
+  });
+  return request.id;
+}
+
+export const confirmedCreate = (db: Db, collectionId: string, actor: string, hash: string) =>
+  confirmedRequest(db, { actor, operation: 'factory.create', hash, collectionId });

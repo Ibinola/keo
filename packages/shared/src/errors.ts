@@ -39,6 +39,18 @@ export const ERROR_CODES = {
   CREDENTIAL_EXISTS: 'This passkey already belongs to a Keo account. Sign in with it instead.',
   RATE_LIMITED: 'Too many attempts. Please wait a minute and try again.',
   REQUEST_REFUSED: 'This request was refused. Reload the page and try again.',
+  CHAIN_NOT_CONFIGURED:
+    'Stellar test network actions are not set up on this server. Nothing was sent or signed.',
+  CHAIN_UNAVAILABLE:
+    'The Stellar test network could not be reached. Nothing new was sent. Please try again shortly.',
+  POLICY_REJECTED: 'Keo will not pay the network fee for that action. Nothing was sent.',
+  WALLET_REQUIRED: 'Set up your test network wallet first.',
+  RECEIVING_UNAVAILABLE:
+    'We could not confirm that the recipient’s wallet can receive the settlement asset. Nothing was sent.',
+  APPROVAL_EXPIRED: 'That approval expired before it was used. Nothing was sent. Start again.',
+  CHECK_CODE_INVALID: 'That check code does not match. Ask the recipient to read it to you again.',
+  CHECK_CODE_LOCKED:
+    'Too many wrong check codes. Cancel this invitation and invite the recipient again.',
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;
@@ -64,6 +76,14 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   CREDENTIAL_EXISTS: 409,
   RATE_LIMITED: 429,
   REQUEST_REFUSED: 403,
+  CHAIN_NOT_CONFIGURED: 503,
+  CHAIN_UNAVAILABLE: 503,
+  POLICY_REJECTED: 422,
+  WALLET_REQUIRED: 409,
+  RECEIVING_UNAVAILABLE: 409,
+  APPROVAL_EXPIRED: 410,
+  CHECK_CODE_INVALID: 422,
+  CHECK_CODE_LOCKED: 423,
 };
 
 export class KeoError extends Error {

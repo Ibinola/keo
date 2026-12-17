@@ -51,7 +51,7 @@ import {
   setDisplayCurrency,
   type IndexedEvent,
 } from '../src/index';
-import { fresh, base, draft, termsFor, code, rejects } from './helpers';
+import { fresh, base, draft, termsFor, code, rejects, confirmedCreate } from './helpers';
 
 const H = 'ab'.repeat(32);
 
@@ -220,9 +220,13 @@ test('terms: derived from stored data, DB re-checks the SHA-256; frozen after dr
       /append-only/,
     ),
   );
-  // Recipient: bindable once while invited, then locked.
+  // Recipient: bound, released or replaced only while invited (Prompt 15: decline and
+  // replacement), then locked once an on-chain acceptance is submitted.
   assert.equal(await code(() => setRecipient(db, c, b.recipient)), 'INVALID_TRANSITION');
+  await db.query('update collections set recipient_id = $2 where id = $1', [c, b.organizer]);
+  await db.query('update collections set recipient_id = null where id = $1', [c]);
   await db.query('update collections set recipient_id = $2 where id = $1', [c, b.recipient]);
+  await transitionCollection(db, c, { type: 'submit_acceptance' });
   assert.ok(
     await rejects(
       () => db.query('update collections set recipient_id = $2 where id = $1', [c, b.organizer]),
@@ -230,7 +234,6 @@ test('terms: derived from stored data, DB re-checks the SHA-256; frozen after dr
     ),
   );
   // Walk to active; active is terminal and keeps its pot.
-  await transitionCollection(db, c, { type: 'submit_acceptance' });
   await transitionCollection(db, c, { type: 'acceptance_confirmed' });
   await transitionCollection(db, c, { type: 'submit_activation' });
   assert.equal(
@@ -238,6 +241,20 @@ test('terms: derived from stored data, DB re-checks the SHA-256; frozen after dr
     'INVALID_TRANSITION',
   ); // needs pot and tx
   const pot = 'C' + 'D'.repeat(55);
+  // Prompt 15: a real collection activates only through its own confirmed factory.create.
+  assert.ok(
+    await rejects(
+      () =>
+        transitionCollection(
+          db,
+          c,
+          { type: 'activation_confirmed' },
+          { potAddress: pot, createdTxHash: H },
+        ),
+      /own confirmed creation/,
+    ),
+  );
+  await confirmedCreate(db, c, b.organizer, H);
   await transitionCollection(
     db,
     c,

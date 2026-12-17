@@ -272,7 +272,9 @@ export async function freezeTerms(
   db: Db,
   collectionId: string,
   input: { salt: string; blinding: string; proposed?: Record<string, unknown> },
-  next: 'send_invitation' | 'submit_acceptance',
+  // 'none': a self-collection (D32) keeps its draft state with frozen terms until its own
+  // on-chain acceptance is submitted (no invitation exists for it).
+  next: 'send_invitation' | 'submit_acceptance' | 'none',
   actorUserId: string,
 ): Promise<{ termsHash: string; state: CollectionState; doc: TermsV2 }> {
   return db.transaction(async (tx) => {
@@ -286,7 +288,12 @@ export async function freezeTerms(
     }
     const canonical = canonicalTermsAny(doc);
     const hash = termsHashAnyHex(doc);
-    const state = transition(c.state, { type: next }, { selfCollection: c.isSelfCollection });
+    if (next === 'none' && !c.isSelfCollection)
+      throw new KeoError('INVALID_TRANSITION', 'only a self-collection stays a draft');
+    const state =
+      next === 'none'
+        ? c.state
+        : transition(c.state, { type: next }, { selfCollection: c.isSelfCollection });
     const snap = one(
       await tx.query<{ id: string }>(
         `insert into terms_snapshots(collection_id, version, canonical, terms_hash) values ($1,'2',$2,$3) returning id`,
