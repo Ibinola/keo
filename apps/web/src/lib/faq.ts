@@ -165,7 +165,7 @@ export const FAQ: readonly FaqItem[] = [
     group: 'basics',
     q: 'What does Keo mean, and how do I say it?',
     a: [
-      'Say it “KEH-oh”. The name is a brand choice inspired by the words for gift in Hausa (Kyauta), Yorùbá (Ẹ̀bùn) and Igbo (Onyinye).',
+      'We say “KEH-oh”. Keo takes its name from three Nigerian words for gift — Kyauta in Hausa, Ẹ̀bùn in Yorùbá and Onyinye in Igbo. The open circle represents the group and the gold dot represents the gift.',
     ],
   },
 ];

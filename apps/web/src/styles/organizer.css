@@ -56,24 +56,24 @@
 }
 
 /* Progress */
-.k-steps ol {
+.k-create-progress ol {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: 1fr 1.55fr 1.16fr 1fr;
   gap: var(--space-2);
   margin: 0;
   padding: 0;
 }
-.k-steps__item {
+.k-create-progress__item {
   min-width: 0;
   border-top: 3px solid var(--color-border);
   padding-top: var(--space-2);
 }
-.k-steps__item[data-state='done'],
-.k-steps__item[data-state='current'] {
+.k-create-progress__item[data-state='done'],
+.k-create-progress__item[data-state='current'] {
   border-top-color: var(--color-brand);
 }
-.k-steps__btn {
+.k-create-progress__btn {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -86,11 +86,11 @@
   color: var(--color-text-muted);
   text-align: left;
 }
-button.k-steps__btn {
+button.k-create-progress__btn {
   cursor: pointer;
   color: var(--color-text-link);
 }
-.k-steps__dot {
+.k-create-progress__dot {
   display: inline-grid;
   place-items: center;
   width: 24px;
@@ -100,22 +100,22 @@ button.k-steps__btn {
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
 }
-.k-steps__item[data-state='current'] .k-steps__btn {
+.k-create-progress__item[data-state='current'] .k-create-progress__btn {
   color: var(--color-text);
   font-weight: var(--weight-semibold);
 }
-.k-steps__item[data-state='current'] .k-steps__dot {
+.k-create-progress__item[data-state='current'] .k-create-progress__dot {
   background: var(--color-brand);
   border-color: var(--color-brand);
   color: var(--color-text-on-brand);
 }
-.k-steps__name {
+.k-create-progress__name {
   font-size: var(--text-xs);
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
   line-height: 1.2;
 }
 @media (min-width: 480px) {
-  .k-steps__name {
+  .k-create-progress__name {
     font-size: var(--text-sm);
   }
 }
@@ -405,4 +405,15 @@ button.k-steps__btn {
 /* Headings that receive focus on step changes are not controls: no ring, but they stay focusable. */
 main h1[tabindex='-1']:focus {
   outline: none;
+}
+
+@media (max-width: 319px) {
+  .k-create-progress ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 560px) {
+  .k-create-progress ol {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }

@@ -223,7 +223,7 @@
 .k-input:focus-visible {
   outline: none;
   border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px rgb(24 120 88 / 0.28);
+  box-shadow: 0 0 0 3px rgb(23 81 61 / 0.28);
 }
 .k-input[aria-invalid='true'] {
   border-color: var(--color-danger);
@@ -266,7 +266,7 @@
 }
 .k-amount:focus-within {
   border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px rgb(24 120 88 / 0.28);
+  box-shadow: 0 0 0 3px rgb(23 81 61 / 0.28);
 }
 .k-amount--invalid {
   border-color: var(--color-danger);
@@ -625,7 +625,7 @@
   border-radius: var(--radius-full);
   background: var(--color-surface-sunken);
   overflow: hidden;
-  box-shadow: inset 0 0 0 1px rgb(23 42 36 / 0.06);
+  box-shadow: inset 0 0 0 1px rgb(21 33 27 / 0.06);
 }
 .k-progress__fill {
   display: block;
@@ -731,6 +731,10 @@
   background: var(--color-surface);
   padding: var(--space-4) var(--space-5);
   position: relative;
+}
+.k-receipt > svg {
+  display: block;
+  margin-bottom: var(--space-3);
 }
 .k-receipt__title {
   font-size: var(--text-md);

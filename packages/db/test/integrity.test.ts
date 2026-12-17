@@ -32,6 +32,7 @@ import {
   migrate,
   loadMigrations,
   resolveLocalDatabase,
+  prepareLocalDatabase,
   resetLocalDatabase,
   adoptLocalDatabase,
   markNewLocalDatabase,
@@ -1306,5 +1307,32 @@ test('Prompt 12B: markers never follow links, never overwrite, and reset leaves 
     assert.equal(existsSync(join(other, 'x.keo-dev-db')), false);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('app bootstrap prepares a fresh checkout, refuses linked parents and preserves data', async () => {
+  const root = fixture();
+  const dir = join(root, '.local');
+  const outside = fixture();
+  try {
+    rmSync(dir, { recursive: true });
+    assert.equal(
+      await refuse(() => prepareLocalDatabase(env({ KEO_APP_ENV: 'hosted' }), root)),
+      'DB_RESET_REFUSED',
+    );
+    assert.equal(existsSync(dir), false);
+    const db = prepareLocalDatabase(env(), root);
+    assert.equal(db, join(dir, 'pglite'));
+    assert.ok(lstatSync(dir).isDirectory());
+    mkdirSync(db);
+    writeFileSync(join(db, 'keep'), 'saved');
+    assert.equal(prepareLocalDatabase(env(), root), db);
+    assert.equal(readFileSync(join(db, 'keep'), 'utf8'), 'saved');
+    rmSync(dir, { recursive: true });
+    symlinkSync(outside, dir);
+    assert.equal(await refuse(() => prepareLocalDatabase(env(), root)), 'DB_RESET_REFUSED');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
   }
 });

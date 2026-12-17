@@ -1,6 +1,6 @@
 # Stellar Hacks: Full Orbit
 
-Rules were last updated 9 Dec 2026 and re-read on 16 Dec 2026 (gate 1 and again at Prompt 12); Rules and the Details submission requirements were reachable and unchanged in substance. Official rules always take precedence over this page. Re-verify at each gate.
+Rules were last updated 9 Dec 2026 and re-read on 17 Dec 2026 (Prompt 14A, Rules and Details checked in the browser); Rules and the Details submission requirements were reachable and unchanged in substance. Official rules always take precedence over this page. Re-verify at each gate.
 
 ## Official links
 
@@ -17,7 +17,7 @@ Rules were last updated 9 Dec 2026 and re-read on 16 Dec 2026 (gate 1 and again 
 - A "How to run" section in the README or AGENTS.md: setup steps, environment variables (no secrets) and the one command that starts the demo. A live link also works. A demo video is optional.
 - Only work done during the submission period (14 to 29 Dec 2026) is scored. The repository as it stands at the deadline is judged.
 - Original work, or third-party code, assets and services used under their licences. No malware, exposed secrets or private keys, rights infringement. Submissions are public; SDF receives a non-exclusive licence to show them.
-- Official deadline 29 Dec 2026, 21:00 WAT (the page shows UTC+1). Fewer than ten eligible submissions means remaining prizes are not awarded.
+- Official deadline 29 Dec 2026, 21:00 WAT (the page shows 20:00 UTC). Fewer than ten eligible submissions means remaining prizes are not awarded.
 
 ## Internal decisions (ours, not official)
 

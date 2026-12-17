@@ -27,7 +27,7 @@ export function PublicChrome({ children }: { children: ReactNode }) {
         <div className="k-container k-footer__grid">
           <div className="k-footer__brand">
             <KeoLogo height={26} title="Keo" />
-            <p>Giving together, made simple.</p>
+            <p>Giving together.</p>
           </div>
           <nav aria-label="Footer" className="k-footer__nav">
             <Link href="/how-it-works">How it works</Link>
@@ -41,7 +41,7 @@ export function PublicChrome({ children }: { children: ReactNode }) {
               uses made-up data. Keo does not process bank transfers or pay out naira.
             </p>
             <p>
-              Built on Stellar. Built with AI assistance (Claude Code).{' '}
+              Built on Stellar. Built with AI assistance (Claude Code and Codex).{' '}
               <a href={REPOSITORY_URL} rel="noopener">
                 Source code on GitHub
               </a>

@@ -177,6 +177,22 @@ async function noOverflow(page, path) {
   for (const width of [320, 375, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(path);
+    if (path === '/create') {
+      const labels = page.locator('.k-create-progress__name');
+      await labels.first().waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      assert.equal(await labels.count(), 4);
+      const split = await labels.evaluateAll((nodes) =>
+        nodes
+          .filter(
+            (n) =>
+              n.getBoundingClientRect().height >
+              parseFloat(window.getComputedStyle(n).lineHeight) + 1,
+          )
+          .map((n) => n.textContent),
+      );
+      assert.deepEqual(split, [], 'split progress labels at ' + width);
+    }
     const over = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );

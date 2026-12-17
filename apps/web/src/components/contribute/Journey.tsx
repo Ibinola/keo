@@ -6,6 +6,7 @@
 // payment, transaction hash or on-chain event exists, and the network outcome is chosen on screen.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { KeoLogo } from '../brand/Logo';
 import { ArrowLeft, ArrowRight, Check, LogIn, RotateCcw, ShieldCheck } from 'lucide-react';
 import {
   CURRENCY_SYMBOL,
@@ -1122,11 +1123,14 @@ export function ReceiptView({
     { term: 'Date', detail: formatDeadline(Date.parse(a.updatedAt), ctx.timeZone) },
     { term: 'Status', detail: attemptStatusWord(a.status) },
   ];
-  const text = rows.map((r) => `${r.term}: ${r.detail}`).join('\n');
+  const text = ['Keo demo · No money moved', ...rows.map((r) => `${r.term}: ${r.detail}`)].join(
+    '\n',
+  );
   return (
     <div className="k-stack">
       <BackLink href={home}>Back to the collection</BackLink>
       <section className="k-receipt" aria-labelledby="receipt-h">
+        <KeoLogo height={24} />
         <h1 id="receipt-h" className="k-receipt__title">
           {confirmed ? 'Contribution receipt' : 'Payment status'}
         </h1>

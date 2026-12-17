@@ -4,14 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup as html } from 'react-dom/server';
 import { Search } from 'lucide-react';
-import {
-  FAVICON,
-  KeoAppIcon,
-  KeoLogo,
-  KeoSymbol,
-  SYMBOL,
-  WORDMARK,
-} from '../src/components/brand/Logo';
+import { KeoAppIcon, KeoLogo, KeoSymbol, SYMBOL, WORDMARK } from '../src/components/brand/Logo';
 import { Button, IconButton } from '../src/components/ui/Button';
 import { Notice, ProgressBar, StatusBadge } from '../src/components/ui/Display';
 import { TextField } from '../src/components/ui/Field';
@@ -26,25 +19,28 @@ test('logo is named for assistive technology, or hidden when a label already nam
 
 test('source SVG files use the same geometry as the component', () => {
   const read = (f: string) => readFileSync(join(import.meta.dirname, '..', f), 'utf8');
-  const has = (svg: string, parts: { d: string }[]) => parts.every((p) => svg.includes(p.d));
-  for (const f of ['keo-logo.svg', 'keo-logo-on-dark.svg', 'keo-logo-mono.svg']) {
-    const svg = read(`public/brand/${f}`);
-    assert.ok(svg.includes(WORDMARK.letters) && has(svg, WORDMARK.ring), `${f} geometry`);
-    assert.match(svg, /<title[^>]*>Keo<\/title>/, `${f} accessible name`);
+  for (const f of [
+    'keo-logo.svg',
+    'keo-logo-on-dark.svg',
+    'keo-logo-mono.svg',
+    'keo-symbol.svg',
+    'keo-symbol-on-dark.svg',
+    'keo-symbol-mono.svg',
+    'keo-symbol-mono-white.svg',
+    'keo-app-icon.svg',
+    'icon.svg',
+  ]) {
+    const svg = read(f === 'icon.svg' ? 'src/app/icon.svg' : 'public/brand/' + f);
+    assert.ok(svg.includes(SYMBOL), f);
+    assert.equal(svg.includes(WORDMARK.letters), f.startsWith('keo-logo'), f);
+    assert.equal(svg.match(/<circle /g)?.length, 1, f);
+    assert.match(svg, /<title[^>]*>Keo<\/title>/, f);
+    if (!f.includes('mono')) assert.match(svg, /#E3A53B/, f);
   }
-  for (const f of ['keo-symbol.svg', 'keo-symbol-on-dark.svg', 'keo-symbol-mono.svg']) {
-    const svg = read(`public/brand/${f}`);
-    assert.ok(has(svg, SYMBOL.ring), `${f} geometry`);
-    assert.match(svg, /<title[^>]*>Keo<\/title>/, `${f} accessible name`);
-  }
-  // The favicon uses the small-size cut with wider gaps.
-  assert.ok(has(read('src/app/icon.svg'), FAVICON.ring));
 });
-
-test('app icon switches to the favicon cut at small sizes', () => {
-  assert.ok(FAVICON.ring.every((p) => html(<KeoAppIcon height={16} />).includes(p.d)));
-  assert.ok(SYMBOL.ring.length === 3 && WORDMARK.ring.length === 3);
-  assert.ok(!html(<KeoAppIcon height={64} />).includes(FAVICON.ring[0]!.d));
+test('the favicon enlarges the original open circle on its tile', () => {
+  assert.match(html(<KeoAppIcon height={16} />), /translate\(3 3\)/);
+  assert.match(html(<KeoAppIcon height={64} />), /translate\(5 5\)/);
 });
 
 test('status badges carry words, not colour alone', () => {

@@ -549,7 +549,7 @@ function Progress({
   onGo: (n: StepNumber) => void;
 }) {
   return (
-    <nav aria-label="Progress" className="k-steps">
+    <nav aria-label="Progress" className="k-create-progress">
       <ol>
         {STEPS.map((s) => {
           const done = s.n < step;
@@ -558,27 +558,30 @@ function Progress({
           return (
             <li
               key={s.n}
-              className="k-steps__item"
+              className="k-create-progress__item"
               data-state={current ? 'current' : done ? 'done' : 'todo'}
             >
               {reachable ? (
                 <button
                   type="button"
-                  className="k-steps__btn"
+                  className="k-create-progress__btn"
                   onClick={() => onGo(s.n)}
                   aria-label={`Go to step ${s.n}: ${s.name}`}
                 >
-                  <span className="k-steps__dot">
+                  <span className="k-create-progress__dot">
                     {done ? <Check aria-hidden size={14} /> : s.n}
                   </span>
-                  <span className="k-steps__name">{s.name}</span>
+                  <span className="k-create-progress__name">{s.name}</span>
                 </button>
               ) : (
-                <span className="k-steps__btn" aria-current={current ? 'step' : undefined}>
-                  <span className="k-steps__dot">
+                <span
+                  className="k-create-progress__btn"
+                  aria-current={current ? 'step' : undefined}
+                >
+                  <span className="k-create-progress__dot">
                     {done ? <Check aria-hidden size={14} /> : s.n}
                   </span>
-                  <span className="k-steps__name">{s.name}</span>
+                  <span className="k-create-progress__name">{s.name}</span>
                   {current && <span className="k-sr-only"> (current step)</span>}
                 </span>
               )}

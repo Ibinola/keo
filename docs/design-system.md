@@ -1,26 +1,26 @@
-# Design system (Prompts 13A and 13B)
+# Design system (Prompt 14A)
 
-Keo's visual identity, tokens, components and navigation shells in `apps/web`. Review it live at `/design` (development) and `/design/collection?role=organizer|contributor|recipient|public` (full-page composition). Decision: D42 in [decisions.md](decisions.md).
+Keo's visual identity, tokens, components and navigation shells in `apps/web`. Review it live at `/design` (development) and `/design/collection?role=organizer|contributor|recipient|public` (full-page composition). Decision: D48 in [decisions.md](decisions.md).
 
-## Brand (approved B1 "Refined circle", Prompt 13B)
+## Brand (D3b)
 
-- Lowercase "keo" drawn as round-capped strokes with an open, balanced k and e; the "o" is a ring of three butt-cut segments (amber, emerald, forest): many contributions forming one whole. Original geometry, no font dependency. Approved by the maintainer 17 Dec (D43); the 13A "meeting point" mark and the review concepts are retired.
-- Standalone mark: the segmented ring alone (`KeoSymbol`); app icon and favicon put it on a forest tile (`KeoAppIcon`). At 24 px and below the favicon cut is used: thicker stroke, wider gaps, so the three segments stay distinct at 16 px.
+The plain lowercase wordmark sits beside the original B open circle. One gold dot represents the gift. The wordmark is outlined from Bricolage Grotesque 800 for consistent rendering. Use the symbol alone on compact surfaces. Use the forest tile for app icons and enlarge the mark inside the tile at 24 px and below. Keep the logo at least 24 px high, with half the height of the o clear around it.
+
 - Never use the mark as a loading spinner or a progress or financial indicator. Loading uses `Spinner`; progress uses `ProgressBar`.
 - Name: keep the approved explanation in [product.md](product.md). Nothing new is claimed.
 - Sources in `apps/web/public/brand/`: `keo-logo`, `keo-logo-on-dark`, `keo-logo-mono`, `keo-symbol`, `keo-symbol-on-dark`, `keo-symbol-mono`, `keo-symbol-mono-white`, `keo-app-icon` (`.svg`); favicon `src/app/icon.svg`. All are generated from `components/brand/Logo.tsx` by `npm run brand:svgs -w apps/web`; a test keeps files and components in step. Each SVG carries `role="img"` and a title.
-- Usage: logo at least 16 px tall (40 px wide); symbol at least 20 px; clear space on every side equals half the height of the "o". Do not recolour segments, rotate, outline, animate or add effects. On dark surfaces use `tone="on-dark"`; single-colour print uses `mono`. Pass `title={null}` when a visible label already names the link.
-- Tagline: "Giving together, made simple." (approved 17 Dec; replaces "Collect together. Give with confidence.").
+- Dark surfaces use the light variant. Print can use monochrome. Hide the mark from assistive technology only when the enclosing control already has an accessible name.
+- Tagline — Giving together.
 
 ## Tokens (`src/styles/tokens.css`)
 
 Two layers: `--palette-*` (raw) and semantic tokens components use: `--color-*` (surfaces, text, borders, brand, accent, success, warning, danger, info, neutral, hover, pressed, disabled, focus, skeleton, scrim), `--font-*`, `--text-*`, `--leading-*`, `--weight-*`, `--space-*` (4 px grid), `--radius-*`, `--shadow-1..3`, `--duration-*`, `--ease-standard`, layout widths and safe-area insets. Breakpoints sm 600, md 900, lg 1200 (mirrored in `lib/tokens.ts`). Dark mode is prepared (override the semantic layer under `[data-theme='dark']`), not shipped.
 
-Brief colours are kept. Added for accessibility: control border `#7F8F88` (3.4:1 on white), amber text `#8A5A0B`, danger `#B3261E`, info `#1F5F8B`. Amber is a fill only; text on it is charcoal (7.3:1). Body 14.6:1, muted 5.2:1 on ivory; white on emerald 5.4:1.
+Forest #0E3B2C, leaf #17513D, cream #F5F1E8, gold #E3A53B, ink #15211B and stone #56635B. Pair gold buttons with ink text. Gold lettering belongs on forest.
 
 ## Typography
 
-Manrope (headings, large figures) and Inter (body, controls, money), variable woff2 from Fontsource 5.3.2, latin, latin-ext and vietnamese subsets (covers ₦ £ € $, Hausa ɓ ɗ ƙ, Yorùbá and Igbo dot-below and tone marks). Vendored in `public/fonts/` with their SIL OFL 1.1 licences; no font service at runtime or build. Metric-matched Arial fallbacks limit layout shift. Money uses `.k-num` (tabular numerals).
+Bricolage Grotesque for headings and Figtree for body and controls. Inter supplies missing glyphs. The variable WOFF2 files and their SIL Open Font Licences are bundled in `public/fonts/`. No external font service is needed. Money uses `.k-num` for tabular figures.
 
 ## Components
 

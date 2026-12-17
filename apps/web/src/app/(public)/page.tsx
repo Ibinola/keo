@@ -20,11 +20,11 @@ import { FAQ } from '../../lib/faq';
 import { homeData } from '../../lib/home';
 
 export const metadata: Metadata = {
-  title: { absolute: 'Keo: giving together, made simple' },
+  title: { absolute: 'Keo: giving together' },
   description:
     'Collect money together and keep everyone in the loop. Share one link, see contributions come in, and send the money to the person it is meant for. Test version on the Stellar test network.',
   openGraph: {
-    title: 'Keo: giving together, made simple',
+    title: 'Keo: giving together',
     description: 'Collect money together. Keep everyone in the loop. Test version, no real money.',
     type: 'website',
   },
@@ -37,7 +37,7 @@ export default function Home() {
       <section className="k-hero" aria-labelledby="hero-title">
         <div className="k-container k-hero__grid">
           <div className="k-hero__copy">
-            <p className="k-mk-eyebrow">Giving together, made simple.</p>
+            <p className="k-mk-eyebrow">Giving together.</p>
             <h1 id="hero-title" className="k-hero__title">
               Collect money together.{' '}
               <span className="k-hero__title-line">
@@ -161,6 +161,28 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="k-origin" aria-labelledby="origin-title">
+        <div className="k-container">
+          <p className="k-mk-eyebrow">Why Keo? · Say KEH-oh</p>
+          <h2 id="origin-title">Three languages. One shared idea.</h2>
+          <p>Our name brings together three Nigerian words for gift.</p>
+          <dl>
+            <div>
+              <dt lang="ha">Kyauta</dt>
+              <dd>Hausa</dd>
+            </div>
+            <div>
+              <dt lang="yo">Ẹ̀bùn</dt>
+              <dd>Yorùbá</dd>
+            </div>
+            <div>
+              <dt lang="ig">Onyinye</dt>
+              <dd>Igbo</dd>
+            </div>
+          </dl>
+          <strong>Giving together.</strong>
+        </div>
+      </section>
       <FinalCta />
     </div>
   );

@@ -1,10 +1,10 @@
 # Keo
 
-**Giving together, made simple.**
+**Giving together.**
 
 Keo is a group contribution platform built on Stellar that automatically tracks contributions and restricts payouts to the intended recipient.
 
-> **Status: implementation is in progress. No customer workflow (sign-in, creating, joining or paying) exists yet.** The repository holds the contracts, the application foundation (shared business logic, database, web shell; see [docs/foundation.md](docs/foundation.md)), the design system, and a public homepage, How it works, FAQ and `/demo` page whose collection views use synthetic data and simulated actions with no chain calls (see [docs/design-system.md](docs/design-system.md)), plus specifications. The [interactive walkthrough](https://claude.ai/artifact/5gETUFDUivKeYrnw9fPp5s) is a **simulated prototype** with pretend money; it is not an implementation.
+> **What works today** — Local passkey sign-in, private drafts and account-owned collection records work. The [testnet contracts](docs/deployment.md) run separately. The public demo uses synthetic data and simulated participation, payments and receipts. The web app does not send or release funds. The [original walkthrough](https://claude.ai/artifact/5gETUFDUivKeYrnw9fPp5s) is also a simulation.
 
 ## Problem and audience
 
@@ -12,20 +12,20 @@ Groups collect money by bank transfer and memory. The organizer's personal accou
 
 ## Proposed solution
 
-One shareable collection link. Each member gets a personal payment address, so every payment is matched to them automatically. The list updates itself, goals and totals stay visible, and the money can only be released to the recipient who accepted the collection. Screens use plain language; technical proof is one tap away.
+One shareable collection link. Each member gets a personal payment address, so Keo can match a payment to a member number without claiming to identify the sender. The list updates itself, goals and totals stay visible, and the money can only be released to the recipient who accepted the collection. Screens use plain language; technical proof is one tap away.
 
 ## Capabilities and status
 
-| Capability                                        | Status                                                              |
-| ------------------------------------------------- | ------------------------------------------------------------------- |
-| Fixed, Minimum and Flexible contribution types    | Prototype only                                                      |
-| Recipient invitation, acceptance and activation   | On-chain acceptance on testnet (ordinary accounts); app not started |
-| Personal payment addresses and automatic matching | Not started (E2, E3)                                                |
-| Passkey accounts (sign-up, sign-in, sessions)     | Built for localhost (Prompt 14); hosted domain not set up           |
-| Smart wallet and sponsored fees                   | Not started in the app (proven in E4, E5)                           |
-| Recipient-only payout enforced by a contract      | Contracts deployed on Stellar Testnet; app pending                  |
-| Receipts, WhatsApp summary, explorer links        | Prototype only                                                      |
-| Reproducible test funding and one-command demo    | Not started                                                         |
+| Capability                                        | Status                                                            |
+| ------------------------------------------------- | ----------------------------------------------------------------- |
+| Fixed, Minimum and Flexible contribution types    | Prototype only                                                    |
+| Recipient invitation, acceptance and activation   | Testnet proof with passkeys and ordinary accounts. Demo simulated |
+| Personal payment addresses and automatic matching | Testnet experiments E2 and E3. App integration pending            |
+| Passkey accounts (sign-up, sign-in, sessions)     | Built for localhost (Prompt 14); hosted domain not set up         |
+| Smart wallet and sponsored fees                   | Not started in the app (proven in E4, E5)                         |
+| Recipient-only payout enforced by a contract      | Contracts deployed on Stellar Testnet; app pending                |
+| Receipts, WhatsApp summary, explorer links        | Prototype only                                                    |
+| Reproducible test funding and one-command demo    | Not started                                                       |
 
 Requirement IDs and statuses: [docs/requirements.md](docs/requirements.md). Only K07 (the contracts, against their Testnet criteria) is Verified; nothing user-facing is. Keo's factory is deployed on Stellar Testnet with ordinary-account acceptance tests (contract IDs, wasm hashes and transactions: [docs/deployment.md](docs/deployment.md)); there are no product transactions from an app or hosted URLs yet.
 
@@ -60,22 +60,27 @@ docs/           Product, architecture, requirements, decisions, experiments, hac
 - Node.js 22.13 or later (`.nvmrc` pins 22.13) and npm
 - For contract builds: Rust 1.100.1 (pinned by `rust-toolchain.toml`) with the `wasm32v1-none` target, and Stellar CLI 30.0.1 (reference versions are listed in [docs/decisions.md](docs/decisions.md), D14)
 
-## Setup that works today
+## How to run
+
+From the repository root, install dependencies with `npm ci`. Start the local demo with **`npm run dev`** and open [localhost:3000/demo](http://localhost:3000/demo). No credentials, wallet or environment file are required for this simulation. The app uses local PGlite. See [.env.example](.env.example) for configuration, including `KEO_APP_ENV`, `KEO_PGLITE_DIR` and `KEO_WEBAUTHN_ORIGINS`. Keep `DATABASE_URL` unset for this local run. For verifiable Stellar activity see [deployment evidence](docs/deployment.md).
+
+## Development commands
 
 ```bash
-npm install
+npm ci
 npm run check        # format, lint, typecheck, docs
 npm test             # shared and database tests (in-memory PGlite, no services)
-npm run db:reset     # recreate .local/pglite from empty (only a Keo-marked dev database is ever deleted)
-npm run db:adopt     # one-off: mark an existing .local/pglite (made before the marker existed) as resettable
+npm run db:migrate   # apply outstanding migrations while keeping existing data
 npm run db:seed      # synthetic wedding session (made-up rows, not blockchain evidence)
-npm run dev          # web shell at http://localhost:3000, health at /api/health
+npm run dev          # web app at http://localhost:3000, health at /api/health
 npm run build        # production build
-npm run verify       # everything above plus experiment and deployment tests
+npm run verify       # check, test, experiment and deployment tests, build
 npm run test:e2e     # browser tests with a virtual passkey (needs Google Chrome; run after npm run build)
 npm run test:contracts      # needs Rust and .tools/bin/stellar 30.0.1; see contracts/factory/README.md
 npm run verify:deployment   # read-only check of the Testnet deployment (network access, no keys)
 ```
+
+Use a separate KEO_PGLITE_DIR (for example `.local/preview`) for each concurrent server. For a deliberate reset only, `npm run db:reset` deletes the marked development database. `npm run db:adopt` marks an older database for reset after you verify its contents and back it up.
 
 No account, secret or Docker is needed for any command except the contract build. `npm run demo` does not exist yet.
 
@@ -87,7 +92,7 @@ Current phase and next task: [docs/progress.md](docs/progress.md). Contributor a
 
 ## AI-assisted development
 
-Keo is built with AI assistance (Claude Code) under the maintainer's direction. Every claim in this repository is backed by evidence in [docs/experiments.md](docs/experiments.md) or labelled as not yet built.
+Keo is built with AI assistance (Claude Code and Codex) under the maintainer's direction. Every claim in this repository is backed by evidence in [docs/experiments.md](docs/experiments.md) or labelled as not yet built.
 
 ## Licence
 

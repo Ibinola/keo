@@ -12,7 +12,7 @@ import '../styles/marketing.css';
 import '../styles/organizer.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Keo: giving together, made simple', template: '%s · Keo' },
+  title: { default: 'Keo: giving together', template: '%s · Keo' },
   description:
     'Collect contributions, track payments and send the money to the right person. Test version on the Stellar test network.',
   applicationName: 'Keo',
@@ -22,7 +22,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#FAF8F3',
+  themeColor: '#F5F1E8',
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -34,14 +34,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <head>
         <link
           rel="preload"
-          href="/fonts/inter-latin-wght-normal.woff2"
+          href="/fonts/figtree-latin-wght-normal.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
         />
         <link
           rel="preload"
-          href="/fonts/manrope-latin-wght-normal.woff2"
+          href="/fonts/bricolage-grotesque-latin-wght-normal.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"

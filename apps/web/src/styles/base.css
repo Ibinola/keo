@@ -19,7 +19,6 @@ body {
   font-family: var(--font-body);
   font-size: var(--text-md);
   line-height: var(--leading-body);
-  font-feature-settings: 'cv11', 'ss01';
   -webkit-font-smoothing: antialiased;
   overflow-wrap: anywhere;
 }
@@ -124,7 +123,7 @@ textarea {
 }
 .k-num {
   font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum', 'cv11';
+  font-feature-settings: 'tnum';
 }
 .k-muted {
   color: var(--color-text-muted);

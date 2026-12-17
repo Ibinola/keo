@@ -2,6 +2,7 @@
 // status and receipts. Server-safe (no state).
 import type { ReactNode } from 'react';
 import { ChevronDown, FlaskConical, Hourglass, Lock } from 'lucide-react';
+import { KeoLogo } from '../brand/Logo';
 import type { TxStatus } from '@keo/shared';
 import { txStatusView } from '../../lib/present';
 import { ProgressBar, StatusBadge, SummaryList } from './Display';
@@ -149,6 +150,7 @@ export function Receipt({
 }) {
   return (
     <section className="k-receipt" aria-label={title}>
+      <KeoLogo height={24} />
       <h3 className="k-receipt__title">{title}</h3>
       <SummaryList items={rows} />
       {footer && <div className="k-receipt__footer">{footer}</div>}

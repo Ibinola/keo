@@ -12,7 +12,7 @@
   position: relative;
 }
 .k-pubhead__bar {
-  background: rgb(250 248 243 / 0.94);
+  background: rgb(245 241 232 / 0.94);
   backdrop-filter: saturate(1.2) blur(8px);
   border-bottom: 1px solid var(--color-border);
   padding-top: var(--safe-top);
@@ -185,7 +185,7 @@
   justify-content: space-between;
   height: var(--header-height);
   padding: var(--safe-top) var(--space-4) 0;
-  background: rgb(250 248 243 / 0.94);
+  background: rgb(245 241 232 / 0.94);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--color-border);
 }
@@ -224,7 +224,7 @@
   background: var(--color-surface);
   border-top: 1px solid var(--color-border);
   padding-bottom: var(--safe-bottom);
-  box-shadow: 0 -4px 16px rgb(23 42 36 / 0.05);
+  box-shadow: 0 -4px 16px rgb(21 33 27 / 0.05);
 }
 .k-shell--framed .k-shell__bottom {
   position: absolute;

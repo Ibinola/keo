@@ -3,6 +3,7 @@ import {
   constants,
   existsSync,
   lstatSync,
+  mkdirSync,
   openSync,
   readFileSync,
   readdirSync,
@@ -146,4 +147,16 @@ export function resetLocalDatabase(dir: string): void {
   const m = markerState(dir);
   if (m === 'invalid') refuse('the marker path is occupied by something else');
   if (m === 'valid') rmSync(markerPath(dir));
+}
+
+/** Bootstrap the parent only after validating the local environment, root and path. */
+export function prepareLocalDatabase(env: ServerEnv, root: string): string {
+  const dir = resolveLocalDatabase(env, root);
+  try {
+    mkdirSync(dirname(dir), { mode: 0o700 });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    if (!isRealDir(dirname(dir))) refuse('invalid database parent');
+  }
+  return resolveLocalDatabase(env, root);
 }

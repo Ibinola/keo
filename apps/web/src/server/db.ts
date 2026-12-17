@@ -1,7 +1,7 @@
 import 'server-only';
 import { resolve } from 'node:path';
 import { KeoError } from '@keo/shared';
-import { loadMigrations, migrate, openPglite, resolveLocalDatabase, type SqlClient } from '@keo/db';
+import { loadMigrations, migrate, openPglite, prepareLocalDatabase, type SqlClient } from '@keo/db';
 import { getEnv } from './env';
 
 // One database per server process. Next.js bundles route handlers and pages separately, so a
@@ -24,7 +24,7 @@ export function getDb(): Promise<SqlClient> {
   // Forward-only migrations are applied on first use (checksummed and idempotent), so a fresh
   // clone needs no extra step and an existing local database is upgraded, never reset.
   const root = resolve(/*turbopackIgnore: true*/ process.cwd(), '..', '..');
-  const db = (holder[KEY] ??= openPglite(resolveLocalDatabase(env, root)).then(async (c) => {
+  const db = (holder[KEY] ??= openPglite(prepareLocalDatabase(env, root)).then(async (c) => {
     await migrate(
       c,
       loadMigrations(resolve(/*turbopackIgnore: true*/ root, 'packages', 'db', 'migrations')),

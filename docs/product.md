@@ -4,7 +4,7 @@ Repo-side summary of the approved product document (a private planning document 
 
 ## Definition
 
-Keo is a mobile-first web app for collecting, tracking and safely delivering group contributions. Tagline: "Giving together, made simple."
+Keo is a mobile-first web app for collecting, tracking and safely delivering group contributions. Tagline: "Giving together."
 
 Name: Keo (said KEH-oh, a brand choice) is inspired by the words for gift in Hausa (Kyauta), Yorùbá (Ẹ̀bùn) and Igbo (Onyinye). Native-speaker confirmation that "keo" carries no unwanted meaning is a pre-launch action and is still open.
 

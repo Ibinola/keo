@@ -65,18 +65,18 @@ const SECTIONS = [
 ] as const;
 
 const SWATCHES = [
-  ['Forest green', '#103D30', 'Brand surfaces, headings on mint', '#FAF8F3'],
-  ['Emerald', '#187858', 'Primary actions. White text 5.4:1', '#FFFFFF'],
-  ['Soft mint', '#E5F4EC', 'Selected and success backgrounds', '#103D30'],
-  ['Warm ivory', '#FAF8F3', 'Page background', '#172A24'],
-  ['White', '#FFFFFF', 'Cards and inputs', '#172A24'],
-  ['Golden amber', '#E9A83C', 'Accent fills only. Charcoal text 7.3:1', '#172A24'],
-  ['Charcoal', '#172A24', 'Body text. 14.6:1 on ivory', '#FAF8F3'],
-  ['Muted green-grey', '#5D6D66', 'Secondary text. 5.2:1 on ivory', '#FFFFFF'],
-  ['Soft border', '#DFE6E1', 'Decorative dividers only', '#172A24'],
-  ['Control border', '#7F8F88', 'Added: input edges, 3.4:1 against white (non-text)', '#172A24'],
-  ['Amber text', '#8A5A0B', 'Added: warning text, 5.4:1 on its tint', '#FFFFFF'],
-  ['Danger', '#B3261E', 'Added: errors, 6.5:1 on white', '#FFFFFF'],
+  ['Forest green', '#0E3B2C', 'Brand surfaces, headings on mint', '#F5F1E8'],
+  ['Leaf green', '#17513D', 'Primary actions. White text', '#FFFFFF'],
+  ['Soft mint', '#E5F4EC', 'Selected and success backgrounds', '#0E3B2C'],
+  ['Cream', '#F5F1E8', 'Page background', '#15211B'],
+  ['White', '#FFFFFF', 'Cards and inputs', '#15211B'],
+  ['Golden amber', '#E3A53B', 'Accent fills only. Dark text', '#15211B'],
+  ['Charcoal', '#15211B', 'Body text on cream', '#F5F1E8'],
+  ['Muted green-grey', '#56635B', 'Secondary text on cream', '#FFFFFF'],
+  ['Soft border', '#DEDACE', 'Decorative dividers only', '#15211B'],
+  ['Control border', '#78867D', 'Input edges on white', '#15211B'],
+  ['Amber text', '#8A5A0B', 'Warning text on its tint', '#FFFFFF'],
+  ['Danger', '#B3261E', 'Error text on white', '#FFFFFF'],
 ] as const;
 
 const STATUS_EXAMPLES: [CollectionType, MemberStatus[]][] = [
@@ -127,7 +127,7 @@ export default function DesignPreview() {
         <Section
           id="brand"
           title="Brand identity"
-          lead="Approved direction B1, the refined circle. The o in keo is one circle completed by three contributions of different sizes, separated by equal gaps. The circle alone is the symbol, app icon and favicon. Tagline: Giving together, made simple."
+          lead="D3b pairs the original open circle with a plain lowercase wordmark. One gold dot represents the gift. Giving together."
         >
           <div className="k-design__grid">
             <Specimen label="Horizontal logo, on ivory">
@@ -146,7 +146,7 @@ export default function DesignPreview() {
               </div>
             </Specimen>
             <Specimen label="Monochrome (currentColor)">
-              <div className="k-design__tile k-design__tile--mint" style={{ color: '#103D30' }}>
+              <div className="k-design__tile k-design__tile--mint" style={{ color: '#0E3B2C' }}>
                 <KeoLogo height={56} tone="mono" />
               </div>
             </Specimen>
@@ -199,11 +199,9 @@ export default function DesignPreview() {
             <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
               <h3>Usage</h3>
               <p className="k-small k-muted">
-                Minimum sizes: logo 16 px tall (40 px wide), symbol 20 px; below 24 px use the
-                favicon cut, whose wider gaps stay visible. Clear space is half the height of the o
-                on every side. Keep the segment colours and order; do not rotate, animate, outline
-                or add effects. The circle is a brand mark: never use it as a loading spinner or a
-                progress indicator. Source SVGs are in <code>apps/web/public/brand/</code> (run{' '}
+                Use the full logo at 24 px tall or larger. Compact spaces use the standalone circle.
+                Keep half the height of the o clear on each side. Use the dedicated spinner for
+                loading. Source SVGs are in <code>apps/web/public/brand/</code> (run{' '}
                 <code>npm run brand:svgs</code> after changing <code>Logo.tsx</code>); the favicon
                 is <code>src/app/icon.svg</code>.
               </p>
@@ -227,7 +225,7 @@ export default function DesignPreview() {
                   className="k-swatch__chip"
                   style={
                     // Border colours are shown as borders: text on them is not a supported use
-                    // (charcoal on #7F8F88 is only 4.4:1).
+                    // (charcoal on #78867D is only).
                     name.endsWith('border')
                       ? { background: '#FFFFFF', color: fg, boxShadow: `inset 0 0 0 3px ${hex}` }
                       : { background: hex, color: fg }
@@ -256,27 +254,29 @@ export default function DesignPreview() {
         <Section
           id="type"
           title="Typography"
-          lead="Manrope for headings, Inter for body, controls and money. Both bundled locally under the SIL Open Font License; no font service is contacted."
+          lead="Bricolage Grotesque for headings, Figtree for body, controls and money. Both bundled locally under the SIL Open Font License; no font service is contacted."
         >
           <Card>
             <div className="k-type-row">
-              <span className="k-design__label">Heading 1 · Manrope 700 · 30/36</span>
-              <h2 style={{ fontSize: 'var(--text-3xl)' }}>Giving together, made simple.</h2>
+              <span className="k-design__label">Heading 1 · Bricolage Grotesque 700 · 30/36</span>
+              <h2 style={{ fontSize: 'var(--text-3xl)' }}>Giving together.</h2>
             </div>
             <div className="k-type-row">
-              <span className="k-design__label">Heading 2 · Manrope 700 · 20</span>
+              <span className="k-design__label">Heading 2 · Bricolage Grotesque 700 · 20</span>
               <h2>Who has paid</h2>
             </div>
             <div className="k-type-row">
-              <span className="k-design__label">Body · Inter 400 · 16/24</span>
+              <span className="k-design__label">Body · Figtree 400 · 16/24</span>
               <p>Collect contributions, track payments and send the money to the right person.</p>
             </div>
             <div className="k-type-row">
-              <span className="k-design__label">Small · Inter 400 · 14</span>
+              <span className="k-design__label">Small · Figtree 400 · 14</span>
               <p className="k-small k-muted">Estimates use a labelled demo rate.</p>
             </div>
             <div className="k-type-row">
-              <span className="k-design__label">Figures · Manrope 800, tabular numerals</span>
+              <span className="k-design__label">
+                Figures · Bricolage Grotesque 800, tabular numerals
+              </span>
               <p className="k-amount-display__value k-num" style={{ fontSize: 'var(--text-3xl)' }}>
                 {DISPLAY_CURRENCIES.map((c) => org.collectedEstimates[c]).join(' · ')}
               </p>
