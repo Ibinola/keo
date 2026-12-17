@@ -26,6 +26,9 @@ import {
   TYPE_COPY,
   type Tone,
 } from './present';
+import { DEMO_CONTRIBUTOR } from './viewers';
+
+export { DEMO_CONTRIBUTOR, ROLE_VIEWER } from './viewers';
 
 /** The only contribution link that resolves until collections can be created: /c/demo-wedding. */
 export const DEMO_LINK_CODE = 'demo-wedding';
@@ -93,7 +96,7 @@ export interface DemoCollection {
   participation: string;
   participationBps: number;
   memberNames: string[];
-  recent: { id: string; name: string; amount: string; estimate: string }[];
+  recent: { id: string; name: string; amount: string; estimate: string; estimates: Estimates }[];
   /** Yusuf's second payment, for the receipt specimen. */
   receipt: { name: string; amount: string; estimate: string };
   roles: Record<Role, RoleView>;
@@ -106,9 +109,9 @@ const DAY = 86_400_000;
 
 const ROLE_LABEL: Record<Role, string> = {
   organizer: 'Organizer (Dorcas)',
-  contributor: 'Contributor (Yusuf)',
+  contributor: `Contributor (${DEMO_CONTRIBUTOR})`,
   recipient: 'Recipient (Nafiu)',
-  public: 'Visitor',
+  public: 'Visitor (not signed in)',
 };
 
 function memberRow(m: MemberAccount): MemberRow {
@@ -134,7 +137,7 @@ export function weddingDemo(): DemoCollection {
   });
   if (WEDDING_TERMS.amountBase === null || acc.baselineBase === null)
     throw new Error('wedding fixture must be a Minimum collection');
-  const viewerMember = WEDDING_MEMBERS.find((m) => m.name === 'Yusuf')!.memberNumber;
+  const viewerMember = WEDDING_MEMBERS.find((m) => m.name === DEMO_CONTRIBUTOR)!.memberNumber;
 
   const roles = {} as Record<Role, RoleView>;
   for (const role of ['organizer', 'contributor', 'recipient', 'public'] as const) {
@@ -169,6 +172,7 @@ export function weddingDemo(): DemoCollection {
       name: byNumber.get(p.memberNumber) ?? 'Unknown member',
       amount: settlementText(p.amountBase, asset),
       estimate: est(p.amountBase).NGN,
+      estimates: est(p.amountBase),
     }));
 
   const yusufLast = WEDDING_PAYMENTS.filter((p) => p.memberNumber === viewerMember).at(-1)!;

@@ -1,15 +1,16 @@
-# Design system (Prompt 13A)
+# Design system (Prompts 13A and 13B)
 
 Keo's visual identity, tokens, components and navigation shells in `apps/web`. Review it live at `/design` (development) and `/design/collection?role=organizer|contributor|recipient|public` (full-page composition). Decision: D42 in [decisions.md](decisions.md).
 
-## Brand
+## Brand (approved B1 "Refined circle", Prompt 13B)
 
-- Concept "Meeting point": a steady stem (the agreed recipient), two contribution strokes arriving from different directions, one amber point where they meet. Many contributions, one destination. Original geometry; no icon-library glyph, coin, chain or padlock.
-- Name: keep the approved explanation in [product.md](product.md) (said KEH-oh, inspired by the words for gift in Hausa, Yorùbá and Igbo). Nothing new is claimed.
-- Wordmark: lowercase "keo" drawn as round-capped strokes (no font dependency).
-- Source SVGs in `apps/web/public/brand/`: `keo-logo.svg`, `keo-logo-on-dark.svg`, `keo-logo-mono.svg`, `keo-symbol.svg`, `keo-symbol-on-dark.svg`, `keo-symbol-mono.svg`, `keo-symbol-mono-white.svg`, `keo-wordmark.svg`, `keo-app-icon.svg`. Favicon: `src/app/icon.svg`. React: `components/brand/Logo.tsx` (`KeoLogo`, `KeoSymbol`, `KeoWordmark`, `KeoAppIcon`; tone `colour`, `on-dark`, `mono`). A test keeps the files and the component geometry in step.
-- Rules: minimum symbol 16 px, logo 72 px wide. Clear space equals the stem width (one sixth of the symbol height). Never recolour the amber point, rotate, outline or add effects. Pass `title={null}` when a visible label already names the link.
-- Working tagline "Giving together, made simple." (from the Prompt 13 brief). [product.md](product.md) still holds "Collect together. Give with confidence."; the maintainer picks one.
+- Lowercase "keo" drawn as round-capped strokes with an open, balanced k and e; the "o" is a ring of three butt-cut segments (amber, emerald, forest): many contributions forming one whole. Original geometry, no font dependency. Approved by the maintainer 17 Dec (D43); the 13A "meeting point" mark and the review concepts are retired.
+- Standalone mark: the segmented ring alone (`KeoSymbol`); app icon and favicon put it on a forest tile (`KeoAppIcon`). At 24 px and below the favicon cut is used: thicker stroke, wider gaps, so the three segments stay distinct at 16 px.
+- Never use the mark as a loading spinner or a progress or financial indicator. Loading uses `Spinner`; progress uses `ProgressBar`.
+- Name: keep the approved explanation in [product.md](product.md). Nothing new is claimed.
+- Sources in `apps/web/public/brand/`: `keo-logo`, `keo-logo-on-dark`, `keo-logo-mono`, `keo-symbol`, `keo-symbol-on-dark`, `keo-symbol-mono`, `keo-symbol-mono-white`, `keo-app-icon` (`.svg`); favicon `src/app/icon.svg`. All are generated from `components/brand/Logo.tsx` by `npm run brand:svgs -w apps/web`; a test keeps files and components in step. Each SVG carries `role="img"` and a title.
+- Usage: logo at least 16 px tall (40 px wide); symbol at least 20 px; clear space on every side equals half the height of the "o". Do not recolour segments, rotate, outline, animate or add effects. On dark surfaces use `tone="on-dark"`; single-colour print uses `mono`. Pass `title={null}` when a visible label already names the link.
+- Tagline: "Giving together, made simple." (approved 17 Dec; replaces "Collect together. Give with confidence.").
 
 ## Tokens (`src/styles/tokens.css`)
 
@@ -32,15 +33,24 @@ Conventions: global CSS with `k-` classes (BEM-style) in `styles/`, tokens only,
 ## Navigation
 
 - Typed definitions in `lib/navigation.ts`; a test checks every href has a page.
-- `(public)`: header with logo, How it works, FAQ, Sign in, Create a collection; mobile menu (Escape closes, focus returns). Routes `/`, `/how-it-works`, `/faq`, `/sign-in`.
+- `(public)`: header with logo, How it works, FAQ, Sign in and the primary action Try the demo; mobile menu (Escape closes, focus returns). Routes `/`, `/how-it-works`, `/faq`, `/demo`, `/sign-in`. Footer: navigation, test-network and demo-data disclosure, Stellar and AI-assistance attribution, repository link.
 - `(app)`: authenticated-style shell. Under 600 px a top bar and five-item bottom bar (Create in the middle, safe-area padding); 600 to 899 px a compact rail; 900 px and up a sidebar with Create, destinations and profile area. Container queries, so `/design` can frame each layout. Routes `/home`, `/collections`, `/create`, `/activity`, `/profile` are labelled preview destinations.
 - `(link)`: `/c/[code]` opens without app navigation or sign-in; only `/c/demo-wedding` resolves (public projection, synthetic).
 - `/design` is on in development and off in a production build unless `KEO_DESIGN_PREVIEW=1`; `noindex`.
 
+## Public pages (Prompt 13B)
+
+- `/` homepage (`app/(public)/page.tsx`): hero with a live product composition (`HeroDemo`: currency switch, progress, latest contributions), group-chat before and after (`ChatCompare`, an original chat style), three steps with recipient acceptance (`HowSteps`), contribution-type selector with Minimum default (`TypeSelector`), recipient protection worded to D04 (`RecipientProtection`), home-and-abroad currency comparison (`CurrencyCompare`), use cases, FAQ subset, final call to action. Components in `components/marketing/`; styles in `styles/marketing.css`. All figures come from `lib/home.ts`, a view over the synthetic wedding computed by `@keo/shared`.
+- `/how-it-works` expands the steps, types and protection and adds who-sees-what, mismatched payments, currencies and what works today. `/faq` groups every question from `lib/faq.ts` (one source for both pages).
+- `/demo?as=organizer|contributor|recipient|public`: the collection overview from each perspective without sign-in (Dorcas, Yusuf, Nafiu, visitor with no identity; `lib/viewers.ts`). Actions are simulated; no chain calls. Separate from the internal `/design` preview. Real authentication must send only the server-authorised projection for the signed-in viewer, never all four.
+- Money: `EstimatedAmount` (`components/ui/Money.tsx`) shows the estimate, "Estimated value", the exact settlement and a "What does this mean?" disclosure (button with `aria-expanded`/`aria-controls`) explaining digital dollars, the example rate and the test network. Confirmation sheets name the settlement asset.
+- Share links: `lib/share.ts` builds `/c/<code>` from `NEXT_PUBLIC_APP_ORIGIN` or the current origin, never an invented domain; a localhost link is flagged as reachable only on this device. Share cancellation is silent; other share or clipboard failures fall back to showing the link.
+- Motion: the feed settles once on load and the compare view fades; both are off under `prefers-reduced-motion`.
+
 ## Accessibility
 
-Target WCAG 2.2 AA: skip link, landmarks, visible 3 px focus ring (amber on dark), 44 px targets, labelled fields with linked errors, live regions for toasts and preview text, `aria-current` on navigation, reduced motion honoured, 16 px inputs (no iOS zoom), no horizontal overflow from 320 px. Checked 16 Dec: overflow at 320, 375, 390, 768, 1024 and 1440 px on every route; text contrast sweep on main routes; keyboard for dialog (focus trap, Escape, focus return), tabs (arrows, Home, End), mobile menu and amount validation. No screen-reader session (VoiceOver or NVDA) has been run.
+Target WCAG 2.2 AA: skip link, landmarks, visible 3 px focus ring (amber on dark), 44 px targets, labelled fields with linked errors, live regions for toasts and preview text, `aria-current` on navigation, reduced motion honoured, 16 px inputs (no iOS zoom), no horizontal overflow from 320 px. Checked 16 Dec: overflow at 320, 375, 390, 768, 1024 and 1440 px on every route; text contrast sweep on main routes; keyboard for dialog (focus trap, Escape, focus return), tabs (arrows, Home, End), mobile menu and amount validation. Rechecked 17 Dec after 13B on `/`, `/how-it-works`, `/faq`, `/demo` (all roles), `/c/demo-wedding`, `/sign-in` and `/home`: no overflow at the six widths, one h1 and no skipped heading levels per page, no duplicate ids, contrast sweep clean. No screen-reader session (VoiceOver or NVDA) has been run.
 
 ## Tests
 
-`npm run test:web` (part of `npm test`): navigation routes and active states, presentation rules, demo projections and fixture figures, and static-render checks of accessible names, error wiring, progress values, live roles, uncertain transactions and brand SVG geometry. Uses Node's test runner and `react-dom/server`; no new test dependency.
+`npm run test:web` (part of `npm test`): navigation routes and active states, presentation rules, demo projections and fixture figures, and static-render checks of accessible names, error wiring, progress values, live roles, uncertain transactions and brand SVG geometry; public routes and navigation, share URLs, currency presentation and the estimate disclosure, FAQ content and demo viewers (`test/public.test.tsx`). Uses Node's test runner and `react-dom/server`; no new test dependency.

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { KeoLogo } from '../../../../components/brand/Logo';
 import { Card } from '../../../../components/ui/Display';
 import { DemoLabel, LockedTerms, TestnetBanner } from '../../../../components/ui/Keo';
+import { EstimatedAmount } from '../../../../components/ui/Money';
 import { PreviewNotice } from '../../../../components/shell/PreviewPage';
 import { DEMO_LINK_CODE, weddingDemo } from '../../../../lib/demo';
 
@@ -37,25 +38,27 @@ export default async function ContributionLink({ params }: { params: Promise<{ c
             </p>
           </div>
           <Card className="k-stack">
-            <div className="k-amount-display k-amount-display--lg">
-              <span className="k-amount-display__label">Collected so far</span>
-              <span className="k-amount-display__value k-num">
-                <span className="k-sr-only">About </span>
-                {pub.collectedEstimates.NGN}
-                <span className="k-amount-display__note"> estimate</span>
-              </span>
-              <span className="k-amount-display__settlement k-num">
-                Exact amount: {pub.collected} from {pub.payments} payments
-              </span>
+            <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-1)' }}>
+              <h2 className="k-invite__ask">Contribute {d.minimumEstimates.NGN} or more</h2>
+              <p className="k-muted">
+                You can give more if you&apos;d like. Exact minimum: {d.minimum}.
+              </p>
             </div>
-            <p className="k-small">
-              {d.type} collection: {d.typeRule} Minimum {d.minimumEstimates.NGN} (estimate).
+            <EstimatedAmount
+              caption="Collected so far"
+              estimate={pub.collectedEstimates.NGN}
+              settlement={pub.collected}
+              currency="NGN"
+              size="lg"
+            />
+            <p className="k-small k-muted k-num">
+              {pub.payments} payments so far · closes {d.closes}
             </p>
             <LockedTerms recipient={d.recipient} />
           </Card>
           <PreviewNotice>
             This is a demo link built from synthetic data. Joining and paying arrive in a later
-            build.
+            build. <Link href="/demo">Explore the full demo</Link>.
           </PreviewNotice>
         </main>
       </div>

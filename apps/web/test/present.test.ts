@@ -24,7 +24,7 @@ test('only a confirmed transaction is ever presented as success', () => {
 });
 
 test('member status wording follows the product table; Flexible never implies a debt', () => {
-  assert.equal(memberStatusView('minimum', 'complete').label, 'Minimum met');
+  assert.equal(memberStatusView('minimum', 'complete').label, 'Reached the minimum');
   assert.equal(memberStatusView('minimum', 'below-minimum').label, 'Below minimum');
   assert.equal(memberStatusView('fixed', 'complete').label, 'Paid');
   assert.equal(memberStatusView('fixed', 'partial').label, 'Partially paid');

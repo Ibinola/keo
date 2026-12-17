@@ -101,6 +101,14 @@ D22, D23 (primary two-step on-chain acceptance only), D24, D25, D26, D27, and th
 - Checks: `npm run check` passes; `npm test` 107 plus 21 new web tests (`npm run test:web`); production build passes; `/design` returns 404 in production and 200 with `KEO_DESIGN_PREVIEW=1`; `/api/health` unchanged. Browser QA (built-in browser and headless Chrome): no horizontal overflow on any route at 320 to 1440 px, contrast sweep clean on product routes, keyboard checks of dialog, tabs, menu and amount validation.
 - Limitations: no screen-reader session run; app destinations are labelled placeholders; release in the composition is simulated and says so; share uses the device share sheet or copies; no dark theme; no customer journey, authentication or chain calls. Tagline choice open (product.md versus the 13A brief).
 
+## Prompt 13B brand, homepage and product explanation (17 Dec)
+
+- Approved logo B1 implemented everywhere (public header and footer, app sidebar and mobile bar, symbol, app icon, favicon, design preview), generated SVG sources, retired concepts removed; tagline "Giving together, made simple." D43, [design-system.md](design-system.md).
+- 13A corrections: estimate format with "What does this mean?" disclosure and the settlement asset on confirmation; terminology (Minimum contribution, Reached the minimum, People who contributed, Expected if everyone gives the minimum, Contribution status, Send funds to Nafiu, Below minimum, Awaiting contribution; payments attributed to the receiving member address); invitation copy "Contribute ₦2,000 or more"; share links from the configured or current origin with localhost, clipboard and share-cancel handling; role-aware viewer labels; control-border swatch contrast.
+- New public pages: homepage, How it works, FAQ, customer demo `/demo` (organizer, contributor, recipient, visitor). Synthetic data, simulated actions, no chain calls, no authentication.
+- Checks: see the Prompt 13B commit message and CI run for final results.
+- Limitations: no screen-reader session; demo and app destinations remain simulated; no real sign-in; share links on localhost work only on this device; no hosting.
+
 ## Tooling
 
 - Project-local Stellar CLI 30.0.1 at `.tools/bin/stellar` (git-ignored). Global CLI is 27.1.0 and is not used. Soroban Rust SDK 30.0.0 refuses plain `cargo build`; use `stellar contract build`.
@@ -134,7 +142,6 @@ USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer
 
 ## Manual steps still required
 
-- Review the Prompt 13A design at `/design` and approve or request changes before 13B; choose the tagline.
 - Confirm eligibility, solo or team, and register on DoraHacks ([hackathon.md](hackathon.md)).
 - Faucet requests by 22 Dec (reCAPTCHA; only the maintainer can do them).
 - Start the market-validation calls (17 to 26 Dec).

@@ -2,9 +2,11 @@
 // No money arithmetic happens here; amounts come from shared formatting and conversion helpers.
 import {
   assetLabel,
+  DEMO_RATES_PER_UNIT,
   demoRate,
   DISPLAY_CURRENCIES,
   formatDecimal,
+  formatMinor,
   viewInCurrency,
   type Asset,
   type CollectionType,
@@ -40,13 +42,16 @@ export function memberStatusView(
 ): { label: string; tone: Tone } {
   switch (status) {
     case 'awaiting':
-      return { label: type === 'flexible' ? 'Not yet contributed' : 'Awaiting', tone: 'neutral' };
+      return {
+        label: type === 'flexible' ? 'Not yet contributed' : 'Awaiting contribution',
+        tone: 'neutral',
+      };
     case 'partial':
       return { label: 'Partially paid', tone: 'warning' };
     case 'below-minimum':
       return { label: 'Below minimum', tone: 'warning' };
     case 'complete':
-      return { label: type === 'minimum' ? 'Minimum met' : 'Paid', tone: 'success' };
+      return { label: type === 'minimum' ? 'Reached the minimum' : 'Paid', tone: 'success' };
     case 'excessive':
       return { label: 'Overpaid', tone: 'info' };
     case 'contributed':
@@ -158,8 +163,20 @@ export function estimatesFor(
 ): Record<DisplayCurrency, string> {
   const out = {} as Record<DisplayCurrency, string>;
   for (const c of DISPLAY_CURRENCIES)
-    out[c] = viewInCurrency(base, demoRate(c, capturedAt), asset.decimals).text;
+    out[c] = displayEstimate(
+      viewInCurrency(base, demoRate(c, capturedAt), asset.decimals).minor,
+      c,
+    );
   return out;
+}
+
+/**
+ * Display text for an estimate in minor units. Naira drops ".00" (₦2,000); pounds, dollars and
+ * euros always show pence or cents (£1.00, $1.25) so figures line up. Integer formatting only.
+ */
+export function displayEstimate(minor: bigint, currency: DisplayCurrency): string {
+  const text = formatMinor(minor, currency);
+  return currency !== 'NGN' && !text.includes('.') ? `${text}.00` : text;
 }
 
 export function initials(name: string): string {
@@ -185,6 +202,39 @@ export function amountErrorMessage(code: string): string {
     default:
       return 'Enter an amount using numbers only, for example 2,000 or 2000.50.';
   }
+}
+
+const RATE_TEXT: Record<DisplayCurrency, (r: string) => string> = {
+  NGN: (r) => `₦${Number(r).toLocaleString('en-GB')}`,
+  GBP: (r) => `£${r}`,
+  USD: (r) => `$${r}`,
+  EUR: (r) => `€${r}`,
+};
+
+const PLAIN: Record<DisplayCurrency, [string, string]> = {
+  NGN: ['naira', 'naira'],
+  GBP: ['pound', 'pounds'],
+  USD: ['US dollar', 'dollars'],
+  EUR: ['euro', 'euros'],
+};
+
+/**
+ * Plain-language explanation behind every "Estimated value". The rate text comes from the shared
+ * demo rates (D12), so the explanation can never disagree with the figures.
+ */
+export function estimateExplanation(currency: DisplayCurrency): {
+  digitalDollars: string;
+  rate: string;
+  testnet: string;
+} {
+  const rate = RATE_TEXT[currency](DEMO_RATES_PER_UNIT[currency]);
+  return {
+    digitalDollars:
+      'Keo collects in USDC, a digital dollar: one USDC is designed to be worth one US dollar. The exact amount in USDC is what the collection holds and what gets sent.',
+    rate: `The ${PLAIN[currency][0]} figure is an estimate at a fixed example rate of 1 USDC = ${rate}. It is not a live exchange rate, and Keo does not exchange money or pay out ${PLAIN[currency][1]}.`,
+    testnet:
+      'This version runs on the Stellar test network. Test USDC has no real value and no real money moves.',
+  };
 }
 
 export const CURRENCY_NAMES: Record<DisplayCurrency, string> = {

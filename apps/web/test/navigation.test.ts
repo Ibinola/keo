@@ -2,7 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { APP_NAV, appTitle, CREATE, isActive, PUBLIC_NAV, SIGN_IN } from '../src/lib/navigation';
+import {
+  APP_NAV,
+  appTitle,
+  CREATE,
+  DEMO,
+  isActive,
+  PUBLIC_NAV,
+  SIGN_IN,
+} from '../src/lib/navigation';
 
 const app = join(import.meta.dirname, '../src/app');
 
@@ -16,7 +24,7 @@ function hasPage(path: string): boolean {
 }
 
 test('every navigation destination is a real route (no dead links)', () => {
-  for (const item of [...PUBLIC_NAV, SIGN_IN, CREATE, ...APP_NAV])
+  for (const item of [...PUBLIC_NAV, SIGN_IN, DEMO, CREATE, ...APP_NAV])
     assert.ok(hasPage(item.href), `${item.href} has no page`);
   assert.ok(hasPage('/'));
   assert.ok(existsSync(join(app, '(link)/c/[code]/page.tsx')), 'contribution link route');
@@ -49,4 +57,15 @@ test('contextual titles follow the active destination', () => {
   assert.equal(appTitle('/collections/demo'), 'Collections');
   assert.equal(appTitle('/create'), 'Create a collection');
   assert.equal(appTitle('/elsewhere'), 'Keo');
+});
+
+test('public navigation: How it works and FAQ, with the demo as the primary action', () => {
+  assert.deepEqual(
+    PUBLIC_NAV.map((i) => i.href),
+    ['/how-it-works', '/faq'],
+  );
+  assert.equal(DEMO.href, '/demo');
+  assert.equal(DEMO.label, 'Try the demo');
+  for (const p of ['/', '/how-it-works', '/faq', '/demo']) assert.ok(hasPage(p), p);
+  assert.ok(!existsSync(join(app, 'design/logos')), 'unselected logo concepts removed');
 });

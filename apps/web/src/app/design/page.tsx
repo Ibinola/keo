@@ -11,7 +11,7 @@ import {
   type CollectionType,
   type MemberStatus,
 } from '@keo/shared';
-import { KeoAppIcon, KeoLogo, KeoSymbol, KeoWordmark } from '../../components/brand/Logo';
+import { KeoAppIcon, KeoLogo, KeoSymbol } from '../../components/brand/Logo';
 import {
   ButtonSpecimens,
   ChoiceSpecimens,
@@ -74,7 +74,7 @@ const SWATCHES = [
   ['Charcoal', '#172A24', 'Body text. 14.6:1 on ivory', '#FAF8F3'],
   ['Muted green-grey', '#5D6D66', 'Secondary text. 5.2:1 on ivory', '#FFFFFF'],
   ['Soft border', '#DFE6E1', 'Decorative dividers only', '#172A24'],
-  ['Control border', '#7F8F88', 'Added: input edges, 3.4:1 on white', '#172A24'],
+  ['Control border', '#7F8F88', 'Added: input edges, 3.4:1 against white (non-text)', '#172A24'],
   ['Amber text', '#8A5A0B', 'Added: warning text, 5.4:1 on its tint', '#FFFFFF'],
   ['Danger', '#B3261E', 'Added: errors, 6.5:1 on white', '#FFFFFF'],
 ] as const;
@@ -89,7 +89,6 @@ export default function DesignPreview() {
   if (!designPreviewEnabled()) notFound();
   const d = weddingDemo();
   const org = d.roles.organizer;
-  const shareUrl = `https://keo.example/c/${DEMO_LINK_CODE}`;
 
   return (
     <div className="k-design">
@@ -128,7 +127,7 @@ export default function DesignPreview() {
         <Section
           id="brand"
           title="Brand identity"
-          lead="Concept: the meeting point. A steady stem stands for the agreed recipient; two strokes are contributions arriving from different directions, converging on one amber point. Many contributions, one destination."
+          lead="Approved direction B1, the refined circle. The o in keo is one circle completed by three contributions of different sizes, separated by equal gaps. The circle alone is the symbol, app icon and favicon. Tagline: Giving together, made simple."
         >
           <div className="k-design__grid">
             <Specimen label="Horizontal logo, on ivory">
@@ -156,17 +155,23 @@ export default function DesignPreview() {
                 <KeoLogo height={56} tone="mono" />
               </div>
             </Specimen>
-            <Specimen label="Wordmark alone">
+            <Specimen label="Symbol: colour, on dark, mono">
               <div className="k-design__tile">
-                <KeoWordmark height={40} />
+                <div className="k-design__sizes">
+                  <KeoSymbol height={56} title="Symbol" />
+                  <span className="k-design__tile k-design__tile--dark" style={{ padding: 8 }}>
+                    <KeoSymbol height={56} tone="on-dark" title="Symbol on dark" />
+                  </span>
+                  <KeoSymbol height={56} tone="mono" title="Monochrome symbol" />
+                </div>
               </div>
             </Specimen>
           </div>
           <div className="k-design__grid">
-            <Specimen label="Symbol sizes: 64, 48, 32, 24, 16 px">
+            <Specimen label="Symbol sizes: 64, 48, 32, 24 px">
               <div className="k-design__tile">
                 <div className="k-design__sizes">
-                  {[64, 48, 32, 24, 16].map((s) => (
+                  {[64, 48, 32, 24].map((s) => (
                     <KeoSymbol key={s} height={s} title={`Keo symbol at ${s} pixels`} />
                   ))}
                 </div>
@@ -177,12 +182,12 @@ export default function DesignPreview() {
                 <div className="k-design__sizes">
                   <KeoAppIcon height={64} />
                   <KeoAppIcon height={32} />
-                  <KeoAppIcon height={16} />
-                  <KeoSymbol height={32} tone="mono" title="Monochrome symbol" />
+                  <KeoAppIcon height={24} title="App icon at 24 pixels, favicon cut" />
+                  <KeoAppIcon height={16} title="Favicon at 16 pixels" />
                 </div>
               </div>
             </Specimen>
-            <Specimen label="Clear space: one stem width on every side">
+            <Specimen label="Clear space: half the height of the o on every side">
               <div className="k-design__tile">
                 <span className="k-design__clearspace">
                   <KeoLogo height={48} />
@@ -194,10 +199,13 @@ export default function DesignPreview() {
             <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
               <h3>Usage</h3>
               <p className="k-small k-muted">
-                Minimum sizes: symbol 16 px, horizontal logo 72 px wide. Clear space equals the stem
-                width (one sixth of the symbol height). Do not recolour the amber point, rotate,
-                outline or add effects. Source SVGs are in <code>apps/web/public/brand/</code>; the
-                favicon is <code>src/app/icon.svg</code>.
+                Minimum sizes: logo 16 px tall (40 px wide), symbol 20 px; below 24 px use the
+                favicon cut, whose wider gaps stay visible. Clear space is half the height of the o
+                on every side. Keep the segment colours and order; do not rotate, animate, outline
+                or add effects. The circle is a brand mark: never use it as a loading spinner or a
+                progress indicator. Source SVGs are in <code>apps/web/public/brand/</code> (run{' '}
+                <code>npm run brand:svgs</code> after changing <code>Logo.tsx</code>); the favicon
+                is <code>src/app/icon.svg</code>.
               </p>
               <p className="k-small k-muted">
                 Name (approved, from the product document): Keo, said KEH-oh, a brand choice
@@ -215,7 +223,16 @@ export default function DesignPreview() {
           <div className="k-design__grid">
             {SWATCHES.map(([name, hex, use, fg]) => (
               <div key={hex} className="k-swatch">
-                <span className="k-swatch__chip" style={{ background: hex, color: fg }}>
+                <span
+                  className="k-swatch__chip"
+                  style={
+                    // Border colours are shown as borders: text on them is not a supported use
+                    // (charcoal on #7F8F88 is only 4.4:1).
+                    name.endsWith('border')
+                      ? { background: '#FFFFFF', color: fg, boxShadow: `inset 0 0 0 3px ${hex}` }
+                      : { background: hex, color: fg }
+                  }
+                >
                   Aa
                 </span>
                 <span className="k-swatch__meta">
@@ -427,7 +444,7 @@ export default function DesignPreview() {
                   </span>
                   <span className="k-list__end">
                     <span className="k-num">{d.minimumEstimates.NGN}</span>
-                    <StatusBadge tone="success">Minimum met</StatusBadge>
+                    <StatusBadge tone="success">Reached the minimum</StatusBadge>
                   </span>
                 </li>
               </ul>
@@ -452,7 +469,7 @@ export default function DesignPreview() {
           title="Alerts, dialogs, toasts and states"
           lead="Toasts use one polite live region. The dialog is a native modal: focus is trapped, Escape closes, focus returns."
         >
-          <FeedbackSpecimens shareUrl={shareUrl} />
+          <FeedbackSpecimens linkCode={DEMO_LINK_CODE} />
           <Card className="k-stack">
             <span className="k-design__label">
               Skeleton shapes keep the final layout size (no shift)
@@ -532,7 +549,7 @@ export default function DesignPreview() {
           title="Collection overview composition"
           lead="How the product will feel: the synthetic wedding as a mobile screen and its desktop equivalent. Switch roles to see privacy-safe views. The release action is simulated."
         >
-          <CompositionPreview data={d} shareUrl={shareUrl} />
+          <CompositionPreview data={d} linkCode={DEMO_LINK_CODE} />
         </Section>
       </main>
     </div>

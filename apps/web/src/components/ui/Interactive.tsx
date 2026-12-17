@@ -196,7 +196,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 /* ---------- Copy and share ---------- */
 
-async function writeClipboard(text: string): Promise<boolean> {
+export async function writeClipboard(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;
@@ -286,10 +286,12 @@ export function ShareButton({
         if (typeof navigator.share === 'function') {
           try {
             await navigator.share({ title, text, url });
-          } catch {
-            // Cancelled by the person: nothing to report.
+            return;
+          } catch (e) {
+            // Cancelled by the person: nothing to report. Any other failure (blocked, not
+            // allowed in this frame) falls through to copying instead.
+            if (e instanceof DOMException && e.name === 'AbortError') return;
           }
-          return;
         }
         const ok = await writeClipboard(`${text}\n${url}`);
         toast(

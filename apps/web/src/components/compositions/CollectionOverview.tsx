@@ -1,8 +1,9 @@
 'use client';
 
-// Representative composition (design preview only): how a collection overview will feel. Data is
-// the synthetic wedding fixture computed by @keo/shared; the release action is simulated and says
-// so. Each role sees exactly its shared projection (projectCollection), nothing more.
+// Collection overview used by the customer demo (/demo) and the design preview. Data is the
+// synthetic wedding fixture computed by @keo/shared; sending funds is simulated and says so. Each
+// role sees exactly its shared projection (projectCollection), nothing more. A real, signed-in
+// page must receive only the server-authorized projection for its viewer.
 import { useState } from 'react';
 import { Copy, Send, UserRoundPlus } from 'lucide-react';
 import { DISPLAY_CURRENCIES, type DisplayCurrency, type Role } from '@keo/shared';
@@ -10,7 +11,9 @@ import type { DemoCollection, MemberRow, RoleView } from '../../lib/demo';
 import { Button } from '../ui/Button';
 import { Segmented } from '../ui/Choice';
 import { Avatar, AvatarGroup, Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
-import { Sheet, ShareButton, Tabs, useToast } from '../ui/Interactive';
+import { Sheet, ShareButton, Tabs, useToast, writeClipboard } from '../ui/Interactive';
+import { EstimatedAmount } from '../ui/Money';
+import { useShareUrl } from '../ui/useShareUrl';
 import { ContributionProgress, DemoLabel, Disclosure, LockedTerms } from '../ui/Keo';
 
 const CURRENCY_OPTIONS = DISPLAY_CURRENCIES.map((c) => ({ value: c, label: c }));
@@ -18,12 +21,15 @@ const CURRENCY_OPTIONS = DISPLAY_CURRENCIES.map((c) => ({ value: c, label: c }))
 export function CollectionOverview({
   data,
   role,
-  shareUrl,
+  linkCode,
 }: {
   data: DemoCollection;
   role: Role;
-  shareUrl: string;
+  /** Contribution link code; the full URL is built from the configured or current origin. */
+  linkCode: string;
 }) {
+  const share = useShareUrl(linkCode);
+  const shareUrl = share.url;
   const [currency, setCurrency] = useState<DisplayCurrency>('NGN');
   const [releaseOpen, setReleaseOpen] = useState(false);
   const view = data.roles[role];
@@ -46,16 +52,13 @@ export function CollectionOverview({
         <div className="k-overview__primary">
           <Card className="k-overview__hero">
             <div className="k-overview__hero-top">
-              <div className="k-amount-display k-amount-display--xl">
-                <span className="k-amount-display__label">Collected so far</span>
-                <span className="k-amount-display__value k-num">
-                  <span className="k-sr-only">About </span>
-                  {view.collectedEstimates[currency]}
-                </span>
-                <span className="k-amount-display__settlement k-num">
-                  Exact amount: {view.collected}
-                </span>
-              </div>
+              <EstimatedAmount
+                caption="Collected so far"
+                estimate={view.collectedEstimates[currency]}
+                settlement={view.collected}
+                currency={currency}
+                size="xl"
+              />
               <Segmented
                 legend="Show amounts in"
                 options={CURRENCY_OPTIONS}
@@ -64,10 +67,6 @@ export function CollectionOverview({
                 size="sm"
               />
             </div>
-            <p className="k-overview__estimate-note">
-              {currency} figures are estimates at a demo rate. Keo does not convert or pay out local
-              currency.
-            </p>
             {view.participants ? (
               <ContributionProgress
                 meeting={data.meeting}
@@ -81,17 +80,20 @@ export function CollectionOverview({
             ) : null}
             <SummaryList
               items={[
-                { term: 'Minimum each', detail: data.minimumEstimates[currency] },
+                {
+                  term: 'Minimum contribution',
+                  detail: `${data.minimumEstimates[currency]} (${data.minimum})`,
+                },
                 ...(view.participants
                   ? [
                       {
-                        term: 'Expected from minimums',
+                        term: 'Expected if everyone gives the minimum',
                         detail: `${data.baselineEstimates[currency]} (${data.expected} × ${data.minimumEstimates[currency]})`,
                       },
                     ]
                   : []),
                 { term: 'Payments received', detail: String(view.payments) },
-                { term: 'Released', detail: view.released },
+                { term: 'Sent to ' + data.recipient, detail: view.released },
                 { term: 'Closes', detail: data.closes },
               ]}
             />
@@ -103,8 +105,8 @@ export function CollectionOverview({
           {role === 'contributor' && <OwnCard own={view.own ?? null} currency={currency} />}
           {role === 'recipient' && (
             <Notice tone="success" title={`This collection is for you, ${data.recipient}`}>
-              When {data.organizer} releases it, the money goes straight to the account you accepted
-              with. Nobody can send it anywhere else.
+              When the funds are sent, they go straight to the account you accepted with. Nobody can
+              send them anywhere else.
             </Notice>
           )}
           {role === 'public' && <PublicCard view={view} data={data} />}
@@ -114,8 +116,14 @@ export function CollectionOverview({
           <Card className="k-overview__actions">
             <h3 className="k-overview__card-title">Invite the group</h3>
             <p className="k-muted k-small">
-              Share the link in your WhatsApp group. People can see the collection before they join.
+              Share the link in your group chat. People can see the collection before they join.
             </p>
+            {share.deviceOnly && (
+              <p className="k-xs k-muted">
+                This preview runs on this computer, so the link only opens here. Other phones and
+                computers cannot reach it until Keo is hosted.
+              </p>
+            )}
             <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
               <ShareButton
                 title={data.title}
@@ -127,19 +135,18 @@ export function CollectionOverview({
                 variant="outline"
                 icon={Copy}
                 onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(shareUrl);
-                    toast('Link copied');
-                  } catch {
-                    toast('Could not copy the link.', 'warning');
-                  }
+                  const ok = await writeClipboard(shareUrl);
+                  toast(
+                    ok ? 'Link copied' : `Could not copy. The link is ${shareUrl}`,
+                    ok ? 'success' : 'warning',
+                  );
                 }}
               >
                 Copy link
               </Button>
               {role === 'organizer' && (
                 <Button variant="secondary" icon={Send} onClick={() => setReleaseOpen(true)}>
-                  Release to {data.recipient}
+                  Send funds to {data.recipient}
                 </Button>
               )}
             </div>
@@ -164,7 +171,9 @@ export function CollectionOverview({
                     <Avatar name={p.name} size="sm" decorative />
                     <span className="k-list__main">
                       <span className="k-list__title">{p.name}</span>
-                      <span className="k-list__meta">Paid with their member number</span>
+                      <span className="k-list__meta">
+                        Received at {p.name}&apos;s member address
+                      </span>
                     </span>
                     <span className="k-list__end k-num">
                       <span>{p.estimate}</span>
@@ -183,7 +192,10 @@ export function CollectionOverview({
                 Network: Stellar test network. Settlement asset: test USDC (Circle testnet). In this
                 preview the collection is synthetic, so there is no contract or transaction to open.
               </p>
-              <p>A member number shows which account paid. It does not prove who the person is.</p>
+              <p>
+                Each member has their own payment address. A payment to it shows which member
+                address received the money; it does not prove who sent it.
+              </p>
             </Disclosure>
           </Card>
         </aside>
@@ -192,7 +204,7 @@ export function CollectionOverview({
       <Sheet
         open={releaseOpen}
         onClose={() => setReleaseOpen(false)}
-        title={`Release to ${data.recipient}?`}
+        title={`Send funds to ${data.recipient}?`}
         description="Money can only go to the recipient who accepted this collection."
         footer={
           <>
@@ -203,12 +215,12 @@ export function CollectionOverview({
               onClick={() => {
                 setReleaseOpen(false);
                 toast(
-                  'Simulated only. Nothing was sent. Release arrives in a later build.',
+                  'Simulated only. Nothing was sent. Sending funds arrives in a later build.',
                   'info',
                 );
               }}
             >
-              Release (simulated)
+              Send funds (simulated)
             </Button>
           </>
         }
@@ -222,17 +234,20 @@ export function CollectionOverview({
                 <>
                   {view.held}
                   <br />
-                  <span className="k-muted k-small">about {view.heldEstimates[currency]}</span>
+                  <span className="k-muted k-small">
+                    Estimated value {view.heldEstimates[currency]}
+                  </span>
                 </>
               ),
               emphasis: true,
             },
-            { term: 'Remaining after release', detail: 'Nothing' },
+            { term: 'Asset', detail: 'Test USDC on the Stellar test network (no real value)' },
+            { term: 'Remaining afterwards', detail: 'Nothing' },
           ]}
         />
         <Notice tone="neutral">
-          Late payments after a release stay in the collection and can be released to{' '}
-          {data.recipient} later.
+          Payments that arrive later stay in the collection and can be sent to {data.recipient}{' '}
+          afterwards.
         </Notice>
       </Sheet>
     </div>
@@ -286,16 +301,16 @@ function MembersCard({
   return (
     <Card>
       <div className="k-row k-between">
-        <h3 className="k-overview__card-title">Who has paid</h3>
+        <h3 className="k-overview__card-title">Contribution status</h3>
         <span className="k-xs k-muted">Only you, the organizer, see amounts</span>
       </div>
       <Tabs
         label="Filter members"
         tabs={[
           { id: 'all', label: `All ${data.registered}`, content: list('all') },
-          { id: 'met', label: `Met minimum ${data.meeting}`, content: list('met') },
-          { id: 'below', label: `Below ${data.belowMinimum}`, content: list('below') },
-          { id: 'none', label: `Not yet ${data.awaiting}`, content: list('none') },
+          { id: 'met', label: `Reached the minimum ${data.meeting}`, content: list('met') },
+          { id: 'below', label: `Below minimum ${data.belowMinimum}`, content: list('below') },
+          { id: 'none', label: `Awaiting contribution ${data.awaiting}`, content: list('none') },
         ]}
       />
     </Card>
@@ -308,13 +323,13 @@ function OwnCard({ own, currency }: { own: MemberRow | null; currency: DisplayCu
     <Card>
       <h3 className="k-overview__card-title">Your contributions</h3>
       <div className="k-row k-between">
-        <div className="k-amount-display k-amount-display--md">
-          <span className="k-amount-display__label">
-            {own.payments} {own.payments === 1 ? 'payment' : 'payments'}
-          </span>
-          <span className="k-amount-display__value k-num">{own.paidEstimates[currency]}</span>
-          <span className="k-amount-display__settlement k-num">{own.paid}</span>
-        </div>
+        <EstimatedAmount
+          caption={`${own.payments} ${own.payments === 1 ? 'payment' : 'payments'}`}
+          estimate={own.paidEstimates[currency]}
+          settlement={own.paid}
+          currency={currency}
+          size="md"
+        />
         <StatusBadge tone={own.tone}>{own.status}</StatusBadge>
       </div>
       <p className="k-small k-muted">
@@ -338,7 +353,7 @@ function PublicCard({ view, data }: { view: RoleView; data: DemoCollection }) {
           Join (not available yet)
         </Button>
         <span className="k-xs k-muted k-num">
-          {view.payments} payments to {data.recipient} so far
+          {view.payments} payments for {data.recipient} so far
         </span>
       </div>
     </Card>

@@ -88,20 +88,20 @@ export function ContributionProgress({
     <div className="k-progress-summary">
       <div className="k-progress-summary__item">
         <div className="k-row k-between">
-          <span className="k-progress-summary__label">Met the minimum</span>
+          <span className="k-progress-summary__label">Reached the minimum</span>
           <span className="k-progress-summary__value k-num">
             {meeting} of {expected}
           </span>
         </div>
         <ProgressBar
           bps={ruleCompletionBps}
-          label="Members who met the minimum"
+          label="Members who reached the minimum"
           valueText={`${meeting} of ${expected} members, ${ruleCompletion}`}
         />
       </div>
       <div className="k-progress-summary__item">
         <div className="k-row k-between">
-          <span className="k-progress-summary__label">Have contributed</span>
+          <span className="k-progress-summary__label">People who contributed</span>
           <span className="k-progress-summary__value k-num">
             {contributors} of {expected}
           </span>
@@ -109,7 +109,7 @@ export function ContributionProgress({
         <ProgressBar
           bps={participationBps}
           tone="accent"
-          label="Members who have contributed"
+          label="People who contributed"
           valueText={`${contributors} of ${expected} members, ${participation}`}
         />
       </div>

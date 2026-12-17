@@ -2,12 +2,11 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { CircleUserRound } from 'lucide-react';
 import { KeoLogo, KeoSymbol } from '../brand/Logo';
 import { Avatar } from '../ui/Display';
-import { APP_NAV, CREATE, isActive } from '../../lib/navigation';
-
-/** Placeholder viewer until authentication exists (a later prompt). */
-const PREVIEW_VIEWER = { name: 'Dorcas', note: 'Preview, not signed in' };
+import { APP_NAV, CREATE, isActive, SIGN_IN } from '../../lib/navigation';
+import type { DemoViewer } from '../../lib/viewers';
 
 /**
  * Authenticated-style shell. Layout responds to its own width (container queries), so the design
@@ -21,11 +20,17 @@ export function AppShell({
   children,
   framed = false,
   banner,
+  viewer = null,
 }: {
   pathname: string;
   children: ReactNode;
   framed?: boolean;
   banner?: ReactNode;
+  /**
+   * Demo perspective shown in the profile area (synthetic, labelled). Null: nobody is signed in.
+   * Authentication arrives in a later prompt and must supply only the server-authorized viewer.
+   */
+  viewer?: DemoViewer;
 }) {
   const rail = APP_NAV.filter((i) => i.href !== CREATE.href);
   const profile = APP_NAV.find((i) => i.href === '/profile')!;
@@ -75,13 +80,23 @@ export function AppShell({
               })}
             </ul>
           </nav>
-          <Link href={profile.href} className="k-shell__me">
-            <Avatar name={PREVIEW_VIEWER.name} size="sm" decorative />
-            <span className="k-shell__me-text">
-              <span className="k-shell__me-name">{PREVIEW_VIEWER.name}</span>
-              <span className="k-shell__me-note">{PREVIEW_VIEWER.note}</span>
-            </span>
-          </Link>
+          {viewer ? (
+            <Link href={profile.href} className="k-shell__me">
+              <Avatar name={viewer.name} size="sm" decorative />
+              <span className="k-shell__me-text">
+                <span className="k-shell__me-name">{viewer.name}</span>
+                <span className="k-shell__me-note">{viewer.role} · demo, not signed in</span>
+              </span>
+            </Link>
+          ) : (
+            <Link href={SIGN_IN.href} className="k-shell__me">
+              <CircleUserRound aria-hidden size={28} />
+              <span className="k-shell__me-text">
+                <span className="k-shell__me-name">Not signed in</span>
+                <span className="k-shell__me-note">Sign in arrives in a later build</span>
+              </span>
+            </Link>
+          )}
         </aside>
 
         <div className="k-shell__main">
@@ -90,9 +105,19 @@ export function AppShell({
             <Link href="/home" aria-label="Keo home" className="k-shell__topbar-logo">
               <KeoLogo height={26} title={null} />
             </Link>
-            <Link href={profile.href} className="k-shell__topbar-me" aria-label="Profile">
-              <Avatar name={PREVIEW_VIEWER.name} size="sm" decorative />
-            </Link>
+            {viewer ? (
+              <Link
+                href={profile.href}
+                className="k-shell__topbar-me"
+                aria-label={`${viewer.name}, ${viewer.role.toLowerCase()} (demo)`}
+              >
+                <Avatar name={viewer.name} size="sm" decorative />
+              </Link>
+            ) : (
+              <Link href={SIGN_IN.href} className="k-shell__topbar-me" aria-label="Not signed in">
+                <CircleUserRound aria-hidden size={28} />
+              </Link>
+            )}
           </header>
           <Main id={framed ? undefined : 'main'} className="k-shell__content" tabIndex={-1}>
             {children}

@@ -1,45 +1,170 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, Palette } from 'lucide-react';
-import { KeoSymbol } from '../../components/brand/Logo';
+import { ArrowRight } from 'lucide-react';
+import {
+  ChatCompare,
+  CurrencyCompare,
+  HeroDemo,
+  TypeSelector,
+} from '../../components/marketing/HomeInteractive';
+import {
+  FaqList,
+  FinalCta,
+  HowSteps,
+  RecipientProtection,
+  SectionHead,
+  UseCases,
+} from '../../components/marketing/Sections';
 import { LinkButton } from '../../components/ui/Button';
-import { designPreviewEnabled } from '../../lib/flags';
+import { FAQ } from '../../lib/faq';
+import { homeData } from '../../lib/home';
 
-export const dynamic = 'force-dynamic';
+export const metadata: Metadata = {
+  title: { absolute: 'Keo: giving together, made simple' },
+  description:
+    'Collect money together and keep everyone in the loop. Share one link, see contributions come in, and send the money to the person it is meant for. Test version on the Stellar test network.',
+  openGraph: {
+    title: 'Keo: giving together, made simple',
+    description: 'Collect money together. Keep everyone in the loop. Test version, no real money.',
+    type: 'website',
+  },
+};
 
-// Branded entry shell. The full marketing homepage is Prompt 13B.
 export default function Home() {
-  const preview = designPreviewEnabled();
+  const data = homeData();
   return (
-    <div className="k-container k-container--default k-entry">
-      <div className="k-entry__mark">
-        <KeoSymbol height={56} title={null} />
-      </div>
-      <h1 className="k-entry__title">Giving together, made simple.</h1>
-      <p className="k-entry__lead">
-        Collect contributions, track payments and send the money to the right person.
-      </p>
-      <div className="k-row k-entry__actions">
-        <LinkButton href="/create" iconEnd={ArrowRight}>
-          Create a collection
-        </LinkButton>
-        <LinkButton href="/how-it-works" variant="outline">
-          How it works
-        </LinkButton>
-      </div>
-      <p className="k-entry__note">
-        This is an early test build. Creating, joining and paying are not available yet; the pages
-        behind these links are previews.
-      </p>
-      {preview && (
-        <Link href="/design" className="k-entry__preview">
-          <Palette aria-hidden size={20} />
-          <span>
-            <strong>Design preview (internal)</strong>
-            <span className="k-muted k-small"> Brand, components and navigation for review</span>
-          </span>
-          <ArrowRight aria-hidden size={18} />
-        </Link>
-      )}
+    <div className="k-home">
+      <section className="k-hero" aria-labelledby="hero-title">
+        <div className="k-container k-hero__grid">
+          <div className="k-hero__copy">
+            <p className="k-mk-eyebrow">Giving together, made simple.</p>
+            <h1 id="hero-title" className="k-hero__title">
+              Collect money together.{' '}
+              <span className="k-hero__title-line">
+                Keep everyone <span className="k-mark">in the loop.</span>
+              </span>
+            </h1>
+            <p className="k-hero__lead">
+              Create a group collection, share one link and see contributions come in. When
+              you&apos;re ready, send the money to the person it&apos;s meant for.
+            </p>
+            <div className="k-row k-hero__actions">
+              <LinkButton href="/demo" iconEnd={ArrowRight}>
+                Try the demo
+              </LinkButton>
+              <LinkButton href="/how-it-works" variant="outline">
+                How it works
+              </LinkButton>
+            </div>
+            <p className="k-hero__fine">
+              Test version on the Stellar test network. The demo uses made-up data and no real
+              money.
+            </p>
+          </div>
+          <HeroDemo data={data} />
+        </div>
+      </section>
+
+      <section className="k-mk-section" aria-labelledby="problem-title">
+        <div className="k-container k-mk-split">
+          <SectionHead
+            id="problem-title"
+            eyebrow="Sound familiar?"
+            title="The group chat was never meant to be a ledger."
+            lead="Someone collects into their own account, keeps a list by hand and chases people in front of everyone. Switch the view to see the same questions answered."
+          />
+          <ChatCompare data={data} />
+        </div>
+      </section>
+
+      <section className="k-mk-section k-mk-section--white" aria-labelledby="how-title">
+        <div className="k-container">
+          <SectionHead
+            id="how-title"
+            eyebrow="How it works"
+            title="Three steps, and the money only has one place to go."
+          />
+          <HowSteps data={data} />
+          <p className="k-mk-more">
+            <Link href="/how-it-works">
+              More on how it works <ArrowRight aria-hidden size={16} />
+            </Link>
+          </p>
+        </div>
+      </section>
+
+      <section className="k-mk-section" aria-labelledby="types-title">
+        <div className="k-container k-mk-split">
+          <SectionHead
+            id="types-title"
+            eyebrow="Contribution options"
+            title="Ask in the way that suits the occasion."
+            lead="Choose once when you create the collection. The rule is locked when it opens, so nobody changes it halfway."
+          />
+          <TypeSelector data={data} />
+        </div>
+      </section>
+
+      <section className="k-mk-section k-mk-section--mint" aria-labelledby="protect-title">
+        <div className="k-container">
+          <SectionHead
+            id="protect-title"
+            eyebrow="Recipient protection"
+            title={`Collected for ${data.recipient}. Sent to ${data.recipient}.`}
+            lead="The person the money is for is agreed before anyone pays, and the collection can only ever pay them."
+          />
+          <RecipientProtection data={data} />
+        </div>
+      </section>
+
+      <section className="k-mk-section k-mk-section--white" aria-labelledby="fx-title">
+        <div className="k-container k-mk-split">
+          <SectionHead
+            id="fx-title"
+            eyebrow="Home and abroad"
+            title="Lagos and London, looking at the same collection."
+            lead={
+              <>
+                Benard in Lagos sees {data.minimum.estimates.NGN}. Assad in London sees{' '}
+                {data.minimum.estimates.GBP}. Both are the same {data.minimum.exact}. Local amounts
+                are estimates at a fixed example rate, not live exchange rates. Keo settles in test
+                assets and does not process bank transfers, exchange money or pay out naira.
+              </>
+            }
+          />
+          <CurrencyCompare data={data} />
+        </div>
+      </section>
+
+      <section className="k-mk-section" aria-labelledby="uses-title">
+        <div className="k-container">
+          <SectionHead
+            id="uses-title"
+            eyebrow="For every kind of giving"
+            title="Whenever a group comes together for someone."
+          />
+          <UseCases />
+        </div>
+      </section>
+
+      <section className="k-mk-section k-mk-section--white" aria-labelledby="faq-title">
+        <div className="k-container k-mk-split k-mk-split--faq">
+          <SectionHead
+            id="faq-title"
+            eyebrow="Questions"
+            title="Good to know."
+            lead={
+              <>
+                Plain answers about money, privacy and this test version.{' '}
+                <Link href="/faq">See all questions</Link>.
+              </>
+            }
+          />
+          <FaqList items={FAQ.filter((f) => f.home)} />
+        </div>
+      </section>
+
+      <FinalCta />
     </div>
   );
 }

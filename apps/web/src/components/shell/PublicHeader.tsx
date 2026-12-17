@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { KeoLogo } from '../brand/Logo';
 import { LinkButton } from '../ui/Button';
-import { CREATE, isActive, PUBLIC_NAV, SIGN_IN } from '../../lib/navigation';
+import { DEMO, isActive, PUBLIC_NAV, SIGN_IN } from '../../lib/navigation';
 
 /**
  * Public header. `pathname` is passed in (not read here) so the design preview can render it in
@@ -64,16 +64,17 @@ export function PublicHeader({ pathname, framed = false }: { pathname: string; f
               {SIGN_IN.label}
             </Link>
             <LinkButton
-              href={CREATE.href}
+              href={DEMO.href}
               size="sm"
               className="k-pubhead__create"
-              aria-label={CREATE.label}
+              aria-label={DEMO.label}
+              aria-current={isActive(pathname, DEMO) ? 'page' : undefined}
             >
               <span className="k-pubhead__create-long" aria-hidden>
-                {CREATE.label}
+                {DEMO.label}
               </span>
               <span className="k-pubhead__create-short" aria-hidden>
-                Create
+                Demo
               </span>
             </LinkButton>
             <button
@@ -105,8 +106,8 @@ export function PublicHeader({ pathname, framed = false }: { pathname: string; f
             </li>
           ))}
         </ul>
-        <LinkButton href={CREATE.href} block onClick={() => setOpen(false)}>
-          {CREATE.label}
+        <LinkButton href={DEMO.href} block onClick={() => setOpen(false)}>
+          {DEMO.label}
         </LinkButton>
       </nav>
     </div>

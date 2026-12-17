@@ -20,6 +20,7 @@ import {
   type Role,
 } from '@keo/shared';
 import type { DemoCollection } from '../../lib/demo';
+import { ROLE_VIEWER } from '../../lib/viewers';
 import { CURRENCY_NAMES, TYPE_COPY } from '../../lib/present';
 import { CollectionOverview } from '../compositions/CollectionOverview';
 import { AppShell, PageHeader } from '../shell/AppShell';
@@ -32,6 +33,7 @@ import { AmountField, Checkbox, SelectField, TextField } from '../ui/Field';
 import { CopyField, ShareButton, Sheet, Tabs, useToast } from '../ui/Interactive';
 import { TestnetBanner } from '../ui/Keo';
 import { LoadingCard, StatePanel } from '../ui/States';
+import { useShareUrl } from '../ui/useShareUrl';
 
 export function ButtonSpecimens() {
   const [loading, setLoading] = useState(false);
@@ -183,7 +185,8 @@ export function ChoiceSpecimens() {
   );
 }
 
-export function FeedbackSpecimens({ shareUrl }: { shareUrl: string }) {
+export function FeedbackSpecimens({ linkCode }: { linkCode: string }) {
+  const shareUrl = useShareUrl(linkCode).url;
   const [open, setOpen] = useState(false);
   const toast = useToast();
   return (
@@ -378,7 +381,7 @@ const ROLE_OPTIONS: { value: Role; label: string }[] = [
   { value: 'public', label: 'Visitor' },
 ];
 
-export function CompositionPreview({ data, shareUrl }: { data: DemoCollection; shareUrl: string }) {
+export function CompositionPreview({ data, linkCode }: { data: DemoCollection; linkCode: string }) {
   const [role, setRole] = useState<Role>('organizer');
   return (
     <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-6)' }}>
@@ -398,16 +401,26 @@ export function CompositionPreview({ data, shareUrl }: { data: DemoCollection; s
       <div className="k-frames">
         <figure className="k-frame k-frame--phone">
           <div className="k-frame__screen k-frame__screen--phone">
-            <AppShell pathname="/collections/demo" framed banner={<TestnetBanner />}>
-              <CollectionOverview data={data} role={role} shareUrl={shareUrl} />
+            <AppShell
+              pathname="/collections/demo"
+              framed
+              banner={<TestnetBanner />}
+              viewer={ROLE_VIEWER[role]}
+            >
+              <CollectionOverview data={data} role={role} linkCode={linkCode} />
             </AppShell>
           </div>
           <figcaption className="k-frame__caption">Mobile, 390 px (scroll inside)</figcaption>
         </figure>
         <figure className="k-frame k-frame--desktop">
           <div className="k-frame__screen k-frame__screen--desktop">
-            <AppShell pathname="/collections/demo" framed banner={<TestnetBanner />}>
-              <CollectionOverview data={data} role={role} shareUrl={shareUrl} />
+            <AppShell
+              pathname="/collections/demo"
+              framed
+              banner={<TestnetBanner />}
+              viewer={ROLE_VIEWER[role]}
+            >
+              <CollectionOverview data={data} role={role} linkCode={linkCode} />
             </AppShell>
           </div>
           <figcaption className="k-frame__caption">Desktop equivalent (scroll inside)</figcaption>

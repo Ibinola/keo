@@ -4,7 +4,7 @@ Repo-side summary of the approved product document (a private planning document 
 
 ## Definition
 
-Keo is a mobile-first web app for collecting, tracking and safely delivering group contributions. Tagline: "Collect together. Give with confidence."
+Keo is a mobile-first web app for collecting, tracking and safely delivering group contributions. Tagline: "Giving together, made simple."
 
 Name: Keo (said KEH-oh, a brand choice) is inspired by the words for gift in Hausa (Kyauta), Yorùbá (Ẹ̀bùn) and Igbo (Onyinye). Native-speaker confirmation that "keo" carries no unwanted meaning is a pre-launch action and is still open.
 
@@ -32,12 +32,12 @@ Journey: Dorcas drafts a collection, invites Nafiu, Nafiu accepts, Dorcas confir
 
 Chosen at creation, locked at activation.
 
-|                 | Fixed                                    | Minimum (default)                     | Flexible                         |
-| --------------- | ---------------------------------------- | ------------------------------------- | -------------------------------- |
-| Rule            | Exactly the set amount                   | At least the minimum; more is welcome | Any positive amount              |
-| Expected figure | Amount x expected members                | Minimum x expected members (baseline) | Amount raised                    |
-| Statuses        | Awaiting, Partially paid, Paid, Overpaid | Awaiting, Below minimum, Minimum met  | Not yet contributed, Contributed |
-| Shared summary  | May show amounts                         | Names and totals only                 | Names and totals only            |
+|                 | Fixed                                    | Minimum (default)                                         | Flexible                         |
+| --------------- | ---------------------------------------- | --------------------------------------------------------- | -------------------------------- |
+| Rule            | Exactly the set amount                   | At least the minimum; more is welcome                     | Any positive amount              |
+| Expected figure | Amount x expected members                | Minimum x expected members (baseline)                     | Amount raised                    |
+| Statuses        | Awaiting, Partially paid, Paid, Overpaid | Awaiting contribution, Below minimum, Reached the minimum | Not yet contributed, Contributed |
+| Shared summary  | May show amounts                         | Names and totals only                                     | Names and totals only            |
 
 Voluntary contributors are never described as owing money.
 

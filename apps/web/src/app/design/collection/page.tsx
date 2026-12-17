@@ -4,7 +4,7 @@ import type { Role } from '@keo/shared';
 import { CollectionOverview } from '../../../components/compositions/CollectionOverview';
 import { AppShell } from '../../../components/shell/AppShell';
 import { TestnetBanner } from '../../../components/ui/Keo';
-import { DEMO_LINK_CODE, weddingDemo } from '../../../lib/demo';
+import { DEMO_LINK_CODE, ROLE_VIEWER, weddingDemo } from '../../../lib/demo';
 import { designPreviewEnabled } from '../../../lib/flags';
 
 export const dynamic = 'force-dynamic';
@@ -28,12 +28,8 @@ export default async function CollectionPreview({
   const { role } = await searchParams;
   const r = ROLES.find((x) => x === role) ?? 'organizer';
   return (
-    <AppShell pathname="/collections/demo" banner={<TestnetBanner />}>
-      <CollectionOverview
-        data={weddingDemo()}
-        role={r}
-        shareUrl={`https://keo.example/c/${DEMO_LINK_CODE}`}
-      />
+    <AppShell pathname="/collections/demo" banner={<TestnetBanner />} viewer={ROLE_VIEWER[r]}>
+      <CollectionOverview data={weddingDemo()} role={r} linkCode={DEMO_LINK_CODE} />
     </AppShell>
   );
 }

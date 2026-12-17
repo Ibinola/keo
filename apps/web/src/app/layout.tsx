@@ -6,6 +6,7 @@ import '../styles/base.css';
 import '../styles/components.css';
 import '../styles/layout.css';
 import '../styles/preview.css';
+import '../styles/marketing.css';
 
 export const metadata: Metadata = {
   title: { default: 'Keo: giving together, made simple', template: '%s · Keo' },

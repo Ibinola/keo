@@ -4,7 +4,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup as html } from 'react-dom/server';
 import { Search } from 'lucide-react';
-import { KeoLogo, KeoSymbol, SYMBOL_PATHS, WORDMARK_PATHS } from '../src/components/brand/Logo';
+import {
+  FAVICON,
+  KeoAppIcon,
+  KeoLogo,
+  KeoSymbol,
+  SYMBOL,
+  WORDMARK,
+} from '../src/components/brand/Logo';
 import { Button, IconButton } from '../src/components/ui/Button';
 import { Notice, ProgressBar, StatusBadge } from '../src/components/ui/Display';
 import { TextField } from '../src/components/ui/Field';
@@ -18,20 +25,26 @@ test('logo is named for assistive technology, or hidden when a label already nam
 });
 
 test('source SVG files use the same geometry as the component', () => {
-  const brand = join(import.meta.dirname, '../public/brand');
-  for (const f of [
-    'keo-symbol.svg',
-    'keo-logo.svg',
-    'keo-logo-on-dark.svg',
-    'keo-symbol-mono.svg',
-  ]) {
-    const svg = readFileSync(join(brand, f), 'utf8');
-    assert.ok(svg.includes(SYMBOL_PATHS.arms), `${f} arms`);
-    assert.ok(svg.includes(`r="${SYMBOL_PATHS.dot.r}"`), `${f} dot`);
+  const read = (f: string) => readFileSync(join(import.meta.dirname, '..', f), 'utf8');
+  const has = (svg: string, parts: { d: string }[]) => parts.every((p) => svg.includes(p.d));
+  for (const f of ['keo-logo.svg', 'keo-logo-on-dark.svg', 'keo-logo-mono.svg']) {
+    const svg = read(`public/brand/${f}`);
+    assert.ok(svg.includes(WORDMARK.letters) && has(svg, WORDMARK.ring), `${f} geometry`);
     assert.match(svg, /<title[^>]*>Keo<\/title>/, `${f} accessible name`);
   }
-  const logo = readFileSync(join(brand, 'keo-logo.svg'), 'utf8');
-  assert.ok(logo.includes(WORDMARK_PATHS.e) && logo.includes(WORDMARK_PATHS.k));
+  for (const f of ['keo-symbol.svg', 'keo-symbol-on-dark.svg', 'keo-symbol-mono.svg']) {
+    const svg = read(`public/brand/${f}`);
+    assert.ok(has(svg, SYMBOL.ring), `${f} geometry`);
+    assert.match(svg, /<title[^>]*>Keo<\/title>/, `${f} accessible name`);
+  }
+  // The favicon uses the small-size cut with wider gaps.
+  assert.ok(has(read('src/app/icon.svg'), FAVICON.ring));
+});
+
+test('app icon switches to the favicon cut at small sizes', () => {
+  assert.ok(FAVICON.ring.every((p) => html(<KeoAppIcon height={16} />).includes(p.d)));
+  assert.ok(SYMBOL.ring.length === 3 && WORDMARK.ring.length === 3);
+  assert.ok(!html(<KeoAppIcon height={64} />).includes(FAVICON.ring[0]!.d));
 });
 
 test('status badges carry words, not colour alone', () => {

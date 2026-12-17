@@ -9,7 +9,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-export type PublicPath = '/' | '/how-it-works' | '/faq' | '/sign-in';
+export type PublicPath = '/' | '/how-it-works' | '/faq' | '/sign-in' | '/demo';
 export type AppPath = '/home' | '/collections' | '/create' | '/activity' | '/profile';
 
 export interface NavItem<P extends string> {
@@ -27,7 +27,10 @@ export const PUBLIC_NAV: readonly NavItem<PublicPath>[] = [
 
 export const SIGN_IN: NavItem<PublicPath> = { href: '/sign-in', label: 'Sign in', match: 'exact' };
 
-/** Primary call to action in both shells. */
+/** Primary public call to action: the synthetic demo (creating a collection is not built yet). */
+export const DEMO: NavItem<PublicPath> = { href: '/demo', label: 'Try the demo', match: 'exact' };
+
+/** Primary call to action in the app shell. */
 export const CREATE: NavItem<AppPath> = {
   href: '/create',
   label: 'Create a collection',

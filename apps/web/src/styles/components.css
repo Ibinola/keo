@@ -1189,3 +1189,76 @@
 .k-table th.k-num {
   text-align: right;
 }
+
+/* ---------- Estimated amount (local estimate, exact settlement, explanation) ---------- */
+.k-estimate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+.k-estimate__caption {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-1);
+}
+.k-estimate__value {
+  font-family: var(--font-heading);
+  font-weight: var(--weight-extrabold);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  font-size: var(--text-2xl);
+  overflow-wrap: anywhere;
+}
+.k-estimate--md .k-estimate__value {
+  font-size: var(--text-xl);
+}
+.k-estimate--xl .k-estimate__value {
+  font-size: clamp(2.25rem, 9cqi, 3rem);
+}
+.k-estimate__label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+.k-estimate__exact {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 2px;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+.k-estimate__why {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.k-estimate__why[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.k-estimate__panel {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  font-size: var(--text-sm);
+  max-width: 34rem;
+}
+.k-estimate__panel[hidden] {
+  display: none;
+}

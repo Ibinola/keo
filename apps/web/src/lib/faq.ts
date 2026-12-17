@@ -1,0 +1,171 @@
+// Shared FAQ content for the homepage section and /faq. Plain language first; `more` holds the
+// optional deeper explanation. Everything here describes the current test version honestly:
+// features that are not built yet are said to be coming, never described as working.
+
+export interface FaqItem {
+  id: string;
+  q: string;
+  a: readonly string[];
+  more?: readonly string[];
+  /** Shown in the shorter homepage list. */
+  home?: true;
+  group: 'basics' | 'money' | 'safety' | 'technology';
+}
+
+export const FAQ_GROUPS: Record<FaqItem['group'], string> = {
+  basics: 'The basics',
+  money: 'Contributions and money',
+  safety: 'Recipients and privacy',
+  technology: 'Technology and this test version',
+};
+
+export const FAQ: readonly FaqItem[] = [
+  {
+    id: 'what-is-keo',
+    group: 'basics',
+    home: true,
+    q: 'What is Keo?',
+    a: [
+      'Keo helps a group collect money for someone. One person sets up a collection, shares a link, and everyone can see contributions come in. When it is time, the money goes to the person it was collected for, and only to them.',
+    ],
+    more: [
+      'This is an early test version on the Stellar test network. You can explore a demonstration today; creating real collections and paying are still being built.',
+    ],
+  },
+  {
+    id: 'who-can-create',
+    group: 'basics',
+    q: 'Who can create a collection?',
+    a: [
+      'Anyone with a Keo account will be able to start one, for a wedding, a birthday, family support or a community project. Creating collections is not open yet in this test version.',
+    ],
+  },
+  {
+    id: 'self-or-other',
+    group: 'basics',
+    q: 'Can I collect for myself or for someone else?',
+    a: [
+      'Both. Usually you collect for someone else, like Dorcas collecting for Nafiu’s wedding. You can also name yourself as the recipient, and Keo shows clearly that the organizer and recipient are the same person.',
+    ],
+  },
+  {
+    id: 'more-or-less',
+    group: 'money',
+    home: true,
+    q: 'Can someone contribute more or less than asked?',
+    a: [
+      'It depends on the type of collection. Fixed asks everyone for the same amount. Minimum sets a floor and welcomes more. Flexible lets people give what they choose.',
+      'Keo guides each person to the right amount, but money sent from outside the app can still arrive as a different amount. Keo never hides it: it records the payment and labels it, for example as below the minimum or more than asked.',
+    ],
+  },
+  {
+    id: 'below-minimum',
+    group: 'money',
+    q: 'What happens if someone gives below the minimum?',
+    a: [
+      'Their payment is kept and counted in the total. They are shown as below the minimum until their payments add up to it; they can top up at any time before the collection closes.',
+    ],
+  },
+  {
+    id: 'goal-exceeded',
+    group: 'money',
+    q: 'What happens when a goal is exceeded?',
+    a: [
+      'Nothing goes wrong. A goal is there to motivate the group. It never caps contributions and never blocks sending the money to the recipient. Everything collected goes to them.',
+    ],
+  },
+  {
+    id: 'abroad',
+    group: 'money',
+    home: true,
+    q: 'Can I contribute from another country?',
+    a: [
+      'Yes, that is part of the point. Everyone contributes to the same collection, and each person can view amounts in naira, pounds, dollars or euros. Those local figures are estimates at an example rate; the exact amount is always shown alongside.',
+    ],
+  },
+  {
+    id: 'naira',
+    group: 'money',
+    home: true,
+    q: 'Does Keo support naira payments?',
+    a: [
+      'Not yet. Keo shows naira as an estimate so amounts are easy to understand, but it does not take bank transfers, exchange currencies or pay out naira. In this test version contributions are in test USDC only.',
+    ],
+  },
+  {
+    id: 'see-amounts',
+    group: 'safety',
+    home: true,
+    q: 'Who can see individual contribution amounts?',
+    a: [
+      'The organizer sees each member’s amount so they can keep track. Each contributor sees their own. The recipient sees who joined and the totals, not who gave what. Anyone opening the shared link sees totals only.',
+    ],
+    more: [
+      'Payments are recorded on the Stellar network, and records there can be read publicly by anyone who knows where to look. Keo keeps names and personal details off the network, but it does not claim payments are anonymous.',
+    ],
+  },
+  {
+    id: 'change-recipient',
+    group: 'safety',
+    home: true,
+    q: 'Can the organizer change the recipient?',
+    a: [
+      'No. The recipient accepts the collection before it opens, and from then on the recipient and the rules are locked. Whoever sends the money out, it can only go to that recipient.',
+    ],
+    more: [
+      'Before the closing date, only the organizer can send the collected money. After the closing date, or once a first payout has happened, anyone can trigger sending, so money is never stuck if the organizer disappears. In every case it goes only to the agreed recipient.',
+    ],
+  },
+  {
+    id: 'usdc',
+    group: 'technology',
+    q: 'What is USDC?',
+    a: [
+      'USDC is a digital dollar issued by Circle. One USDC is designed to be worth one US dollar. Keo uses a test version of it, which has no real value.',
+    ],
+  },
+  {
+    id: 'stellar',
+    group: 'technology',
+    q: 'What is Stellar?',
+    a: [
+      'Stellar is a public payment network. Keo uses it to hold each collection and to make sure the money can only be sent to the agreed recipient. You do not need to know anything about it to use Keo.',
+    ],
+    more: [
+      'This version runs on the Stellar test network, which works like the real one but uses money with no value. Each real collection and payment has a public record that can be opened as proof; the demonstration on this site is made-up data, so it has none.',
+    ],
+  },
+  {
+    id: 'passkey',
+    group: 'technology',
+    q: 'What is a passkey?',
+    a: [
+      'A passkey lets you approve things with your fingerprint, face or phone PIN instead of a password. It stays on your device. Keo is building sign-in and approvals with passkeys; they are not part of the public demonstration yet.',
+    ],
+  },
+  {
+    id: 'delayed',
+    group: 'technology',
+    q: 'What happens if payment confirmation is delayed?',
+    a: [
+      'Keo shows “Taking longer than usual” and keeps checking. It never shows a payment as complete until the network confirms it. If you see that message, please do not pay again; wait for the result.',
+    ],
+  },
+  {
+    id: 'real-money',
+    group: 'technology',
+    home: true,
+    q: 'Is this real money?',
+    a: [
+      'No. This version uses the Stellar test network and test USDC, which have no value. The demonstration on this site uses made-up data, and nothing you do in it sends money.',
+    ],
+  },
+  {
+    id: 'name',
+    group: 'basics',
+    q: 'What does Keo mean, and how do I say it?',
+    a: [
+      'Say it “KEH-oh”. The name is a brand choice inspired by the words for gift in Hausa (Kyauta), Yorùbá (Ẹ̀bùn) and Igbo (Onyinye).',
+    ],
+  },
+];

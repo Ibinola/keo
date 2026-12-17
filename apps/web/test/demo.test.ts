@@ -20,7 +20,7 @@ test('preview figures are the fixture figures computed by shared accounting', ()
   assert.deepEqual(Object.keys(org.collectedEstimates), ['NGN', 'GBP', 'USD', 'EUR']);
   const by = (n: string) => org.members!.find((m) => m.name === n)!;
   assert.equal(by('Obinna').status, 'Below minimum');
-  assert.equal(by('Hauwa').status, 'Awaiting');
+  assert.equal(by('Hauwa').status, 'Awaiting contribution');
   assert.equal(by('Yusuf').payments, 2);
 });
 
