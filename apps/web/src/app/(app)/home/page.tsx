@@ -1,22 +1,11 @@
 import type { Metadata } from 'next';
-import { PageHeader } from '../../../components/shell/AppShell';
-import { PlaceholderBlock, PreviewNotice } from '../../../components/shell/PreviewPage';
+import { OrganizerHome } from '../../../components/organizer/Collections';
+import { seedSummaries } from '../../../lib/collections';
 
 export const metadata: Metadata = { title: 'Home' };
 
-export default function Page() {
-  return (
-    <>
-      <PageHeader
-        title="Home"
-        description="Your collections and anything that needs you, in one place."
-      />
-      <div className="k-stack">
-        <PreviewNotice />
-        <PlaceholderBlock title="Coming in a later build">
-          Collections you organize, contribute to or receive will appear here.
-        </PlaceholderBlock>
-      </div>
-    </>
-  );
+/** Organizer home for the labelled demonstration user (Dorcas). `?demo=empty` shows the first-time view. */
+export default async function Page({ searchParams }: { searchParams: Promise<{ demo?: string }> }) {
+  const { demo } = await searchParams;
+  return <OrganizerHome seeds={seedSummaries()} hideSeeds={demo === 'empty'} />;
 }

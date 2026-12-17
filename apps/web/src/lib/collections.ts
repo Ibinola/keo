@@ -1,0 +1,295 @@
+// Collection summaries for the organizer screens: one shape for the synthetic examples and for
+// locally created drafts. Status words come from the shared lifecycle states; nothing here moves
+// money or invents balances. Seeds are labelled demonstration examples, not Dorcas's real data.
+import type { CollectionState, CollectionType } from '@keo/shared';
+import { formatMinor } from '@keo/shared';
+import { DEMO_LINK_CODE, weddingDemo } from './demo';
+import {
+  computeEconomics,
+  formatDay,
+  isSelf,
+  parseLocalDeadline,
+  recipientLabel,
+  settle,
+  type Draft,
+} from './draft';
+import { TYPE_COPY, type Tone } from './present';
+
+export type MyRole = 'organizing' | 'contributing' | 'receiving';
+
+export interface StatusView {
+  label: string;
+  tone: Tone;
+  /** One plain sentence on what is happening. */
+  detail: string;
+}
+
+export interface NextAction {
+  label: string;
+  href: string;
+  /** Needs the organizer's attention now. */
+  attention: boolean;
+}
+
+export interface CollectionSummary {
+  id: string;
+  title: string;
+  recipient: string;
+  organizer: string;
+  role: MyRole;
+  type: CollectionType;
+  typeLabel: string;
+  state: CollectionState;
+  status: StatusView;
+  closes: string;
+  /** Active collections only. */
+  progress?: { collected?: string; people: string };
+  next: NextAction;
+  href: string;
+  /** A locally saved draft (can be resumed or discarded). Seeds are read-only examples. */
+  local: boolean;
+  updatedAt?: string;
+}
+
+export function statusView(
+  state: CollectionState,
+  opts: { self: boolean; recipient: string; codeConfirmed?: boolean },
+): StatusView {
+  const r = opts.recipient;
+  switch (state) {
+    case 'draft':
+      return {
+        label: 'Draft',
+        tone: 'neutral',
+        detail: 'Not sent yet. You can still change anything.',
+      };
+    case 'invitation_pending':
+      return {
+        label: 'Waiting for recipient',
+        tone: 'warning',
+        detail: `${r} has not accepted yet.`,
+      };
+    case 'acceptance_pending':
+      return {
+        label: 'Confirming acceptance',
+        tone: 'warning',
+        detail: 'Waiting for the acceptance to be confirmed.',
+      };
+    case 'accepted':
+      return opts.self || opts.codeConfirmed
+        ? {
+            label: 'Ready to activate',
+            tone: 'info',
+            detail: 'Everything is agreed. Activate to open it.',
+          }
+        : {
+            label: 'Recipient accepted',
+            tone: 'info',
+            detail: `${r} accepted. Confirm the check code to continue.`,
+          };
+    case 'approval_expired':
+      return {
+        label: 'Approval expired',
+        tone: 'danger',
+        detail: 'The invitation ran out before the collection opened. Send a new one.',
+      };
+    case 'revocation_pending':
+      return {
+        label: 'Taking back approval',
+        tone: 'warning',
+        detail: 'The approval stays valid until this is confirmed.',
+      };
+    case 'revoked':
+      return {
+        label: 'Approval withdrawn',
+        tone: 'danger',
+        detail: `${r} withdrew. Send a new invitation.`,
+      };
+    case 'activation_pending':
+      return { label: 'Opening', tone: 'warning', detail: 'Waiting for the collection to open.' };
+    case 'active':
+      return { label: 'Active', tone: 'success', detail: 'Open for contributions.' };
+    case 'abandoned':
+      return { label: 'Abandoned', tone: 'neutral', detail: 'This collection was cancelled.' };
+  }
+}
+
+function nextFor(d: Draft, href: string): NextAction {
+  const self = isSelf(d);
+  switch (d.state) {
+    case 'draft':
+      return {
+        label: 'Continue draft',
+        href: `/create?draft=${d.id}&step=${d.step}`,
+        attention: true,
+      };
+    case 'invitation_pending':
+      return { label: 'Open invitation', href, attention: false };
+    case 'acceptance_pending':
+      return { label: 'See status', href, attention: false };
+    case 'accepted':
+      return {
+        label: self || d.codeConfirmed ? 'Activate' : 'Confirm check code',
+        href,
+        attention: true,
+      };
+    case 'approval_expired':
+    case 'revoked':
+      return { label: 'Send a new invitation', href, attention: true };
+    case 'active':
+      return { label: 'Share and view', href, attention: false };
+    default:
+      return { label: 'View', href, attention: false };
+  }
+}
+
+export function summaryFromDraft(d: Draft): CollectionSummary {
+  const href = `/collections/${d.id}`;
+  const recipient = recipientLabel(d.input);
+  const self = isSelf(d);
+  const deadlineMs = d.frozen
+    ? d.frozen.deadlineUnix * 1000
+    : parseLocalDeadline(d.input.deadlineLocal, d.input.timeZone);
+  const summary: CollectionSummary = {
+    id: d.id,
+    title: d.input.title.trim() || 'Untitled collection',
+    recipient,
+    organizer: 'Dorcas',
+    role: 'organizing',
+    type: d.input.type,
+    typeLabel: TYPE_COPY[d.input.type].name,
+    state: d.state,
+    status: statusView(d.state, { self, recipient, codeConfirmed: d.codeConfirmed }),
+    closes: deadlineMs === null ? 'Not set yet' : formatDay(deadlineMs, d.input.timeZone),
+    next: nextFor(d, href),
+    href: d.state === 'draft' ? `/create?draft=${d.id}&step=${d.step}` : href,
+    local: true,
+    updatedAt: d.updatedAt,
+  };
+  if (d.state === 'active') {
+    let collected: string | undefined;
+    try {
+      const eco = computeEconomics(d.input);
+      collected =
+        d.input.type === 'flexible' || eco.amountBase === null ? '0 test USDC' : settle(0n);
+    } catch {
+      collected = undefined;
+    }
+    summary.progress = {
+      collected: `${formatMinor(0n, d.input.currency)} · ${collected ?? ''}`.replace(/ · $/, ''),
+      people: `0 of ${d.input.expectedMembers} contributed`,
+    };
+  }
+  return summary;
+}
+
+/** Synthetic examples that make the organizer screens useful on first visit. Clearly labelled. */
+export function seedSummaries(): CollectionSummary[] {
+  const w = weddingDemo();
+  const pub = w.roles.organizer;
+  const seed = (
+    s: Omit<CollectionSummary, 'local' | 'next' | 'status' | 'typeLabel' | 'organizer'> & {
+      organizer?: string;
+      next: NextAction;
+    },
+  ): CollectionSummary => ({
+    organizer: 'Dorcas',
+    typeLabel: TYPE_COPY[s.type].name,
+    status: statusView(s.state, { self: false, recipient: s.recipient }),
+    local: false,
+    ...s,
+  });
+  return [
+    seed({
+      id: DEMO_LINK_CODE,
+      title: w.title,
+      recipient: w.recipient,
+      role: 'organizing',
+      type: 'minimum',
+      state: 'active',
+      closes: w.closes,
+      progress: {
+        collected: `${pub.collectedEstimates.NGN} · ${pub.collected}`,
+        people: `${w.contributors} of ${w.expected} contributed`,
+      },
+      next: { label: 'View collection', href: '/demo', attention: false },
+      href: '/demo',
+    }),
+    seed({
+      id: 'seed-church-roof',
+      title: 'Church roof fund',
+      recipient: 'Pastor Bello',
+      role: 'organizing',
+      type: 'flexible',
+      state: 'invitation_pending',
+      closes: '28 Feb 2027',
+      next: { label: 'Open invitation', href: '/collections/seed-church-roof', attention: false },
+      href: '/collections/seed-church-roof',
+    }),
+    seed({
+      id: 'seed-naming',
+      title: "Ada's naming ceremony",
+      recipient: 'Ada Obi',
+      role: 'organizing',
+      type: 'fixed',
+      state: 'approval_expired',
+      closes: '10 Jan 2027',
+      next: { label: 'Send a new invitation', href: '/collections/seed-naming', attention: true },
+      href: '/collections/seed-naming',
+    }),
+    seed({
+      id: 'seed-farewell',
+      title: 'Office farewell gift',
+      recipient: 'Mrs Adeyemi',
+      organizer: 'Chidi',
+      role: 'contributing',
+      type: 'fixed',
+      state: 'active',
+      closes: '20 Dec 2026',
+      progress: { people: '14 of 18 contributed' },
+      next: { label: 'View collection', href: '/collections/seed-farewell', attention: false },
+      href: '/collections/seed-farewell',
+    }),
+    seed({
+      id: 'seed-graduation',
+      title: "Ife's graduation fund",
+      recipient: 'Dorcas (you)',
+      organizer: 'Bisi',
+      role: 'receiving',
+      type: 'flexible',
+      state: 'active',
+      closes: '31 Jan 2027',
+      progress: { people: '9 people contributed' },
+      next: { label: 'View collection', href: '/collections/seed-graduation', attention: false },
+      href: '/collections/seed-graduation',
+    }),
+  ];
+}
+
+export const SEED_DETAIL_NOTE =
+  'This is a made-up example to show how an organizer sees their collections. It is not connected to a real collection.';
+
+export type CollectionFilter = 'all' | 'organizing' | 'contributing' | 'receiving' | 'drafts';
+
+export function filterCollections(
+  list: CollectionSummary[],
+  f: CollectionFilter,
+): CollectionSummary[] {
+  switch (f) {
+    case 'all':
+      return list;
+    case 'drafts':
+      return list.filter((c) => c.state === 'draft');
+    default:
+      return list.filter((c) => c.role === f);
+  }
+}
+
+/** Orders by what needs the organizer first, then most recently changed local work, then the rest. */
+export function sortForAttention(list: CollectionSummary[]): CollectionSummary[] {
+  return [...list].sort((a, b) => {
+    const att = Number(b.next.attention) - Number(a.next.attention);
+    if (att) return att;
+    return (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '');
+  });
+}

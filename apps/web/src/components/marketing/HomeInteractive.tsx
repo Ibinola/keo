@@ -20,8 +20,8 @@ export function HeroDemo({ data }: { data: HomeData }) {
     <div className="k-hero-demo">
       <div className="k-hero-demo__card" role="group" aria-label={`Demo: ${data.title}`}>
         <div className="k-hero-demo__top">
-          <span className="k-hero-demo__type">Minimum collection</span>
-          <DemoLabel>Demo data</DemoLabel>
+          <span className="k-hero-demo__type">Minimum contribution</span>
+          <DemoLabel>Demo · made-up data</DemoLabel>
         </div>
         <div>
           <h2 className="k-hero-demo__title">{data.title}</h2>
@@ -131,7 +131,8 @@ export function ChatCompare({ data }: { data: HomeData }) {
         ) : (
           <div className="k-answers" key="keo">
             <p className="k-chat__head">
-              <Check aria-hidden size={16} /> What {data.organizer} sees in Keo
+              <Check aria-hidden size={16} /> What {data.organizer} sees in Keo{' '}
+              <DemoLabel>Simulated organizer view</DemoLabel>
             </p>
             <dl className="k-answers__list">
               <div className="k-answers__row">
@@ -170,8 +171,8 @@ export function ChatCompare({ data }: { data: HomeData }) {
               </div>
             </dl>
             <p className="k-chat__foot">
-              Updated as payments arrive. Only {data.organizer}, the organizer, sees each
-              person&apos;s amount.
+              Simulated organizer view with made-up data. In a real collection, only the organizer
+              sees each person&apos;s amount.
             </p>
           </div>
         )}

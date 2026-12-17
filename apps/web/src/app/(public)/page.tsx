@@ -56,10 +56,7 @@ export default function Home() {
                 How it works
               </LinkButton>
             </div>
-            <p className="k-hero__fine">
-              Test version on the Stellar test network. The demo uses made-up data and no real
-              money.
-            </p>
+            <p className="k-hero__fine">The demo uses made-up data. Nothing is sent.</p>
           </div>
           <HeroDemo data={data} />
         </div>
@@ -127,8 +124,8 @@ export default function Home() {
               <>
                 Benard in Lagos sees {data.minimum.estimates.NGN}. Assad in London sees{' '}
                 {data.minimum.estimates.GBP}. Both are the same {data.minimum.exact}. Local amounts
-                are estimates at a fixed example rate, not live exchange rates. Keo settles in test
-                assets and does not process bank transfers, exchange money or pay out naira.
+                are estimates at a fixed example rate, not live exchange rates, and Keo does not pay
+                out naira.
               </>
             }
           />

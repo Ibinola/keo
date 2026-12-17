@@ -84,7 +84,7 @@ export function homeData(currency: DisplayCurrency = 'NGN'): HomeData {
         arrival: 'Good for dues, shared bills and group gifts where everyone pays the same.',
       },
       minimum: {
-        name: 'Minimum',
+        name: 'Minimum contribution',
         rule: 'Set a minimum and let people give more.',
         ask: `Contribute ${min} or more`,
         expected: `Expected if everyone gives the minimum: ${d.baselineEstimates[currency]}`,

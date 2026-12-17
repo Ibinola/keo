@@ -113,7 +113,7 @@ export const FAQ: readonly FaqItem[] = [
       'No. The recipient accepts the collection before it opens, and from then on the recipient and the rules are locked. Whoever sends the money out, it can only go to that recipient.',
     ],
     more: [
-      'Before the closing date, only the organizer can send the collected money. After the closing date, or once a first payout has happened, anyone can trigger sending, so money is never stuck if the organizer disappears. In every case it goes only to the agreed recipient.',
+      'Before the closing date, and before any payout has been made, only the organizer can send the first payout. After the closing date, or once the first payout has been made, anyone can trigger later payouts to the fixed recipient, which helps if money arrives late or the organizer is away. Sending when nothing has been collected unlocks nothing. In every case money goes only to the agreed recipient. This is a test version, and Keo cannot promise that no problem will ever occur.',
     ],
   },
   {

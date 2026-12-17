@@ -185,15 +185,16 @@ export function RecipientProtection({ data }: { data: HomeData }) {
           and cannot be changed.
         </li>
         <li>
-          <strong>{o} cannot redirect the funds to herself.</strong> Whoever presses send, the money
-          can only go to {r}.
+          <strong>{o} cannot redirect the funds to herself.</strong> Whoever sends a payout, the
+          money can only go to {r}.
         </li>
       </ul>
       <p className="k-protect__fine">
-        Before the closing date, only {o} can send the funds. After it, or once a first payment to{' '}
-        {r} has gone out, anyone can trigger sending, so money is never stuck. In every case it goes
-        only to {r}. Keo is a test version: this is how the contract on the Stellar test network
-        behaves, not a guarantee, insurance or a regulated service.
+        Before the closing date and before any payout, only {o} can send the first payout. After the
+        closing date, or once the first payout has been made, anyone can trigger later payouts to{' '}
+        {r}. Sending with nothing collected unlocks nothing. Money goes only to {r}. Keo is a test
+        version: this describes how the contract on the Stellar test network behaves, not a
+        guarantee, insurance or a regulated service.
       </p>
     </div>
   );

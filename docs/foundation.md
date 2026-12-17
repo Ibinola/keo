@@ -70,6 +70,8 @@ Awaiting integration: real authentication (the repositories take a `userId` that
 - Hosted Postgres behaviour is untested; PGlite is real PostgreSQL compiled to WebAssembly, but locking and RLS roles differ from Supabase.
 - The factory's wasm hash in `demo.ts` is the pinned pot hash from `contracts/release.sha256`; the seed's pot and events are synthetic and are never evidence.
 
+- Prompt 13C (D44): the organizer screens keep drafts in browser `localStorage`, not in the database. No server write path or migration was added; the database helpers remain unused by the UI until authentication exists.
+
 ## Prompt 13 handoff
 
 Build the UI and design system on the existing shell: mobile-first screens for create, invite, accept, join, contribute, dashboard, release and receipts, using `packages/shared` outputs (`projectCollection`, `whatsappSummary`, `viewInCurrency`) and the seeded synthetic session. No authentication, sponsor, indexer or chain calls yet: labelled demo state only.

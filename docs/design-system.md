@@ -54,3 +54,7 @@ Target WCAG 2.2 AA: skip link, landmarks, visible 3 px focus ring (amber on dark
 ## Tests
 
 `npm run test:web` (part of `npm test`): navigation routes and active states, presentation rules, demo projections and fixture figures, and static-render checks of accessible names, error wiring, progress values, live roles, uncertain transactions and brand SVG geometry; public routes and navigation, share URLs, currency presentation and the estimate disclosure, FAQ content and demo viewers (`test/public.test.tsx`). Uses Node's test runner and `react-dom/server`; no new test dependency.
+
+## Organizer screens (Prompt 13C)
+
+Reuses existing components; additions in `styles/organizer.css`: four-step progress (`k-steps`), amount suggestion chips, collection cards (`k-ccard`, status badge plus one next action), filter control (`k-filters`), demonstration-controls panel (dashed amber, always labelled), WhatsApp preview. Actions sit at the end of the form, not in a sticky bar, so they never cover fields or the bottom navigation. Focus moves to the step heading on each step and to the first invalid field on error.

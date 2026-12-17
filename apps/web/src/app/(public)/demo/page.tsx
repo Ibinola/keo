@@ -25,8 +25,8 @@ export default async function Demo({ searchParams }: { searchParams: Promise<{ a
         </div>
         <h1 className="k-demo__title">Explore Nafiu&apos;s wedding</h1>
         <p className="k-muted">
-          Switch perspective to see what each person sees. The figures come from Keo&apos;s shared
-          accounting rules applied to a made-up group of 20. Nothing here sends money.
+          See the same collection through four sets of eyes. The group of 20 is made up, and no
+          money is sent.
         </p>
       </div>
       <nav aria-label="Demo perspective" className="k-demo__roles">

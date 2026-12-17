@@ -10,6 +10,7 @@ const REPOSITORY_URL = 'https://github.com/Ibinola/keo';
 import { TestnetBanner } from '../ui/Keo';
 import { AppShell } from './AppShell';
 import { PublicHeader } from './PublicHeader';
+import { ROLE_VIEWER } from '../../lib/viewers';
 
 /** Public layout: header, page, honest footer. */
 export function PublicChrome({ children }: { children: ReactNode }) {
@@ -56,7 +57,7 @@ export function PublicChrome({ children }: { children: ReactNode }) {
 export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   return (
-    <AppShell pathname={pathname} banner={<TestnetBanner />}>
+    <AppShell pathname={pathname} banner={<TestnetBanner />} viewer={ROLE_VIEWER.organizer}>
       {children}
     </AppShell>
   );

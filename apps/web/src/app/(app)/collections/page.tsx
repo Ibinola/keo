@@ -1,22 +1,21 @@
 import type { Metadata } from 'next';
 import { PageHeader } from '../../../components/shell/AppShell';
-import { PlaceholderBlock, PreviewNotice } from '../../../components/shell/PreviewPage';
+import { CollectionsList } from '../../../components/organizer/Collections';
+import { LinkButton } from '../../../components/ui/Button';
+import { seedSummaries } from '../../../lib/collections';
 
 export const metadata: Metadata = { title: 'Collections' };
 
-export default function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ demo?: string }> }) {
+  const { demo } = await searchParams;
   return (
     <>
       <PageHeader
         title="Collections"
         description="Every collection you organize, contribute to or receive."
+        actions={<LinkButton href="/create">Create a collection</LinkButton>}
       />
-      <div className="k-stack">
-        <PreviewNotice />
-        <PlaceholderBlock title="No collections yet">
-          Collections appear here once creating and joining are available.
-        </PlaceholderBlock>
-      </div>
+      <CollectionsList seeds={seedSummaries()} hideSeeds={demo === 'empty'} />
     </>
   );
 }

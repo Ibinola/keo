@@ -1,0 +1,258 @@
+'use client';
+
+// Organizer home and collection list. Seeds are synthetic examples passed from the server; local
+// drafts come from the browser store. Both use the same summary shape (lib/collections.ts).
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { ArrowRight, CirclePlus, Plus } from 'lucide-react';
+import { ORGANIZER } from '../../lib/draft';
+import { useDrafts } from '../../lib/draft-store';
+import {
+  filterCollections,
+  sortForAttention,
+  summaryFromDraft,
+  type CollectionFilter,
+  type CollectionSummary,
+} from '../../lib/collections';
+import { LinkButton } from '../ui/Button';
+import { StatusBadge } from '../ui/Display';
+import { DemoLabel } from '../ui/Keo';
+import { LoadingCard, StatePanel } from '../ui/States';
+
+function useAll(seeds: CollectionSummary[], hideSeeds: boolean): CollectionSummary[] | undefined {
+  const drafts = useDrafts();
+  return useMemo(() => {
+    if (drafts === undefined) return undefined;
+    const local = [...drafts]
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map(summaryFromDraft);
+    return [...local, ...(hideSeeds ? [] : seeds)];
+  }, [drafts, seeds, hideSeeds]);
+}
+
+export function CollectionCard({ c }: { c: CollectionSummary }) {
+  return (
+    <li className="k-ccard">
+      <Link href={c.href} className="k-ccard__main" aria-label={`${c.title}, ${c.status.label}`}>
+        <span className="k-ccard__top">
+          <span className="k-ccard__title">{c.title}</span>
+          <StatusBadge tone={c.status.tone}>{c.status.label}</StatusBadge>
+        </span>
+        <span className="k-ccard__meta k-small k-muted">
+          {c.role === 'receiving' ? `From ${c.organizer}` : `For ${c.recipient}`} · {c.typeLabel} ·
+          Closes {c.closes}
+        </span>
+        {c.progress && (
+          <span className="k-ccard__progress k-small k-num">
+            {c.progress.collected && <strong>{c.progress.collected}</strong>}
+            <span>{c.progress.people}</span>
+          </span>
+        )}
+      </Link>
+      <Link
+        href={c.next.href}
+        className={`k-ccard__next${c.next.attention ? ' k-ccard__next--attn' : ''}`}
+      >
+        {c.next.label}
+        <ArrowRight aria-hidden size={16} />
+      </Link>
+    </li>
+  );
+}
+
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+export function OrganizerHome({
+  seeds,
+  hideSeeds,
+}: {
+  seeds: CollectionSummary[];
+  hideSeeds: boolean;
+}) {
+  const all = useAll(seeds, hideSeeds);
+  const [hello, setHello] = useState('Hello');
+  useEffect(() => setHello(greeting()), []);
+  if (all === undefined) return <LoadingCard label="Opening your home" />;
+  const attention = sortForAttention(all).filter((c) => c.next.attention);
+  const attentionIds = new Set(attention.map((c) => c.id));
+  const recent = all.filter((c) => !attentionIds.has(c.id)).slice(0, 4);
+  return (
+    <div className="k-stack k-home-org" style={{ ['--gap' as string]: 'var(--space-6)' }}>
+      <header className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
+        <div className="k-row k-between">
+          <h1>
+            {hello}, {ORGANIZER}
+          </h1>
+          <DemoLabel>Demo user · made-up examples</DemoLabel>
+        </div>
+        <p className="k-muted">
+          {all.length === 0
+            ? 'Start a collection and invite the person who will receive the money.'
+            : attention.length > 0
+              ? `${attention.length === 1 ? 'One collection needs' : `${attention.length} collections need`} your attention.`
+              : 'Everything is up to date.'}
+        </p>
+      </header>
+
+      {all.length > 0 && (
+        <LinkButton href="/create" icon={CirclePlus} className="k-home-org__create">
+          Create a collection
+        </LinkButton>
+      )}
+
+      {all.length === 0 ? (
+        <StatePanel
+          kind="empty"
+          title="Your first collection starts here"
+          headingLevel="h2"
+          action={
+            <LinkButton href="/create" icon={Plus}>
+              Create a collection
+            </LinkButton>
+          }
+        >
+          Choose how people contribute, name who receives the money, and share one link. You will
+          see everything in one place.
+        </StatePanel>
+      ) : (
+        <>
+          {attention.length > 0 && (
+            <section aria-labelledby="attn-title" className="k-stack">
+              <h2 id="attn-title" className="k-section-title">
+                Needs your attention
+              </h2>
+              <ul className="k-clist">
+                {attention.map((c) => (
+                  <CollectionCard key={c.id} c={c} />
+                ))}
+              </ul>
+            </section>
+          )}
+          <section aria-labelledby="recent-title" className="k-stack">
+            <div className="k-row k-between">
+              <h2 id="recent-title" className="k-section-title">
+                Recent collections
+              </h2>
+              <Link href="/collections" className="k-small">
+                View all collections
+              </Link>
+            </div>
+            {recent.length > 0 ? (
+              <ul className="k-clist">
+                {recent.map((c) => (
+                  <CollectionCard key={c.id} c={c} />
+                ))}
+              </ul>
+            ) : (
+              <p className="k-muted">Nothing else yet.</p>
+            )}
+          </section>
+        </>
+      )}
+      {!hideSeeds && (
+        <p className="k-xs k-muted">
+          The collections marked with other organizers and recipients are made-up examples. Ones you
+          create here are saved only in this browser.{' '}
+          <Link href="/home?demo=empty">See the first-time view</Link>
+        </p>
+      )}
+    </div>
+  );
+}
+
+const FILTERS: { id: CollectionFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'organizing', label: 'Organizing' },
+  { id: 'contributing', label: 'Contributing' },
+  { id: 'receiving', label: 'Receiving' },
+  { id: 'drafts', label: 'Drafts' },
+];
+
+const EMPTY_COPY: Record<CollectionFilter, { title: string; body: string }> = {
+  all: { title: 'No collections yet', body: 'Create one, or open a link someone shared with you.' },
+  organizing: {
+    title: 'You are not organizing anything yet',
+    body: 'Collections you start will appear here.',
+  },
+  contributing: {
+    title: 'Nothing to contribute to yet',
+    body: 'When you join a collection from a link, it will appear here.',
+  },
+  receiving: {
+    title: 'Nothing is being collected for you',
+    body: 'When someone invites you to receive money, it will appear here.',
+  },
+  drafts: {
+    title: 'No drafts',
+    body: 'A collection you start but do not finish is saved here on this device.',
+  },
+};
+
+export function CollectionsList({
+  seeds,
+  hideSeeds,
+}: {
+  seeds: CollectionSummary[];
+  hideSeeds: boolean;
+}) {
+  const all = useAll(seeds, hideSeeds);
+  const [filter, setFilter] = useState<CollectionFilter>('all');
+  if (all === undefined) return <LoadingCard label="Opening your collections" />;
+  const list = filterCollections(all, filter);
+  const count = (f: CollectionFilter) => filterCollections(all, f).length;
+  return (
+    <div className="k-stack">
+      <nav aria-label="Filter collections" className="k-filters">
+        <ul>
+          {FILTERS.map((f) => (
+            <li key={f.id}>
+              <button
+                type="button"
+                className="k-filters__btn"
+                aria-pressed={filter === f.id}
+                onClick={() => setFilter(f.id)}
+              >
+                {f.label}
+                <span className="k-filters__n k-num">{count(f.id)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <p className="k-sr-only" aria-live="polite">
+        {list.length} {list.length === 1 ? 'collection' : 'collections'} shown
+      </p>
+      {list.length === 0 ? (
+        <StatePanel
+          kind="empty"
+          title={EMPTY_COPY[filter].title}
+          headingLevel="h2"
+          action={
+            filter === 'organizing' || filter === 'drafts' || filter === 'all' ? (
+              <LinkButton href="/create" icon={Plus}>
+                Create a collection
+              </LinkButton>
+            ) : undefined
+          }
+        >
+          {EMPTY_COPY[filter].body}
+        </StatePanel>
+      ) : (
+        <ul className="k-clist">
+          {list.map((c) => (
+            <CollectionCard key={c.id} c={c} />
+          ))}
+        </ul>
+      )}
+      {!hideSeeds && (
+        <p className="k-xs k-muted">
+          Examples with other names are made up. Collections you create are kept only in this
+          browser.
+        </p>
+      )}
+    </div>
+  );
+}

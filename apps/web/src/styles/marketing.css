@@ -76,13 +76,13 @@
 
 /* ---------- Hero ---------- */
 .k-hero {
-  padding-block: var(--space-10) var(--space-16);
+  padding-block: var(--space-6) var(--space-12);
   overflow: hidden;
 }
 .k-hero__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-10);
+  gap: var(--space-8);
   align-items: center;
 }
 .k-hero__copy {
@@ -863,14 +863,15 @@
   list-style: none;
   margin: 0;
   padding: 4px;
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   border-radius: var(--radius-md);
   background: var(--color-surface-sunken);
 }
 .k-demo__role {
-  display: inline-flex;
+  display: flex;
+  justify-content: center;
   align-items: center;
   min-height: 44px;
   padding: 0 var(--space-4);
@@ -896,4 +897,14 @@
   border-radius: var(--radius-md);
   background: var(--palette-amber-100);
   font-size: var(--text-sm);
+}
+
+@media (min-width: 640px) {
+  .k-demo__roles ul {
+    display: inline-flex;
+    flex-wrap: wrap;
+  }
+  .k-demo__role {
+    display: inline-flex;
+  }
 }
