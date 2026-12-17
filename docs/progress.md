@@ -136,7 +136,7 @@ USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer
 ## Blockers and open items
 
 - No technical blockers. Passkey `accept`/`create` proven (D23 milestone met 16 Dec, ahead of 20 Dec).
-- Not built: hosted passkey domain (RP ID) and a shared rate limiter, production sponsor (the durable store and state machine exist; endpoints, rate limits and envelope encryption do not), live receiving-capability reads (the D33 decision logic exists), app verifier reading the chain.
+- Not built: hosted passkey domain (RP ID) and a shared rate limiter, contributions and the indexer, app verifier reading the chain.
 - Prerequisites before M6: hosting account, Supabase project, funded treasury (about 96 USDC more by 22 Dec, manual faucet). D26 architecture approved; `KEOTEST` factory not deployed.
 - Optional: OpenZeppelin Relayer API key if Channels should replace the Keo sponsor (D18).
 
@@ -148,7 +148,6 @@ USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer
 
 ## Engineering follow-ups (independent findings, not yet implemented)
 
-- Prompt 15: extend the treasury grant database guard to INSERT as well as UPDATE, so a confirmed grant cannot be inserted directly without valid linked transaction evidence.
 - Prompt 16: store Stellar RPC continuation cursors independently from event identifiers; test differing cursor and final-event values against real Testnet pagination.
 
 ## Prompt 13C organizer experience and collection creation (17 Dec)
@@ -191,6 +190,14 @@ USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer
 
 D48 applies D3b with the original B icon to the app, favicon and [design system](design-system.md). The homepage and FAQ explain the three-language name. The collection stepper uses dedicated styles. Database startup prepares the validated local parent directory on a fresh install. Use a separate PGlite directory per server. Rules and Details reviewed on 17 Dec. Hosted integration, mobile biometrics and submission remain separate tasks.
 
+## Prompt 15 passkey wallets, sponsor, grants and activation (17 Dec)
+
+- Built (D49): migration `0007_chain` (wallet deployment evidence, `collection_offers`, acceptance and revocation evidence, check codes, recipient decline, activation only with a confirmed `factory.create`; treasury grant guard on INSERT and UPDATE with D19 limits). Server chain layer `apps/web/src/server/chain` (policy, RPC adapter, sealed envelopes, submission engine with recovery by hash, wallet, activation, grants) and routes `/api/wallet`, `/api/collections/<id>/chain`, `/api/approvals/<id>`, `/api/recipient-invitations`. UI: wallet and grant on Profile; invitation, acceptance, check code, withdrawal and opening on the collection page; real invitations at `/invite#<token>` (the demo route stays). Self-collections can be locked. Contributions stay disabled.
+- Evidence. Automated offline: `npm test` (122 package, 110 web tests including the P11 byte-exact vectors and an in-memory chain: roles, wrong passkey, wrong origin, no user verification, replay, cancel, expiry, concurrent approvals, fee caps, rate limit, send outage and restart recovery, D34, self-collection, grants and floor). `npm run test:e2e` offline, 18 steps: invitation bind, single use, replacement and decline in separate browser contexts; network steps fail closed without configuration. Virtual authenticator on Testnet: `KEO_E2E_TESTNET=1 npm run test:e2e`, 22 steps, transactions in [deployment.md](deployment.md#app-journey-on-testnet-prompt-15-17-dec-2026), with screenshots at 375 and 1440 px and overflow checks. Real Touch ID in the app: not yet run (checklist below). Mobile biometrics: untested. Hosted: not started.
+- Blocker: the treasury `keo-e1` holds 18.2975 USDC, below the D19 20 USDC floor, so every grant is refused (`GRANT_REFUSED`) until the maintainer funds it from the Circle faucet. Grants never gate acceptance or activation.
+- Limitations: localhost RP ID; per-process queues and rate buckets; one PGlite directory per server; GET status calls may resend an identical envelope while reconciling; approval expiry for a self-collection leaves it `approval_expired` (re-invite is not available to self-collections; abandon is the only exit).
+- Real Touch ID checklist (maintainer): put the three variables in `apps/web/.env.local` (see `.env.example`), `npm run build && npx next start -p 3000` in `apps/web`, open `http://localhost:3000` in Safari or Chrome, create two accounts (two browsers or profiles), set up both wallets on Profile, lock a collection as one, invite the other, accept with Touch ID, read the check code, confirm it, open with Touch ID, then record the collection page's transaction links.
+
 ## Next task
 
-Prompt 15: sponsor and grant endpoints on `transaction_requests` (with the Prompt 15 guard), smart-wallet deployment for signed-in accounts (wallet `pending` to `deployed`), and real recipient acceptance and activation. Before hosting: decide the hosted domain (RP ID) and a shared rate limiter. Then the indexer on `commitEventPage` (with the Prompt 16 cursor change) and the app verifier. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval.
+Real Touch ID run of the Prompt 15 journey (checklist above) and treasury funding for grants. Then Prompt 16: the indexer on `commitEventPage` (with the cursor change) and contributions into active pots; app verifier. Before hosting: hosted domain (RP ID), a shared rate limiter and per-signer queue. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval.
