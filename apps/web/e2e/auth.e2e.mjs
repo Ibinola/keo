@@ -56,9 +56,19 @@ async function waitUp() {
 
 async function stop(child) {
   if (child.exitCode !== null) return;
-  const exited = new Promise((r) => child.once('exit', r));
+  const exited = new Promise((r) => child.once('exit', () => r('exited')));
   process.kill(-child.pid, 'SIGTERM');
-  await exited;
+  // next start may keep serving open keep-alive connections after SIGTERM (seen on Linux CI).
+  // After 10 s the process group is killed: a restart after a hard stop must still keep the data.
+  const how = await Promise.race([
+    exited,
+    new Promise((r) => setTimeout(() => r('timeout'), 10_000)),
+  ]);
+  if (how === 'timeout') {
+    console.log('  (server did not stop within 10 s of SIGTERM; killed)');
+    process.kill(-child.pid, 'SIGKILL');
+    await exited;
+  }
   // Wait until the port is free so a restart never talks to the old process.
   for (let i = 0; i < 40; i++) {
     try {

@@ -26,6 +26,7 @@ jobs:
       - name: Production build of the web app
         run: npm run build
       - name: Browser tests with a virtual passkey (Chrome DevTools authenticator, not a real device)
+        timeout-minutes: 10
         run: npm run test:e2e
       - run: npm ci
         working-directory: experiments/e4
