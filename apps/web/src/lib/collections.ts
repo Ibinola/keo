@@ -8,6 +8,7 @@ import {
   computeEconomics,
   formatDay,
   isSelf,
+  ORGANIZER,
   parseLocalDeadline,
   recipientLabel,
   settle,
@@ -168,9 +169,13 @@ export function rolesForDraft(d: Draft, contributing: boolean): MyRole[] {
   ];
 }
 
-export function summaryFromDraft(d: Draft, contributing = false): CollectionSummary {
+export function summaryFromDraft(
+  d: Draft,
+  contributing = false,
+  me: string = ORGANIZER,
+): CollectionSummary {
   const href = `/collections/${d.id}`;
-  const recipient = recipientLabel(d.input);
+  const recipient = recipientLabel(d.input, me);
   const self = isSelf(d);
   const deadlineMs = d.frozen
     ? d.frozen.deadlineUnix * 1000
@@ -179,7 +184,7 @@ export function summaryFromDraft(d: Draft, contributing = false): CollectionSumm
     id: d.id,
     title: d.input.title.trim() || 'Untitled collection',
     recipient,
-    organizer: 'Dorcas',
+    organizer: me,
     roles: rolesForDraft(d, contributing),
     type: d.input.type,
     typeLabel: TYPE_COPY[d.input.type].name,
@@ -338,4 +343,52 @@ export function withLiveProgress(
   const ctx = draft ? ctxForDraft(draft) : s.id === DEMO_LINK_CODE ? ctxForWedding() : null;
   if (!ctx) return s;
   return { ...s, progress: liveProgress(ctx, partOf(data, ctx.code)) };
+}
+
+// ------------------------------------------------------------------ account collections (Prompt 14)
+
+/** A real collection RECORD of the signed-in account, as summarised by the server. */
+export interface AccountCollectionFacts {
+  id: string;
+  title: string;
+  state: CollectionState;
+  type: CollectionType;
+  deadlineUnix: number;
+  roles: { organizer: boolean; recipient: boolean; memberNumber: string | null };
+}
+
+/**
+ * Summary card for an account-owned collection. Only facts the server authorised are used; live
+ * steps that do not exist yet (invitation delivery, acceptance, activation) are stated as such.
+ */
+export function summaryFromAccountCollection(c: AccountCollectionFacts): CollectionSummary {
+  const href = `/collections/${c.id}`;
+  const roles: MyRole[] = [];
+  if (c.roles.organizer) roles.push('organizing');
+  if (c.roles.memberNumber !== null) roles.push('contributing');
+  if (c.roles.recipient) roles.push('receiving');
+  const status: StatusView =
+    c.state === 'invitation_pending'
+      ? {
+          label: 'Terms locked',
+          tone: 'info',
+          detail:
+            'Saved to your account. Inviting the recipient needs the live test-network step, which is not available yet.',
+        }
+      : statusView(c.state, { self: false, recipient: 'the recipient' });
+  return {
+    id: c.id,
+    title: c.title,
+    recipient: 'the recipient',
+    organizer: c.roles.organizer ? 'you' : 'the organizer',
+    roles,
+    type: c.type,
+    typeLabel: TYPE_COPY[c.type].name,
+    state: c.state,
+    status,
+    closes: formatDay(c.deadlineUnix * 1000, 'Africa/Lagos'),
+    next: { label: 'Open', href, attention: false },
+    href,
+    local: false,
+  };
 }

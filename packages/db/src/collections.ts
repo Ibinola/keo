@@ -102,7 +102,7 @@ export interface DraftInput {
   goalBase: bigint | null;
   expectedMembers: number;
   deadlineUnix: number;
-  enteredMinor: bigint;
+  enteredMinor: bigint | null;
   enteredCurrency: DisplayCurrency;
   rateId: string;
   synthetic?: boolean;
@@ -126,7 +126,7 @@ export async function createDraft(db: Db, d: DraftInput): Promise<string> {
       d.goalBase === null ? null : toTransport(d.goalBase),
       d.expectedMembers,
       d.deadlineUnix,
-      d.enteredMinor.toString(),
+      d.enteredMinor === null ? null : d.enteredMinor.toString(),
       d.enteredCurrency,
       d.rateId,
       d.synthetic ?? false,

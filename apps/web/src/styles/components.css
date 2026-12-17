@@ -1262,3 +1262,17 @@
 .k-estimate__panel[hidden] {
   display: none;
 }
+
+/* ---------- Text-styled button (Prompt 14: switch between sign-in and account creation) ---------- */
+.k-linkbtn {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--color-text-link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+  min-height: 44px;
+}

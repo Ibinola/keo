@@ -21,7 +21,8 @@ One shareable collection link. Each member gets a personal payment address, so e
 | Fixed, Minimum and Flexible contribution types    | Prototype only                                                      |
 | Recipient invitation, acceptance and activation   | On-chain acceptance on testnet (ordinary accounts); app not started |
 | Personal payment addresses and automatic matching | Not started (E2, E3)                                                |
-| Passkey sign-up and sponsored fees                | Not started (E4, E5)                                                |
+| Passkey accounts (sign-up, sign-in, sessions)     | Built for localhost (Prompt 14); hosted domain not set up           |
+| Smart wallet and sponsored fees                   | Not started in the app (proven in E4, E5)                           |
 | Recipient-only payout enforced by a contract      | Contracts deployed on Stellar Testnet; app pending                  |
 | Receipts, WhatsApp summary, explorer links        | Prototype only                                                      |
 | Reproducible test funding and one-command demo    | Not started                                                         |
@@ -71,11 +72,14 @@ npm run db:seed      # synthetic wedding session (made-up rows, not blockchain e
 npm run dev          # web shell at http://localhost:3000, health at /api/health
 npm run build        # production build
 npm run verify       # everything above plus experiment and deployment tests
+npm run test:e2e     # browser tests with a virtual passkey (needs Google Chrome; run after npm run build)
 npm run test:contracts      # needs Rust and .tools/bin/stellar 30.0.1; see contracts/factory/README.md
 npm run verify:deployment   # read-only check of the Testnet deployment (network access, no keys)
 ```
 
 No account, secret or Docker is needed for any command except the contract build. `npm run demo` does not exist yet.
+
+Passkeys: open the app at `http://localhost:3000` (not `127.0.0.1`, which is a different site for passkeys) and choose **Sign in**, then **Create your Keo account**. Your device's own passkey prompt (fingerprint, face or device unlock) creates the account; Keo never receives biometric data. A passkey made here works only for this local app. In this test version a lost passkey cannot be recovered. Signing in never approves a payment, a collection or a payout. Without signing in, the demonstration still works and stores its made-up data only in your browser.
 
 ## Development status
 

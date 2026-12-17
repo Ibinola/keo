@@ -24,17 +24,35 @@ import { LoadingCard, StatePanel } from '../ui/States';
 
 const ROLE_WORD = { organizing: 'Organizer', contributing: 'Contributor', receiving: 'Recipient' };
 
-function useAll(seeds: CollectionSummary[], hideSeeds: boolean): CollectionSummary[] | undefined {
+/** Signed in: the account's unsent drafts (store) and its collection records (server). */
+export interface AccountListing {
+  name: string;
+  collections: CollectionSummary[];
+}
+
+function useAll(
+  seeds: CollectionSummary[],
+  hideSeeds: boolean,
+  account?: AccountListing,
+): CollectionSummary[] | undefined {
   const drafts = useDrafts();
   const part = useParticipation();
   return useMemo(() => {
+    if (account) {
+      // Account data only: never the demonstration seeds or this browser's demo payments.
+      if (drafts === undefined) return undefined;
+      const mine = [...drafts]
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .map((d) => summaryFromDraft(d, false, account.name));
+      return [...mine, ...account.collections];
+    }
     if (drafts === undefined || part === undefined) return undefined;
     const local = [...drafts]
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .map((d) => withLiveProgress(summaryFromDraft(d, hasJoined(part, `new-${d.id}`)), d, part));
     const live = (hideSeeds ? [] : seeds).map((s) => withLiveProgress(s, null, part));
     return [...local, ...live];
-  }, [drafts, part, seeds, hideSeeds]);
+  }, [drafts, part, seeds, hideSeeds, account]);
 }
 
 export function CollectionCard({ c }: { c: CollectionSummary }) {
@@ -82,11 +100,13 @@ function greeting(): string {
 export function OrganizerHome({
   seeds,
   hideSeeds,
+  account,
 }: {
   seeds: CollectionSummary[];
   hideSeeds: boolean;
+  account?: AccountListing;
 }) {
-  const all = useAll(seeds, hideSeeds);
+  const all = useAll(seeds, hideSeeds, account);
   const [hello, setHello] = useState('Hello');
   useEffect(() => setHello(greeting()), []);
   if (all === undefined) return <LoadingCard label="Opening your home" />;
@@ -98,9 +118,9 @@ export function OrganizerHome({
       <header className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
         <div className="k-row k-between">
           <h1>
-            {hello}, {ORGANIZER}
+            {hello}, {account ? account.name : ORGANIZER}
           </h1>
-          <DemoLabel>Demo user · made-up examples</DemoLabel>
+          {!account && <DemoLabel>Demo user · made-up examples</DemoLabel>}
         </div>
         <p className="k-muted">
           {all.length === 0
@@ -166,12 +186,21 @@ export function OrganizerHome({
           </section>
         </>
       )}
-      {!hideSeeds && (
+      {account ? (
         <p className="k-xs k-muted">
-          The collections marked with other organizers and recipients are made-up examples. Ones you
-          create here are saved only in this browser.{' '}
-          <Link href="/home?demo=empty">See the first-time view</Link>
+          Your drafts and collections are saved to your Keo account.{' '}
+          <Link href="/demo">Explore the example wedding</Link> (made-up data, kept separate from
+          your account).
         </p>
+      ) : (
+        !hideSeeds && (
+          <p className="k-xs k-muted">
+            The collections marked with other organizers and recipients are made-up examples. Ones
+            you create here are saved only in this browser.{' '}
+            <Link href="/sign-in?mode=create">Create an account</Link> to keep your own.{' '}
+            <Link href="/home?demo=empty">See the first-time view</Link>
+          </p>
+        )
       )}
     </div>
   );
@@ -201,18 +230,20 @@ const EMPTY_COPY: Record<CollectionFilter, { title: string; body: string }> = {
   },
   drafts: {
     title: 'No drafts',
-    body: 'A collection you start but do not finish is saved here on this device.',
+    body: 'A collection you start but do not finish is saved here.',
   },
 };
 
 export function CollectionsList({
   seeds,
   hideSeeds,
+  account,
 }: {
   seeds: CollectionSummary[];
   hideSeeds: boolean;
+  account?: AccountListing;
 }) {
-  const all = useAll(seeds, hideSeeds);
+  const all = useAll(seeds, hideSeeds, account);
   const [filter, setFilter] = useState<CollectionFilter>('all');
   if (all === undefined) return <LoadingCard label="Opening your collections" />;
   const list = filterCollections(all, filter);
@@ -261,11 +292,15 @@ export function CollectionsList({
           ))}
         </ul>
       )}
-      {!hideSeeds && (
-        <p className="k-xs k-muted">
-          Examples with other names are made up. Collections you create are kept only in this
-          browser.
-        </p>
+      {account ? (
+        <p className="k-xs k-muted">Saved to your Keo account.</p>
+      ) : (
+        !hideSeeds && (
+          <p className="k-xs k-muted">
+            Examples with other names are made up. Collections you create are kept only in this
+            browser.
+          </p>
+        )
       )}
     </div>
   );

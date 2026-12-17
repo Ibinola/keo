@@ -105,3 +105,63 @@ export function projectCollection(
       return { role: 'public', aggregate: base };
   }
 }
+
+// ------------------------------------------------------------------ multiple roles (Prompt 14)
+
+/**
+ * One account may organize, receive and contribute to the same collection. Each fact is derived
+ * on the server from stored rows keyed by the verified account id; display names never count.
+ */
+export interface RoleSet {
+  organizer: boolean;
+  recipient: boolean;
+  /** The member number credited to this account, or null if it has not joined. */
+  memberNumber: string | null;
+}
+
+export function resolveRoleSet(f: {
+  userId: string | null;
+  organizerId: string;
+  recipientId: string | null;
+  members: readonly { userId: string | null; memberNumber: string }[];
+}): RoleSet {
+  if (!f.userId) return { organizer: false, recipient: false, memberNumber: null };
+  const mine = f.members.find((m) => m.userId !== null && m.userId === f.userId);
+  return {
+    organizer: f.organizerId === f.userId,
+    recipient: f.recipientId !== null && f.recipientId === f.userId,
+    memberNumber: mine ? mine.memberNumber : null,
+  };
+}
+
+export const hasAnyRole = (r: RoleSet) => r.organizer || r.recipient || r.memberNumber !== null;
+
+export interface AccountCollectionView {
+  roles: RoleSet;
+  aggregate: AggregateView | ParticipantAggregate;
+  /** This account's own member account (contributions credited to its member number). */
+  own: MemberAccount | null;
+  /** Organizer only: member-level amounts, unassigned and foreign-asset detail. */
+  accounting: Accounting | null;
+}
+
+/** Union of the permitted projections; nothing is duplicated and nothing extra is added. */
+export function projectForRoles(roles: RoleSet, acc: Accounting): AccountCollectionView {
+  const own = roles.memberNumber
+    ? (acc.members.find((m) => m.memberNumber === roles.memberNumber) ?? null)
+    : null;
+  if (roles.organizer) {
+    const v = projectCollection('organizer', acc, roles.memberNumber);
+    return { roles, aggregate: v.aggregate, own, accounting: acc };
+  }
+  if (roles.recipient || roles.memberNumber !== null) {
+    const v = projectCollection('recipient', acc, null);
+    return { roles, aggregate: v.aggregate, own, accounting: null };
+  }
+  return {
+    roles,
+    aggregate: projectCollection('public', acc, null).aggregate,
+    own: null,
+    accounting: null,
+  };
+}

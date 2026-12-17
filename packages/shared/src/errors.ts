@@ -32,6 +32,13 @@ export const ERROR_CODES = {
   CONFIG_INVALID: 'The application is not configured correctly.',
   DB_RESET_REFUSED: 'Database reset is only allowed on an explicit local development database.',
   INTERNAL: 'Something went wrong on our side. Please try again.',
+  INVALID_NAME: 'Enter a name of 1 to 60 characters, without < or >.',
+  AUTH_REQUIRED: 'Please sign in to continue.',
+  AUTH_FAILED: 'We could not confirm that passkey. Please try again.',
+  AUTH_EXPIRED: 'That attempt took too long or was already used. Please start again.',
+  CREDENTIAL_EXISTS: 'This passkey already belongs to a Keo account. Sign in with it instead.',
+  RATE_LIMITED: 'Too many attempts. Please wait a minute and try again.',
+  REQUEST_REFUSED: 'This request was refused. Reload the page and try again.',
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;
@@ -51,6 +58,12 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   GRANT_REFUSED: 409,
   CONFIG_INVALID: 500,
   INTERNAL: 500,
+  AUTH_REQUIRED: 401,
+  AUTH_FAILED: 401,
+  AUTH_EXPIRED: 401,
+  CREDENTIAL_EXISTS: 409,
+  RATE_LIMITED: 429,
+  REQUEST_REFUSED: 403,
 };
 
 export class KeoError extends Error {

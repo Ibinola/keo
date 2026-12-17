@@ -101,6 +101,19 @@ Each runs in `cargo test` against the built wasm with explicit authorization ent
 
 The primary path is passkey on-chain authorization of a root call, the shape proven by E4, but not yet run against a factory. It must be shown on testnet with a real passkey by 20 Dec. If it fails, work stops for a maintainer decision. The factory has no mode that creates a pot without the recipient's on-chain acceptance, and none will be added without separate approval. The fallback considered at gate 1 (an app-level WebAuthn assertion over `terms_hash`, verified by the server) is weaker, was not approved, and would be disclosed and never called co-signing. Ed25519 co-signing in one transaction (E7) is evidence only and is not a product path.
 
+## Accounts, passkeys and sessions (Prompt 14, D46, D47)
+
+Four separate things, never inferred from one another:
+
+| Layer                           | What proves it                                                                 | Where it lives                                                 | Status                                   |
+| ------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------- | ---------------------------------------- |
+| WebAuthn authentication         | A verified passkey assertion for this RP ID and origin, with user verification | `passkey_credentials` (public key, counter), `auth_challenges` | Built (localhost)                        |
+| Keo account identity            | An opaque account id with a random user handle; a session cookie points to it  | `users`, `auth_sessions` (hash of the token only)              | Built                                    |
+| Stellar smart-account ownership | The passkey is a signer on the account's smart wallet (E4)                     | `wallets` (`pending`, no address, until deployed)              | Not built: sponsor milestone (Prompt 15) |
+| Per-transaction authorization   | A fresh passkey signature over that transaction's auth entry                   | Never stored; asked for at the moment of each on-chain action  | Not built                                |
+
+A session lets the server answer "which account is this?" and nothing more: it never approves a payment, a collection, a recipient acceptance or a payout. Every account-owned route reads the session on the server and derives the caller's roles (organizer, recipient, member number) from the collection rows; ids in a URL or body only select a record and are checked against those roles. Browser storage holds no session token or account data; the session cookie is HttpOnly.
+
 ## Collection lifecycle
 
 `draft → invited → accepted → active → (deadline passed) → released → (late funds) → released`. Draft to invited live in Postgres; `accepted` is the factory `accepted` event; `active` starts at the factory `created` event, and only a registered pot that matches the draft is ever shown. From `active`, balances, released totals and payout counts are read from chain and indexed events, not stored as editable fields. A draft may be abandoned; an active collection cannot be edited or deleted.
@@ -111,7 +124,7 @@ Amounts are `numeric(39,0)` base units in Postgres and `bigint` in TypeScript; n
 
 | Table                   | Key fields                                                                                                                                            |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`                 | id, display_name, wallet_address (C), passkey credential id and public key                                                                            |
+| `users`                 | id, display_name, webauthn_user_handle (random, unique); passkeys in `passkey_credentials`, wallets in `wallets` (status, address once deployed)      |
 | `collections`           | id, organizer_id, recipient_id, status, terms_json (incl. private blinding), terms_hash, salt, network, factory_id, token_id, pot_address, created_tx |
 | `recipient_acceptances` | collection_id, recipient_id, offer_digest, accept_tx, expires_at, check_code_hash, confirmed_at                                                       |
 | `members`               | collection_id, member_number (u64, join order), user_id, display_name; unique (collection_id, member_number) and (collection_id, user_id)             |

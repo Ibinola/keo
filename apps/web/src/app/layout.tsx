@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { ToastProvider } from '../components/ui/Interactive';
+import { AccountProvider } from '../lib/account';
+import { getCurrentSession } from '../server/auth/http';
 import '../styles/tokens.css';
 import '../styles/base.css';
 import '../styles/components.css';
@@ -23,7 +25,10 @@ export const viewport: Viewport = {
   themeColor: '#FAF8F3',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Only the account id and display name reach the browser; the session token stays HttpOnly.
+  const s = await getCurrentSession();
+  const account = s ? { id: s.accountId, displayName: s.displayName } : null;
   return (
     <html lang="en">
       <head>
@@ -46,7 +51,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <a href="#main" className="k-skip-link">
           Skip to content
         </a>
-        <ToastProvider>{children}</ToastProvider>
+        <AccountProvider account={account}>
+          <ToastProvider>{children}</ToastProvider>
+        </AccountProvider>
       </body>
     </html>
   );

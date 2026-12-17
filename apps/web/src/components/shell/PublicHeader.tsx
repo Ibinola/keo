@@ -6,6 +6,7 @@ import { Menu, X } from 'lucide-react';
 import { KeoLogo } from '../brand/Logo';
 import { LinkButton } from '../ui/Button';
 import { DEMO, isActive, PUBLIC_NAV, SIGN_IN } from '../../lib/navigation';
+import { useAccount } from '../../lib/account';
 
 /**
  * Public header. `pathname` is passed in (not read here) so the design preview can render it in
@@ -31,7 +32,10 @@ export function PublicHeader({ pathname, framed = false }: { pathname: string; f
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const links = [...PUBLIC_NAV, SIGN_IN];
+  // Signed in: the account's own home instead of "Sign in".
+  const account = useAccount();
+  const me = account ? { ...SIGN_IN, href: '/home', label: 'Your collections' } : SIGN_IN;
+  const links = [...PUBLIC_NAV, me];
 
   return (
     <div className={`k-pubhead${framed ? ' k-pubhead--framed' : ''}`}>
@@ -57,11 +61,11 @@ export function PublicHeader({ pathname, framed = false }: { pathname: string; f
           </nav>
           <div className="k-pubhead__actions">
             <Link
-              href={SIGN_IN.href}
+              href={me.href}
               className="k-pubhead__link k-pubhead__signin"
-              aria-current={isActive(pathname, SIGN_IN) ? 'page' : undefined}
+              aria-current={isActive(pathname, me) ? 'page' : undefined}
             >
-              {SIGN_IN.label}
+              {me.label}
             </Link>
             <LinkButton
               href={DEMO.href}

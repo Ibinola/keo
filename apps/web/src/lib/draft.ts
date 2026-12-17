@@ -453,8 +453,8 @@ export const isSelf = (d: Pick<Draft, 'input'>): boolean => d.input.recipientKin
 
 export const NO_RECIPIENT = 'Recipient not selected';
 
-export function recipientLabel(i: DraftInput): string {
-  if (i.recipientKind === 'self') return `${ORGANIZER} (you)`;
+export function recipientLabel(i: DraftInput, me: string = ORGANIZER): string {
+  if (i.recipientKind === 'self') return `${me} (you)`;
   return i.recipientName.normalize('NFC').trim() || NO_RECIPIENT;
 }
 
@@ -490,4 +490,52 @@ export function demoCheckCode(d: Pick<Draft, 'id' | 'invitation'>): string {
   for (const c of `${d.id}:${d.invitation?.round ?? 1}`)
     h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
   return String(h % 1_000_000).padStart(6, '0');
+}
+
+// ------------------------------------------------------------------ stored-shape check
+
+const DRAFT_STATES: readonly CollectionState[] = [
+  'draft',
+  'invitation_pending',
+  'acceptance_pending',
+  'accepted',
+  'revocation_pending',
+  'revoked',
+  'approval_expired',
+  'activation_pending',
+  'active',
+  'abandoned',
+];
+
+const str = (v: unknown, max = 2000): v is string => typeof v === 'string' && v.length <= max;
+
+/** Shape-checks a stored record. Anything unexpected is dropped, never trusted. */
+export function parseDraft(raw: unknown): Draft | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const d = raw as Record<string, unknown>;
+  const i = d.input as Record<string, unknown> | undefined;
+  if (
+    d.v !== DRAFT_VERSION ||
+    !str(d.id, 24) ||
+    !/^[a-z0-9]{6,24}$/.test(d.id) ||
+    !str(d.createdAt, 40) ||
+    !str(d.updatedAt, 40) ||
+    typeof d.revision !== 'number' ||
+    !DRAFT_STATES.includes(d.state as CollectionState) ||
+    ![1, 2, 3, 4].includes(d.step as number) ||
+    typeof i !== 'object' ||
+    i === null
+  )
+    return null;
+  const base = emptyInput();
+  for (const k of Object.keys(base) as (keyof DraftInput)[]) {
+    if (typeof base[k] !== typeof i[k]) return null;
+    if (typeof i[k] === 'string' && (i[k] as string).length > 2000) return null;
+  }
+  if (!['fixed', 'minimum', 'flexible'].includes(i.type as string)) return null;
+  if (!['NGN', 'GBP', 'USD', 'EUR'].includes(i.currency as string)) return null;
+  if (!['other', 'self'].includes(i.recipientKind as string)) return null;
+  if (i.occasion !== '' && !(OCCASIONS as readonly string[]).includes(i.occasion as string))
+    return null;
+  return d as unknown as Draft;
 }

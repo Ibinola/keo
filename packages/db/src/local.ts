@@ -27,7 +27,7 @@ const refuse = (detail: string): never => {
 };
 
 const isRealDir = (p: string): boolean => {
-  const st = lstatSync(p);
+  const st = lstatSync(/*turbopackIgnore: true*/ p);
   return st.isDirectory() && !st.isSymbolicLink();
 };
 
@@ -55,8 +55,10 @@ export function resolveLocalDatabase(env: ServerEnv, repoRoot: string): string {
   const dir = resolve(root, raw);
   if (dir === root || dir === local || !dir.startsWith(local + sep) || resolve(dir, '..') !== local)
     refuse('path outside the dedicated database location');
-  if (existsSync(local) && !isRealDir(local)) refuse('.local is a link or not a directory');
-  if (existsSync(dir) && !isRealDir(dir)) refuse('the database path is a link or not a directory');
+  if (existsSync(/*turbopackIgnore: true*/ local) && !isRealDir(local))
+    refuse('.local is a link or not a directory');
+  if (existsSync(/*turbopackIgnore: true*/ dir) && !isRealDir(dir))
+    refuse('the database path is a link or not a directory');
   return dir;
 }
 

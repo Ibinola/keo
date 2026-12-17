@@ -1,24 +1,30 @@
 'use client';
 
-// LOCAL DEMONSTRATION DRAFT ADAPTER (Prompt 13C). Keo has no authentication yet, so the app cannot
-// safely write drafts to shared server records without exposing one visitor's data to another.
-// Drafts therefore live in this browser's localStorage, versioned and validated on read. Only
-// non-secret draft facts are stored: titles, amounts, names, lifecycle state and public terms
-// fingerprints. Never put keys, signed envelopes, credentials or real invitation secrets here.
-// When sign-in lands, replace this module with server calls backed by @keo/db; the shape of
-// `Draft` (lib/draft.ts) is the integration boundary.
+// DRAFT ADAPTER (Prompt 13C, account mode Prompt 14). One synchronous API, two backends:
+//
+// - Signed out ("local"): the browser-only DEMONSTRATION store in localStorage, unchanged from
+//   13C. Versioned, shape-checked on read, revision-checked on write. Never imported into an
+//   account and never sent to the server.
+// - Signed in ("account"): drafts belong to the account and live in the database (@keo/db
+//   account_drafts) through /api/drafts. The browser keeps an in-memory copy only (never
+//   localStorage), writes are queued in order with the revision they replace, and the copy is
+//   dropped when the account changes or the page reloads after sign-out.
+//
+// `Draft` (lib/draft.ts) is the boundary. Only unsent drafts live here in account mode: locking
+// the terms turns a draft into a real collection record owned by the account (server-side).
 import { useSyncExternalStore } from 'react';
-import { areTermsEditable, KeoError, type CollectionState } from '@keo/shared';
+import { areTermsEditable, KeoError } from '@keo/shared';
 import {
   DRAFT_VERSION,
-  emptyInput,
-  OCCASIONS,
+  parseDraft,
   reconcile,
   type Draft,
   type DraftInput,
   type StepNumber,
 } from './draft';
+import { api, ApiError } from './api';
 
+export { parseDraft };
 export const STORAGE_KEY = 'keo.demo.drafts.v1';
 const MAX_DRAFTS = 50;
 
@@ -27,52 +33,71 @@ interface Envelope {
   drafts: Draft[];
 }
 
-const STATES: readonly CollectionState[] = [
-  'draft',
-  'invitation_pending',
-  'acceptance_pending',
-  'accepted',
-  'revocation_pending',
-  'revoked',
-  'approval_expired',
-  'activation_pending',
-  'active',
-  'abandoned',
-];
+// ------------------------------------------------------------------------- mode
+type Sync = { status: 'idle' | 'saving' | 'error'; message: string | null };
+interface AccountState {
+  accountId: string;
+  drafts: Draft[] | undefined;
+  sync: Sync;
+  queue: Promise<void>;
+  pending: number;
+}
+let account: AccountState | null = null;
+const listeners = new Set<() => void>();
 
-const str = (v: unknown, max = 2000): v is string => typeof v === 'string' && v.length <= max;
-
-/** Shape-checks a stored record. Anything unexpected is dropped, never trusted. */
-export function parseDraft(raw: unknown): Draft | null {
-  if (typeof raw !== 'object' || raw === null) return null;
-  const d = raw as Record<string, unknown>;
-  const i = d.input as Record<string, unknown> | undefined;
-  if (
-    d.v !== DRAFT_VERSION ||
-    !str(d.id, 24) ||
-    !/^[a-z0-9]{6,24}$/.test(d.id) ||
-    !str(d.createdAt, 40) ||
-    !str(d.updatedAt, 40) ||
-    typeof d.revision !== 'number' ||
-    !STATES.includes(d.state as CollectionState) ||
-    ![1, 2, 3, 4].includes(d.step as number) ||
-    typeof i !== 'object' ||
-    i === null
-  )
-    return null;
-  const base = emptyInput();
-  for (const k of Object.keys(base) as (keyof DraftInput)[]) {
-    if (typeof base[k] !== typeof i[k]) return null;
-    if (typeof i[k] === 'string' && (i[k] as string).length > 2000) return null;
-  }
-  if (!['fixed', 'minimum', 'flexible'].includes(i.type as string)) return null;
-  if (!['NGN', 'GBP', 'USD', 'EUR'].includes(i.currency as string)) return null;
-  if (!['other', 'self'].includes(i.recipientKind as string)) return null;
-  if (i.occasion !== '' && !(OCCASIONS as readonly string[]).includes(i.occasion as string))
-    return null;
-  return d as unknown as Draft;
+function emit() {
+  for (const l of listeners) l();
 }
 
+/** Called by AccountProvider. Switching accounts drops every cached draft of the previous one. */
+export function configureDraftStore(accountId: string | null): void {
+  if ((account?.accountId ?? null) === accountId) return;
+  if (accountId === null) {
+    account = null;
+    emit();
+    return;
+  }
+  const state: AccountState = {
+    accountId,
+    drafts: undefined,
+    sync: { status: 'idle', message: null },
+    queue: Promise.resolve(),
+    pending: 0,
+  };
+  account = state;
+  guardUnload();
+  void reloadAccountDrafts(state);
+}
+
+let unloadGuarded = false;
+/** Asks the browser to warn before leaving while an account save is still on its way. */
+function guardUnload() {
+  if (unloadGuarded || typeof window === 'undefined') return;
+  unloadGuarded = true;
+  window.addEventListener('beforeunload', (e) => {
+    if (account && account.pending > 0) e.preventDefault();
+  });
+}
+
+async function reloadAccountDrafts(state: AccountState) {
+  try {
+    const r = await api<{ drafts: unknown[] }>('/api/drafts');
+    if (account !== state) return; // the account changed while loading
+    state.drafts = r.drafts.map(parseDraft).filter((d): d is Draft => d !== null);
+  } catch (e) {
+    if (account !== state) return;
+    state.drafts = state.drafts ?? [];
+    state.sync = {
+      status: 'error',
+      message: e instanceof ApiError ? e.message : 'Could not load your drafts.',
+    };
+  }
+  emit();
+}
+
+export const isAccountMode = () => account !== null;
+
+// ------------------------------------------------------------------------- local backend
 function readRaw(): string {
   try {
     return window.localStorage.getItem(STORAGE_KEY) ?? '';
@@ -92,13 +117,11 @@ function decode(raw: string): Draft[] {
   }
 }
 
-// ------------------------------------------------------------------------- external store
 let cachedRaw: string | null = null;
 let cached: Draft[] = [];
 const serverSnapshot = (): Draft[] | undefined => undefined;
-const listeners = new Set<() => void>();
 
-function snapshot(): Draft[] {
+function localSnapshot(): Draft[] {
   const raw = readRaw();
   if (raw !== cachedRaw) {
     cachedRaw = raw;
@@ -107,14 +130,14 @@ function snapshot(): Draft[] {
   return cached;
 }
 
-function emit() {
-  for (const l of listeners) l();
+function snapshot(): Draft[] | undefined {
+  return account ? account.drafts : localSnapshot();
 }
 
 function subscribe(cb: () => void): () => void {
   listeners.add(cb);
   const onStorage = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY || e.key === null) cb();
+    if (!account && (e.key === STORAGE_KEY || e.key === null)) cb();
   };
   window.addEventListener('storage', onStorage);
   return () => {
@@ -123,7 +146,7 @@ function subscribe(cb: () => void): () => void {
   };
 }
 
-function write(drafts: Draft[]) {
+function writeLocal(drafts: Draft[]) {
   const env: Envelope = { version: DRAFT_VERSION, drafts };
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(env));
@@ -133,7 +156,74 @@ function write(drafts: Draft[]) {
   emit();
 }
 
-/** All local drafts (newest first). `undefined` until the browser has loaded them. */
+// ------------------------------------------------------------------------- account backend
+function enqueue(state: AccountState, op: () => Promise<void>) {
+  state.pending += 1;
+  state.sync = { status: 'saving', message: null };
+  emit();
+  state.queue = state.queue
+    .then(op)
+    .then(() => {
+      if (account !== state) return;
+      state.pending -= 1;
+      if (state.pending === 0 && state.sync.status !== 'error')
+        state.sync = { status: 'idle', message: null };
+      emit();
+    })
+    .catch((e: unknown) => {
+      if (account !== state) return;
+      state.pending -= 1;
+      state.sync = {
+        status: 'error',
+        message:
+          e instanceof ApiError && e.code === 'CONFLICT'
+            ? 'This draft changed on another device or tab. Your latest saved version is shown.'
+            : e instanceof ApiError && e.status === 401
+              ? 'You were signed out. Sign in again to keep saving.'
+              : 'Your last change was not saved. Check your connection and try again.',
+      };
+      emit();
+      void reloadAccountDrafts(state);
+    });
+}
+
+function writeAccount(state: AccountState, drafts: Draft[]) {
+  state.drafts = drafts;
+  emit();
+}
+
+function requireLoaded(state: AccountState): Draft[] {
+  if (!state.drafts) throw new KeoError('INVALID_TRANSITION', 'Your drafts are still loading.');
+  return state.drafts;
+}
+
+/** Saving status for account drafts (always idle in the demonstration store). */
+export function useDraftSync(): Sync & { account: boolean } {
+  const get = () => account?.sync ?? IDLE;
+  const s = useSyncExternalStore(subscribe, get, () => IDLE);
+  return { ...s, account: account !== null };
+}
+const IDLE: Sync = { status: 'idle', message: null };
+
+/** Resolves once every queued account write has reached the server (or failed). */
+export async function flushDrafts(): Promise<void> {
+  if (!account) return;
+  await account.queue;
+  if (account.sync.status === 'error')
+    throw new KeoError('INVALID_TRANSITION', account.sync.message ?? '');
+}
+
+/** Forgets a locked draft locally (the server already moved it to a collection record). */
+export function forgetDraft(id: string): void {
+  if (!account?.drafts) return;
+  writeAccount(
+    account,
+    account.drafts.filter((d) => d.id !== id),
+  );
+}
+
+// ------------------------------------------------------------------------- shared API
+/** All drafts (newest first). `undefined` until loaded. */
 export function useDrafts(): Draft[] | undefined {
   return useSyncExternalStore(subscribe, snapshot, serverSnapshot);
 }
@@ -145,7 +235,6 @@ export function useDraft(id: string): Draft | null | undefined {
   return found ? reconcile(found, Date.now()) : null;
 }
 
-// ------------------------------------------------------------------------------ mutations
 function newId(): string {
   const bytes = new Uint8Array(6);
   crypto.getRandomValues(bytes);
@@ -155,16 +244,16 @@ function newId(): string {
 }
 
 export function listDrafts(): Draft[] {
-  return [...snapshot()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return [...(snapshot() ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export function getDraft(id: string): Draft | null {
-  const d = snapshot().find((x) => x.id === id);
+  const d = (snapshot() ?? []).find((x) => x.id === id);
   return d ? reconcile(d, Date.now()) : null;
 }
 
 export function createDraft(input: DraftInput, step: StepNumber = 1): Draft {
-  const all = snapshot();
+  const all = account ? requireLoaded(account) : localSnapshot();
   if (all.length >= MAX_DRAFTS)
     throw new KeoError('INVALID_TRANSITION', 'Too many drafts. Discard one first.');
   const now = new Date().toISOString();
@@ -178,7 +267,13 @@ export function createDraft(input: DraftInput, step: StepNumber = 1): Draft {
     step,
     input,
   };
-  write([d, ...all]);
+  if (account) {
+    const state = account;
+    writeAccount(state, [d, ...all]);
+    enqueue(state, async () => {
+      await api('/api/drafts', { method: 'POST', body: { draft: d } });
+    });
+  } else writeLocal([d, ...all]);
   return d;
 }
 
@@ -187,7 +282,7 @@ export function createDraft(input: DraftInput, step: StepNumber = 1): Draft {
  * means another tab or an earlier click already changed it, and the write is refused.
  */
 export function saveDraft(next: Draft, expectedRevision: number): Draft {
-  const all = snapshot();
+  const all = account ? requireLoaded(account) : localSnapshot();
   const cur = all.find((d) => d.id === next.id);
   if (!cur) throw new KeoError('INVALID_TRANSITION', 'This draft no longer exists.');
   if (cur.revision !== expectedRevision)
@@ -200,13 +295,28 @@ export function saveDraft(next: Draft, expectedRevision: number): Draft {
       throw new KeoError('TERMS_LOCKED', 'These terms are locked and cannot be changed.');
   }
   const saved: Draft = { ...next, revision: cur.revision + 1, updatedAt: new Date().toISOString() };
-  write(all.map((d) => (d.id === saved.id ? saved : d)));
+  if (account) {
+    // Account drafts only change while unsent; lifecycle steps happen on the server.
+    if (saved.state !== 'draft')
+      throw new KeoError('INVALID_TRANSITION', 'Use “Lock terms” to continue.');
+    const state = account;
+    writeAccount(
+      state,
+      all.map((d) => (d.id === saved.id ? saved : d)),
+    );
+    enqueue(state, async () => {
+      await api(`/api/drafts/${saved.id}`, {
+        method: 'PUT',
+        body: { draft: saved, expectedRevision },
+      });
+    });
+  } else writeLocal(all.map((d) => (d.id === saved.id ? saved : d)));
   return saved;
 }
 
 /** Only an editable draft (nothing sent, nothing signed) can be discarded. */
 export function discardDraft(id: string): void {
-  const all = snapshot();
+  const all = account ? requireLoaded(account) : localSnapshot();
   const cur = all.find((d) => d.id === id);
   if (!cur) return;
   if (cur.state !== 'draft')
@@ -214,10 +324,20 @@ export function discardDraft(id: string): void {
       'TERMS_LOCKED',
       'Only a draft can be discarded. Cancel the collection instead.',
     );
-  write(all.filter((d) => d.id !== id));
+  if (account) {
+    const state = account;
+    writeAccount(
+      state,
+      all.filter((d) => d.id !== id),
+    );
+    enqueue(state, async () => {
+      await api(`/api/drafts/${id}`, { method: 'DELETE' });
+    });
+  } else writeLocal(all.filter((d) => d.id !== id));
 }
 
-/** Test and demo reset: removes every local draft. */
+/** Test and demo reset: removes every local (demonstration) draft. Never touches an account. */
 export function clearAllDrafts(): void {
-  write([]);
+  if (account) return;
+  writeLocal([]);
 }

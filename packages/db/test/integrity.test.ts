@@ -304,6 +304,7 @@ test('upgrade: a frozen v1 collection survives migration byte for byte and still
     '0003_terms_v2.sql',
     '0004_integrity.sql',
     '0005_grant_settlement.sql',
+    '0006_accounts.sql',
   ]);
   assert.deepEqual(
     await db.query(
@@ -583,7 +584,11 @@ test('treasury migration: duplicates in existing data stop the upgrade safely; n
   assert.equal(await count(db, `pg_trigger where tgname = 'transaction_requests_guard'`), 0);
   // After a person resolves the conflict by hand, the same migration applies.
   await db.query('delete from treasury_accounts where id = $1', [(rows[1] as { id: string }).id]);
-  assert.deepEqual(await migrate(db), ['0004_integrity.sql', '0005_grant_settlement.sql']);
+  assert.deepEqual(await migrate(db), [
+    '0004_integrity.sql',
+    '0005_grant_settlement.sql',
+    '0006_accounts.sql',
+  ]);
   assert.ok(await rejects(() => treasuryRow(db, assetId, ADDR, null), /unique|duplicate/));
   await db.close();
 });

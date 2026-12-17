@@ -1,5 +1,10 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { getAccountCollection } from '@keo/db';
+import { isKeoError } from '@keo/shared';
+import { AccountCollection } from '../../../../components/organizer/AccountCollection';
+import { getCurrentSession } from '../../../../server/auth/http';
+import { getDb } from '../../../../server/db';
 import { WeddingOrganizer } from '../../../../components/contribute/Organizer';
 import { CollectionDetail } from '../../../../components/organizer/CollectionDetail';
 import { Card, Notice, StatusBadge, SummaryList } from '../../../../components/ui/Display';
@@ -11,6 +16,18 @@ export const metadata: Metadata = { title: 'Collection' };
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  // Account-owned collection records (UUID): signed-in, role-checked on the server.
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) {
+    const s = await getCurrentSession();
+    if (!s) redirect(`/sign-in?next=${encodeURIComponent(`/collections/${id}`)}`);
+    try {
+      const c = await getAccountCollection(await getDb(), id, s.accountId);
+      return <AccountCollection c={c} origin={process.env.NEXT_PUBLIC_APP_ORIGIN || null} />;
+    } catch (e) {
+      if (isKeoError(e) && e.code === 'NOT_FOUND') notFound(); // unknown and not-yours look the same
+      throw e;
+    }
+  }
   if (!/^[a-z0-9-]{3,40}$/.test(id)) notFound();
   const seed = id.startsWith('seed-') ? seedSummaries().find((s) => s.id === id) : undefined;
   if (id.startsWith('seed-') && !seed) notFound();

@@ -11,6 +11,7 @@ import { TestnetBanner } from '../ui/Keo';
 import { AppShell } from './AppShell';
 import { PublicHeader } from './PublicHeader';
 import { ROLE_VIEWER } from '../../lib/viewers';
+import { useAccount } from '../../lib/account';
 
 /** Public layout: header, page, honest footer. */
 export function PublicChrome({ children }: { children: ReactNode }) {
@@ -53,11 +54,20 @@ export function PublicChrome({ children }: { children: ReactNode }) {
   );
 }
 
-/** Authenticated-style layout. Authentication itself arrives in a later prompt. */
+/**
+ * App layout. Signed in: the server-verified account. Signed out: the labelled demonstration
+ * organizer (Dorcas), whose data lives only in this browser.
+ */
 export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const account = useAccount();
   return (
-    <AppShell pathname={pathname} banner={<TestnetBanner />} viewer={ROLE_VIEWER.organizer}>
+    <AppShell
+      pathname={pathname}
+      banner={<TestnetBanner />}
+      viewer={account ? { name: account.displayName, role: 'Account' } : ROLE_VIEWER.organizer}
+      signedIn={account !== null}
+    >
       {children}
     </AppShell>
   );

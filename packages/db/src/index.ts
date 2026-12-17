@@ -9,3 +9,5 @@ export * from './events';
 export * from './txrequests';
 export * from './grants';
 export * from './demo';
+export * from './accounts';
+export * from './ownership';

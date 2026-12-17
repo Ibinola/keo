@@ -17,6 +17,11 @@ const schema = z.object({
   // Local PGlite directory (explicit local development database) or a hosted Postgres URL.
   KEO_PGLITE_DIR: optionalStr,
   DATABASE_URL: optionalStr,
+  // Passkeys (WebAuthn). Local defaults: RP ID localhost, origins http://localhost:3000 and :3100.
+  // Hosted: all three are explicit and validated by parseWebAuthnConfig (auth.ts).
+  KEO_WEBAUTHN_RP_ID: optionalStr,
+  KEO_WEBAUTHN_RP_NAME: optionalStr,
+  KEO_WEBAUTHN_ORIGINS: optionalStr,
   // Privileged secrets: optional here, required only by the milestone that uses them.
   FEE_SPONSOR_SECRET: optionalStr,
   TEST_FUNDS_TREASURY_SECRET: optionalStr,

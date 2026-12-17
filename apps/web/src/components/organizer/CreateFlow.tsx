@@ -54,7 +54,17 @@ import {
   type Errors,
   type StepNumber,
 } from '../../lib/draft';
-import { createDraft, getDraft, saveDraft, useDrafts } from '../../lib/draft-store';
+import {
+  createDraft,
+  flushDrafts,
+  forgetDraft,
+  getDraft,
+  saveDraft,
+  useDrafts,
+  useDraftSync,
+} from '../../lib/draft-store';
+import { useAccount } from '../../lib/account';
+import { api, ApiError } from '../../lib/api';
 import { CURRENCY_NAMES, TYPE_COPY } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { RadioCards, Segmented } from '../ui/Choice';
@@ -152,6 +162,8 @@ function Flow({
   const reachedRef = useRef<StepNumber>(stored?.step ?? 1);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const busyRef = useRef(false);
+  const account = useAccount();
+  const sync = useDraftSync();
 
   // A new draft takes the browser's own time zone.
   useEffect(() => {
@@ -252,7 +264,10 @@ function Flow({
     guard(() => {
       const d = persist(step);
       setNotice(null);
-      toast('Draft saved on this device', 'success');
+      toast(
+        account ? 'Saving the draft to your Keo account' : 'Draft saved on this device',
+        'success',
+      );
       if (!stored) router.replace(`/create?draft=${d.id}&step=${step}`);
     });
   };
@@ -294,6 +309,43 @@ function Flow({
     busyRef.current = true;
     setBusy(true);
     setNotice(null);
+    if (account) {
+      // Signed in: the server re-derives everything from the saved draft and creates a collection
+      // record owned by this account. Off-chain only; nothing is sent to the recipient yet.
+      try {
+        const d0 = persist(4);
+        await flushDrafts();
+        const cur = getDraft(d0.id) as Draft;
+        const r = await api<
+          | { ok: true; collectionId: string }
+          | { ok: false; step: StepNumber | null; message: string }
+        >(`/api/drafts/${cur.id}/lock`, {
+          method: 'POST',
+          body: { expectedRevision: cur.revision },
+        }).catch((e: unknown) => {
+          if (e instanceof ApiError && e.status === 422) return null;
+          throw e;
+        });
+        if (!r || !r.ok) {
+          setNotice(r?.message ?? 'One of your answers needs another look.');
+          if (r?.step) go(r.step);
+          return;
+        }
+        setSaved(JSON.stringify(input));
+        forgetDraft(cur.id);
+        window.location.assign(`/collections/${r.collectionId}`);
+      } catch (err) {
+        setNotice(
+          err instanceof ApiError || err instanceof KeoError
+            ? err.message
+            : 'Something went wrong. Nothing was sent.',
+        );
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
+      return;
+    }
     try {
       const res = await freezeTerms(input);
       if (!res.ok) {
@@ -366,7 +418,17 @@ function Flow({
         onGo={(n) => guard(() => go(n, persist(step).id))}
       />
       <p className="k-create__saved k-small k-muted" aria-live="polite">
-        {dirty ? 'Unsaved changes' : idRef.current ? 'Saved on this device' : 'Not saved yet'}
+        {dirty
+          ? 'Unsaved changes'
+          : !idRef.current
+            ? 'Not saved yet'
+            : !account
+              ? 'Saved on this device'
+              : sync.status === 'saving'
+                ? 'Saving to your account…'
+                : sync.status === 'error'
+                  ? 'Not saved'
+                  : 'Saved to your Keo account'}
       </p>
       <h2 ref={headingRef} tabIndex={-1} className="k-create__heading">
         {step === 1 && 'Tell us about the collection'}
@@ -391,6 +453,18 @@ function Flow({
         <Notice tone="warning" live>
           {notice}
         </Notice>
+      )}
+      {sync.account && sync.status === 'error' && (
+        <Notice tone="danger" live>
+          {sync.message}
+        </Notice>
+      )}
+      {sync.account && (
+        <p className="k-xs k-muted" aria-live="polite">
+          {sync.status === 'saving'
+            ? 'Saving to your account…'
+            : 'Drafts are saved to your Keo account.'}
+        </p>
       )}
 
       {step === 1 && <StepDetails input={input} errors={errors} update={update} />}
@@ -420,6 +494,7 @@ function Flow({
           errors={errors}
           update={update}
           edit={(n) => guard(() => go(n, persist(4).id))}
+          signedIn={account !== null}
         />
       )}
 
@@ -437,9 +512,11 @@ function Flow({
               loadingLabel="Locking the terms"
               block
             >
-              {input.recipientKind === 'self'
-                ? 'Review and accept as recipient'
-                : `Create recipient invitation`}
+              {account
+                ? 'Lock terms and save'
+                : input.recipientKind === 'self'
+                  ? 'Review and accept as recipient'
+                  : `Create recipient invitation`}
             </Button>
           )}
         </div>
@@ -983,7 +1060,8 @@ function StepReview({
   errors,
   update,
   edit,
-}: StepProps & { edit: (n: StepNumber) => void }) {
+  signedIn,
+}: StepProps & { edit: (n: StepNumber) => void; signedIn: boolean }) {
   const eco = useMemo(() => {
     try {
       return computeEconomics(input);
@@ -1110,10 +1188,18 @@ function StepReview({
           <span>{errors.acknowledged}</span>
         </p>
       )}
-      <p className="k-small k-muted">
-        This is a test version. Locking the terms here is simulated: nothing is sent to the Stellar
-        network yet, and no real money is involved.
-      </p>
+      {signedIn ? (
+        <p className="k-small k-muted">
+          Locking saves these terms to your Keo account as a collection record. Sending the
+          invitation and the recipient&rsquo;s acceptance on the Stellar test network are not
+          available in this build yet, so nothing is sent and no real money is involved.
+        </p>
+      ) : (
+        <p className="k-small k-muted">
+          This is a test version. Locking the terms here is simulated: nothing is sent to the
+          Stellar network yet, and no real money is involved. Nothing is saved to an account.
+        </p>
+      )}
     </div>
   );
 }

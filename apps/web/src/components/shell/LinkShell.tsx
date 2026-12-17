@@ -4,7 +4,7 @@ import { KeoLogo } from '../brand/Logo';
 import { DemoLabel, TestnetBanner } from '../ui/Keo';
 
 /** Contribution-link frame: no app navigation or sign-in, so a visitor from WhatsApp can start at once. */
-export function LinkShell({ children }: { children: ReactNode }) {
+export function LinkShell({ children, demo = true }: { children: ReactNode; demo?: boolean }) {
   return (
     <>
       <TestnetBanner />
@@ -13,7 +13,7 @@ export function LinkShell({ children }: { children: ReactNode }) {
           <Link href="/" aria-label="Keo home">
             <KeoLogo height={28} title={null} />
           </Link>
-          <DemoLabel />
+          {demo && <DemoLabel />}
         </header>
         <main id="main" className="k-linkshell__main k-stack" tabIndex={-1}>
           {children}

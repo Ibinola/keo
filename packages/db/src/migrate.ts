@@ -4,7 +4,14 @@ import { join } from 'node:path';
 import { KeoError } from '@keo/shared';
 import type { SqlClient } from './client';
 
-export const MIGRATIONS_DIR = join(import.meta.dirname, '..', 'migrations');
+/**
+ * The migrations folder beside this package. Bundlers (the Next.js server build) do not provide
+ * `import.meta.dirname`, so the web app passes the folder explicitly (server/db.ts).
+ */
+export const migrationsDir = (): string => {
+  if (!import.meta.dirname) throw new KeoError('CONFIG_INVALID', 'pass the migrations directory');
+  return join(import.meta.dirname, '..', 'migrations');
+};
 
 export interface Migration {
   name: string;
@@ -12,12 +19,12 @@ export interface Migration {
   checksum: string;
 }
 
-export function loadMigrations(dir = MIGRATIONS_DIR): Migration[] {
-  return readdirSync(dir)
+export function loadMigrations(dir = migrationsDir()): Migration[] {
+  return readdirSync(/*turbopackIgnore: true*/ dir)
     .filter((f) => /^\d{4}_[a-z0-9_]+\.sql$/.test(f))
     .sort()
     .map((name) => {
-      const sql = readFileSync(join(dir, name), 'utf8');
+      const sql = readFileSync(/*turbopackIgnore: true*/ join(dir, name), 'utf8');
       return { name, sql, checksum: createHash('sha256').update(sql).digest('hex') };
     });
 }

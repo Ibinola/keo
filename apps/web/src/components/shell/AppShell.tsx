@@ -21,6 +21,7 @@ export function AppShell({
   framed = false,
   banner,
   viewer = null,
+  signedIn = false,
 }: {
   pathname: string;
   children: ReactNode;
@@ -31,6 +32,8 @@ export function AppShell({
    * Authentication arrives in a later prompt and must supply only the server-authorized viewer.
    */
   viewer?: DemoViewer;
+  /** True when `viewer` is the server-verified signed-in account (not a demo perspective). */
+  signedIn?: boolean;
 }) {
   const rail = APP_NAV.filter((i) => i.href !== CREATE.href);
   const profile = APP_NAV.find((i) => i.href === '/profile')!;
@@ -85,7 +88,9 @@ export function AppShell({
               <Avatar name={viewer.name} size="sm" decorative />
               <span className="k-shell__me-text">
                 <span className="k-shell__me-name">{viewer.name}</span>
-                <span className="k-shell__me-note">{viewer.role} · demo, not signed in</span>
+                <span className="k-shell__me-note">
+                  {signedIn ? 'Signed in · Profile' : `${viewer.role} · demo, not signed in`}
+                </span>
               </span>
             </Link>
           ) : (
@@ -93,7 +98,7 @@ export function AppShell({
               <CircleUserRound aria-hidden size={28} />
               <span className="k-shell__me-text">
                 <span className="k-shell__me-name">Not signed in</span>
-                <span className="k-shell__me-note">Sign in arrives in a later build</span>
+                <span className="k-shell__me-note">Sign in or create an account</span>
               </span>
             </Link>
           )}
@@ -109,7 +114,11 @@ export function AppShell({
               <Link
                 href={profile.href}
                 className="k-shell__topbar-me"
-                aria-label={`${viewer.name}, ${viewer.role.toLowerCase()} (demo)`}
+                aria-label={
+                  signedIn
+                    ? `${viewer.name}, signed in. Profile`
+                    : `${viewer.name}, ${viewer.role.toLowerCase()} (demo)`
+                }
               >
                 <Avatar name={viewer.name} size="sm" decorative />
               </Link>

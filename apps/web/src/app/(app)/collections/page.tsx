@@ -3,11 +3,13 @@ import { PageHeader } from '../../../components/shell/AppShell';
 import { CollectionsList } from '../../../components/organizer/Collections';
 import { LinkButton } from '../../../components/ui/Button';
 import { seedSummaries } from '../../../lib/collections';
+import { accountListing } from '../../../server/listing';
 
 export const metadata: Metadata = { title: 'Collections' };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ demo?: string }> }) {
   const { demo } = await searchParams;
+  const account = await accountListing();
   return (
     <>
       <PageHeader
@@ -15,7 +17,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         description="Every collection you organize, contribute to or receive."
         actions={<LinkButton href="/create">Create a collection</LinkButton>}
       />
-      <CollectionsList seeds={seedSummaries()} hideSeeds={demo === 'empty'} />
+      {account ? (
+        <CollectionsList seeds={[]} hideSeeds account={account} />
+      ) : (
+        <CollectionsList seeds={seedSummaries()} hideSeeds={demo === 'empty'} />
+      )}
     </>
   );
 }

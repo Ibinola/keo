@@ -12,3 +12,4 @@ export * from './access';
 export * from './summary';
 export * from './env';
 export * from './fixtures';
+export * from './auth';

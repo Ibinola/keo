@@ -1,0 +1,455 @@
+// Account-bound drafts, collection ownership and account-based membership (Prompt 14).
+// Every read and write takes the VERIFIED account id from the session; nothing here accepts a
+// role, member number or owner from the caller. Unknown and unauthorized look the same (NOT_FOUND).
+import {
+  KeoError,
+  projectForRoles,
+  resolveRoleSet,
+  hasAnyRole,
+  type AccountCollectionView,
+  type Asset,
+  type CollectionState,
+  type CollectionType,
+  type DisplayCurrency,
+  type RateSnapshot,
+  type RoleSet,
+} from '@keo/shared/server';
+import { audit, num, one, type Db } from './util';
+import {
+  createDraft,
+  ensureAsset,
+  ensureFactory,
+  freezeTerms,
+  getCollection,
+  loadAccounting,
+  saveRate,
+} from './collections';
+import { addMember } from './members';
+
+type Raw = Record<string, unknown>;
+export const MAX_ACCOUNT_DRAFTS = 50;
+const DRAFT_ID_RE = /^[a-z0-9]{6,24}$/;
+const CODE_RE = /^[a-z0-9]{12,24}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// ---------------------------------------------------------------- drafts
+
+export interface AccountDraftRow {
+  draftId: string;
+  revision: number;
+  body: Record<string, unknown>;
+  collectionId: string | null;
+}
+
+const mapDraft = (r: Raw): AccountDraftRow => ({
+  draftId: r.draft_id as string,
+  revision: num(r.revision),
+  body: r.body as Record<string, unknown>,
+  collectionId: (r.collection_id as string | null) ?? null,
+});
+
+export async function listAccountDrafts(db: Db, ownerId: string): Promise<AccountDraftRow[]> {
+  return (
+    await db.query<Raw>(
+      `select draft_id, revision, body, collection_id from account_drafts where owner_id = $1 order by updated_at desc`,
+      [ownerId],
+    )
+  ).map(mapDraft);
+}
+
+export async function getAccountDraft(
+  db: Db,
+  ownerId: string,
+  draftId: string,
+): Promise<AccountDraftRow | null> {
+  if (!DRAFT_ID_RE.test(draftId)) return null;
+  const r = (
+    await db.query<Raw>(
+      `select draft_id, revision, body, collection_id from account_drafts where owner_id = $1 and draft_id = $2`,
+      [ownerId, draftId],
+    )
+  )[0];
+  return r ? mapDraft(r) : null;
+}
+
+/** Idempotent: repeating the same create (a retried request) returns the stored draft. */
+export async function createAccountDraft(
+  db: Db,
+  ownerId: string,
+  draftId: string,
+  body: Record<string, unknown>,
+): Promise<AccountDraftRow> {
+  if (!DRAFT_ID_RE.test(draftId)) throw new KeoError('NOT_FOUND');
+  return db.transaction(async (tx) => {
+    // Serialise per owner so the draft limit holds under concurrent creates.
+    await tx.query('select id from users where id = $1 for update', [ownerId]);
+    const existing = await getAccountDraft(tx, ownerId, draftId);
+    if (existing) return existing;
+    const count = num(
+      one(
+        await tx.query<{ n: unknown }>(
+          'select count(*) as n from account_drafts where owner_id = $1',
+          [ownerId],
+        ),
+      ).n,
+    );
+    if (count >= MAX_ACCOUNT_DRAFTS) throw new KeoError('CONFLICT', 'draft limit reached');
+    const r = one(
+      await tx.query<Raw>(
+        `insert into account_drafts(owner_id, draft_id, revision, body) values ($1,$2,1,$3)
+         returning draft_id, revision, body, collection_id`,
+        [ownerId, draftId, JSON.stringify({ ...body, revision: 1 })],
+      ),
+    );
+    return mapDraft(r);
+  });
+}
+
+/** Optimistic write: refused if another tab or device saved first, or once terms are locked. */
+export async function saveAccountDraft(
+  db: Db,
+  ownerId: string,
+  draftId: string,
+  body: Record<string, unknown>,
+  expectedRevision: number,
+): Promise<AccountDraftRow> {
+  return db.transaction(async (tx) => {
+    const cur = (
+      await tx.query<Raw>(
+        `select revision, collection_id from account_drafts where owner_id = $1 and draft_id = $2 for update`,
+        [ownerId, draftId],
+      )
+    )[0];
+    if (!cur) throw new KeoError('NOT_FOUND');
+    if (cur.collection_id) throw new KeoError('TERMS_LOCKED');
+    if (num(cur.revision) !== expectedRevision)
+      throw new KeoError('CONFLICT', 'draft changed elsewhere');
+    const next = expectedRevision + 1;
+    return mapDraft(
+      one(
+        await tx.query<Raw>(
+          `update account_drafts set body = $3, revision = $4, updated_at = now()
+            where owner_id = $1 and draft_id = $2 returning draft_id, revision, body, collection_id`,
+          [ownerId, draftId, JSON.stringify({ ...body, revision: next }), next],
+        ),
+      ),
+    );
+  });
+}
+
+/** Only an unlocked draft can be discarded. Deleting someone else's draft is a silent no-op. */
+export async function deleteAccountDraft(db: Db, ownerId: string, draftId: string): Promise<void> {
+  const r = await db.query<Raw>(
+    `select collection_id from account_drafts where owner_id = $1 and draft_id = $2`,
+    [ownerId, draftId],
+  );
+  if (r[0]?.collection_id) throw new KeoError('TERMS_LOCKED');
+  await db.query(
+    `delete from account_drafts where owner_id = $1 and draft_id = $2 and collection_id is null`,
+    [ownerId, draftId],
+  );
+}
+
+export interface LockInput {
+  ownerId: string;
+  draftId: string;
+  expectedRevision: number;
+  title: string;
+  type: CollectionType;
+  asset: Asset;
+  factory: { contractId: string; potWasmHash: string };
+  amountBase: bigint | null;
+  goalBase: bigint | null;
+  expectedMembers: number;
+  deadlineUnix: number;
+  enteredMinor: bigint | null;
+  enteredCurrency: DisplayCurrency;
+  rate: RateSnapshot;
+  salt: string;
+  blinding: string;
+  publicCode: string;
+  /** The draft body to store once locked (state and frozen-terms summary). */
+  lockedBody: (termsHash: string, collectionId: string) => object;
+}
+
+/**
+ * Turns an account's draft into a real collection RECORD owned by that account, with frozen
+ * Terms V2 derived and re-verified from stored rows (freezeTerms). One transaction; repeating
+ * it after success returns the same collection (no duplicate). This is off-chain only: no
+ * invitation is sent, nothing is signed, no contract is called, the collection is not active.
+ * Self-collections are refused here (their on-chain acceptance step is not available yet).
+ */
+export async function lockAccountDraft(
+  db: Db,
+  p: LockInput,
+): Promise<{
+  collectionId: string;
+  termsHash: string;
+  state: CollectionState;
+  publicCode: string;
+  created: boolean;
+}> {
+  if (!CODE_RE.test(p.publicCode)) throw new KeoError('INVALID_TERMS', 'public code');
+  return db.transaction(async (tx) => {
+    const cur = (
+      await tx.query<Raw>(
+        `select revision, collection_id from account_drafts where owner_id = $1 and draft_id = $2 for update`,
+        [p.ownerId, p.draftId],
+      )
+    )[0];
+    if (!cur) throw new KeoError('NOT_FOUND');
+    if (cur.collection_id) {
+      const c = await getCollection(tx, cur.collection_id as string);
+      const code = one(
+        await tx.query<{ public_code: string }>(
+          'select public_code from collections where id = $1',
+          [c.id],
+        ),
+      );
+      return {
+        collectionId: c.id,
+        termsHash: c.termsHash ?? '',
+        state: c.state,
+        publicCode: code.public_code,
+        created: false,
+      };
+    }
+    if (num(cur.revision) !== p.expectedRevision)
+      throw new KeoError('CONFLICT', 'draft changed elsewhere');
+    const assetId = await ensureAsset(
+      tx,
+      p.asset,
+      p.asset.code === 'KEOTEST' ? 'keotest' : 'circle-usdc',
+    );
+    const factoryId = await ensureFactory(
+      tx,
+      'testnet',
+      p.factory.contractId,
+      p.factory.potWasmHash,
+    );
+    const rateId = await saveRate(tx, p.rate);
+    const collectionId = await createDraft(tx, {
+      organizerId: p.ownerId,
+      recipientId: null,
+      title: p.title,
+      type: p.type,
+      assetId,
+      factoryId,
+      amountBase: p.amountBase,
+      goalBase: p.goalBase,
+      expectedMembers: p.expectedMembers,
+      deadlineUnix: p.deadlineUnix,
+      enteredMinor: p.enteredMinor,
+      enteredCurrency: p.enteredCurrency,
+      rateId,
+    });
+    await tx.query('update collections set public_code = $2 where id = $1', [
+      collectionId,
+      p.publicCode,
+    ]);
+    const frozen = await freezeTerms(
+      tx,
+      collectionId,
+      { salt: p.salt, blinding: p.blinding },
+      'send_invitation',
+      p.ownerId,
+    );
+    const next = num(cur.revision) + 1;
+    await tx.query(
+      `update account_drafts set collection_id = $3, revision = $4, body = $5, updated_at = now()
+        where owner_id = $1 and draft_id = $2`,
+      [
+        p.ownerId,
+        p.draftId,
+        collectionId,
+        next,
+        JSON.stringify({ ...p.lockedBody(frozen.termsHash, collectionId), revision: next }),
+      ],
+    );
+    return {
+      collectionId,
+      termsHash: frozen.termsHash,
+      state: frozen.state,
+      publicCode: p.publicCode,
+      created: true,
+    };
+  });
+}
+
+// ---------------------------------------------------------------- collections and membership
+
+export interface AccountCollectionSummary {
+  id: string;
+  title: string;
+  state: CollectionState;
+  type: CollectionType;
+  publicCode: string | null;
+  deadlineUnix: number;
+  roles: RoleSet;
+}
+
+/** Every real (non-synthetic) collection this account organizes, receives or belongs to. */
+export async function listAccountCollections(
+  db: Db,
+  accountId: string,
+): Promise<AccountCollectionSummary[]> {
+  const rows = await db.query<Raw>(
+    `select c.id, c.title, c.state, c.type, c.public_code, c.deadline_unix, c.organizer_id, c.recipient_id,
+            m.member_number
+       from collections c
+       left join members m on m.collection_id = c.id and m.user_id = $1
+      where not c.is_synthetic and (c.organizer_id = $1 or c.recipient_id = $1 or m.user_id = $1)
+      order by c.created_at desc`,
+    [accountId],
+  );
+  return rows.map((r) => ({
+    id: r.id as string,
+    title: r.title as string,
+    state: r.state as CollectionState,
+    type: r.type as CollectionType,
+    publicCode: (r.public_code as string | null) ?? null,
+    deadlineUnix: num(r.deadline_unix),
+    roles: {
+      organizer: r.organizer_id === accountId,
+      recipient: r.recipient_id === accountId,
+      memberNumber:
+        r.member_number === null || r.member_number === undefined ? null : String(r.member_number),
+    },
+  }));
+}
+
+async function rolesFor(db: Db, collectionId: string, accountId: string | null): Promise<RoleSet> {
+  const c = await getCollection(db, collectionId);
+  const members = await db.query<Raw>(
+    'select user_id, member_number from members where collection_id = $1 and user_id is not null',
+    [collectionId],
+  );
+  return resolveRoleSet({
+    userId: accountId,
+    organizerId: c.organizerId,
+    recipientId: c.recipientId,
+    members: members.map((m) => ({
+      userId: m.user_id as string,
+      memberNumber: String(m.member_number),
+    })),
+  });
+}
+
+export interface AccountCollectionDetail {
+  id: string;
+  title: string;
+  state: CollectionState;
+  type: CollectionType;
+  publicCode: string | null;
+  deadlineUnix: number;
+  termsHash: string | null;
+  view: AccountCollectionView;
+}
+
+async function detail(db: Db, id: string, roles: RoleSet): Promise<AccountCollectionDetail> {
+  const c = await getCollection(db, id);
+  const code = one(
+    await db.query<{ public_code: string | null }>(
+      'select public_code from collections where id = $1',
+      [id],
+    ),
+  );
+  return {
+    id,
+    title: c.title,
+    state: c.state,
+    type: c.type,
+    publicCode: code.public_code,
+    deadlineUnix: c.deadlineUnix,
+    termsHash: c.termsHash,
+    view: projectForRoles(roles, await loadAccounting(db, id)),
+  };
+}
+
+/** The collection as THIS account may see it. No role: NOT_FOUND (existence is not revealed). */
+export async function getAccountCollection(
+  db: Db,
+  collectionId: string,
+  accountId: string,
+): Promise<AccountCollectionDetail> {
+  if (!UUID_RE.test(collectionId)) throw new KeoError('NOT_FOUND');
+  const row = (
+    await db.query<Raw>('select is_synthetic from collections where id = $1', [collectionId])
+  )[0];
+  if (!row || row.is_synthetic) throw new KeoError('NOT_FOUND');
+  const roles = await rolesFor(db, collectionId, accountId);
+  if (!hasAnyRole(roles)) throw new KeoError('NOT_FOUND');
+  return detail(db, collectionId, roles);
+}
+
+/**
+ * The contribution-link view (/c/<code>). Anyone may see an ACTIVE collection's aggregate
+ * totals; an account with a role sees its combined permitted view at any state. Otherwise
+ * NOT_FOUND, so a code for a collection that is not yet open reveals nothing.
+ */
+export async function getCollectionByCode(
+  db: Db,
+  code: string,
+  accountId: string | null,
+): Promise<AccountCollectionDetail> {
+  if (!CODE_RE.test(code)) throw new KeoError('NOT_FOUND');
+  const r = (
+    await db.query<Raw>(
+      'select id, state from collections where public_code = $1 and not is_synthetic',
+      [code],
+    )
+  )[0];
+  if (!r) throw new KeoError('NOT_FOUND');
+  const roles = await rolesFor(db, r.id as string, accountId);
+  if (!hasAnyRole(roles) && r.state !== 'active') throw new KeoError('NOT_FOUND');
+  return detail(db, r.id as string, roles);
+}
+
+/**
+ * Account-based membership. The member is derived from the signed-in account, never from a name,
+ * URL, form field or stored client mapping. Repeated or concurrent joins by the same account
+ * return the same member number (collection row lock plus a unique index). The organizer may
+ * join their own collection as a contributor; they are never added automatically. Membership
+ * opens only when the collection is active (live activation arrives with the sponsor milestone).
+ */
+export async function joinCollection(
+  db: Db,
+  p: { code: string; accountId: string },
+): Promise<{ collectionId: string; memberNumber: number; created: boolean }> {
+  if (!CODE_RE.test(p.code)) throw new KeoError('NOT_FOUND');
+  return db.transaction(async (tx) => {
+    const r = (
+      await tx.query<Raw>(
+        'select id, state from collections where public_code = $1 and not is_synthetic for update',
+        [p.code],
+      )
+    )[0];
+    if (!r) throw new KeoError('NOT_FOUND');
+    const roles = await rolesFor(tx, r.id as string, p.accountId);
+    if (r.state !== 'active') {
+      if (!hasAnyRole(roles)) throw new KeoError('NOT_FOUND');
+      throw new KeoError('INVALID_TRANSITION', 'collection is not open for contributions');
+    }
+    const name = one(
+      await tx.query<{ display_name: string }>(
+        'select display_name from users where id = $1 and webauthn_user_handle is not null',
+        [p.accountId],
+      ),
+    ).display_name;
+    const j = await addMember(tx, {
+      collectionId: r.id as string,
+      userId: p.accountId,
+      displayName: name,
+      actorUserId: p.accountId,
+    });
+    if (!j.created)
+      await audit(tx, {
+        actorUserId: p.accountId,
+        action: 'member.rejoin_reused',
+        subjectType: 'collection',
+        subjectId: r.id as string,
+        details: { memberNumber: j.memberNumber },
+      });
+    return { collectionId: r.id as string, memberNumber: j.memberNumber, created: j.created };
+  });
+}
