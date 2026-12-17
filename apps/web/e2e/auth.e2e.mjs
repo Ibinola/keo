@@ -558,10 +558,31 @@ try {
       }
     });
 
-    await step('testnet: grant fails closed when the treasury is below its floor', async () => {
+    const grantMode = process.env.TEST_FUNDS_TREASURY_SECRET
+      ? process.env.KEO_E2E_GRANT
+      : 'unconfigured';
+    await step('testnet: grant outcome matches ' + grantMode, async () => {
+      assert.ok(
+        ['refused', 'confirmed', 'unconfigured'].includes(grantMode),
+        'Set KEO_E2E_GRANT=refused or confirmed when testing with a treasury',
+      );
       const r = await call(org.page, '/api/wallet', 'POST', { action: 'grant' });
       evidence.push(['grant', r.status, r.body?.error?.code ?? r.body?.grant?.status]);
-      assert.ok([200, 409, 503].includes(r.status), JSON.stringify(r.body));
+      if (grantMode === 'confirmed') {
+        assert.equal(r.status, 200);
+        assert.equal(r.body.grant.status, 'confirmed');
+        assert.equal(r.body.grant.amountBase, '50000000');
+        assert.match(r.body.grant.txHash, /^[0-9a-f]{64}$/);
+        const again = await call(org.page, '/api/wallet', 'POST', { action: 'grant' });
+        assert.equal(again.body.grant.txHash, r.body.grant.txHash);
+      } else {
+        const disabled = grantMode === 'unconfigured';
+        assert.equal(r.status, disabled ? 503 : 409);
+        assert.equal(r.body.error.code, disabled ? 'CHAIN_NOT_CONFIGURED' : 'GRANT_REFUSED');
+        const state = await call(org.page, '/api/wallet');
+        assert.equal(state.status, 200);
+        assert.equal(state.body.grant?.status ?? null, disabled ? null : 'none');
+      }
     });
 
     await step(
@@ -662,7 +683,12 @@ try {
       await passkeyStep(org, id, 'Review and open', 'Open with passkey');
       await org.page.getByText('Open on the test network').waitFor({ timeout: T });
       const p = await progress(org, id);
-      evidence.push(['self-pot', p.potAddress, p.createdTxHash]);
+      assert.equal(p.state, 'active');
+      const accepted = p.requests.find(
+        (r) => r.operation === 'factory.accept' && r.status === 'confirmed',
+      );
+      assert.match(accepted.hash, /^[0-9a-f]{64}$/);
+      evidence.push(['self-accept', accepted.hash], ['self-pot', p.potAddress, p.createdTxHash]);
     });
     await org.context.close();
     await rec.context.close();

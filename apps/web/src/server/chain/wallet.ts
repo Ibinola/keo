@@ -92,8 +92,12 @@ async function finishIfLive(deps: ChainDeps, m: Material, requestId: string): Pr
   return true;
 }
 
-/** Current wallet state; reconciles an unfinished deployment as a side effect (idempotent). */
-export async function walletStatus(deps: ChainDeps, accountId: string): Promise<WalletView> {
+/** Only the guarded deployment/recovery action may reconcile an unfinished deployment. */
+export async function walletStatus(
+  deps: ChainDeps,
+  accountId: string,
+  reconcile = false,
+): Promise<WalletView> {
   const w = await getAccountWallet(deps.db, accountId);
   if (!w || !w.credential)
     return {
@@ -121,11 +125,11 @@ export async function walletStatus(deps: ChainDeps, accountId: string): Promise<
       problem: w.failureReason,
     };
   let r = await getChainRequest(deps.db, w.deployRequestId);
-  if (!(TERMINAL as readonly string[]).includes(r.status) && r.hash) {
+  if (reconcile && !(TERMINAL as readonly string[]).includes(r.status) && r.hash) {
     await recover(deps, r.id);
     r = await getChainRequest(deps.db, r.id);
   }
-  if (r.status === 'confirmed') {
+  if (reconcile && r.status === 'confirmed') {
     try {
       if (await finishIfLive(deps, m, r.id))
         return {
@@ -136,16 +140,30 @@ export async function walletStatus(deps: ChainDeps, accountId: string): Promise<
           problem: null,
         };
     } catch (e) {
-      await noteWalletProblem(deps.db, w.id, (e as Error).message);
+      const problem =
+        e instanceof KeoError && e.code === 'POLICY_REJECTED'
+          ? 'The wallet on the network does not match this passkey.'
+          : 'Keo could not verify this wallet. Check again in a minute.';
+      await noteWalletProblem(deps.db, w.id, problem);
       return {
         status: 'failed',
         address: null,
         plannedAddress: m.address,
         txHash: r.hash,
-        problem: 'The wallet on the network does not match this passkey.',
+        problem,
       };
     }
   }
+  if (r.status === 'confirmed' && w.failureReason)
+    return {
+      status: 'failed',
+      address: null,
+      plannedAddress: m.address,
+      txHash: r.hash,
+      problem: w.failureReason.startsWith('The wallet on the network')
+        ? 'The wallet on the network does not match this passkey.'
+        : 'Keo could not verify this wallet. Check again in a minute.',
+    };
   const status =
     r.status === 'uncertain' || r.status === 'submitted' || r.status === 'submitting'
       ? r.status === 'uncertain'
@@ -175,12 +193,12 @@ async function hashOf(deps: ChainDeps, id: string | null) {
 export async function deployWallet(deps: ChainDeps, accountId: string): Promise<WalletView> {
   const w = await getAccountWallet(deps.db, accountId);
   const m = material(w, deps);
-  if (m.wallet.status === 'deployed') return walletStatus(deps, accountId);
+  if (m.wallet.status === 'deployed') return walletStatus(deps, accountId, true);
   let attempt = 1;
   if (m.wallet.deployRequestId) {
     const prev = await getChainRequest(deps.db, m.wallet.deployRequestId);
     if (!(TERMINAL as readonly string[]).includes(prev.status) || prev.status === 'confirmed')
-      return walletStatus(deps, accountId);
+      return walletStatus(deps, accountId, true);
     attempt = Number(/:(\d+)$/.exec(prev.idempotencyKey)?.[1] ?? 1) + 1;
   }
   await checkSponsorLimits(deps.db, accountId);
@@ -231,5 +249,5 @@ export async function deployWallet(deps: ChainDeps, accountId: string): Promise<
       build: (src) => build(src, [signed]),
     });
   }
-  return walletStatus(deps, accountId);
+  return walletStatus(deps, accountId, true);
 }

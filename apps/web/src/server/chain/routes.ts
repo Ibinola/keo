@@ -6,6 +6,7 @@ import type { NextRequest } from 'next/server';
 import {
   cancelRecipientInvitation,
   getVerifiedTerms,
+  getChainCollection,
   inviteRecipient,
   readRecipientInvitation,
   latestRecipientInvitation,
@@ -16,11 +17,13 @@ import { getDb } from '../db';
 import { clientKey, getAuthConfig } from '../auth/http';
 import { getChainDeps } from './deps';
 import { deployWallet, walletStatus, type WalletView } from './wallet';
-import { grantStatus, requestGrant, type GrantView } from './grants';
+import { grantStatus, requestGrant, reconcileGrant, type GrantView } from './grants';
 import {
   approve,
   cancelApproval,
   chainProgress,
+  reconcileCollection,
+  expireIfDue,
   confirmCheckCode,
   newCheckCode,
   prepareApproval,
@@ -51,7 +54,10 @@ export async function walletPayload(accountId: string): Promise<WalletPayload> {
 
 export async function walletAction(req: NextRequest, accountId: string, action: unknown) {
   const deps = await getChainDeps();
-  if (action === 'deploy') await deployWallet(deps, accountId);
+  if (action === 'reconcile') {
+    await walletStatus(deps, accountId, true);
+    if (deps.config.treasury) await reconcileGrant(deps, accountId);
+  } else if (action === 'deploy') await deployWallet(deps, accountId);
   else if (action === 'grant') await requestGrant(deps, { accountId, clientKey: clientKey(req) });
   else throw new KeoError('REQUEST_REFUSED', 'action');
   return walletPayload(accountId);
@@ -70,7 +76,13 @@ export async function collectionAction(
 ) {
   const db = await getDb();
   switch (body.action) {
+    case 'reconcile':
+      await reconcileCollection(await getChainDeps(), accountId, collectionId);
+      return { ok: true };
     case 'invite': {
+      const collection = await getChainCollection(db, collectionId);
+      if (collection.organizerId !== accountId) throw new KeoError('NOT_FOUND');
+      if (collection.state === 'accepted') await expireIfDue(await getChainDeps(), collectionId);
       const r = await inviteRecipient(db, {
         collectionId,
         organizerId: accountId,

@@ -62,7 +62,7 @@ interface WalletPayload {
 
 export function WalletPanel() {
   const [data, setData] = useState<WalletPayload | null>(null);
-  const [busy, setBusy] = useState<'deploy' | 'grant' | null>(null);
+  const [busy, setBusy] = useState<'deploy' | 'grant' | 'reconcile' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     try {
@@ -74,7 +74,7 @@ export function WalletPanel() {
   useEffect(() => {
     void load();
   }, [load]);
-  const act = async (action: 'deploy' | 'grant') => {
+  const act = async (action: 'deploy' | 'grant' | 'reconcile') => {
     if (busy) return;
     setBusy(action);
     setError(null);
@@ -128,8 +128,12 @@ export function WalletPanel() {
             </Notice>
           )}
           <div className="k-row">
-            {w.status === 'deploying' || w.status === 'uncertain' ? (
-              <Button variant="secondary" onClick={() => void load()}>
+            {w.status === 'deploying' || w.status === 'uncertain' || w.status === 'failed' ? (
+              <Button
+                variant="secondary"
+                loading={busy === 'reconcile'}
+                onClick={() => void act('reconcile')}
+              >
                 Check again
               </Button>
             ) : (
@@ -166,7 +170,17 @@ export function WalletPanel() {
               </div>
             </>
           ) : (
-            <Notice tone="warning">Your test USDC is on its way and not confirmed yet.</Notice>
+            <Notice tone="warning">
+              Your test USDC is on its way and not confirmed yet.
+              <Button
+                size="sm"
+                variant="ghost"
+                loading={busy === 'reconcile'}
+                onClick={() => void act('reconcile')}
+              >
+                Check again
+              </Button>
+            </Notice>
           )}
         </div>
       )}
@@ -374,6 +388,7 @@ function ApprovalButton({
 // ---------------------------------------------------------------- collection steps
 
 interface Progress {
+  deadlinePassed?: boolean;
   configured: boolean;
   state?: string;
   isSelf?: boolean;
@@ -482,8 +497,15 @@ export function CollectionSteps({
 
       {pending && (
         <Notice tone="warning" title="Waiting for the test network">
-          A step was sent and is not confirmed yet. Keo will not send it twice.{' '}
-          <Button size="sm" variant="ghost" onClick={refreshAll}>
+          Confirmation is pending. Keo will check the original transaction.{' '}
+          <Button
+            size="sm"
+            variant="ghost"
+            loading={busy === 'reconcile'}
+            onClick={async () => {
+              if (await post('reconcile', { action: 'reconcile' })) refreshAll();
+            }}
+          >
             Check again
           </Button>
         </Notice>
@@ -571,21 +593,30 @@ export function CollectionSteps({
         </div>
       )}
 
-      {roles.recipient && ((self && s === 'draft') || (!self && s === 'invitation_pending')) && (
-        <div className="k-stack">
-          <p>
-            {self
-              ? 'Step 1 of 2: accept this collection as its recipient with your passkey.'
-              : 'Review the locked terms and accept with your passkey to become the recipient.'}
-          </p>
-          <ApprovalButton
-            collectionId={collectionId}
-            operation="accept"
-            label="Review and accept"
-            onDone={refreshAll}
-          />
-        </div>
+      {self && s === 'approval_expired' && (
+        <Notice tone="warning">
+          {p.deadlinePassed
+            ? 'The deadline has passed. This collection cannot be opened.'
+            : 'Your approval expired. Accept the same terms again, then open the collection with a second approval.'}
+        </Notice>
       )}
+      {roles.recipient &&
+        ((self && (s === 'draft' || (s === 'approval_expired' && !p.deadlinePassed))) ||
+          (!self && s === 'invitation_pending')) && (
+          <div className="k-stack">
+            <p>
+              {self
+                ? 'Step 1 of 2: accept this collection as its recipient with your passkey.'
+                : 'Review the locked terms and accept with your passkey to become the recipient.'}
+            </p>
+            <ApprovalButton
+              collectionId={collectionId}
+              operation="accept"
+              label="Review and accept"
+              onDone={refreshAll}
+            />
+          </div>
+        )}
 
       {roles.recipient && !self && s === 'accepted' && (
         <div className="k-stack">

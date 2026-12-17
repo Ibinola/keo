@@ -63,7 +63,11 @@ const TABLE: Record<CollectionState, Table> = {
     submit_activation: 'activation_pending', // a live acceptance can still be consumed (D34)
   },
   revoked: { send_invitation: 'invitation_pending', abandon: 'abandoned' },
-  approval_expired: { send_invitation: 'invitation_pending', abandon: 'abandoned' },
+  approval_expired: {
+    submit_acceptance: 'acceptance_pending',
+    send_invitation: 'invitation_pending',
+    abandon: 'abandoned',
+  },
   activation_pending: {
     activation_confirmed: 'active',
     activation_failed: 'accepted',
@@ -85,7 +89,10 @@ export function transition(
     if (event.type === 'send_invitation')
       throw new KeoError('INVALID_TRANSITION', 'a self-collection needs no invitation');
     if (next === 'invitation_pending') next = 'draft';
-  } else if (state === 'draft' && event.type === 'submit_acceptance') {
+  } else if (
+    (state === 'draft' || state === 'approval_expired') &&
+    event.type === 'submit_acceptance'
+  ) {
     throw new KeoError('INVALID_TRANSITION', 'the recipient must be invited first');
   }
   return next;

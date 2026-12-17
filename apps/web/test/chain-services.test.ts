@@ -27,12 +27,13 @@ import {
   approve,
   cancelApproval,
   chainProgress,
+  reconcileCollection,
   confirmCheckCode,
   newCheckCode,
   prepareApproval,
   type PreparedApproval,
 } from '../src/server/chain/activation';
-import { GRANT_RULES, grantStatus, requestGrant } from '../src/server/chain/grants';
+import { GRANT_RULES, grantStatus, reconcileGrant, requestGrant } from '../src/server/chain/grants';
 import { FakeChain } from './fakechain';
 import { SoftAuthenticator } from './softauthn';
 
@@ -205,7 +206,10 @@ test('wallet: deployed from the stored passkey, verified on-chain, idempotent, e
   assert.equal(deploys.length, 1);
   // Recovery after "restart": the identical envelope is resent inside its time bound and lands.
   w.chain.sendMode = 'ok';
-  const done = await walletStatus(w.deps, ada.id);
+  const sends = w.chain.sent.length;
+  assert.equal((await walletStatus(w.deps, ada.id)).status, 'uncertain');
+  assert.equal(w.chain.sent.length, sends);
+  const done = await walletStatus(w.deps, ada.id, true);
   assert.equal(done.status, 'deployed');
   assert.equal(done.address, before.plannedAddress);
   const final = (
@@ -335,7 +339,10 @@ test('revocation (D34): pending revoke keeps the acceptance live; confirmed revo
   assert.equal(six, null, 'no new code while revoking');
   assert.equal(await code(() => prepared(w, dorcas, id, 'factory.create')), 'INVALID_TRANSITION');
   w.chain.sendMode = 'ok';
-  await chainProgress(w.deps, dorcas.id, id);
+  const beforeCheck = w.chain.sent.length;
+  assert.match((await chainProgress(w.deps, dorcas.id, id)).state, /_pending$/);
+  assert.equal(w.chain.sent.length, beforeCheck);
+  await reconcileCollection(w.deps, dorcas.id, id);
   assert.equal((await getChainCollection(w.db, id)).state, 'revoked');
   // The organizer may now invite again (replacement).
   await inviteRecipient(w.db, { collectionId: id, organizerId: dorcas.id, ttlSeconds: 3600 });
@@ -393,7 +400,10 @@ test('cancelled, expired and concurrent approvals; send outage resolved by hash'
   w.chain.sendMode = 'ok';
   const after = await recover(w.deps, cr.requestId);
   assert.equal(after.status, 'confirmed');
-  await chainProgress(w.deps, dorcas.id, id);
+  const beforeCheck = w.chain.sent.length;
+  assert.match((await chainProgress(w.deps, dorcas.id, id)).state, /_pending$/);
+  assert.equal(w.chain.sent.length, beforeCheck);
+  await reconcileCollection(w.deps, dorcas.id, id);
   assert.equal((await getChainCollection(w.db, id)).state, 'active');
 });
 
@@ -450,4 +460,85 @@ test('grants: own verified wallet only, floor with fresh balance, once per accou
     await code(() => requestGrant(noTreasury, { accountId: ada.id, clientKey: 'k1' })),
     'CHAIN_NOT_CONFIGURED',
   );
+});
+
+test('a wallet status read during grant simulation leaves the payment in flight', async () => {
+  const w = await world(),
+    a = await w.person('Ada');
+  await deployWallet(w.deps, a.id);
+  w.chain.balances.set(w.treasury.publicKey(), 250000000n);
+  const sim = w.chain.simulate.bind(w.chain);
+  let observed: string | undefined;
+  w.chain.simulate = async (tx, mode) => {
+    if (!observed) observed = (await grantStatus(w.deps, a.id)).status;
+    return sim(tx, mode);
+  };
+  const count = w.chain.sent.length;
+  const grant = await requestGrant(w.deps, { accountId: a.id, clientKey: 'test' });
+  assert.ok(observed && observed !== 'failed');
+  assert.equal(grant.status, 'confirmed');
+  assert.equal(w.chain.sent.length - count, 1);
+});
+
+test('a grant honours the exact floor and a repeat returns the original hash', async () => {
+  const w = await world(),
+    a = await w.person('Mina');
+  await deployWallet(w.deps, a.id);
+  const request = () => requestGrant(w.deps, { accountId: a.id, clientKey: 'test' });
+  const count = w.chain.sent.length;
+  w.chain.balances.set(w.treasury.publicKey(), 249999999n);
+  assert.equal(await code(request), 'GRANT_REFUSED');
+  w.chain.balances.set(w.treasury.publicKey(), 250000000n);
+  const g = await request();
+  assert.equal(g.status, 'confirmed');
+  assert.equal((await request()).txHash, g.txHash);
+  assert.equal(w.chain.sent.length - count, 1);
+  assert.equal(w.chain.balances.get((await walletStatus(w.deps, a.id)).address!), 50000000n);
+});
+
+test('self renewal preserves terms, requires fresh acceptance and separate creation', async () => {
+  const w = await world(),
+    me = await w.person('Ada'),
+    other = await w.person('Ben');
+  await deployWallet(w.deps, me.id);
+  const id = await collection(w.db, me.id, 'renew01', true);
+  const first = await prepared(w, me, id, 'factory.accept');
+  await approveAs(w, me, first);
+  const old = (await chainProgress(w.deps, me.id, id)).offer!;
+  w.chain.now = old.expiresAtUnix + 1;
+  assert.equal((await chainProgress(w.deps, me.id, id)).state, 'approval_expired');
+  assert.equal((await getChainCollection(w.db, id)).state, 'accepted');
+  assert.equal(await code(() => reconcileCollection(w.deps, other.id, id)), 'NOT_FOUND');
+  await reconcileCollection(w.deps, me.id, id);
+  assert.equal((await getChainCollection(w.db, id)).state, 'approval_expired');
+  assert.equal(await code(() => prepared(w, me, id, 'factory.create')), 'INVALID_TRANSITION');
+  const second = await prepared(w, me, id, 'factory.accept');
+  assert.notEqual(first.requestId, second.requestId);
+  assert.notEqual((await chainProgress(w.deps, me.id, id)).offer!.digest, old.digest);
+  assert.equal(second.terms.termsHash, first.terms.termsHash);
+  await approveAs(w, me, second);
+  assert.equal((await getChainCollection(w.db, id)).state, 'accepted');
+  await approveAs(w, me, await prepared(w, me, id, 'factory.create'));
+  assert.equal((await getChainCollection(w.db, id)).state, 'active');
+});
+
+test('uncertain grant stays reserved on reads and explicit recovery reuses its envelope', async () => {
+  const w = await world(),
+    ada = await w.person('Ada');
+  await deployWallet(w.deps, ada.id);
+  w.chain.balances.set(w.treasury.publicKey(), 250000000n);
+  w.chain.sendMode = 'drop';
+  const start = w.chain.sent.length;
+  const pending = await requestGrant(w.deps, { accountId: ada.id, clientKey: 'client' });
+  assert.equal(pending.status, 'uncertain');
+  const sent = w.chain.sent.length;
+  w.chain.sendMode = 'ok';
+  assert.deepEqual(await grantStatus(w.deps, ada.id), pending);
+  assert.equal(w.chain.sent.length, sent);
+  await reconcileGrant(w.deps, ada.id);
+  const confirmed = await grantStatus(w.deps, ada.id);
+  assert.equal(confirmed.status, 'confirmed');
+  assert.equal(confirmed.txHash, w.chain.sent[start]);
+  assert.equal(new Set(w.chain.sent.slice(start)).size, 1);
+  assert.equal(w.chain.balances.get(w.treasury.publicKey()), 200000000n);
 });

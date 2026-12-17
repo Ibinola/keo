@@ -8,7 +8,7 @@ import {
 } from '../../../server/auth/http';
 import { walletAction, walletPayload } from '../../../server/chain/routes';
 
-/** The signed-in account's Testnet wallet and test-USDC grant. Reconciles unfinished steps. */
+/** The signed-in account's Testnet wallet and test-USDC grant. Read-only snapshot. */
 export async function GET(req: NextRequest) {
   try {
     const s = await requireSession(req);
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-/** Explicit actions: { action: 'deploy' } or { action: 'grant' }. */
+/** Explicit actions: { action: 'deploy' } or { action: 'grant' } or { action: 'reconcile' }. */
 export async function POST(req: NextRequest) {
   try {
     guardMutation(req, 'chain');

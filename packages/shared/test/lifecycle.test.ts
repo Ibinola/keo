@@ -368,3 +368,19 @@ test('errors: user-friendly bodies; unknown errors collapse to INTERNAL without 
   assert.deepEqual([u.status, u.body.error.code], [500, 'INTERNAL']);
   assert.ok(!JSON.stringify(u).includes('hunter2'));
 });
+
+test('expired approvals require fresh consent and a new invitation for another recipient', () => {
+  assert.equal(walk('approval_expired', ['submit_acceptance'], true), 'acceptance_pending');
+  assert.equal(
+    code(() => walk('approval_expired', ['submit_activation'], true)),
+    'INVALID_TRANSITION',
+  );
+  assert.equal(
+    code(() => walk('approval_expired', ['submit_acceptance'])),
+    'INVALID_TRANSITION',
+  );
+  assert.equal(
+    walk('approval_expired', ['send_invitation', 'submit_acceptance']),
+    'acceptance_pending',
+  );
+});

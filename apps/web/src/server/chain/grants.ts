@@ -36,7 +36,7 @@ import {
 } from '@keo/shared';
 import { clientKeyHash } from './config';
 import { GRANT_MAX_FEE, TX_TIMEOUT_SECONDS, addressCreds } from './policy';
-import { recover, submit, type ChainDeps } from './sponsor';
+import { recover, serialised, submit, type ChainDeps } from './sponsor';
 
 /** D19, unchanged: 5 USDC each, 20 USDC floor, 3 per connection and 40 overall per day. */
 export const GRANT_RULES = {
@@ -131,7 +131,7 @@ export async function grantStatus(deps: ChainDeps, accountId: string): Promise<G
       txHash: null,
       unavailable: null,
     };
-  const status = await settleLatest(deps, g).catch(() => g.status);
+  const status = g.status;
   const hash = g.requestId ? (await getChainRequest(deps.db, g.requestId)).hash : null;
   return {
     status,
@@ -141,11 +141,21 @@ export async function grantStatus(deps: ChainDeps, accountId: string): Promise<G
   };
 }
 
-/**
- * One grant to the caller's verified wallet. Fails closed (GRANT_REFUSED, CHAIN_NOT_CONFIGURED,
- * CHAIN_UNAVAILABLE) rather than lowering any limit.
- */
-export async function requestGrant(
+/** Explicit recovery for this account only. Never starts a new grant. */
+export function reconcileGrant(deps: ChainDeps, accountId: string) {
+  return serialised('grant:' + accountId, async () => {
+    const g = await latestGrantOf(deps.db, accountId);
+    if (g) await settleLatest(deps, g);
+  });
+}
+
+// An unfinished unsigned reservation can only be recovered after its writer exits.
+// All grant actions for this account share a queue on the single local server.
+export function requestGrant(deps: ChainDeps, p: { accountId: string; clientKey: string }) {
+  return serialised('grant:' + p.accountId, () => sendGrant(deps, p));
+}
+
+async function sendGrant(
   deps: ChainDeps,
   p: { accountId: string; clientKey: string },
 ): Promise<GrantView> {

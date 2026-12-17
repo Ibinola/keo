@@ -215,7 +215,7 @@ function roleFor(op: FactoryOp, c: ChainCollection, accountId: string) {
 function allowedState(op: FactoryOp, c: ChainCollection, codeVerified: boolean) {
   const s = c.state;
   if (op === 'factory.accept') {
-    if (!(c.isSelf ? s === 'draft' : s === 'invitation_pending'))
+    if (!(c.isSelf ? s === 'draft' || s === 'approval_expired' : s === 'invitation_pending'))
       throw new KeoError('INVALID_TRANSITION', `accept from ${s}`);
   } else if (op === 'factory.revoke') {
     if (s !== 'accepted') throw new KeoError('INVALID_TRANSITION', `revoke from ${s}`);
@@ -237,6 +237,7 @@ export async function prepareApproval(
 ): Promise<PreparedApproval> {
   const op = p.operation;
   if (!(op in FACTORY_OPS)) throw new KeoError('POLICY_REJECTED', 'operation');
+  roleFor(op, await getChainCollection(deps.db, p.collectionId), p.accountId);
   await expireIfDue(deps, p.collectionId);
   const c = await getChainCollection(deps.db, p.collectionId);
   roleFor(op, c, p.accountId);
@@ -393,6 +394,7 @@ export async function approve(
     await applyEvent(deps.db, r.id, { type: 'cancel' });
     throw new KeoError('TERMS_MISMATCH', 'the offer changed');
   }
+  if (offer.expiresAt <= BigInt(deps.now())) throw new KeoError('APPROVAL_EXPIRED');
   const acc = await acceptanceForOffer(deps.db, offer.digest);
   allowedState(op, c, Boolean(acc?.codeVerified));
 
@@ -623,6 +625,7 @@ export async function newCheckCode(deps: ChainDeps, accountId: string, collectio
   // Only while the acceptance is settled and creation has not started (not while revoking).
   if (c.state !== 'accepted') throw new KeoError('INVALID_TRANSITION', c.state);
   const o = await liveOffer(deps.db, collectionId);
+  if (o && o.expiresAt <= BigInt(deps.now())) throw new KeoError('APPROVAL_EXPIRED');
   const acc = o ? await acceptanceForOffer(deps.db, o.digest) : null;
   if (!acc || acc.recipientId !== accountId) throw new KeoError('NOT_FOUND');
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -640,6 +643,7 @@ export async function confirmCheckCode(
   if (c.organizerId !== accountId || c.isSelf) throw new KeoError('NOT_FOUND');
   if (c.state !== 'accepted') throw new KeoError('INVALID_TRANSITION', c.state);
   const o = await liveOffer(deps.db, collectionId);
+  if (o && o.expiresAt <= BigInt(deps.now())) throw new KeoError('APPROVAL_EXPIRED');
   const acc = o ? await acceptanceForOffer(deps.db, o.digest) : null;
   if (!acc) throw new KeoError('INVALID_TRANSITION', 'not accepted');
   await verifyCheckCode(deps.db, {
@@ -651,6 +655,7 @@ export async function confirmCheckCode(
 // ---------------------------------------------------------------- status
 
 export interface ChainProgress {
+  deadlinePassed: boolean;
   state: string;
   isSelf: boolean;
   offer: { digest: string; expiresAtUnix: number; status: string } | null;
@@ -666,13 +671,42 @@ export interface ChainProgress {
   createdTxHash: string | null;
 }
 
-/** Collection chain progress for its organizer or recipient; settles any unfinished request. */
+/** Guarded POST only. A historical failure must never roll back a newer attempt. */
+export async function reconcileCollection(
+  deps: ChainDeps,
+  accountId: string,
+  collectionId: string,
+) {
+  const c = await getChainCollection(deps.db, collectionId);
+  if (c.organizerId !== accountId && c.recipientId !== accountId) throw new KeoError('NOT_FOUND');
+  const op =
+    c.state === 'acceptance_pending'
+      ? 'factory.accept'
+      : c.state === 'revocation_pending'
+        ? 'factory.revoke'
+        : c.state === 'activation_pending'
+          ? 'factory.create'
+          : null;
+  if (op) {
+    const last = (
+      await deps.db.query<{ id: string; tx_hash: string | null }>(
+        `select id, tx_hash from transaction_requests
+          where collection_id=$1 and operation=$2 order by created_at desc limit 1`,
+        [collectionId, op],
+      )
+    )[0];
+    if (last?.tx_hash) await settle(deps, last.id);
+  }
+  await expireIfDue(deps, collectionId);
+}
+
+/** Read-only projection for either participant. */
 export async function chainProgress(
   deps: ChainDeps,
   accountId: string,
   collectionId: string,
 ): Promise<ChainProgress> {
-  let c = await getChainCollection(deps.db, collectionId);
+  const c = await getChainCollection(deps.db, collectionId);
   if (c.organizerId !== accountId && c.recipientId !== accountId) throw new KeoError('NOT_FOUND');
   const reqs = (
     await deps.db.query<{ id: string }>(
@@ -680,14 +714,15 @@ export async function chainProgress(
       [collectionId],
     )
   ).map((x) => x.id);
-  for (const id of reqs) await settle(deps, id).catch(() => undefined);
-  await expireIfDue(deps, collectionId).catch(() => undefined);
-  c = await getChainCollection(deps.db, collectionId);
   const o = await liveOffer(deps.db, collectionId);
   const acc = o ? await acceptanceForOffer(deps.db, o.digest) : null;
   const all = await Promise.all(reqs.map((id) => getChainRequest(deps.db, id)));
   return {
-    state: c.state,
+    state:
+      c.state === 'accepted' && o && o.expiresAt <= BigInt(deps.now())
+        ? 'approval_expired'
+        : c.state,
+    deadlinePassed: c.deadlineUnix <= deps.now(),
     isSelf: c.isSelf,
     offer: o ? { digest: o.digest, expiresAtUnix: Number(o.expiresAt), status: o.status } : null,
     acceptance: acc
