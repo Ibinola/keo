@@ -334,7 +334,9 @@ function ApprovalButton({
           : message(e, 'The approval did not go through.'),
         code: codeOf(e),
       });
-      if (!cancelled) onDone();
+      // A throttled request never reached the approval handler. Keep the review and
+      // the wait message visible so the user can try again without a silent reload.
+      if (!cancelled && codeOf(e) !== 'RATE_LIMITED') onDone();
     } finally {
       setBusy(false);
     }

@@ -537,11 +537,19 @@ try {
     const passkeyStep = async (p, id, open, approve) => {
       await p.page.goto(`/collections/${id}`);
       await p.page.getByRole('button', { name: open }).click({ timeout: T });
-      // After the approval is processed the page reloads itself; wait for that reload.
-      await Promise.all([
-        p.page.waitForEvent('load', { timeout: T }),
+      // Report the actual refusal instead of timing out on a page that never reloads.
+      const loaded = p.page.waitForEvent('load', { timeout: T }).catch(() => false);
+      const [response] = await Promise.all([
+        p.page.waitForResponse(
+          (r) =>
+            new URL(r.url()).pathname.startsWith('/api/approvals/') &&
+            r.request().method() === 'POST',
+          { timeout: T },
+        ),
         p.page.getByRole('button', { name: approve }).click({ timeout: T }),
       ]);
+      assert.equal(response.status(), 200, open + ' approval returned HTTP ' + response.status());
+      assert.notEqual(await loaded, false, 'missing approval reload');
     };
     let live = null;
 
@@ -558,6 +566,9 @@ try {
       }
     });
 
+    // Both people share one connection. Start the second scenario after the
+    // 20-mutation window containing the wallet deployments, even on fast ledgers.
+    const selfStart = Date.now() + 61_000;
     const grantMode = process.env.TEST_FUNDS_TREASURY_SECRET
       ? process.env.KEO_E2E_GRANT
       : 'unconfigured';
@@ -672,6 +683,7 @@ try {
     );
 
     await step('testnet: a self-collection needs both passkey approvals', async () => {
+      if (Date.now() < selfStart) await org.page.waitForTimeout(selfStart - Date.now());
       const d = draftBody('e2eself1', 'My own fund');
       d.input.recipientKind = 'self';
       await call(org.page, '/api/drafts', 'POST', { draft: d });
