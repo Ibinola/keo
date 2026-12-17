@@ -28,6 +28,7 @@ import {
   ORGANIZER,
   publicCode,
   recipientLabel,
+  recipientWho,
   settle,
   type Draft,
 } from '../../lib/draft';
@@ -38,10 +39,14 @@ import { TYPE_COPY } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { CopyField, ShareButton } from '../ui/Interactive';
-import { DemoLabel, LockedTerms } from '../ui/Keo';
+import { LockedTerms } from '../ui/Keo';
+import { DemoControls } from '../ui/DemoControls';
 import { LoadingCard, StatePanel } from '../ui/States';
 import { TextField } from '../ui/Field';
 import { useOrigin } from './useOrigin';
+import { accountingFor, ctxForDraft, partOf } from '../../lib/participation';
+import { useParticipation } from '../../lib/participation-store';
+import { OrganizerContributeCard } from '../contribute/Organizer';
 
 export function CollectionDetail({ id }: { id: string }) {
   const draft = useDraft(id);
@@ -71,7 +76,7 @@ function Detail({ draft }: { draft: Draft }) {
   const busy = useRef(false);
   const self = isSelf(draft);
   const recipient = recipientLabel(draft.input);
-  const firstName = draft.input.recipientName.trim().split(/\s+/)[0] || 'them';
+  const { who: firstName, Who: FirstName } = recipientWho(draft.input);
   const summary = summaryFromDraft(draft);
 
   /** Runs one lifecycle step from the latest stored copy. A repeated tap becomes a harmless no-op. */
@@ -99,6 +104,24 @@ function Detail({ draft }: { draft: Draft }) {
       busy.current = false;
     }
   };
+
+  /** A fresh invitation round with a new window; the old link stops working. */
+  const resend = (d: Draft): Partial<Draft> => ({
+    invitation: {
+      sentAt: new Date().toISOString(),
+      expiresAt: new Date(
+        Math.min(
+          Date.now() + INVITATION_DAYS * 86_400_000,
+          (d.frozen?.deadlineUnix ?? Infinity) * 1000,
+        ),
+      ).toISOString(),
+      round: (d.invitation?.round ?? 0) + 1,
+    },
+    codeConfirmed: false,
+    declinedAt: undefined,
+    acceptedAt: undefined,
+    revokedAt: undefined,
+  });
 
   const eco = (() => {
     try {
@@ -211,16 +234,28 @@ function Detail({ draft }: { draft: Draft }) {
       </Card>
     );
   } else if (draft.state === 'invitation_pending') {
-    body = (
-      <InvitationPanel draft={draft} firstName={firstName} origin={origin}>
+    body = draft.declinedAt ? (
+      <Card className="k-stack">
+        <h2 className="k-card-title">{FirstName} declined</h2>
+        <p>
+          The collection has not opened and nothing was collected. You can send a new invitation,
+          perhaps after talking to {firstName}, or cancel the collection.
+        </p>
+        <div className="k-row">
+          <Button onClick={() => act([], (d) => resend(d))}>Send a new invitation</Button>
+        </div>
+        <CancelRow onCancel={() => act(['abandon'])} />
+      </Card>
+    ) : (
+      <InvitationPanel draft={draft} firstName={firstName} FirstName={FirstName} origin={origin}>
         <DemoControls>
-          <Button
+          <LinkButton
+            href={`/invite/${inviteCode(draft)}`}
             variant="secondary"
-            icon={CircleCheck}
-            onClick={() => act(['submit_acceptance', 'acceptance_confirmed'])}
+            iconEnd={ArrowRight}
           >
-            Simulate {firstName} accepting
-          </Button>
+            Open {firstName}&apos;s screen
+          </LinkButton>
           <Button variant="outline" icon={Clock} onClick={() => act(['approval_expired'])}>
             Simulate the invitation expiring
           </Button>
@@ -327,12 +362,13 @@ function Detail({ draft }: { draft: Draft }) {
           </>
         )}
         <DemoControls>
-          <p className="k-small">
-            {firstName}&apos;s screen (simulated):{' '}
-            <strong>
-              Check code {expected.slice(0, 3)} {expected.slice(3)}
-            </strong>
-          </p>
+          <LinkButton
+            href={`/invite/${inviteCode(draft)}`}
+            variant="secondary"
+            iconEnd={ArrowRight}
+          >
+            Open {firstName}&apos;s screen to read the check code
+          </LinkButton>
           <Button variant="outline" icon={Clock} onClick={() => act(['approval_expired'])}>
             Simulate the approval expiring
           </Button>
@@ -377,7 +413,12 @@ function Detail({ draft }: { draft: Draft }) {
       </Card>
     );
   } else if (draft.state === 'active') {
-    body = <SharePanel draft={draft} origin={origin} />;
+    body = (
+      <>
+        <SharePanel draft={draft} origin={origin} />
+        <OrganizerContributeCard id={draft.id} />
+      </>
+    );
   } else if (draft.state === 'abandoned') {
     body = (
       <Notice tone="neutral" title="This collection was cancelled">
@@ -410,19 +451,6 @@ function Detail({ draft }: { draft: Draft }) {
         demonstration. The acceptance{self ? ' and' : ', check code and'} opening are simulated in
         this browser: no Stellar transaction, contract or message is created.
       </p>
-    </div>
-  );
-}
-
-function DemoControls({ children }: { children: ReactNode }) {
-  return (
-    <div className="k-demo-controls k-stack" role="group" aria-label="Demonstration controls">
-      <DemoLabel>Demonstration controls</DemoLabel>
-      <p className="k-small k-muted">
-        These stand in for the other person&apos;s device and the network, so you can try the whole
-        journey on your own.
-      </p>
-      <div className="k-row">{children}</div>
     </div>
   );
 }
@@ -487,11 +515,13 @@ function expiryText(iso: string): string {
 function InvitationPanel({
   draft,
   firstName,
+  FirstName,
   origin,
   children,
 }: {
   draft: Draft;
   firstName: string;
+  FirstName: string;
   origin: string | null;
   children: ReactNode;
 }) {
@@ -499,7 +529,8 @@ function InvitationPanel({
   const code = inviteCode(draft);
   const path = `/invite/${code}`;
   const url = origin ? `${origin}${path}` : path;
-  const text = `Hello ${firstName}, ${ORGANIZER} would like you to receive the money collected for "${draft.input.title.trim()}". Please review and accept before anyone can contribute. This invitation is private: only open it yourself.`;
+  const hello = draft.input.recipientName.trim() ? `Hello ${firstName}, ` : 'Hello, ';
+  const text = `${hello}${ORGANIZER} would like you to receive the money collected for "${draft.input.title.trim()}". Please review and accept before anyone can contribute. This invitation is private: only open it yourself.`;
   const wa = `https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`;
   const inv = draft.invitation;
   return (
@@ -549,14 +580,14 @@ function InvitationPanel({
       <div className="k-stack k-small">
         <strong>What happens next</strong>
         <ol className="k-ol">
-          <li>{firstName} opens the invitation and reviews the collection.</li>
-          <li>{firstName} accepts. You then confirm a short check code with them.</li>
+          <li>{FirstName} opens the invitation and reviews the collection.</li>
+          <li>{FirstName} accepts. You then confirm a short check code with them.</li>
           <li>You open the collection and get the link to share with your group.</li>
         </ol>
       </div>
       <p className="k-xs k-muted">
-        In this demonstration the link is not a real secret, and the recipient&apos;s own screens
-        come in a later build. A real private invitation is single-use and is never saved in the
+        In this demonstration the link is not a real secret and only opens in this browser, where
+        the collection is saved. A real private invitation is single-use and is never saved in the
         browser. Links on localhost only open on this device.
       </p>
       {children}
@@ -565,6 +596,12 @@ function InvitationPanel({
 }
 
 function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) {
+  const data = useParticipation();
+  const ctx = ctxForDraft(draft);
+  const soFar =
+    ctx && data !== undefined
+      ? `${accountingFor(ctx, partOf(data, ctx.code)).contributorCount} of ${draft.input.expectedMembers} contributed`
+      : `0 of ${draft.input.expectedMembers} contributed`;
   const code = publicCode(draft);
   const url = origin ? buildShareUrl(code, origin) : sharePath(code);
   const deviceOnly = origin ? isDeviceLocal(origin) : false;
@@ -603,7 +640,7 @@ function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) 
             { term: 'Money goes to', detail: recipientLabel(draft.input) },
             { term: 'Contribution', detail: rule },
             { term: 'Closes', detail: closes },
-            { term: 'So far', detail: `0 of ${draft.input.expectedMembers} contributed` },
+            { term: 'So far', detail: soFar },
           ]}
         />
         <CopyField label="Contribution link" value={url} />
@@ -632,7 +669,7 @@ function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) 
         )}
         <Notice tone="warning" title="Demonstration link">
           Collections made in this test version live only in this browser, so the link works only
-          here. Joining and paying come in a later build.
+          here. Joining and paying work, but every payment is simulated.
         </Notice>
       </Card>
       <Card className="k-stack">

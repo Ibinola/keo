@@ -203,6 +203,22 @@ export function expectedMembersOf(input: DraftInput): number | null {
   return n >= MIN_EXPECTED && n <= MAX_EXPECTED ? n : null;
 }
 
+/**
+ * Why an expected-contributors entry is not usable, or null when it is. The text is never
+ * "repaired": 2.5 is refused, it must not turn into 25 (Prompt 13D correction).
+ */
+export function expectedMembersProblem(raw: string): string | null {
+  const t = raw.trim();
+  const range = `Enter a whole number from ${MIN_EXPECTED} to ${MAX_EXPECTED.toLocaleString('en-GB')}.`;
+  if (t === '') return `How many people do you expect? ${range}`;
+  if (/[.,]/.test(t) && /^[\d.,]+$/.test(t))
+    return `People come in whole numbers, so ${t} will not work. ${range}`;
+  if (!/^\d+$/.test(t)) return `Use digits only, for example 20. ${range}`;
+  if (/^0/.test(t) && Number(t) > 0) return `Remove the leading zero. ${range}`;
+  if (Number(t) < MIN_EXPECTED || t.length > 6 || Number(t) > MAX_EXPECTED) return range;
+  return null;
+}
+
 function parseEntry(
   text: string,
   currency: DisplayCurrency,
@@ -231,8 +247,8 @@ export function validateStep(step: StepNumber, i: DraftInput, nowMs: number): Er
     if (d) e.description = d;
     if (i.occasion !== '' && !(OCCASIONS as readonly string[]).includes(i.occasion))
       e.occasion = 'Choose one of the listed occasions.';
-    if (expectedMembersOf(i) === null)
-      e.expectedMembers = `Enter a whole number from ${MIN_EXPECTED} to ${MAX_EXPECTED.toLocaleString('en-GB')}.`;
+    const em = expectedMembersProblem(i.expectedMembers);
+    if (em) e.expectedMembers = em;
     if (!isTimeZone(i.timeZone)) e.deadlineLocal = 'Keo could not read your time zone.';
     else if (i.deadlineLocal === '') e.deadlineLocal = 'Choose a closing date and time.';
     else {
@@ -427,14 +443,25 @@ export interface Draft {
   /** Check code the organizer has confirmed (someone else only). */
   codeConfirmed?: boolean;
   activatedAt?: string;
+  /** The recipient's own responses, recorded by the invitation page. Application-level only. */
+  acceptedAt?: string;
+  declinedAt?: string;
+  revokedAt?: string;
 }
 
 export const isSelf = (d: Pick<Draft, 'input'>): boolean => d.input.recipientKind === 'self';
 
+export const NO_RECIPIENT = 'Recipient not selected';
+
 export function recipientLabel(i: DraftInput): string {
-  return i.recipientKind === 'self'
-    ? `${ORGANIZER} (you)`
-    : i.recipientName.normalize('NFC').trim();
+  if (i.recipientKind === 'self') return `${ORGANIZER} (you)`;
+  return i.recipientName.normalize('NFC').trim() || NO_RECIPIENT;
+}
+
+/** Wording that stays grammatical with or without a name: "Nafiu" or "the recipient". */
+export function recipientWho(i: DraftInput): { name: string | null; who: string; Who: string } {
+  const name = i.recipientName.normalize('NFC').trim().replace(/\s+/g, ' ') || null;
+  return { name, who: name ?? 'the recipient', Who: name ?? 'The recipient' };
 }
 
 /** Applies a lifecycle event through the shared table. Throws INVALID_TRANSITION when not allowed. */

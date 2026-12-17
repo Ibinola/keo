@@ -1,0 +1,103 @@
+'use client';
+
+// Organizer as contributor (Prompt 13D). Optional, uses the same rules and the same member-number
+// system as everyone else, counts the organizer once and never changes the expected headcount or
+// the recipient. Organizer permissions do not depend on whether they have contributed.
+import { ArrowRight, HandCoins } from 'lucide-react';
+import { DEMO_LINK_CODE } from '../../lib/demo';
+import { accountingFor, attemptsOf, paidBy, partOf } from '../../lib/participation';
+import { useParticipation } from '../../lib/participation-store';
+import { settle } from '../../lib/draft';
+import { LinkButton } from '../ui/Button';
+import { Card } from '../ui/Display';
+import { LoadingCard } from '../ui/States';
+import { History, PayFlow, Progress, useCtx } from './Journey';
+import { DemoLabel } from '../ui/Keo';
+import { Notice, StatusBadge } from '../ui/Display';
+
+export const codeOf = (id: string): string => (id === DEMO_LINK_CODE ? id : `new-${id}`);
+
+/** Card on the organizer's collection page. Shown only once the collection is active. */
+export function OrganizerContributeCard({ id }: { id: string }) {
+  const code = codeOf(id);
+  const ctx = useCtx(code);
+  const data = useParticipation();
+  if (!ctx || data === undefined || !ctx.active) return null;
+  const part = partOf(data, code);
+  const number = part.device.organizer ?? ctx.organizerMember ?? undefined;
+  const paid = number ? paidBy(accountingFor(ctx, part), number) : 0n;
+  const count = number ? attemptsOf(part, number).length : 0;
+  return (
+    <Card className="k-stack">
+      <h2 className="k-card-title">Your own contribution</h2>
+      <p>
+        {paid > 0n
+          ? `You have contributed ${settle(paid)}${ctx.kind === 'demo' ? ' (including the example data)' : ''}. You are counted once, however many payments you make.`
+          : 'You can contribute to your own collection too. It is optional, follows the same rules as everyone else, and does not change who receives the money.'}
+      </p>
+      <div className="k-row">
+        <LinkButton href={`/collections/${id}/contribute`} icon={HandCoins} iconEnd={ArrowRight}>
+          {paid > 0n || count > 0 ? 'Contribute again' : 'Make my contribution'}
+        </LinkButton>
+      </div>
+    </Card>
+  );
+}
+
+export function OrganizerContribute({ id }: { id: string }) {
+  const code = codeOf(id);
+  const ctx = useCtx(code);
+  if (ctx === undefined) return <LoadingCard label="Opening your collection" />;
+  return (
+    <div className="k-detail">
+      <PayFlow
+        code={code}
+        as="organizer"
+        home={`/collections/${id}`}
+        receiptSuffix="?as=organizer"
+      />
+    </div>
+  );
+}
+
+/** Organizer's page for the example wedding collection (Dorcas, member 1, already gave ₦3,000). */
+export function WeddingOrganizer() {
+  const ctx = useCtx(DEMO_LINK_CODE);
+  const data = useParticipation();
+  if (!ctx || data === undefined) return <LoadingCard label="Opening your collection" />;
+  const part = partOf(data, DEMO_LINK_CODE);
+  const number = ctx.organizerMember ?? '1';
+  return (
+    <div className="k-stack k-detail">
+      <DemoLabel>Example · made-up data</DemoLabel>
+      <div className="k-row k-between">
+        <h1 className="k-detail__title">{ctx.title}</h1>
+        <StatusBadge tone="success">Active</StatusBadge>
+      </div>
+      <p className="k-muted">Open for contributions. You organize this and also contributed.</p>
+      <Card className="k-stack">
+        <Progress ctx={ctx} part={part} number={number} />
+        <div className="k-row">
+          <LinkButton href="/demo?as=organizer" variant="secondary">
+            Full organizer view
+          </LinkButton>
+          <LinkButton href={`/c/${DEMO_LINK_CODE}`} variant="outline">
+            Open the contribution page
+          </LinkButton>
+        </div>
+      </Card>
+      <OrganizerContributeCard id={DEMO_LINK_CODE} />
+      <History
+        ctx={ctx}
+        part={part}
+        number={number}
+        receiptBase={`/c/${DEMO_LINK_CODE}/receipt`}
+        suffix="?as=organizer"
+      />
+      <Notice tone="neutral">
+        Example data. Dorcas is member {number} and gave ₦3,000 before. The totals count her once.
+        Payments you add here are simulated and kept only in this browser.
+      </Notice>
+    </div>
+  );
+}

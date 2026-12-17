@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { WeddingOrganizer } from '../../../../components/contribute/Organizer';
 import { CollectionDetail } from '../../../../components/organizer/CollectionDetail';
 import { Card, Notice, StatusBadge, SummaryList } from '../../../../components/ui/Display';
 import { LinkButton } from '../../../../components/ui/Button';
@@ -13,6 +14,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!/^[a-z0-9-]{3,40}$/.test(id)) notFound();
   const seed = id.startsWith('seed-') ? seedSummaries().find((s) => s.id === id) : undefined;
   if (id.startsWith('seed-') && !seed) notFound();
+  if (id === 'demo-wedding') return <WeddingOrganizer />;
   if (!seed) return <CollectionDetail id={id} />;
   return (
     <div className="k-stack k-detail">

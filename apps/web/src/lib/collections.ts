@@ -36,7 +36,8 @@ export interface CollectionSummary {
   title: string;
   recipient: string;
   organizer: string;
-  role: MyRole;
+  /** Every role the viewer holds in this collection. One collection can be all three. */
+  roles: MyRole[];
   type: CollectionType;
   typeLabel: string;
   state: CollectionState;
@@ -53,7 +54,7 @@ export interface CollectionSummary {
 
 export function statusView(
   state: CollectionState,
-  opts: { self: boolean; recipient: string; codeConfirmed?: boolean },
+  opts: { self: boolean; recipient: string; codeConfirmed?: boolean; declined?: boolean },
 ): StatusView {
   const r = opts.recipient;
   switch (state) {
@@ -64,6 +65,12 @@ export function statusView(
         detail: 'Not sent yet. You can still change anything.',
       };
     case 'invitation_pending':
+      if (opts.declined)
+        return {
+          label: 'Declined',
+          tone: 'danger',
+          detail: `${r} declined. Send a new invitation or cancel the collection.`,
+        };
       return {
         label: 'Waiting for recipient',
         tone: 'warning',
@@ -124,7 +131,9 @@ function nextFor(d: Draft, href: string): NextAction {
         attention: true,
       };
     case 'invitation_pending':
-      return { label: 'Open invitation', href, attention: false };
+      return d.declinedAt
+        ? { label: 'Send a new invitation', href, attention: true }
+        : { label: 'Open invitation', href, attention: false };
     case 'acceptance_pending':
       return { label: 'See status', href, attention: false };
     case 'accepted':
@@ -143,7 +152,16 @@ function nextFor(d: Draft, href: string): NextAction {
   }
 }
 
-export function summaryFromDraft(d: Draft): CollectionSummary {
+/** Roles in a locally created collection: always organizer; receiver when self; contributor if they joined. */
+export function rolesForDraft(d: Draft, contributing: boolean): MyRole[] {
+  return [
+    'organizing',
+    ...(contributing ? (['contributing'] as const) : []),
+    ...(isSelf(d) ? (['receiving'] as const) : []),
+  ];
+}
+
+export function summaryFromDraft(d: Draft, contributing = false): CollectionSummary {
   const href = `/collections/${d.id}`;
   const recipient = recipientLabel(d.input);
   const self = isSelf(d);
@@ -155,11 +173,16 @@ export function summaryFromDraft(d: Draft): CollectionSummary {
     title: d.input.title.trim() || 'Untitled collection',
     recipient,
     organizer: 'Dorcas',
-    role: 'organizing',
+    roles: rolesForDraft(d, contributing),
     type: d.input.type,
     typeLabel: TYPE_COPY[d.input.type].name,
     state: d.state,
-    status: statusView(d.state, { self, recipient, codeConfirmed: d.codeConfirmed }),
+    status: statusView(d.state, {
+      self,
+      recipient,
+      codeConfirmed: d.codeConfirmed,
+      declined: Boolean(d.declinedAt),
+    }),
     closes: deadlineMs === null ? 'Not set yet' : formatDay(deadlineMs, d.input.timeZone),
     next: nextFor(d, href),
     href: d.state === 'draft' ? `/create?draft=${d.id}&step=${d.step}` : href,
@@ -204,7 +227,7 @@ export function seedSummaries(): CollectionSummary[] {
       id: DEMO_LINK_CODE,
       title: w.title,
       recipient: w.recipient,
-      role: 'organizing',
+      roles: ['organizing', 'contributing'],
       type: 'minimum',
       state: 'active',
       closes: w.closes,
@@ -212,14 +235,14 @@ export function seedSummaries(): CollectionSummary[] {
         collected: `${pub.collectedEstimates.NGN} · ${pub.collected}`,
         people: `${w.contributors} of ${w.expected} contributed`,
       },
-      next: { label: 'View collection', href: '/demo', attention: false },
-      href: '/demo',
+      next: { label: 'View collection', href: `/collections/${DEMO_LINK_CODE}`, attention: false },
+      href: `/collections/${DEMO_LINK_CODE}`,
     }),
     seed({
       id: 'seed-church-roof',
       title: 'Church roof fund',
       recipient: 'Pastor Bello',
-      role: 'organizing',
+      roles: ['organizing'],
       type: 'flexible',
       state: 'invitation_pending',
       closes: '28 Feb 2027',
@@ -230,7 +253,7 @@ export function seedSummaries(): CollectionSummary[] {
       id: 'seed-naming',
       title: "Ada's naming ceremony",
       recipient: 'Ada Obi',
-      role: 'organizing',
+      roles: ['organizing'],
       type: 'fixed',
       state: 'approval_expired',
       closes: '10 Jan 2027',
@@ -242,7 +265,7 @@ export function seedSummaries(): CollectionSummary[] {
       title: 'Office farewell gift',
       recipient: 'Mrs Adeyemi',
       organizer: 'Chidi',
-      role: 'contributing',
+      roles: ['contributing'],
       type: 'fixed',
       state: 'active',
       closes: '20 Dec 2026',
@@ -255,7 +278,7 @@ export function seedSummaries(): CollectionSummary[] {
       title: "Ife's graduation fund",
       recipient: 'Dorcas (you)',
       organizer: 'Bisi',
-      role: 'receiving',
+      roles: ['receiving'],
       type: 'flexible',
       state: 'active',
       closes: '31 Jan 2027',
@@ -281,7 +304,7 @@ export function filterCollections(
     case 'drafts':
       return list.filter((c) => c.state === 'draft');
     default:
-      return list.filter((c) => c.role === f);
+      return list.filter((c) => c.roles.includes(f));
   }
 }
 

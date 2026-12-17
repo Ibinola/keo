@@ -326,3 +326,83 @@ button.k-steps__btn {
   background: var(--color-success-bg);
   color: var(--color-success);
 }
+
+/* Prompt 13D: recipient and contributor journeys */
+.k-ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: var(--space-2);
+}
+.k-ccard__roles {
+  color: var(--color-text-muted);
+}
+.k-j-cta {
+  align-self: flex-start;
+}
+.k-j-h {
+  font-size: var(--text-2xl);
+}
+.k-j-big {
+  font-family: var(--font-heading);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.k-j-member {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  margin: 0;
+}
+.k-j-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+.k-j-row {
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  flex-wrap: wrap;
+}
+.k-j-chips {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.k-j-chip {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border-control);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.k-j-chip:hover {
+  border-color: var(--color-brand);
+}
+.k-j-code {
+  font-family: var(--font-heading);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  margin: 0;
+}
+@media print {
+  .k-linkshell__bar,
+  .k-demo-controls,
+  button,
+  .k-btn {
+    display: none !important;
+  }
+}
+
+/* Headings that receive focus on step changes are not controls: no ring, but they stay focusable. */
+main h1[tabindex='-1']:focus {
+  outline: none;
+}

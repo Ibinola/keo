@@ -603,9 +603,9 @@ function StepDetails({ input, errors, update }: StepProps) {
         inputMode="numeric"
         autoComplete="off"
         value={input.expectedMembers}
-        onChange={(e) => update({ expectedMembers: e.target.value.replace(/[^\d]/g, '') })}
+        onChange={(e) => update({ expectedMembers: e.target.value })}
         error={errors.expectedMembers}
-        hint="Used to plan and to show progress, for example 12 of 20 contributed. It does not stop anyone else from joining."
+        hint="Used to plan and to show progress, for example 12 of 20 contributed. It does not stop anyone else from joining. If you plan to contribute too, include yourself in this number."
         required={false}
         aria-required="true"
         className="k-input--short"
@@ -848,8 +848,8 @@ function StepContributions({
                     detail: formatMinor(eco.enteredMinor, currency),
                   },
                   {
-                    term: 'Exact amount collected',
-                    detail: `${settle(eco.amountBase)} each`,
+                    term: type === 'fixed' ? 'Exact amount per person' : 'Exact minimum per person',
+                    detail: settle(eco.amountBase),
                   },
                   {
                     term:
@@ -859,7 +859,10 @@ function StepContributions({
                     detail: `${formatMinor(eco.expectedTotalMinor, currency)} (${members} × ${formatMinor(eco.enteredMinor, currency)})`,
                     emphasis: true,
                   },
-                  { term: 'Exact total', detail: settle(eco.baselineBase as bigint) },
+                  {
+                    term: type === 'fixed' ? 'Exact expected total' : 'Exact total at the minimum',
+                    detail: settle(eco.baselineBase as bigint),
+                  },
                 ]}
               />
             )}

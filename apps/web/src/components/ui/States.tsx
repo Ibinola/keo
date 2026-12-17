@@ -65,7 +65,7 @@ export function StatePanel({
   title: string;
   children?: ReactNode;
   action?: ReactNode;
-  headingLevel?: 'h2' | 'h3' | 'h4';
+  headingLevel?: 'h1' | 'h2' | 'h3' | 'h4';
 }) {
   const Icon = STATE_ICON[kind];
   return (

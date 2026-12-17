@@ -5,7 +5,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CirclePlus, Plus } from 'lucide-react';
-import { ORGANIZER } from '../../lib/draft';
+import { NO_RECIPIENT, ORGANIZER } from '../../lib/draft';
+import { hasJoined } from '../../lib/participation';
+import { useParticipation } from '../../lib/participation-store';
 import { useDrafts } from '../../lib/draft-store';
 import {
   filterCollections,
@@ -19,15 +21,18 @@ import { StatusBadge } from '../ui/Display';
 import { DemoLabel } from '../ui/Keo';
 import { LoadingCard, StatePanel } from '../ui/States';
 
+const ROLE_WORD = { organizing: 'Organizer', contributing: 'Contributor', receiving: 'Recipient' };
+
 function useAll(seeds: CollectionSummary[], hideSeeds: boolean): CollectionSummary[] | undefined {
   const drafts = useDrafts();
+  const part = useParticipation();
   return useMemo(() => {
-    if (drafts === undefined) return undefined;
+    if (drafts === undefined || part === undefined) return undefined;
     const local = [...drafts]
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .map(summaryFromDraft);
+      .map((d) => summaryFromDraft(d, hasJoined(part, `new-${d.id}`)));
     return [...local, ...(hideSeeds ? [] : seeds)];
-  }, [drafts, seeds, hideSeeds]);
+  }, [drafts, part, seeds, hideSeeds]);
 }
 
 export function CollectionCard({ c }: { c: CollectionSummary }) {
@@ -39,8 +44,15 @@ export function CollectionCard({ c }: { c: CollectionSummary }) {
           <StatusBadge tone={c.status.tone}>{c.status.label}</StatusBadge>
         </span>
         <span className="k-ccard__meta k-small k-muted">
-          {c.role === 'receiving' ? `From ${c.organizer}` : `For ${c.recipient}`} · {c.typeLabel} ·
-          Closes {c.closes}
+          {c.roles.includes('organizing')
+            ? c.recipient === NO_RECIPIENT
+              ? NO_RECIPIENT
+              : `For ${c.recipient}`
+            : `From ${c.organizer}`}{' '}
+          · {c.typeLabel} · Closes {c.closes}
+        </span>
+        <span className="k-ccard__roles k-xs">
+          You: {c.roles.map((r) => ROLE_WORD[r]).join(' · ')}
         </span>
         {c.progress && (
           <span className="k-ccard__progress k-small k-num">
