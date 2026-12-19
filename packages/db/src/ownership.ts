@@ -414,11 +414,24 @@ export async function getCollectionByCode(
  * join their own collection as a contributor; they are never added automatically. Membership
  * opens only when the collection is active (live activation arrives with the sponsor milestone).
  */
+/** Angle brackets or C0 control characters (checked by code point, not a control-char regex). */
+function hasControlOrAngle(s: string): boolean {
+  for (const ch of s) {
+    const c = ch.codePointAt(0)!;
+    if (c < 0x20 || c === 0x7f || ch === '<' || ch === '>') return true;
+  }
+  return false;
+}
+
 export async function joinCollection(
   db: Db,
-  p: { code: string; accountId: string },
+  p: { code: string; accountId: string; displayName?: string | null },
 ): Promise<{ collectionId: string; memberNumber: number; created: boolean }> {
   if (!CODE_RE.test(p.code)) throw new KeoError('NOT_FOUND');
+  // An optional name for this collection only; the account's own name otherwise.
+  const chosen = p.displayName == null ? null : p.displayName.normalize('NFC').trim();
+  if (chosen !== null && (chosen.length < 1 || chosen.length > 60 || hasControlOrAngle(chosen)))
+    throw new KeoError('INVALID_NAME');
   return db.transaction(async (tx) => {
     const r = (
       await tx.query<Raw>(
@@ -441,7 +454,7 @@ export async function joinCollection(
     const j = await addMember(tx, {
       collectionId: r.id as string,
       userId: p.accountId,
-      displayName: name,
+      displayName: chosen ?? name,
       actorUserId: p.accountId,
     });
     if (!j.created)

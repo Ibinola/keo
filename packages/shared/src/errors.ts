@@ -51,6 +51,14 @@ export const ERROR_CODES = {
   CHECK_CODE_INVALID: 'That check code does not match. Ask the recipient to read it to you again.',
   CHECK_CODE_LOCKED:
     'Too many wrong check codes. Cancel this invitation and invite the recipient again.',
+  POT_UNVERIFIED:
+    'We could not confirm this collection on the Stellar test network just now, so payments are paused. Nothing was sent.',
+  NOT_RECONCILED:
+    'Payments are paused until Keo has matched this collection’s balance with its records. Nothing was sent.',
+  INSUFFICIENT_FUNDS:
+    'Your wallet does not hold enough test USDC for that amount. Nothing was sent.',
+  COLLECTION_CLOSED:
+    'This collection’s deadline has passed, so Keo no longer guides payments to it.',
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;
@@ -84,6 +92,10 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   APPROVAL_EXPIRED: 410,
   CHECK_CODE_INVALID: 422,
   CHECK_CODE_LOCKED: 423,
+  POT_UNVERIFIED: 503,
+  NOT_RECONCILED: 409,
+  INSUFFICIENT_FUNDS: 409,
+  COLLECTION_CLOSED: 409,
 };
 
 export class KeoError extends Error {

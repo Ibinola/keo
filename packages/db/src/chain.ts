@@ -494,6 +494,17 @@ export async function liveOffer(db: Db, collectionId: string): Promise<OfferRow 
   return r ? toOffer(r) : null;
 }
 
+/** The offer the collection's pot was created from (status consumed), if any. */
+export async function consumedOffer(db: Db, collectionId: string): Promise<OfferRow | null> {
+  const r = (
+    await db.query<Raw>(
+      `select ${OFFER_COLS} from collection_offers where collection_id = $1 and status = 'consumed'`,
+      [collectionId],
+    )
+  )[0];
+  return r ? toOffer(r) : null;
+}
+
 export async function getOffer(db: Db, id: string): Promise<OfferRow> {
   return toOffer(
     one(await db.query<Raw>(`select ${OFFER_COLS} from collection_offers where id = $1`, [id])),

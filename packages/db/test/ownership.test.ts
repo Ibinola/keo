@@ -165,7 +165,11 @@ test('migrations: fresh, repeated (no-op) and upgrade from the Prompt 12B schema
     `insert into wallets(user_id, network, address, kind) select id, 'testnet', $1, 'smart-account' from users`,
     [POT],
   );
-  assert.deepEqual(await migrate(old, all), ['0006_accounts.sql', '0007_chain.sql']);
+  assert.deepEqual(await migrate(old, all), [
+    '0006_accounts.sql',
+    '0007_chain.sql',
+    '0008_contributions.sql',
+  ]);
   const w = await old.query<{ status: string }>('select status from wallets');
   assert.equal(w[0]!.status, 'deployed', 'an existing wallet with an address keeps its meaning');
   // A pending wallet never has an address, and a deployed one always does.

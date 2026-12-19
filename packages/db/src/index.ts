@@ -12,3 +12,4 @@ export * from './demo';
 export * from './accounts';
 export * from './ownership';
 export * from './chain';
+export * from './contributions';

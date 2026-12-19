@@ -373,7 +373,15 @@ export async function getVerifiedTerms(db: Db, collectionId: string): Promise<Te
 }
 
 // ---------------------------------------------------------------- accounting from rows
-export async function loadAccountingInput(db: Db, collectionId: string): Promise<AccountingInput> {
+/**
+ * Accounting rows for one collection. `maxLedger` limits events to those at or before a ledger, so a
+ * projection can be compared with a balance read at that ledger (reconciliation, D51).
+ */
+export async function loadAccountingInput(
+  db: Db,
+  collectionId: string,
+  opts: { maxLedger?: number } = {},
+): Promise<AccountingInput> {
   const c = await getCollection(db, collectionId);
   const a = one(
     await db.query<Raw>(
@@ -387,8 +395,9 @@ export async function loadAccountingInput(db: Db, collectionId: string): Promise
   );
   const events = await db.query<Raw>(
     `select event_id, name, pot_address, token_contract_id, asset, muxed_id::text as muxed_id, amount::text as amount
-       from chain_events where collection_id = $1 order by closed_at nulls last, id`,
-    [collectionId],
+       from chain_events where collection_id = $1 and ($2::bigint is null or ledger <= $2)
+      order by closed_at nulls last, id`,
+    [collectionId, opts.maxLedger ?? null],
   );
   const asset: Asset = {
     key: `${a.network}:${a.code}:${a.issuer}:${a.contract_id}`,

@@ -555,7 +555,7 @@ test('indexer pages: dedupe, asset isolation, atomic with the cursor, monotonic 
       lastLedger: 100,
       lastEventId: 'x3',
     }),
-    { inserted: 3, duplicates: 0, outcome: 'advanced' },
+    { inserted: 3, duplicates: 0, outcome: 'advanced', credited: 0 },
   );
   // Replaying the same page from the same starting point is a stale commit: refused, nothing stored.
   assert.equal(
@@ -581,7 +581,7 @@ test('indexer pages: dedupe, asset isolation, atomic with the cursor, monotonic 
       lastLedger: 100,
       lastEventId: 'x3',
     }),
-    { inserted: 0, duplicates: 3, outcome: 'unchanged' },
+    { inserted: 0, duplicates: 3, outcome: 'unchanged', credited: 0 },
   );
   const a = await loadAccounting(db, s.collectionId);
   assert.equal(a.transactionCount, 22); // 20 fixture + x1 + x2; the foreign asset is not counted

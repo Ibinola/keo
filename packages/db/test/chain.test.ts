@@ -580,7 +580,7 @@ test('migration 0007: upgrades a Prompt 14 database in place; a mislinked grant 
   await migrate(db, upTo6);
   const a = await account(db, 'Ada');
   const id = await locked(db, a);
-  assert.deepEqual(await migrate(db, all), ['0007_chain.sql']);
+  assert.deepEqual(await migrate(db, all), ['0007_chain.sql', '0008_contributions.sql']);
   assert.equal((await getAccountWallet(db, a))!.status, 'pending');
   assert.equal((await getChainCollection(db, id)).state, 'invitation_pending');
   assert.deepEqual(await migrate(db, all), []);
