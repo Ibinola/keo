@@ -32,6 +32,7 @@
     "test:contracts": "cd contracts && ../.tools/bin/stellar contract build --locked && node ../scripts/verify-wasm.mjs && cargo test --locked",
     "test:e7": "cd experiments/e7/pot && ../../../.tools/bin/stellar contract build --locked && cargo test --locked",
     "test:deployment": "node --test contracts/testnet/test/*.test.mjs",
+    "probe:index": "TSX_TSCONFIG_PATH=apps/web/test/tsconfig.json node --import tsx apps/web/test/live-probe.ts",
     "verify:deployment": "npm --prefix contracts/testnet ci --no-audit --no-fund --silent && node contracts/testnet/verify.mjs",
     "test:e2e": "node apps/web/e2e/auth.e2e.mjs"
   },

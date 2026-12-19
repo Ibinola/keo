@@ -21,8 +21,15 @@ import { KeoError } from '@keo/shared';
 export interface ChainConstants {
   network: string;
   factory: string;
+  /** The approved factory executable (D30). */
+  factoryWasmHash: string;
+  /** Ledger of the factory's deployment transaction: the factory stream never starts earlier. */
+  factoryLedger: number;
   potWasmHash: string;
   token: string;
+  /** The settlement asset as its SEP-11 string, and its confirmed precision. */
+  tokenAsset: string;
+  tokenDecimals: number;
   accountWasmHash: string;
   webauthnVerifier: string;
 }
@@ -30,8 +37,12 @@ export const CHAIN: ChainConstants = Object.freeze({
   network: 'Test SDF Network ; September 2015',
   // D30, verified in Prompts 09B, 10 and 11.
   factory: 'CBQJTPETDOARXJJMPGR6WLHH4FYO5ASCUCUZ3QKH23CTW4U4JOWWMTZ4',
+  factoryWasmHash: 'e818826658460d01826377ccd4754ceae3d140465dc21201a141354f9eb8d5a5',
+  factoryLedger: 6_277_377, // docs/deployment.md, deploy factory
   potWasmHash: '3d54961efd9312e25e32bb7ac60a503a06eb3ce129b0a4badc6b2bd329b48200',
   token: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA', // Circle testnet USDC
+  tokenAsset: 'USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
+  tokenDecimals: 7,
   // OpenZeppelin stellar-accounts v0.8.0 (digest scheme preimage-v1) and its WebAuthn verifier,
   // the pair Prompt 11 proved with real passkeys.
   accountWasmHash: 'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1',

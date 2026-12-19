@@ -40,6 +40,38 @@ export interface SendResult {
   error?: string;
 }
 
+/** One event as the adapter returns it: topics and value decoded to ScVal, nothing interpreted. */
+export interface RpcEvent {
+  id: string;
+  ledger: number;
+  closedAt: string;
+  txHash: string;
+  contractId: string | null;
+  /** False for events emitted inside a failed contract call (never counted). */
+  successful: boolean;
+  topics: xdr.ScVal[];
+  value: xdr.ScVal;
+}
+
+export interface EventFilter {
+  contractIds?: string[];
+  /** Each topic segment is base64 XDR or '*' (exactly one segment). */
+  topics: string[][];
+}
+
+/** Ledger range mode (first page or rescan) or cursor mode (continuation, no ledger bounds). */
+export type EventsRequest =
+  | { startLedger: number; cursor?: undefined; filters: EventFilter[]; limit: number }
+  | { cursor: string; startLedger?: undefined; filters: EventFilter[]; limit: number };
+
+export interface EventsPage {
+  events: RpcEvent[];
+  /** The RPC's continuation cursor: opaque, compared only for equality. */
+  cursor: string;
+  latestLedger: number;
+  oldestLedger: number;
+}
+
 export interface ChainRpc {
   latestLedger(): Promise<{ sequence: number; closeTime: number }>;
   sourceAccount(publicKey: string): Promise<Account>;
@@ -48,12 +80,16 @@ export interface ChainRpc {
   getTransaction(hash: string): Promise<TxLookup>;
   /** Executable wasm hash of a contract instance; null when there is no such contract. */
   wasmHashOf(contractId: string): Promise<string | null>;
+  /** Contract events (D15): read-only. Throws on transport or retention errors. */
+  getEvents(req: EventsRequest): Promise<EventsPage>;
+  /** The network passphrase the RPC serves and its retained ledger range. */
+  network(): Promise<{ passphrase: string; latestLedger: number; oldestLedger: number }>;
   /** Read-only call (simulation only, nothing is signed or sent). */
   view(
     contractId: string,
     fn: string,
     args: xdr.ScVal[],
-  ): Promise<{ ok: true; value: xdr.ScVal } | { ok: false; error: string }>;
+  ): Promise<{ ok: true; value: xdr.ScVal; ledger?: number } | { ok: false; error: string }>;
 }
 
 const short = (e: unknown) =>
@@ -139,6 +175,42 @@ export function createRpc(url: string, network: string): ChainRpc {
       if (exe.type !== 'contractExecutableWasm') return null;
       return Buffer.from(exe.wasmHash.toBytes()).toString('hex');
     },
+    async getEvents(req) {
+      const filters = req.filters.map((f) => ({
+        type: 'contract' as const,
+        ...(f.contractIds ? { contractIds: f.contractIds } : {}),
+        topics: f.topics,
+      }));
+      // Continuation pages carry the cursor only (no ledger bounds), as the RPC requires.
+      const r = await server.getEvents(
+        req.cursor !== undefined
+          ? { cursor: req.cursor, filters, limit: req.limit }
+          : { startLedger: req.startLedger, filters, limit: req.limit },
+      );
+      return {
+        cursor: r.cursor,
+        latestLedger: r.latestLedger,
+        oldestLedger: r.oldestLedger,
+        events: r.events.map((e) => ({
+          id: e.id,
+          ledger: e.ledger,
+          closedAt: e.ledgerClosedAt,
+          txHash: e.txHash,
+          contractId: e.contractId ? e.contractId.contractId() : null,
+          successful: e.inSuccessfulContractCall !== false,
+          topics: e.topic,
+          value: e.value,
+        })),
+      };
+    },
+    async network() {
+      const [n, h] = await Promise.all([server.getNetwork(), server.getHealth()]);
+      return {
+        passphrase: n.passphrase,
+        latestLedger: h.latestLedger,
+        oldestLedger: h.oldestLedger,
+      };
+    },
     async view(contractId, fn, args) {
       const tx = new TransactionBuilder(new Account(ZERO, '0'), {
         fee: BASE_FEE,
@@ -153,7 +225,7 @@ export function createRpc(url: string, network: string): ChainRpc {
       if (rpc.Api.isSimulationError(sim))
         return { ok: false, error: contractError(sim.error) ?? short(sim.error) };
       return sim.result?.retval
-        ? { ok: true, value: sim.result.retval }
+        ? { ok: true, value: sim.result.retval, ledger: sim.latestLedger }
         : { ok: false, error: 'no return value' };
     },
   };
@@ -165,5 +237,7 @@ export function createRpc(url: string, network: string): ChainRpc {
     getTransaction: (h) => twice(() => raw.getTransaction(h)),
     wasmHashOf: (id) => twice(() => raw.wasmHashOf(id)),
     view: (id, fn, args) => twice(() => raw.view(id, fn, args)),
+    network: () => twice(() => raw.network()),
+    // getEvents retries are bounded by the indexer itself (backoff); none here.
   };
 }

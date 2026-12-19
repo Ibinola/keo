@@ -38,6 +38,7 @@ export const SPONSORED_OPS = [
   'factory.accept',
   'factory.revoke',
   'factory.create',
+  'contribution.transfer',
 ];
 
 export async function checkSponsorLimits(db: Db, actorId: string): Promise<void> {

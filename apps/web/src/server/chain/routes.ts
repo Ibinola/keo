@@ -5,6 +5,7 @@ import 'server-only';
 import type { NextRequest } from 'next/server';
 import {
   cancelRecipientInvitation,
+  getAttemptByRequest,
   getVerifiedTerms,
   getChainCollection,
   inviteRecipient,
@@ -29,6 +30,13 @@ import {
   prepareApproval,
 } from './activation';
 import type { FactoryOp } from './policy';
+import {
+  approveContribution,
+  checkCollection,
+  contributionsView,
+  prepareContribution,
+  refreshContributions,
+} from './contribute';
 
 export const INVITE_TTL_SECONDS = 7 * 86_400;
 
@@ -194,4 +202,78 @@ async function invitationView(accountId: string, token: string) {
         }
       : null,
   };
+}
+
+// ---------------------------------------------------------------- contributions (Prompt 16)
+
+/** Passive view (GET): stored facts only. Chain not configured → read-only flag, no error. */
+export async function contributionsPayload(accountId: string, collectionId: string) {
+  let deps;
+  try {
+    deps = await getChainDeps();
+  } catch (e) {
+    if (e instanceof KeoError && e.code === 'CHAIN_NOT_CONFIGURED') return { configured: false };
+    throw e;
+  }
+  return contributionsView(deps, accountId, collectionId);
+}
+
+/**
+ * Explicit contribution actions, each behind the session and the mutation guard:
+ * check (verify + index + reconcile), refresh (index and settle own open payments),
+ * prepare { amountBase, idempotencyKey }, approve { requestId, response }, cancel { requestId }.
+ */
+export async function contributionAction(
+  accountId: string,
+  collectionId: string,
+  body: Record<string, unknown>,
+) {
+  const deps = await getChainDeps();
+  switch (body.action) {
+    case 'check':
+      await checkCollection(deps, accountId, collectionId);
+      return contributionsView(deps, accountId, collectionId);
+    case 'refresh':
+      await refreshContributions(deps, accountId, collectionId);
+      return contributionsView(deps, accountId, collectionId);
+    case 'prepare':
+      return prepareContribution(deps, {
+        accountId,
+        collectionId,
+        amountBase: body.amountBase,
+        idempotencyKey: body.idempotencyKey,
+        rpId: getAuthConfig().rpId,
+      });
+    case 'approve': {
+      if (typeof body.requestId !== 'string') throw new KeoError('REQUEST_REFUSED', 'requestId');
+      await assertRequestInCollection(accountId, collectionId, body.requestId);
+      return approveContribution(deps, {
+        accountId,
+        requestId: body.requestId,
+        response: body.response,
+        webauthn: getAuthConfig(),
+      });
+    }
+    case 'cancel': {
+      if (typeof body.requestId !== 'string') throw new KeoError('REQUEST_REFUSED', 'requestId');
+      await assertRequestInCollection(accountId, collectionId, body.requestId);
+      await cancelApproval(deps, accountId, body.requestId);
+      await refreshContributions(deps, accountId, collectionId);
+      return contributionsView(deps, accountId, collectionId);
+    }
+    default:
+      throw new KeoError('REQUEST_REFUSED', 'action');
+  }
+}
+
+/** The request must be this account's payment in this collection (never another member's). */
+async function assertRequestInCollection(
+  accountId: string,
+  collectionId: string,
+  requestId: string,
+) {
+  const db = await getDb();
+  const a = await getAttemptByRequest(db, requestId).catch(() => null);
+  if (!a || a.userId !== accountId || a.collectionId !== collectionId)
+    throw new KeoError('NOT_FOUND');
 }

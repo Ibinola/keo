@@ -14,16 +14,11 @@ import {
   type Account,
 } from '@stellar/stellar-sdk';
 import {
-  verifyAuthenticationResponse,
-  type AuthenticationResponseJSON,
-} from '@simplewebauthn/server';
-import {
   acceptanceForOffer,
   applyEvent,
   createOffer,
   createRequest,
   deployedWalletOf,
-  findCredential,
   findRequests,
   getAccountWallet,
   getChainCollection,
@@ -34,7 +29,6 @@ import {
   linkRevokeRequest,
   liveOffer,
   recordAcceptanceAttempt,
-  recordCredentialUse,
   setAcceptanceStatus,
   setOfferStatus,
   setPrepared,
@@ -58,17 +52,14 @@ import {
   checkOffer,
   checkRecordedAuth,
   checkSignedEntry,
-  coseToUncompressed,
-  externalSigner,
   factoryCall,
-  keyData,
   offerDigest,
   offerScVal,
-  signedEntry,
   type FactoryOp,
   type Offer,
 } from './policy';
 import { checkSponsorLimits, recover, submit, type ChainDeps } from './sponsor';
+import { signWithPasskey } from './approvals';
 
 /** Offers stay acceptable for at most 7 days (and never past the collection deadline). */
 export const OFFER_SECONDS = 7 * 86_400;
@@ -398,55 +389,12 @@ export async function approve(
   const acc = await acceptanceForOffer(deps.db, offer.digest);
   allowedState(op, c, Boolean(acc?.codeVerified));
 
-  // Passkey: the wallet's own credential, a fresh user-verified assertion over this entry.
-  const wallet = await getAccountWallet(deps.db, p.accountId);
-  if (!wallet?.credential || wallet.status !== 'deployed') throw new KeoError('WALLET_REQUIRED');
-  const res = p.response as AuthenticationResponseJSON;
-  if (!res || typeof res !== 'object' || res.id !== wallet.credential.credentialId)
-    throw new KeoError('AUTH_FAILED', 'wrong passkey');
-  const cred = await findCredential(deps.db, p.webauthn.rpId, res.id);
-  if (!cred || cred.userId !== p.accountId || cred.rowId !== wallet.credential.rowId)
-    throw new KeoError('AUTH_FAILED', 'wrong passkey');
-  const entry = xdr.SorobanAuthorizationEntry.fromXDR(r.preparedEntry, 'base64');
-  const challenge = authDigest(
-    entry,
-    r.signatureExpirationLedger,
-    deps.config.constants.network,
-  ).toString('base64url');
-  let info;
-  try {
-    const v = await verifyAuthenticationResponse({
-      response: res,
-      expectedChallenge: challenge,
-      expectedOrigin: [...p.webauthn.origins],
-      expectedRPID: p.webauthn.rpId,
-      expectedType: 'webauthn.get',
-      requireUserVerification: true,
-      credential: {
-        id: cred.credentialId,
-        publicKey: new Uint8Array(Buffer.from(cred.publicKeyHex, 'hex')),
-        counter: cred.signCount,
-        transports: cred.transports as never,
-      },
-    });
-    if (!v.verified || !v.authenticationInfo.userVerified) throw new Error('not verified');
-    info = v.authenticationInfo;
-  } catch {
-    throw new KeoError('AUTH_FAILED', 'approval not verified');
-  }
-  await recordCredentialUse(deps.db, cred.rowId, info.newCounter, info.credentialBackedUp);
-
-  const signer = externalSigner(
-    deps.config.constants.webauthnVerifier,
-    keyData(
-      coseToUncompressed(Buffer.from(cred.publicKeyHex, 'hex')),
-      Buffer.from(cred.credentialId, 'base64url'),
-    ),
-  );
-  const signed = signedEntry(r.preparedEntry, signer, {
-    authenticatorData: Buffer.from(res.response.authenticatorData, 'base64url'),
-    clientDataJSON: Buffer.from(res.response.clientDataJSON, 'base64url'),
-    signatureDer: Buffer.from(res.response.signature, 'base64url'),
+  const signed = await signWithPasskey(deps, {
+    accountId: p.accountId,
+    preparedEntry: r.preparedEntry,
+    expirationLedger: r.signatureExpirationLedger,
+    response: p.response,
+    webauthn: p.webauthn,
   });
   const latest = (await deps.rpc.latestLedger()).sequence;
   try {

@@ -24,7 +24,14 @@ import {
   withCreds,
   type Offer,
 } from '../src/server/chain/policy';
-import type { ChainRpc, SimResult, TxLookup } from '../src/server/chain/rpc';
+import type {
+  ChainRpc,
+  EventsPage,
+  EventsRequest,
+  RpcEvent,
+  SimResult,
+  TxLookup,
+} from '../src/server/chain/rpc';
 
 type SendMode = 'ok' | 'error' | 'throw' | 'try_later' | 'drop' | 'fail_onchain';
 
@@ -57,6 +64,11 @@ const createArgs = (f: xdr.HostFunction) => {
   return f.createContractV2;
 };
 
+/** A 19-digit TOID: ledger in the top 32 bits, then an order within it (plus an offset). */
+function toid(ledger: number, order: number, offset = 0n): string {
+  return ((BigInt(ledger) << 32n) + BigInt(order) + offset).toString().padStart(19, '0');
+}
+
 export class FakeChain implements ChainRpc {
   now: number;
   ledger = 1_000_000;
@@ -78,10 +90,169 @@ export class FakeChain implements ChainRpc {
     { status: 'SUCCESS' | 'FAILED'; ledger: number; fee: bigint; env: string }
   >();
   readonly sent: string[] = [];
+  /** Every emitted event, in order (the RPC's event store). */
+  readonly events: RpcEvent[] = [];
+  /** Ledgers below this are outside the RPC's retention window. */
+  oldestLedger = 1;
+  /** Per-pot config overrides (tamper tests). */
+  readonly configOverride = new Map<string, Record<string, xdr.ScVal>>();
+  readonly createdLedger = new Map<string, number>();
+  /** getEvents outage (throws) and a count of calls. */
+  eventsDown = false;
+  eventCalls = 0;
+  /** Ledgers one getEvents request scans (Testnet RPC: 10,000), and whether the head is excluded. */
+  scanWindow = 10_000;
+  headExclusive = false;
+  passphrase: string = CHAIN.network;
 
   constructor(now: number) {
     this.now = now;
     this.startTime = now - 3600;
+    this.wasm.set(CHAIN.factory, CHAIN.factoryWasmHash);
+  }
+
+  // ------------------------------------------------------------ events
+
+  private evCount = 0;
+  /** Appends an event in the current ledger. Cursors differ from event ids on purpose. */
+  emit(e: {
+    contractId: string;
+    topics: xdr.ScVal[];
+    value: xdr.ScVal;
+    txHash?: string;
+    successful?: boolean;
+  }) {
+    this.evCount += 1;
+    const ev: RpcEvent = {
+      // Stellar RPC shape: <TOID>-<index>, the ledger in the TOID's top 32 bits.
+      id: `${toid(this.ledger, this.evCount)}-${String(0).padStart(10, '0')}`,
+      ledger: this.ledger,
+      closedAt: new Date(this.now * 1000).toISOString(),
+      txHash: e.txHash ?? randomBytes(32).toString('hex'),
+      contractId: e.contractId,
+      successful: e.successful ?? true,
+      topics: e.topics,
+      value: e.value,
+    };
+    this.events.push(ev);
+    return ev;
+  }
+
+  /** A transfer event as a Stellar asset contract emits it (CAP-67): `to` is the plain address. */
+  emitTransfer(p: {
+    token?: string;
+    asset?: string;
+    from: string;
+    to: string;
+    amount: bigint;
+    muxed?: xdr.ScVal | null;
+    txHash?: string;
+    successful?: boolean;
+  }) {
+    const amount = nativeToScVal(p.amount, { type: 'i128' });
+    return this.emit({
+      contractId: p.token ?? CHAIN.token,
+      txHash: p.txHash,
+      successful: p.successful,
+      topics: [
+        sym('transfer'),
+        new Address(p.from).toScVal(),
+        new Address(p.to).toScVal(),
+        xdr.ScVal.scvString(p.asset ?? CHAIN.tokenAsset),
+      ],
+      value: p.muxed
+        ? xdr.ScVal.scvMap([entry('amount', amount), entry('to_muxed_id', p.muxed)])
+        : amount,
+    });
+  }
+
+  /** Someone pays the pot from outside Keo (any address), optionally to a member address. */
+  externalPayment(pot: string, amount: bigint, muxed?: xdr.ScVal | null, from?: string) {
+    this.ledger += 1;
+    const payer = from ?? Keypair.random().publicKey();
+    this.balances.set(pot, (this.balances.get(pot) ?? 0n) + amount);
+    return this.emitTransfer({ from: payer, to: pot, amount, muxed: muxed ?? null });
+  }
+
+  /** A confirmed release of the whole balance to the recipient (D04), as the pot emits it. */
+  release(pot: string, caller: string) {
+    const o = this.pots.get(pot)!;
+    const amount = this.balances.get(pot) ?? 0n;
+    this.ledger += 1;
+    this.balances.set(pot, 0n);
+    this.balances.set(o.recipient, (this.balances.get(o.recipient) ?? 0n) + amount);
+    const tx = randomBytes(32).toString('hex');
+    this.emitTransfer({ from: pot, to: o.recipient, amount, txHash: tx });
+    return this.emit({
+      contractId: pot,
+      txHash: tx,
+      topics: [sym('released'), new Address(o.recipient).toScVal()],
+      value: xdr.ScVal.scvMap([
+        entry('amount', nativeToScVal(amount, { type: 'i128' })),
+        entry('caller', new Address(caller).toScVal()),
+        entry('payouts', xdr.ScVal.scvU32(1)),
+        entry('total', nativeToScVal(amount, { type: 'i128' })),
+      ]),
+    });
+  }
+
+  private matches(e: RpcEvent, req: EventsRequest): boolean {
+    return req.filters.some((f) => {
+      if (f.contractIds && !f.contractIds.includes(e.contractId ?? '')) return false;
+      return f.topics.some(
+        (pat) =>
+          pat.length === e.topics.length &&
+          pat.every((seg, i) => seg === '*' || seg === e.topics[i]!.toXDR('base64')),
+      );
+    });
+  }
+
+  async getEvents(req: EventsRequest): Promise<EventsPage> {
+    this.eventCalls += 1;
+    if (this.eventsDown) throw new Error('connect ECONNREFUSED');
+    // As Stellar RPC: a cursor continues strictly after an event id or a scan end; one request
+    // scans at most `scanWindow` ledgers; a full page's cursor is its last event's id; otherwise
+    // the cursor is TOID(end + 1) - 1, i.e. "scanned through `end`".
+    let after: string;
+    let start: number;
+    if (req.cursor !== undefined) {
+      const m = /^(\d{19})-(\d{10})$/.exec(req.cursor);
+      if (!m) throw new Error('invalid cursor');
+      const at = Number((BigInt(m[1]!) + 1n) >> 32n);
+      if (at < this.oldestLedger) throw new Error('cursor is older than the oldest ledger');
+      after = req.cursor;
+      start = Number(BigInt(m[1]!) >> 32n);
+    } else {
+      if (req.startLedger < this.oldestLedger || req.startLedger > this.ledger)
+        throw new Error(
+          `startLedger must be between the oldest ledger: ${this.oldestLedger} and the latest ledger: ${this.ledger}`,
+        );
+      after = '';
+      start = req.startLedger;
+    }
+    const head = this.headExclusive ? this.ledger - 1 : this.ledger;
+    const end = Math.max(start, Math.min(start + this.scanWindow - 1, head));
+    const out: RpcEvent[] = [];
+    for (const e of this.events) {
+      if (out.length >= req.limit) break;
+      if (e.id <= after || (after === '' && e.ledger < start) || e.ledger > end) continue;
+      if (this.matches(e, req)) out.push(e);
+    }
+    const full = out.length >= req.limit;
+    return {
+      events: out,
+      cursor: full ? out[out.length - 1]!.id : `${toid(end + 1, 0, -1n)}-4294967295`,
+      latestLedger: this.ledger,
+      oldestLedger: this.oldestLedger,
+    };
+  }
+
+  async network() {
+    return {
+      passphrase: this.passphrase,
+      latestLedger: this.ledger,
+      oldestLedger: this.oldestLedger,
+    };
   }
 
   advance(seconds: number) {
@@ -174,6 +345,8 @@ export class FakeChain implements ChainRpc {
         ),
       ];
     const root = xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(call!);
+    if (fn === 'transfer' && StrKey.isValidContract(scValToNative(call!.args[0]!) as string))
+      return [addrCreds(scValToNative(call!.args[0]!) as string, root)];
     if (fn === 'transfer')
       return [
         new xdr.SorobanAuthorizationEntry({
@@ -295,7 +468,7 @@ export class FakeChain implements ChainRpc {
       auth?: xdr.SorobanAuthorizationEntry[];
     };
     const fail = this.sendMode === 'fail_onchain' || this.rules(op.func) !== null;
-    if (!fail) this.apply(op.func);
+    if (!fail) this.apply(op.func, hash);
     this.txs.set(hash, {
       status: fail ? 'FAILED' : 'SUCCESS',
       ledger: this.ledger,
@@ -312,7 +485,7 @@ export class FakeChain implements ChainRpc {
     this.seq.set(tx.source, cur + 1n);
     this.ledger += 1;
     const op = tx.operations[0] as unknown as { func: xdr.HostFunction };
-    this.apply(op.func);
+    this.apply(op.func, hash);
     this.txs.set(hash, {
       status: 'SUCCESS',
       ledger: this.ledger,
@@ -321,7 +494,7 @@ export class FakeChain implements ChainRpc {
     });
   }
 
-  private apply(func: xdr.HostFunction) {
+  private apply(func: xdr.HostFunction, txHash?: string) {
     const { fn, call } = this.kind(func);
     if (fn === 'deploy') {
       const id = this.deployAddress(func);
@@ -336,8 +509,23 @@ export class FakeChain implements ChainRpc {
         string,
         bigint,
       ];
+      let plain = to;
+      let muxed: xdr.ScVal | null = null;
+      if (StrKey.isValidMuxedContract(to)) {
+        const raw = Buffer.from(StrKey.decodeMuxedContract(to));
+        plain = StrKey.encodeContract(raw.subarray(0, 32));
+        muxed = nativeToScVal(raw.readBigUInt64BE(32), { type: 'u64' });
+      }
       this.balances.set(from, (this.balances.get(from) ?? 0n) - amount);
-      this.balances.set(to, (this.balances.get(to) ?? 0n) + amount);
+      this.balances.set(plain, (this.balances.get(plain) ?? 0n) + amount);
+      this.emitTransfer({
+        token: Address.fromScAddress(call!.contractAddress).toString(),
+        from,
+        to: plain,
+        amount,
+        muxed,
+        txHash,
+      });
       return;
     }
     const o = offerFromScVal(call!.args[0]!);
@@ -350,6 +538,18 @@ export class FakeChain implements ChainRpc {
       const pot = this.potAddress(o.organizer, o.salt);
       this.pots.set(pot, o);
       this.wasm.set(pot, CHAIN.potWasmHash);
+      this.createdLedger.set(pot, this.ledger);
+      this.emit({
+        contractId: CHAIN.factory,
+        txHash,
+        topics: [
+          sym('created'),
+          new Address(pot).toScVal(),
+          new Address(o.organizer).toScVal(),
+          new Address(o.recipient).toScVal(),
+        ],
+        value: xdr.ScVal.scvMap([entry('token', new Address(o.token).toScVal())]),
+      });
     }
   }
 
@@ -375,7 +575,33 @@ export class FakeChain implements ChainRpc {
   }
 
   async view(contract: string, fn: string, args: xdr.ScVal[]) {
-    const ok = (value: xdr.ScVal) => ({ ok: true as const, value });
+    if (this.down) throw new Error('connect ECONNREFUSED');
+    const ok = (value: xdr.ScVal) => ({ ok: true as const, value, ledger: this.ledger });
+    if (contract === CHAIN.token && fn === 'decimals')
+      return ok(xdr.ScVal.scvU32(CHAIN.tokenDecimals));
+    if (contract === CHAIN.token && fn === 'name') return ok(xdr.ScVal.scvString(CHAIN.tokenAsset));
+    if (contract === CHAIN.factory && fn === 'pot_wasm_hash')
+      return ok(xdr.ScVal.scvBytes(Buffer.from(CHAIN.potWasmHash, 'hex')));
+    if (fn === 'config' && this.pots.has(contract)) {
+      const o = this.pots.get(contract)!;
+      const base: Record<string, xdr.ScVal> = {
+        deadline: nativeToScVal(o.deadline, { type: 'u64' }),
+        decimals: xdr.ScVal.scvU32(CHAIN.tokenDecimals),
+        factory: new Address(CHAIN.factory).toScVal(),
+        organizer: new Address(o.organizer).toScVal(),
+        recipient: new Address(o.recipient).toScVal(),
+        terms_hash: xdr.ScVal.scvBytes(Buffer.from(o.termsHash, 'hex')),
+        token: new Address(o.token).toScVal(),
+        ...this.configOverride.get(contract),
+      };
+      return ok(
+        xdr.ScVal.scvMap(
+          Object.keys(base)
+            .sort()
+            .map((k) => entry(k, base[k]!)),
+        ),
+      );
+    }
     if (fn === 'get_context_rule') {
       const s = this.signers.get(contract);
       if (!s) return { ok: false as const, error: 'no contract' };
@@ -405,7 +631,7 @@ export class FakeChain implements ChainRpc {
       if (!o) return ok(xdr.ScVal.scvVoid());
       return ok(
         xdr.ScVal.scvMap([
-          entry('created_ledger', xdr.ScVal.scvU32(this.ledger)),
+          entry('created_ledger', xdr.ScVal.scvU32(this.createdLedger.get(pot) ?? this.ledger)),
           entry('deadline', nativeToScVal(o.deadline, { type: 'u64' })),
           entry('organizer', new Address(o.organizer).toScVal()),
           entry('recipient', new Address(o.recipient).toScVal()),
