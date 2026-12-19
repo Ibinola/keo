@@ -52,7 +52,7 @@ Canonical instructions for every coding session. Specs live in `docs/`; do not r
 - Keep setup reproducible (`.nvmrc`, `rust-toolchain.toml`, lockfile).
 - Record significant architecture decisions in `docs/decisions.md`. Update `docs/progress.md` after meaningful tasks.
 - Keep unrelated user changes. No destructive commands, force pushes or history rewrites without approval.
-- Do not change global Git config or switch GitHub accounts.
+- Do not change global Git config. The only GitHub account to use is `Ibinola`: switching the active `gh` account to it (`gh auth switch -h github.com -u Ibinola`) is allowed when pushing needs it; never switch to any other account.
 
 ## Token efficiency
 
