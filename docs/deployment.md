@@ -213,3 +213,15 @@ The self-collection acceptance was recovered from the sponsor history and matche
 **Earlier runs the same day (not the recorded evidence).** While the test itself was being fixed (a transient RPC failure, then a test race on page reload), earlier runs of the same script and one direct service probe also used the sponsor: wallets `CCYNVCME…LELN` (probe), `CAWGNTB5…KTHL`, `CAH3AE7J…66BN`, `CCYEUAUW…GECL`, `CB5KKS7Z…EKGX`; pots `CBFZLC3N…TROH` (self-collection), `CCF6DJ4Z…OWEA` and `CCK7BFQ4…2XWA` (a complete earlier pass). The interrupted run may also have submitted an acceptance before it stopped. Only the complete earlier pass was re-read on Horizon (all successful).
 
 **Limitations.** Virtual authenticator only; real Touch ID in the app is untested (P11 proved it in the harness). Both "people" are automated browser contexts on one machine. Local server, in-memory request rate buckets and one PGlite directory. No contributions, releases or hosted origin.
+
+## Indexer read-only probe (Prompt 16, 19 Dec 2026)
+
+`npm run probe:index` (no keys, nothing signed or sent) against `https://soroban-testnet.stellar.org`, RPC retention then ledgers 6,216,361 to 6,337,320:
+
+| Stream                                                    | From ledger | Result                                                                |
+| --------------------------------------------------------- | ----------- | --------------------------------------------------------------------- |
+| factory `CBQJTPET…MTZ4` (`created`)                       | 6,277,377   | caught up to 6,337,320, 6 pages, 13 pots, no gap                      |
+| pot `CB5MGZGT…I6G5` (created in tx `30c863ab…`, P15)      | 6,296,078   | caught up, 5 pages, 0 transfers; indexed 0 = live balance 0 test USDC |
+| pot `CB6MALST…UT5S` (created in tx `fb911b4b…`, P15 self) | 6,296,082   | caught up, 5 pages, 0 transfers; indexed 0 = live balance 0 test USDC |
+
+Finding: one `getEvents` request scans at most 10,000 ledgers and its cursor (`<TOID>-<index>`) encodes how far it scanned; at the head it returns the same cursor again. Coverage is now derived from the cursor (D51). No contribution transaction has been sent from the app yet.

@@ -136,7 +136,8 @@ USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer
 ## Blockers and open items
 
 - No technical blockers. Passkey `accept`/`create` proven (D23 milestone met 16 Dec, ahead of 20 Dec).
-- Not built: hosted passkey domain (RP ID) and a shared rate limiter, contributions and the indexer, app verifier reading the chain.
+- Not built: hosted passkey domain (RP ID) and a shared rate limiter, payout (release) UI.
+- Live funded contribution not run (Prompt 16): no chain secrets in the build environment, and the treasury holds 18.2975 USDC, below the D19 20 USDC grant floor.
 - Prerequisites before M6: hosting account, Supabase project, funded treasury (about 96 USDC more by 22 Dec, manual faucet). D26 architecture approved; `KEOTEST` factory not deployed.
 - Optional: OpenZeppelin Relayer API key if Channels should replace the Keo sponsor (D18).
 
@@ -148,7 +149,8 @@ USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer
 
 ## Engineering follow-ups (independent findings, not yet implemented)
 
-- Prompt 16: store Stellar RPC continuation cursors independently from event identifiers; test differing cursor and final-event values against real Testnet pagination.
+- Done in Prompt 16: continuation cursors stored apart from event ids and checked against real Testnet pagination.
+- Open: the indexer worker credits every member's indexed payments, but an uncertain request's own status settles only when its member refreshes (totals are unaffected).
 
 ## Prompt 13C organizer experience and collection creation (17 Dec)
 
@@ -199,6 +201,13 @@ D48 applies D3b with the original B icon to the app, favicon and [design system]
 - Limitations include localhost RP ID, per-process queues and rate buckets, and one PGlite directory per server. Live funded grant and hardware checks remain outstanding.
 - Real Touch ID checklist (maintainer): put the three variables in `apps/web/.env.local` (see `.env.example`), `npm run build && npx next start -p 3000` in `apps/web`, open `http://localhost:3000` in Safari or Chrome, create two accounts (two browsers or profiles), set up both wallets on Profile, lock a collection as one, invite the other, accept with Touch ID, read the check code, confirm it, open with Touch ID, then record the collection page's transaction links.
 
+## Prompt 16 live contributions, indexing and verification (19 Dec)
+
+- Built (D51): migration `0008_contributions`; server `verify.ts`, `indexer.ts`, `reconcile.ts`, `contribute.ts`, `worker.ts` and `instrumentation.ts`; route `/api/collections/<id>/contributions` (GET passive; POST check, refresh, prepare, approve, cancel); join with an optional display name; `LivePayments` panel on the contribution link and the collection page (check status and proof, bounds by type, review with exact USDC and labelled estimate, passkey approval, payment states, receipts with explorer links, organizer-only exceptions).
+- Evidence, offline: `npm run verify` passed (126 package and 127 web tests, experiments, deployment tests, build); `npm run test:e2e` 18/18 (offline mode); 13 contribution tests (tampering, wrong network, outages, D16 buckets, replay and restart, same-ledger pages, bounded scan windows, stalled and head cursors, gaps, lag and mismatch, Fixed/Minimum/Flexible bounds, roles and isolation, one open attempt, uncertain recovery credited once, unmatched, DB credit trigger, worker) and 3 DB cursor tests.
+- Evidence, live read-only (19 Dec): `npm run verify:deployment` 106 verified, 0 failed. `npm run probe:index` indexed the factory from ledger 6,277,377 to the head (13 pots created, no gap, cursor differs from the last event id) and both Prompt 15 pots from their creation ledgers 6,296,078 and 6,296,082 (creation hashes match [deployment.md](deployment.md#app-journey-on-testnet-prompt-15-17-dec-2026)); indexed USDC 0 equals the live balance 0. The first probe found the 10,000-ledger scan window, which the fake RPC now models.
+- Not done: a live funded guided payment, its ≤30 s timing and the two-account Testnet journey (blocked, see Blockers); the browser panel with live data at 375 and 1440 px; real Touch ID; hosting. Payout UI is out of scope.
+
 ## Next task
 
-Prompt 16 can start with the indexer on `commitEventPage` (including the cursor change) and the app verifier. Keep contributions restricted to verified active pots. Complete the hardware checklist above and fund and verify a live test USDC grant before declaring the funded journey complete. Hosting still needs the hosted domain (RP ID), a shared rate limiter and a per-signer queue. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval.
+Fund the treasury (manual faucet) and export `FEE_SPONSOR_SECRET`, `KEO_ENVELOPE_KEY` and `TEST_FUNDS_TREASURY_SECRET`, then run one live two-account guided payment: grant, join, check, pay with a passkey, and record the hash, the credit time (target 30 s or less) and screenshots at 375 and 1440 px. Extend the Testnet e2e with these steps. Then the release (payout) flow under D04, after approval. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval.
