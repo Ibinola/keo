@@ -6,9 +6,10 @@ import { formatDay, settle } from '../../lib/draft';
 import { statusView } from '../../lib/collections';
 import { TYPE_COPY } from '../../lib/present';
 import { LinkButton } from '../ui/Button';
-import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
+import { Card, StatusBadge, SummaryList } from '../ui/Display';
 import { Disclosure } from '../ui/Keo';
 import { CollectionSteps } from '../chain/ChainSteps';
+import { LivePayments } from '../contribute/LivePayments';
 
 export function rolesLabel(r: AccountCollectionDetail['view']['roles']): string {
   const out: string[] = [];
@@ -40,7 +41,7 @@ export function AccountCollection({
             label: 'Active',
             tone: 'success' as const,
             detail:
-              'Open on the Stellar test network. Paying in is not available in this build yet.',
+              'Open on the Stellar test network. Members pay in test USDC from their Keo wallet.',
           }
         : statusView(c.state, { self, recipient: 'the recipient' });
   const v = c.view;
@@ -80,11 +81,7 @@ export function AccountCollection({
         />
       )}
 
-      {active && (
-        <Notice tone="neutral" title="Contributions">
-          Paying in is not available in this build yet. Nothing is collected until it is.
-        </Notice>
-      )}
+      {active && <LivePayments collectionId={c.id} type={c.type} title={c.title} />}
 
       <Disclosure summary="Technical proof">
         <SummaryList

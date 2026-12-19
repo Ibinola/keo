@@ -8,6 +8,7 @@ import { LinkButton } from '../ui/Button';
 import { Card, Notice, SummaryList } from '../ui/Display';
 import { rolesLabel } from '../organizer/AccountCollection';
 import { JoinButton } from './JoinButton';
+import { LivePayments } from './LivePayments';
 
 export function AccountLink({
   c,
@@ -44,7 +45,7 @@ export function AccountLink({
       {!open ? (
         <Notice tone="neutral" title="Not open for contributions yet">
           This collection is waiting for the recipient&rsquo;s acceptance and activation on the
-          Stellar test network, which are not available in this build.
+          Stellar test network.
         </Notice>
       ) : !signedIn ? (
         <Card className="k-stack">
@@ -66,11 +67,13 @@ export function AccountLink({
           <JoinButton code={code} />
         </Card>
       ) : (
-        <Notice tone="info" title={`You are member ${v.roles.memberNumber}`}>
-          Payments credited to member {v.roles.memberNumber} count towards your total. A member
-          number shows where a payment was credited, not who sent it. Paying from Keo is not
-          available in this build yet.
-        </Notice>
+        <>
+          <Notice tone="info" title={`You are member ${v.roles.memberNumber}`}>
+            Payments credited to member {v.roles.memberNumber} count towards your total. A member
+            number shows where a payment was credited, not who sent it.
+          </Notice>
+          <LivePayments collectionId={c.id} type={c.type} title={c.title} />
+        </>
       )}
       {v.roles.organizer && (
         <p className="k-small">

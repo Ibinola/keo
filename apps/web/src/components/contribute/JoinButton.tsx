@@ -4,17 +4,22 @@ import { useState } from 'react';
 import { api, ApiError } from '../../lib/api';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Display';
+import { TextField } from '../ui/Field';
 
 /** Joins as the signed-in account (the server derives who). Joining pays nothing. */
 export function JoinButton({ code }: { code: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState('');
   const join = async () => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await api(`/api/c/${code}/join`, { method: 'POST' });
+      await api(`/api/c/${code}/join`, {
+        method: 'POST',
+        body: name.trim() ? { displayName: name.trim() } : {},
+      });
       window.location.reload();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'You were not added. Try again.');
@@ -23,6 +28,15 @@ export function JoinButton({ code }: { code: string }) {
   };
   return (
     <div className="k-stack">
+      <TextField
+        label="Name shown to the organizer"
+        optional
+        maxLength={60}
+        autoComplete="nickname"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        hint="Leave empty to use your account name. It stays in Keo, never on the network."
+      />
       <Button onClick={join} loading={busy}>
         Join this collection
       </Button>
