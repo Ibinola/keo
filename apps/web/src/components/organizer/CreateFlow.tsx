@@ -989,6 +989,7 @@ function StepContributions({
 
 // ------------------------------------------------------------------------------ step 3
 function StepRecipient({ input, errors, update }: StepProps) {
+  const organizerName = useAccount()?.displayName ?? ORGANIZER;
   return (
     <div className="k-stack">
       <RadioCards
@@ -1043,7 +1044,7 @@ function StepRecipient({ input, errors, update }: StepProps) {
           <Card className="k-stack">
             <p className="k-eyebrow">Recipient</p>
             <p>
-              <strong>{ORGANIZER} (you)</strong> will receive the money.
+              <strong>{organizerName} (you)</strong> will receive the money.
             </p>
           </Card>
           <Notice tone="info" title="You do both roles, but in two steps">
@@ -1065,6 +1066,7 @@ function StepReview({
   edit,
   signedIn,
 }: StepProps & { edit: (n: StepNumber) => void; signedIn: boolean }) {
+  const organizerName = useAccount()?.displayName ?? ORGANIZER;
   const eco = useMemo(() => {
     try {
       return computeEconomics(input);
@@ -1074,7 +1076,7 @@ function StepReview({
   }, [input]);
   const deadline = parseLocalDeadline(input.deadlineLocal, input.timeZone);
   const self = input.recipientKind === 'self';
-  const recipient = recipientLabel(input);
+  const recipient = recipientLabel(input, organizerName);
   const members = expectedMembersOf(input);
   const Section = ({
     n,
@@ -1112,7 +1114,7 @@ function StepReview({
             ? [{ term: 'Description', detail: input.description.trim() }]
             : []),
           ...(input.occasion ? [{ term: 'Occasion', detail: input.occasion }] : []),
-          { term: 'Organizer', detail: `${ORGANIZER} (you)` },
+          { term: 'Organizer', detail: `${organizerName} (you)` },
           { term: 'Expected contributors', detail: String(members ?? '') },
           {
             term: 'Closes',
@@ -1193,9 +1195,9 @@ function StepReview({
       )}
       {signedIn ? (
         <p className="k-small k-muted">
-          Locking saves these terms to your Keo account as a collection record. Sending the
-          invitation and the recipient&rsquo;s acceptance on the Stellar test network are not
-          available in this build yet, so nothing is sent and no real money is involved.
+          Locking saves these terms to your Keo account as a collection record. Nothing is sent to
+          the recipient until you send the invitation. They accept on the Stellar test network, and
+          you open the collection once they have. Only test money is involved.
         </p>
       ) : (
         <p className="k-small k-muted">
