@@ -271,3 +271,14 @@ Results (live):
 - Pot balance read from the token contract after both payments: 25000000 base units (2.5 USDC) = 1.50 (member 1) + 1.00 (member 2), matching the counted total in the app ("Collected so far 2.50", reconciliation `reconciled`).
 
 Not covered: a Flexible payment on a live pot, the release flow. The panel lists the four cancelled "Not sent" attempts next to the receipts (cosmetic; they remain in the payment history).
+
+### Why member 2's payment cost twice as much (found 20 Dec)
+
+Read from the confirmed transactions' ledger changes on Soroban RPC (`getTransaction`, `resultMetaXdr`). Same CPU and write bytes in both payments; the difference is entirely **rent**:
+
+| Payment                                       | Rent charged | What the rent paid for                                                                                                   |
+| --------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| member 1, `886254a9…978a2f` (703,531 total)   | 691,217      | creating the pot's balance entry (about 30 days); the wallet's own entries were already fresh from earlier signing       |
+| member 2, `3f91d947…9366ed` (1,430,147 total) | 1,419,035    | extending the TTL of the wallet's `SignerData` and `ContextRuleData` entries to about 30 days (ledger 6348333 + 518,400) |
+
+Member 2's wallet had only been deployed and funded (by the treasury grant), never used to sign. The first signature from a new wallet makes the account contract extend its read-only rule entries (two entries, about 0.7M each); the organizer's wallet had already done this when it signed `accept` and `create`. So the cost is a one-off per wallet per about 30 days, paid by the sponsor, not a fault: the same pattern shows in the first factory calls (accept 2,036,969 before the wallet's entries were fresh, 657,341 once they were). The first payment ever to a pot instead pays for the pot's balance entry (about 0.69M). A 1.10M cap therefore refuses any first payment from a never-signed wallet; the maximum simulated cost seen is 1.65M, inside D52's 2.0M.
