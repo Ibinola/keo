@@ -9,6 +9,10 @@ import { Button, IconButton } from '../src/components/ui/Button';
 import { Notice, ProgressBar, StatusBadge } from '../src/components/ui/Display';
 import { TextField } from '../src/components/ui/Field';
 import { TxStatusRow } from '../src/components/ui/Keo';
+import {
+  ContributionLink,
+  canShowContributionLink,
+} from '../src/components/contribute/ContributionLink';
 
 test('logo is named for assistive technology, or hidden when a label already names it', () => {
   assert.match(html(<KeoLogo />), /role="img" aria-label="Keo"/);
@@ -109,4 +113,17 @@ test('an uncertain transaction never renders as confirmed', () => {
   assert.match(out, /Taking longer than usual/);
   assert.doesNotMatch(out, /Confirmed/);
   assert.match(out, /k-badge--warning/);
+});
+
+test('the contribution link is for the organizer of an open collection, and shows the share path', () => {
+  const can = (state: string, organizer: boolean, publicCode: string | null) =>
+    canShowContributionLink({ state, organizer, publicCode });
+  assert.equal(can('active', true, 'c51ywanh6egev0z2'), true);
+  assert.equal(can('active', false, 'c51ywanh6egev0z2'), false);
+  assert.equal(can('invitation_pending', true, 'c51ywanh6egev0z2'), false);
+  assert.equal(can('active', true, null), false);
+  const markup = html(<ContributionLink code="c51ywanh6egev0z2" />);
+  assert.match(markup, /Contribution link/);
+  assert.match(markup, /\/c\/c51ywanh6egev0z2/);
+  assert.match(markup, /Copy link/);
 });

@@ -516,8 +516,8 @@ export function CollectionSteps({
       {s === 'active' && (
         <div className="k-stack">
           <Notice tone="success" title="Open on the test network">
-            The collection exists on the network with these locked terms and this recipient. Paying
-            in is not available in this build yet.
+            The collection exists on the network with these locked terms and this recipient. Members
+            can now pay in test USDC from their Keo wallet.
           </Notice>
           <SummaryList
             items={[

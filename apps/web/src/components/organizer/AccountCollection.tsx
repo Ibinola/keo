@@ -9,6 +9,7 @@ import { LinkButton } from '../ui/Button';
 import { Card, StatusBadge, SummaryList } from '../ui/Display';
 import { Disclosure } from '../ui/Keo';
 import { CollectionSteps } from '../chain/ChainSteps';
+import { ContributionLink, canShowContributionLink } from '../contribute/ContributionLink';
 import { LivePayments } from '../contribute/LivePayments';
 
 export function rolesLabel(r: AccountCollectionDetail['view']['roles']): string {
@@ -80,6 +81,12 @@ export function AccountCollection({
           roles={{ organizer: v.roles.organizer, recipient: v.roles.recipient }}
         />
       )}
+
+      {canShowContributionLink({
+        state: c.state,
+        publicCode: c.publicCode,
+        organizer: v.roles.organizer,
+      }) && <ContributionLink code={c.publicCode as string} />}
 
       {active && <LivePayments collectionId={c.id} type={c.type} title={c.title} />}
 
