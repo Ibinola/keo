@@ -64,8 +64,8 @@ import { checkSponsorLimits, recover, submit, type ChainDeps } from './sponsor';
 import { verificationView, verifyCollectionPot, type VerificationView } from './verify';
 
 export const CONTRIBUTION_OPERATION = 'contribution.transfer';
-/** D18/E5 payment fee cap (stroops). The E5 Touch ID payment cost 765,145. */
-export const CONTRIBUTION_MAX_FEE = 1_100_000;
+/** Payment fee cap (stroops), D52. D18/E5 set 1,100,000; a second member's wallet simulated at about 1,640,000. */
+export const CONTRIBUTION_MAX_FEE = 2_000_000;
 /** Upper bound of one guided Testnet payment: 10,000 test USDC (D51). */
 export const MAX_GUIDED_BASE = 10_000n * 10n ** 7n;
 
