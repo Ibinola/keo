@@ -158,6 +158,13 @@ const PAYMENT: Record<PaymentState, { tone: Tone; label: string }> = {
   credited: { tone: 'success', label: 'Counted' },
   unmatched: { tone: 'warning', label: 'Confirmed, not matched to you' },
 };
+/**
+ * Cancelled attempts ("Not sent") only matter while they are the latest thing that happened;
+ * once a later attempt exists they are history. Newest first, at most five.
+ */
+export function visibleAttempts<T extends { state: PaymentState }>(attempts: T[]): T[] {
+  return attempts.filter((a, i) => a.state !== 'not_sent' || i === 0).slice(0, 5);
+}
 const PENDING: PaymentState[] = ['submitted', 'uncertain', 'confirmed_awaiting_indexing'];
 
 function boundsText(type: CollectionType, b: NonNullable<View['bounds']>, paid: bigint): string {
@@ -224,6 +231,7 @@ export function LivePayments({
   };
 
   const v = view && view.configured ? view : null;
+  const shownAttempts = v ? visibleAttempts(v.attempts) : [];
   // The totals above this panel are rendered by the server: refresh them when a receipt appears.
   const receiptCount = v?.receipts.length ?? null;
   useEffect(() => {
@@ -485,9 +493,9 @@ export function LivePayments({
               </div>
             </Card>
           )}
-          {v.attempts.length > 0 && (
-            <ul className="k-stack" aria-label="Your payments from Keo">
-              {v.attempts.slice(0, 5).map((a) => (
+          {shownAttempts.length > 0 && (
+            <ul className="k-stack k-plain-list" aria-label="Your payments from Keo">
+              {shownAttempts.map((a) => (
                 <li key={a.id} className="k-row k-between">
                   <span>
                     {usdc(a.amountBase)}
@@ -524,7 +532,7 @@ export function LivePayments({
       {v.receipts.length > 0 && (
         <Card className="k-stack">
           <h2>Receipts</h2>
-          <ul className="k-stack">
+          <ul className="k-stack k-plain-list">
             {v.receipts.map((r) => (
               <li key={r.eventId} className="k-stack">
                 <div className="k-row k-between">

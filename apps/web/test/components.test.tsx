@@ -9,6 +9,7 @@ import { Button, IconButton } from '../src/components/ui/Button';
 import { Notice, ProgressBar, StatusBadge } from '../src/components/ui/Display';
 import { TextField } from '../src/components/ui/Field';
 import { TxStatusRow } from '../src/components/ui/Keo';
+import { visibleAttempts } from '../src/components/contribute/LivePayments';
 import { ContributionLink } from '../src/components/contribute/ContributionLink';
 import { canShowContributionLink } from '../src/lib/share';
 
@@ -124,4 +125,21 @@ test('the contribution link is for the organizer of an open collection, and show
   assert.match(markup, /Contribution link/);
   assert.match(markup, /\/c\/c51ywanh6egev0z2/);
   assert.match(markup, /Copy link/);
+});
+
+test('cancelled payment attempts are shown only while they are the latest', () => {
+  const a = (state: 'credited' | 'not_sent', id: number) => ({ state, id });
+  const ids = (l: { id: number }[]) => l.map((x) => x.id);
+  // newest first: a success after four refusals hides the refusals
+  assert.deepEqual(
+    ids(visibleAttempts([a('credited', 5), a('not_sent', 4), a('not_sent', 3), a('not_sent', 2)])),
+    [5],
+  );
+  // the latest refusal stays visible, older ones do not
+  assert.deepEqual(
+    ids(visibleAttempts([a('not_sent', 3), a('not_sent', 2), a('credited', 1)])),
+    [3, 1],
+  );
+  // other states are never hidden, and at most five are listed
+  assert.equal(visibleAttempts(Array.from({ length: 8 }, (_, i) => a('credited', i))).length, 5);
 });

@@ -214,4 +214,4 @@ D48 applies D3b with the original B icon to the app, favicon and [design system]
 
 ## Next task
 
-Find why a second member's payment costs about twice as much as the first (1.43M against 0.70M stroops charged) and whether D52's 2M cap needs a firmer basis; hide old cancelled "Not sent" attempts from the payments list once a later attempt succeeds. Then the release (payout) flow under D04, after approval. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval.
+Find why a second member's payment costs about twice as much as the first (1.43M against 0.70M stroops charged) and whether D52's 2M cap needs a firmer basis; (the payments list no longer shows old cancelled "Not sent" attempts once a later one exists, and its rows align with the card edge: fixed 20 Dec). Then the release (payout) flow under D04, after approval. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval.
