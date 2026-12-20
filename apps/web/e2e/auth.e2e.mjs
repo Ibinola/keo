@@ -6,8 +6,8 @@
 // port 3200 with a throwaway database at .local/e2e, removed before and after the run).
 //
 // Offline by default: the chain secrets are blanked, so every network step must fail closed.
-// KEO_E2E_TESTNET=1 (with FEE_SPONSOR_SECRET, KEO_ENVELOPE_KEY and optionally
-// TEST_FUNDS_TREASURY_SECRET in the environment) also runs the real Stellar Testnet journey:
+// KEO_E2E_TESTNET=1 (with FEE_SPONSOR_SECRET, KEO_ENVELOPE_KEY and, only with KEO_E2E_GRANT=refused
+// or confirmed, TEST_FUNDS_TREASURY_SECRET in the environment; otherwise the treasury is blanked) also runs the real Stellar Testnet journey:
 // wallets, invitation, acceptance, check code, revocation, activation and a self-collection.
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
@@ -39,7 +39,11 @@ function startServer() {
         KEO_WEBAUTHN_ORIGINS: BASE,
         DATABASE_URL: '',
         ...(TESTNET
-          ? {}
+          ? // The server also reads apps/web/.env.local, so the treasury is blanked explicitly
+            // unless a grant outcome was requested: the test's mode must match the server's.
+            process.env.KEO_E2E_GRANT
+            ? {}
+            : { TEST_FUNDS_TREASURY_SECRET: '' }
           : { FEE_SPONSOR_SECRET: '', TEST_FUNDS_TREASURY_SECRET: '', KEO_ENVELOPE_KEY: '' }),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -569,13 +573,12 @@ try {
     // Both people share one connection. Start the second scenario after the
     // 20-mutation window containing the wallet deployments, even on fast ledgers.
     const selfStart = Date.now() + 61_000;
-    const grantMode = process.env.TEST_FUNDS_TREASURY_SECRET
-      ? process.env.KEO_E2E_GRANT
-      : 'unconfigured';
+    // The treasury is configured for the server only when KEO_E2E_GRANT asks for it (startServer).
+    const grantMode = process.env.KEO_E2E_GRANT || 'unconfigured';
     await step('testnet: grant outcome matches ' + grantMode, async () => {
       assert.ok(
         ['refused', 'confirmed', 'unconfigured'].includes(grantMode),
-        'Set KEO_E2E_GRANT=refused or confirmed when testing with a treasury',
+        'KEO_E2E_GRANT must be refused or confirmed (it needs TEST_FUNDS_TREASURY_SECRET)',
       );
       const r = await call(org.page, '/api/wallet', 'POST', { action: 'grant' });
       evidence.push(['grant', r.status, r.body?.error?.code ?? r.body?.grant?.status]);
