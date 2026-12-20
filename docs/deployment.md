@@ -225,3 +225,28 @@ The self-collection acceptance was recovered from the sponsor history and matche
 | pot `CB6MALST…UT5S` (created in tx `fb911b4b…`, P15 self) | 6,296,082   | caught up, 5 pages, 0 transfers; indexed 0 = live balance 0 test USDC |
 
 Finding: one `getEvents` request scans at most 10,000 ledgers and its cursor (`<TOID>-<index>`) encodes how far it scanned; at the head it returns the same cursor again. Coverage is now derived from the cursor (D51). No contribution transaction has been sent from the app yet.
+
+## Live funded contribution on Testnet (Prompt 16, 20 Dec 2026)
+
+Two accounts in the user's own Chrome (real Touch ID passkeys, no virtual authenticator), the app server on port 3100 with an isolated database and the in-process indexer on. Network: Test SDF Network ; September 2015. Pot wasm, factory and Circle test USDC as in D30/D51. Every request below was sent once (`sends = 1`); none was uncertain or retried. A first attempt in the built-in browser (organizer "Dorcas Live") was abandoned after that browser could no longer use a passkey for localhost; its four confirmed transactions are kept for transparency and the collection was never opened.
+
+| Step (Chrome run)                                 | Transaction                                                                                                                       | Ledger  | Fee (stroops) |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------- |
+| organizer wallet `CAIVAH…VIDRUC`                  | [`3f08e892…70aa469`](https://stellar.expert/explorer/testnet/tx/3f08e892a0386ff7cd421655c588a8f562652cbe45fc4ca9c79649f8570aa469) | 6346957 | 693,500       |
+| grant 5 test USDC (D19, treasury)                 | [`0e9c649c…07913bb`](https://stellar.expert/explorer/testnet/tx/0e9c649ceabe9d6a7d7ba2cc758a159c3ada050fe3703b23ebe3993ec07913bb) | 6346961 | 687,335       |
+| recipient wallet `CCHSEC…ELHQYX`                  | [`086cd4e9…265388e`](https://stellar.expert/explorer/testnet/tx/086cd4e9ccfe7366ae2e027b1c0c4a1b685905ea3c6ecbd1b1c8c17d1265388e) | 6346986 | 693,500       |
+| recipient `accept` (passkey)                      | [`5b6621e5…1c0af10`](https://stellar.expert/explorer/testnet/tx/5b6621e530c07b9a0899ecb74ecb429470fa3567a5f30aedb6ae8e5671c0af10) | 6346994 | 2,036,969     |
+| organizer `create` (passkey), pot `CA5TTN…QXUA3F` | [`db0906d3…4acd235`](https://stellar.expert/explorer/testnet/tx/db0906d32c575bf453baae2d88c44daf4ffa37945628800dcede5554a4acd235) | 6347014 | 20,909,583    |
+| **guided contribution, 1.00 test USDC (passkey)** | [`8e9aaf23…959a466`](https://stellar.expert/explorer/testnet/tx/8e9aaf231e98fec127855c328a181e3ef7e1c9f72888861fec2512d9f959a466) | 6347068 | 693,893       |
+
+Abandoned first run (built-in browser): wallets [`a60f95f9…99baf109`](https://stellar.expert/explorer/testnet/tx/a60f95f913e2123879ea5a7f58497b6d6f1192e4a7b682c0c84f56b299baf109) and [`6bea5155…bb56d0e`](https://stellar.expert/explorer/testnet/tx/6bea51552ea9fd450fc864eee8bff23f875f72d5a84c6c5f10fe75139bb56d0e), grant [`beadf286…0bda64fc61`](https://stellar.expert/explorer/testnet/tx/beadf286ebc7d89a23d13113ab63293fe34e48862478a274dbe5330bda64fc61), accept [`70398e10…b4229c5d`](https://stellar.expert/explorer/testnet/tx/70398e105e4ed6e8fd8addc8ceeca8078b48b0318620b23c5094a99bb4229c5d). Treasury `keo-e1`: 38.2975 USDC before, 28.2975 after (two 5 USDC grants, above the 20 USDC floor).
+
+Checked independently of the app on 20 Dec (Horizon and Soroban RPC):
+
+- Contribution transaction successful, one operation, fee paid by the Keo sponsor account (not the member). Effects: 1.0000000 USDC debited from the organizer wallet, 1.0000000 USDC credited to the pot.
+- Pot `balance` read from the token contract: 10000000 base units (1.0000000 USDC). The app's reconciliation rows (before and after): reconciled at 0 = 0, then 1.0000000 = 1.0000000 at comparable coverage.
+- Indexed event: ledger 6347068, 10000000 base units, `to_muxed_id` 1, same hash; credited to member 1 only, once, by hash + exact event details. The member address is the W address (pot + member number 1), so attribution is to an address, never a verified person.
+- Timing (app-measured, one sample): signing to credit 5 s (target 30 s or less); ledger close 09:29:56 UTC, indexed and credited 09:29:57 UTC. Indexer polling every 5 s; the guarded POST after sending did the sync.
+- Verification gate: three pot verifications `verified` (activation check, Check now, pre-payment re-check) before the payment was signed.
+
+Not covered by this run: the release (payout) flow, a second contributing member, Minimum and Flexible payments on a live pot (deterministic tests only), mobile viewport screenshots, and the live panel at 375 and 1440 px.

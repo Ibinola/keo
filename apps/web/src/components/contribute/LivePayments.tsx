@@ -3,6 +3,7 @@
 // server re-checks the pot, the index, the rules and the balance before preparing and again before
 // sending. Nothing here is simulated: a state is shown only as the server reports it.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { startAuthentication } from '@simplewebauthn/browser';
 import {
   DEMO_RATE_LABEL,
@@ -194,6 +195,8 @@ export function LivePayments({
   // One idempotency key per amount: repeating "Review" for the same amount resumes the same payment.
   const key = useRef<{ amount: string; key: string } | null>(null);
   const path = `/api/collections/${collectionId}/contributions`;
+  const router = useRouter();
+  const seenReceipts = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -221,6 +224,13 @@ export function LivePayments({
   };
 
   const v = view && view.configured ? view : null;
+  // The totals above this panel are rendered by the server: refresh them when a receipt appears.
+  const receiptCount = v?.receipts.length ?? null;
+  useEffect(() => {
+    if (receiptCount === null) return;
+    if (seenReceipts.current !== null && receiptCount > seenReceipts.current) router.refresh();
+    seenReceipts.current = receiptCount;
+  }, [receiptCount, router]);
   const pending = v?.attempts.some((a) => PENDING.includes(a.state)) ?? false;
 
   // After sending, ask the server to read the network (guarded POST) every 3 s for up to 60 s.
