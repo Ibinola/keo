@@ -171,7 +171,7 @@ export function checkTransferAuth(
   };
 }
 
-function buildTx(
+export function buildTx(
   deps: ChainDeps,
   src: Account,
   call: xdr.InvokeContractArgs,

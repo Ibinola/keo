@@ -21,6 +21,7 @@ import { Button } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { SelectField, TextField } from '../ui/Field';
 import { Disclosure } from '../ui/Keo';
+import { ReleasePanel, type ReleaseViewData } from './ReleasePanel';
 
 const EXPLORER = 'https://stellar.expert/explorer/testnet';
 const DECIMALS = 7;
@@ -92,6 +93,7 @@ interface View {
     unassigned: { payments: number; totalBase: string };
     foreignAssets: { contractId: string; asset: string; payments: number; rawAmount: string }[];
   } | null;
+  release?: ReleaseViewData;
 }
 
 interface Prepared {
@@ -233,7 +235,7 @@ export function LivePayments({
   const v = view && view.configured ? view : null;
   const shownAttempts = v ? visibleAttempts(v.attempts) : [];
   // The totals above this panel are rendered by the server: refresh them when a receipt appears.
-  const receiptCount = v?.receipts.length ?? null;
+  const receiptCount = v ? v.receipts.length + (v.release?.payouts.length ?? 0) : null;
   useEffect(() => {
     if (receiptCount === null) return;
     if (seenReceipts.current !== null && receiptCount > seenReceipts.current) router.refresh();
@@ -407,6 +409,17 @@ export function LivePayments({
           )}
         </Disclosure>
       </Card>
+
+      {v.release && (
+        <ReleasePanel
+          path={path}
+          release={v.release}
+          onView={async (x) => {
+            if (x && typeof x === 'object' && 'configured' in x) setView(x as View);
+            else await load();
+          }}
+        />
+      )}
 
       {v.member && (
         <Card className="k-stack">

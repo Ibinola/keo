@@ -41,6 +41,7 @@ const FEES: Record<string, number> = {
   revoke: 1_500_000,
   create: 15_000_000,
   transfer: 200_000,
+  release: 600_000,
 };
 
 const sym = (k: string) => xdr.ScVal.scvSymbol(k);
@@ -85,6 +86,8 @@ export class FakeChain implements ChainRpc {
   readonly used = new Set<string>(); // consumed offers
   readonly pots = new Map<string, Offer>();
   readonly balances = new Map<string, bigint>();
+  /** Per-pot payout state (`state()`): positive payouts and the total released. */
+  readonly payouts = new Map<string, { payouts: number; released: bigint }>();
   readonly txs = new Map<
     string,
     { status: 'SUCCESS' | 'FAILED'; ledger: number; fee: bigint; env: string }
@@ -175,13 +178,21 @@ export class FakeChain implements ChainRpc {
   }
 
   /** A confirmed release of the whole balance to the recipient (D04), as the pot emits it. */
-  release(pot: string, caller: string) {
+  release(pot: string, caller: string, txHash?: string) {
+    this.ledger += 1;
+    return this.applyRelease(pot, caller, txHash ?? randomBytes(32).toString('hex'));
+  }
+
+  /** The pot's `release` body: zero balance changes nothing; otherwise pay all and count it. */
+  private applyRelease(pot: string, caller: string, tx: string) {
     const o = this.pots.get(pot)!;
     const amount = this.balances.get(pot) ?? 0n;
-    this.ledger += 1;
+    if (amount <= 0n) return null;
+    const st = this.payouts.get(pot) ?? { payouts: 0, released: 0n };
+    const next = { payouts: st.payouts + 1, released: st.released + amount };
+    this.payouts.set(pot, next);
     this.balances.set(pot, 0n);
     this.balances.set(o.recipient, (this.balances.get(o.recipient) ?? 0n) + amount);
-    const tx = randomBytes(32).toString('hex');
     this.emitTransfer({ from: pot, to: o.recipient, amount, txHash: tx });
     return this.emit({
       contractId: pot,
@@ -190,8 +201,8 @@ export class FakeChain implements ChainRpc {
       value: xdr.ScVal.scvMap([
         entry('amount', nativeToScVal(amount, { type: 'i128' })),
         entry('caller', new Address(caller).toScVal()),
-        entry('payouts', xdr.ScVal.scvU32(1)),
-        entry('total', nativeToScVal(amount, { type: 'i128' })),
+        entry('payouts', xdr.ScVal.scvU32(next.payouts)),
+        entry('total', nativeToScVal(next.released, { type: 'i128' })),
       ]),
     });
   }
@@ -292,6 +303,14 @@ export class FakeChain implements ChainRpc {
       const [from, , amount] = call!.args.map((a) => scValToNative(a)) as [string, string, bigint];
       return (this.balances.get(from) ?? 0n) < amount ? 'Error(Contract, #10)' : null;
     }
+    if (fn === 'release') {
+      const pot = Address.fromScAddress(call!.contractAddress).toString();
+      const o = this.pots.get(pot);
+      if (!o) return 'Error(Storage, MissingValue) no pot';
+      const caller = scValToNative(call!.args[0]!) as string;
+      const pub = BigInt(this.now) >= o.deadline || (this.payouts.get(pot)?.payouts ?? 0) > 0;
+      return !pub && caller !== o.organizer ? 'Error(Contract, #1)' : null;
+    }
     const o = offerFromScVal(call!.args[0]!);
     const d = offerDigest(o);
     const t = BigInt(this.now);
@@ -357,6 +376,7 @@ export class FakeChain implements ChainRpc {
           }),
         }),
       ];
+    if (fn === 'release') return [addrCreds(scValToNative(call!.args[0]!) as string, root)];
     const o = offerFromScVal(call!.args[0]!);
     void tx;
     return [addrCreds(fn === 'create' ? o.organizer : o.recipient, root)];
@@ -528,6 +548,11 @@ export class FakeChain implements ChainRpc {
       });
       return;
     }
+    if (fn === 'release') {
+      const pot = Address.fromScAddress(call!.contractAddress).toString();
+      this.applyRelease(pot, scValToNative(call!.args[0]!) as string, txHash ?? '');
+      return;
+    }
     const o = offerFromScVal(call!.args[0]!);
     const d = offerDigest(o);
     if (fn === 'accept') this.accepted.add(d);
@@ -600,6 +625,15 @@ export class FakeChain implements ChainRpc {
             .sort()
             .map((k) => entry(k, base[k]!)),
         ),
+      );
+    }
+    if (fn === 'state' && this.pots.has(contract)) {
+      const st = this.payouts.get(contract) ?? { payouts: 0, released: 0n };
+      return ok(
+        xdr.ScVal.scvMap([
+          entry('payouts', xdr.ScVal.scvU32(st.payouts)),
+          entry('released', nativeToScVal(st.released, { type: 'i128' })),
+        ]),
       );
     }
     if (fn === 'get_context_rule') {

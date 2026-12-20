@@ -4,7 +4,7 @@
 
 Keo is a group contribution platform built on Stellar that automatically tracks contributions and restricts payouts to the intended recipient.
 
-> **What works today** — Local passkey sign-in, private drafts and account-owned collection records work. The [testnet contracts](docs/deployment.md) run separately. The public demo uses synthetic data and simulated participation, payments and receipts. The web app does not send or release funds. The [original walkthrough](https://claude.ai/artifact/5gETUFDUivKeYrnw9fPp5s) is also a simulation.
+> **What works today** — Local passkey sign-in, private drafts and account-owned collection records work. The [testnet contracts](docs/deployment.md) run separately. The public demo uses synthetic data and simulated participation, payments and receipts. Signed-in members can pay test USDC on Stellar Testnet; the release (payout) step is built and tested offline but has not yet been run live. The [original walkthrough](https://claude.ai/artifact/5gETUFDUivKeYrnw9fPp5s) is also a simulation.
 
 ## Problem and audience
 
@@ -16,16 +16,16 @@ One shareable collection link. Each member gets a personal payment address, so K
 
 ## Capabilities and status
 
-| Capability                                        | Status                                                                         |
-| ------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Fixed, Minimum and Flexible contribution types    | Built in the app on Testnet (Prompt 16); live funded payment not yet run       |
-| Recipient invitation, acceptance and activation   | Built in the app on Testnet (Prompt 15); virtual-passkey evidence              |
-| Personal payment addresses and automatic matching | Built (member W addresses, indexer, reconciliation); read-only Testnet probe   |
-| Passkey accounts (sign-up, sign-in, sessions)     | Built for localhost (Prompt 14); hosted domain not set up                      |
-| Smart wallet and sponsored fees                   | Built in the app on Testnet (Prompt 15)                                        |
-| Recipient-only payout enforced by a contract      | Pots created by the app on Testnet; contributions and release not built        |
-| Receipts, WhatsApp summary, explorer links        | Receipts and explorer links built (Prompt 16); WhatsApp summary prototype only |
-| Reproducible test funding and one-command demo    | Not started                                                                    |
+| Capability                                        | Status                                                                                    |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Fixed, Minimum and Flexible contribution types    | Built in the app on Testnet (Prompt 16); live funded payment not yet run                  |
+| Recipient invitation, acceptance and activation   | Built in the app on Testnet (Prompt 15); virtual-passkey evidence                         |
+| Personal payment addresses and automatic matching | Built (member W addresses, indexer, reconciliation); read-only Testnet probe              |
+| Passkey accounts (sign-up, sign-in, sessions)     | Built for localhost (Prompt 14); hosted domain not set up                                 |
+| Smart wallet and sponsored fees                   | Built in the app on Testnet (Prompt 15)                                                   |
+| Recipient-only payout enforced by a contract      | Pots created by the app on Testnet; guided payments live; release built, not yet run live |
+| Receipts, WhatsApp summary, explorer links        | Receipts and explorer links built (Prompt 16); WhatsApp summary prototype only            |
+| Reproducible test funding and one-command demo    | Not started                                                                               |
 
 Requirement IDs and statuses: [docs/requirements.md](docs/requirements.md). Only K07 (the contracts, against their Testnet criteria) is Verified; nothing user-facing is. Keo's factory is deployed on Stellar Testnet with ordinary-account acceptance tests (contract IDs, wasm hashes and transactions: [docs/deployment.md](docs/deployment.md)); the signed-in app now deploys passkey wallets and accepts, revokes and opens collections on Testnet (app transactions in the same file, made with a virtual passkey in automated tests). Guided contributions, the indexer and pot verification are built (Prompt 16) and tested offline and read-only against Testnet; one live Fixed payment of 1.00 test USDC was made and credited (see [deployment evidence](docs/deployment.md#live-funded-contribution-on-testnet-prompt-16-20-dec-2026)). There are no hosted URLs or releases yet.
 
@@ -90,7 +90,7 @@ Passkeys: open the app at `http://localhost:3000` (not `127.0.0.1`, which is a d
 
 Contributions (Prompt 16): on an active collection a member joins from its link (optional display name), presses **Check now** (the server verifies the pot against the accepted terms and reconciles indexed payments with the live balance), enters an amount within the type's rules, reviews the exact test USDC, member address and a labelled estimate, and approves with a passkey. Keo's sponsor pays the fee. A payment counts only once its own transfer event is indexed. The indexer runs inside the server every 5 s when the chain variables are set (`KEO_INDEXER=off` disables it; optional `STELLAR_RPC_URL`). `npm run probe:index` runs a read-only Testnet indexer check without keys.
 
-Real and simulated: the `/demo` journey and the seeded example collections are simulated and labelled. Signed-in wallets, invitations, acceptance, activation, pot verification, indexing and guided payments use Stellar Testnet. Limitations: Testnet only, localhost passkeys, one server process per database, no payout (release) screen, estimates use labelled demo rates, and only a single live contribution has been run so far (more need a funded test-USDC treasury).
+Real and simulated: the `/demo` journey and the seeded example collections are simulated and labelled. Signed-in wallets, invitations, acceptance, activation, pot verification, indexing and guided payments use Stellar Testnet. Limitations: Testnet only, localhost passkeys, one server process per database, a release (payout) screen that is tested offline but not yet run live on Testnet, estimates use labelled demo rates, and only a single live contribution has been run so far (more need a funded test-USDC treasury).
 
 Use **Check again** to recover an unfinished network operation. Viewing status alone never sends a transaction. If self-collection approval expires before the deadline, accept the original terms again and approve opening separately.
 

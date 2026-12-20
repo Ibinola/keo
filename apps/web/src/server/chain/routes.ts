@@ -6,6 +6,7 @@ import type { NextRequest } from 'next/server';
 import {
   cancelRecipientInvitation,
   getAttemptByRequest,
+  getChainRequest,
   getVerifiedTerms,
   getChainCollection,
   inviteRecipient,
@@ -37,6 +38,15 @@ import {
   prepareContribution,
   refreshContributions,
 } from './contribute';
+import {
+  RELEASE_OPERATION,
+  approveRelease,
+  cancelRelease,
+  prepareRelease,
+  refreshReleases,
+  releaseView,
+} from './release';
+import type { ChainDeps } from './sponsor';
 
 export const INVITE_TTL_SECONDS = 7 * 86_400;
 
@@ -215,7 +225,13 @@ export async function contributionsPayload(accountId: string, collectionId: stri
     if (e instanceof KeoError && e.code === 'CHAIN_NOT_CONFIGURED') return { configured: false };
     throw e;
   }
-  return contributionsView(deps, accountId, collectionId);
+  return fullView(deps, accountId, collectionId);
+}
+
+/** The payments view plus the release (payout) view, both passive. */
+async function fullView(deps: ChainDeps, accountId: string, collectionId: string) {
+  const view = await contributionsView(deps, accountId, collectionId);
+  return { ...view, release: await releaseView(deps, accountId, collectionId) };
 }
 
 /**
@@ -232,10 +248,10 @@ export async function contributionAction(
   switch (body.action) {
     case 'check':
       await checkCollection(deps, accountId, collectionId);
-      return contributionsView(deps, accountId, collectionId);
+      return fullView(deps, accountId, collectionId);
     case 'refresh':
       await refreshContributions(deps, accountId, collectionId);
-      return contributionsView(deps, accountId, collectionId);
+      return fullView(deps, accountId, collectionId);
     case 'prepare':
       return prepareContribution(deps, {
         accountId,
@@ -259,8 +275,35 @@ export async function contributionAction(
       await assertRequestInCollection(accountId, collectionId, body.requestId);
       await cancelApproval(deps, accountId, body.requestId);
       await refreshContributions(deps, accountId, collectionId);
-      return contributionsView(deps, accountId, collectionId);
+      return fullView(deps, accountId, collectionId);
     }
+    case 'release-prepare':
+      return prepareRelease(deps, {
+        accountId,
+        collectionId,
+        idempotencyKey: body.idempotencyKey,
+        rpId: getAuthConfig().rpId,
+      });
+    case 'release-approve': {
+      if (typeof body.requestId !== 'string') throw new KeoError('REQUEST_REFUSED', 'requestId');
+      await assertReleaseInCollection(accountId, collectionId, body.requestId);
+      await approveRelease(deps, {
+        accountId,
+        requestId: body.requestId,
+        response: body.response,
+        webauthn: getAuthConfig(),
+      });
+      return fullView(deps, accountId, collectionId);
+    }
+    case 'release-cancel': {
+      if (typeof body.requestId !== 'string') throw new KeoError('REQUEST_REFUSED', 'requestId');
+      await assertReleaseInCollection(accountId, collectionId, body.requestId);
+      await cancelRelease(deps, accountId, body.requestId);
+      return fullView(deps, accountId, collectionId);
+    }
+    case 'release-refresh':
+      await refreshReleases(deps, accountId, collectionId);
+      return fullView(deps, accountId, collectionId);
     default:
       throw new KeoError('REQUEST_REFUSED', 'action');
   }
@@ -275,5 +318,22 @@ async function assertRequestInCollection(
   const db = await getDb();
   const a = await getAttemptByRequest(db, requestId).catch(() => null);
   if (!a || a.userId !== accountId || a.collectionId !== collectionId)
+    throw new KeoError('NOT_FOUND');
+}
+
+/** The request must be this account's release in this collection. */
+async function assertReleaseInCollection(
+  accountId: string,
+  collectionId: string,
+  requestId: string,
+) {
+  const db = await getDb();
+  const r = await getChainRequest(db, requestId).catch(() => null);
+  if (
+    !r ||
+    r.actor !== accountId ||
+    r.collectionId !== collectionId ||
+    r.operation !== RELEASE_OPERATION
+  )
     throw new KeoError('NOT_FOUND');
 }

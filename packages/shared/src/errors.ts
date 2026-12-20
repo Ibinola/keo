@@ -59,6 +59,10 @@ export const ERROR_CODES = {
     'Your wallet does not hold enough test USDC for that amount. Nothing was sent.',
   COLLECTION_CLOSED:
     'This collection’s deadline has passed, so Keo no longer guides payments to it.',
+  RELEASE_NOT_ALLOWED:
+    'Before the closing date, only the organizer can send the money to the recipient. Nothing was sent.',
+  NOTHING_TO_RELEASE:
+    'There is no test USDC in this collection to send right now. Nothing was sent.',
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;
@@ -96,6 +100,8 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   NOT_RECONCILED: 409,
   INSUFFICIENT_FUNDS: 409,
   COLLECTION_CLOSED: 409,
+  RELEASE_NOT_ALLOWED: 403,
+  NOTHING_TO_RELEASE: 409,
 };
 
 export class KeoError extends Error {
