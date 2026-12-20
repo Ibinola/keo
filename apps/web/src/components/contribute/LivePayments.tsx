@@ -419,7 +419,7 @@ export function LivePayments({
             onChange={(e) => isDisplayCurrency(e.target.value) && setCurrency(e.target.value)}
             options={DISPLAY_CURRENCIES.map((c) => ({ value: c, label: c }))}
           />
-          {!v.open && (
+          {!v.open && v.bounds?.allowed !== false && (
             <Notice tone="neutral">
               Paying from Keo opens once this collection has been checked and its payments are
               counted up to date. Use &ldquo;Check now&rdquo; above.
@@ -455,7 +455,7 @@ export function LivePayments({
                   { term: 'You pay', detail: usdc(prep.review.amountBase) },
                   {
                     term: 'Estimate',
-                    detail: `${estimate(prep.review.amountBase)} (${DEMO_RATE_LABEL})`,
+                    detail: `${estimate(prep.review.amountBase)} · ${DEMO_RATE_LABEL}`,
                   },
                   { term: 'Collection', detail: title },
                   { term: 'Credited to', detail: `Member ${prep.review.memberNumber}` },
@@ -532,7 +532,7 @@ export function LivePayments({
                   <span className="k-small k-muted">{when(r.closedAt)}</span>
                 </div>
                 <span className="k-small">
-                  {estimate(r.amountBase)} ({DEMO_RATE_LABEL})
+                  {estimate(r.amountBase)} · {DEMO_RATE_LABEL}
                   {!r.guided && ' · paid to your member address outside Keo'}
                 </span>
                 <a
