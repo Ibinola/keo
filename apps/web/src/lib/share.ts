@@ -43,3 +43,10 @@ export function isDeviceLocal(origin: string): boolean {
 
 /** Configured public origin, if any (inlined at build time for client code). */
 export const CONFIGURED_ORIGIN = parseOrigin(process.env.NEXT_PUBLIC_APP_ORIGIN);
+
+/** Only the organizer of an open collection that has a code gets the link to share. */
+export const canShowContributionLink = (c: {
+  state: string;
+  publicCode: string | null;
+  organizer: boolean;
+}): boolean => c.state === 'active' && c.organizer && c.publicCode !== null;

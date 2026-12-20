@@ -6,13 +6,6 @@ import { isDeviceLocal, sharePath } from '../../lib/share';
 import { Button } from '../ui/Button';
 import { Card, Notice } from '../ui/Display';
 
-/** Only the organizer of an open collection that has a code gets the link to share. */
-export const canShowContributionLink = (c: {
-  state: string;
-  publicCode: string | null;
-  organizer: boolean;
-}): boolean => c.state === 'active' && c.organizer && c.publicCode !== null;
-
 export function ContributionLink({ code }: { code: string }) {
   const [origin, setOrigin] = useState<string | null>(null);
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);

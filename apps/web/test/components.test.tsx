@@ -9,10 +9,8 @@ import { Button, IconButton } from '../src/components/ui/Button';
 import { Notice, ProgressBar, StatusBadge } from '../src/components/ui/Display';
 import { TextField } from '../src/components/ui/Field';
 import { TxStatusRow } from '../src/components/ui/Keo';
-import {
-  ContributionLink,
-  canShowContributionLink,
-} from '../src/components/contribute/ContributionLink';
+import { ContributionLink } from '../src/components/contribute/ContributionLink';
+import { canShowContributionLink } from '../src/lib/share';
 
 test('logo is named for assistive technology, or hidden when a label already names it', () => {
   assert.match(html(<KeoLogo />), /role="img" aria-label="Keo"/);

@@ -9,7 +9,8 @@ import { LinkButton } from '../ui/Button';
 import { Card, StatusBadge, SummaryList } from '../ui/Display';
 import { Disclosure } from '../ui/Keo';
 import { CollectionSteps } from '../chain/ChainSteps';
-import { ContributionLink, canShowContributionLink } from '../contribute/ContributionLink';
+import { ContributionLink } from '../contribute/ContributionLink';
+import { canShowContributionLink } from '../../lib/share';
 import { LivePayments } from '../contribute/LivePayments';
 
 export function rolesLabel(r: AccountCollectionDetail['view']['roles']): string {
