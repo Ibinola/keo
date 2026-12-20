@@ -214,4 +214,4 @@ D48 applies D3b with the original B icon to the app, favicon and [design system]
 
 ## Next task
 
-Run a second member plus a live Minimum payment. Then the release (payout) flow under D04, after approval. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval.
+Member 2's live payment on the Minimum pot is blocked by the D18/E5 payment fee cap (simulated fee about 1.64M stroops against a 1.10M cap; four refusals, nothing sent; see deployment.md). Find why that wallet simulates higher (the organizer's wallet did not), then decide with the maintainer whether to raise the cap by a recorded decision. Then the release (payout) flow under D04, after approval. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval.

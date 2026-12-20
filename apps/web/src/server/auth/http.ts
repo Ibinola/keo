@@ -148,6 +148,9 @@ export function errorResponse(e: unknown): NextResponse {
       '[keo] request failed:',
       e instanceof KeoError ? e.code : String((e as Error)?.message ?? e).slice(0, 200),
     );
+  else if (e instanceof KeoError && e.detail)
+    // Refusals carry a developer detail (never user input or secrets); log it so they are diagnosable.
+    console.warn('[keo] request refused:', e.code, e.detail.slice(0, 200));
   const res = NextResponse.json(body, { status });
   res.headers.set('cache-control', 'no-store');
   return res;

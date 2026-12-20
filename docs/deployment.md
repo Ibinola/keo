@@ -250,3 +250,23 @@ Checked independently of the app on 20 Dec (Horizon and Soroban RPC):
 - Verification gate: three pot verifications `verified` (activation check, Check now, pre-payment re-check) before the payment was signed.
 
 Not covered by this run: the release (payout) flow, a second contributing member, Minimum and Flexible payments on a live pot (deterministic tests only), mobile viewport screenshots, and the live panel at 375 and 1440 px.
+
+## Live Minimum collection, second member (Prompt 16 follow-up, 20 Dec 2026)
+
+Same setup as above (Chrome, real Touch ID, port 3100, isolated database). A self-collection (organizer is the recipient, D32), type Minimum, 1.00 test USDC minimum, closes 23 Dec 2026; pot `CBKMQI…H7DN6P`. Two accounts: organizer "Dorcas Chrome" (member 1) and a new account "Tunde Chrome" (member 2, wallet `CCSOZT…5HB7AB`).
+
+| Step                                       | Transaction                                                                                                                       | Ledger  | Fee (stroops) |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------- |
+| recipient `accept` (passkey)               | [`aed16c13…01bcc19`](https://stellar.expert/explorer/testnet/tx/aed16c1368a5d7b38e8fe1958f2311bd872da8d9bef0cfc8b357066a101bcc19) | 6347743 | 657,341       |
+| organizer `create` (passkey)               | [`38bf75df…cd26ea`](https://stellar.expert/explorer/testnet/tx/38bf75df1aa0959c7e700ea3412d3a4a401492f75847f7e5250692beb3cd26ea)  | 6347898 | 19,767,940    |
+| **member 1 pays 1.50 test USDC (passkey)** | [`886254a9…978a2f`](https://stellar.expert/explorer/testnet/tx/886254a92481e684dd9da4d85d713f447e1791e8784de7c86e5323c909978a2f)  | 6347916 | 703,531       |
+| member 2 wallet deploy                     | [`e40a348b…aeb773`](https://stellar.expert/explorer/testnet/tx/e40a348b7accacf957e2badffc96c6315a7b1d921f9c6923913d5e7d5aaeb773)  | 6347932 | 703,314       |
+| member 2 grant 5 test USDC (D19)           | [`b0da6df7…cf6014`](https://stellar.expert/explorer/testnet/tx/b0da6df7cb64b933161582ea4fe3a5ac01ed47cc8ec32971566f24b23dcf6014)  | 6347938 | 697,229       |
+
+Results (live):
+
+- Minimum rule: 0.50 was refused by the guided check ("The smallest amount is 1.00 test USDC"); 1.50 was accepted and credited to member 1 in 7 s from signing. Pot balance read from the token contract: 15000000 base units (1.5 USDC), equal to the counted total; reconciliation `reconciled` before and after.
+- Second member: joined through the organizer's contribution link as member 2 (the new link card on the organizer page worked live), passed the live pot check, and has a funded wallet. Treasury `keo-e1` 23.2975 USDC after the third grant (above the 20 USDC floor).
+- **Not achieved: member 2's payment.** Four attempts of 1.00 test USDC were each refused after the passkey approval and before signing: `POLICY_REJECTED fee 1637843 above the cap 1100000` (the log first captured 1,637,843, then 1,639,492). The fee cap (D18/E5) is a safeguard and was not changed. All four requests are `cancelled` with `sends = 0` and no transaction hash; nothing moved and nothing was uncertain. The organizer's payment from a similar wallet stayed within the cap, so the cause of the higher simulated fee for member 2's wallet (for example a one-off storage cost) is not known yet. The user chose to retry unchanged, which did not help.
+
+Not covered: a second contributor's attribution on a live pot, a Flexible payment, the release flow.
