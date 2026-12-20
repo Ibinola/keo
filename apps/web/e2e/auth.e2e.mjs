@@ -573,6 +573,7 @@ try {
     // Both people share one connection. Start the second scenario after the
     // 20-mutation window containing the wallet deployments, even on fast ledgers.
     const selfStart = Date.now() + 61_000;
+    let selfCollectionId = null;
     // The treasury is configured for the server only when KEO_E2E_GRANT asks for it (startServer).
     const grantMode = process.env.KEO_E2E_GRANT || 'unconfigured';
     await step('testnet: grant outcome matches ' + grantMode, async () => {
@@ -693,6 +694,7 @@ try {
       const l = await call(org.page, '/api/drafts/e2eself1/lock', 'POST', { expectedRevision: 1 });
       assert.equal(l.body.ok, true, JSON.stringify(l.body));
       const id = l.body.collectionId;
+      selfCollectionId = id;
       await passkeyStep(org, id, 'Review and accept', 'Approve with passkey');
       await org.page.getByRole('button', { name: 'Review and open' }).waitFor({ timeout: T });
       await passkeyStep(org, id, 'Review and open', 'Open with passkey');
@@ -744,6 +746,112 @@ try {
       });
       assert.equal(forged.status, 404, JSON.stringify(forged.body));
     });
+
+    // Funded release in the browser (D04, D53). Needs the treasury grant (5 test USDC to the
+    // organizer's wallet), so it runs only with KEO_E2E_GRANT=confirmed. The organizer is also the
+    // recipient: the payout goes back to the organizer's own wallet.
+    if (grantMode === 'confirmed' && selfCollectionId) {
+      await step(
+        'testnet: a funded payment is released to the recipient with a passkey',
+        async () => {
+          const id = selfCollectionId;
+          const path = `/api/collections/${id}/contributions`;
+          const base = 20_000_000n; // 2.00 test USDC, above the Minimum floor, below the grant
+          await org.page.goto(`/collections/${id}`);
+          const link = await org.page
+            .getByText(/\/c\/[a-z0-9]{8,}/)
+            .first()
+            .textContent();
+          const publicCode = link.match(/\/c\/([a-z0-9]+)/)[1];
+          const joined = await call(org.page, `/api/c/${publicCode}/join`, 'POST', {});
+          assert.ok([200, 201].includes(joined.status), JSON.stringify(joined.body));
+          await org.page.goto(`/collections/${id}`);
+          await org.page.getByRole('button', { name: 'Check now' }).first().click();
+          await org.page.waitForTimeout(500);
+          // The panel ignores other actions while a check runs: wait for no busy button.
+          await org.page.waitForFunction(
+            () => !document.querySelector('button[aria-busy="true"]'),
+            null,
+            {
+              timeout: T,
+            },
+          );
+          await org.page
+            .getByText('Every payment Keo has counted matches the balance')
+            .waitFor({ timeout: T });
+
+          // Pay with the passkey.
+          await org.page.getByLabel('Amount (test USDC)').fill('2');
+          await org.page.getByRole('button', { name: 'Review payment' }).click();
+          // Report the panel's own refusal instead of timing out when no approval appears.
+          await org.page
+            .getByRole('button', { name: 'Approve with passkey' })
+            .waitFor({ timeout: 30_000 })
+            .catch(async () => {
+              const alert = await org.page.getByRole('alert').allTextContents();
+              const note = await org.page.locator('main').innerText();
+              throw new Error(
+                `no payment approval: ${alert.join(' | ')} :: ${JSON.stringify(note.slice(note.indexOf('Send to the recipient'), note.indexOf('Your payments')))}`,
+              );
+            });
+          await org.page
+            .getByRole('button', { name: 'Approve with passkey' })
+            .click({ timeout: T });
+          let view;
+          for (let i = 0; i < 40; i++) {
+            await call(org.page, path, 'POST', { action: 'refresh' });
+            view = (await call(org.page, path)).body;
+            if (view.receipts?.length >= 1) break;
+            await org.page.waitForTimeout(3000);
+          }
+          assert.equal(view.receipts.length, 1, 'the payment was never credited');
+          assert.equal(view.receipts[0].amountBase, base.toString());
+          assert.match(view.receipts[0].txHash, /^[0-9a-f]{64}$/);
+          evidence.push(['funded-payment', view.receipts[0].txHash]);
+
+          // Release: before the deadline the organizer may, and the panel shows the exact amount.
+          await org.page.goto(`/collections/${id}`);
+          await org.page.getByRole('button', { name: 'Check now' }).first().click();
+          await org.page
+            .getByText('As the organizer, you can send the money before the closing date.')
+            .first()
+            .waitFor({ timeout: T });
+          await org.page.getByRole('button', { name: 'Review sending' }).click();
+          await org.page
+            .getByRole('heading', { name: 'Check before you approve' })
+            .waitFor({ timeout: T });
+          await org.page.getByText('2.00 test USDC').first().waitFor();
+          await org.page
+            .getByRole('button', { name: 'Approve with passkey' })
+            .click({ timeout: T });
+          let rel;
+          for (let i = 0; i < 40; i++) {
+            await call(org.page, path, 'POST', { action: 'release-refresh' });
+            rel = (await call(org.page, path)).body.release;
+            if (rel.payouts.length >= 1) break;
+            await org.page.waitForTimeout(3000);
+          }
+          assert.equal(rel.payouts.length, 1, 'the release was never indexed');
+          assert.equal(rel.payouts[0].amountBase, base.toString());
+          assert.match(rel.payouts[0].txHash, /^[0-9a-f]{64}$/);
+          assert.equal(rel.balanceBase, '0');
+          evidence.push(['release', rel.payouts[0].txHash]);
+          await org.page.reload();
+          await org.page
+            .getByRole('heading', { name: 'Sent to the recipient' })
+            .waitFor({ timeout: T });
+          await org.page
+            .getByText('There is nothing in the collection to send right now.')
+            .waitFor();
+          // A second release is refused: a zero balance unlocks nothing.
+          const again = await call(org.page, path, 'POST', {
+            action: 'release-prepare',
+            idempotencyKey: 'e2erelease00000003',
+          });
+          assert.equal(again.status, 409, JSON.stringify(again.body));
+        },
+      );
+    }
     await org.context.close();
     await rec.context.close();
   }
