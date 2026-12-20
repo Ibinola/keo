@@ -701,6 +701,45 @@ try {
       );
       assert.match(accepted.hash, /^[0-9a-f]{64}$/);
       evidence.push(['self-accept', accepted.hash], ['self-pot', p.potAddress, p.createdTxHash]);
+
+      // Release panel (D04, D53) on the real, empty pot. A funded release needs test USDC and a
+      // real passkey approval; it is covered by the offline release tests and the live run.
+      const path = `/api/collections/${id}/contributions`;
+      await org.page.goto(`/collections/${id}`);
+      await org.page
+        .getByRole('heading', { name: 'Send to the recipient' })
+        .waitFor({ timeout: T });
+      const card = org.page.locator('section, div').filter({
+        has: org.page.getByRole('heading', { name: 'Send to the recipient' }),
+      });
+      // Before any check the panel shows no amount and offers no sending.
+      await org.page.getByText('Use “Check now” above to see what can be sent.').waitFor();
+      assert.equal(await org.page.getByRole('button', { name: 'Review sending' }).count(), 0);
+      await org.page.getByRole('button', { name: 'Check now' }).first().click();
+      await org.page.getByText('In the collection now').waitFor({ timeout: T });
+      await org.page.getByText('There is nothing in the collection to send right now.').waitFor();
+      assert.equal(await org.page.getByRole('button', { name: 'Review sending' }).count(), 0);
+      assert.equal((await card.getByText('0.00 test USDC').count()) > 0, true);
+      // The server refuses the same request made directly: a zero balance unlocks nothing.
+      const none = await call(org.page, path, 'POST', {
+        action: 'release-prepare',
+        idempotencyKey: 'e2erelease00000001',
+      });
+      assert.equal(none.status, 409, JSON.stringify(none.body));
+      assert.match(JSON.stringify(none.body), /NOTHING_TO_RELEASE/);
+      // Someone who is not in the collection cannot see it or act on it.
+      const outsider = await call(rec.page, path, 'POST', {
+        action: 'release-prepare',
+        idempotencyKey: 'e2erelease00000002',
+      });
+      assert.equal(outsider.status, 404, JSON.stringify(outsider.body));
+      // A release approval cannot be forged without a request of this collection.
+      const forged = await call(org.page, path, 'POST', {
+        action: 'release-approve',
+        requestId: '00000000-0000-4000-8000-000000000000',
+        response: {},
+      });
+      assert.equal(forged.status, 404, JSON.stringify(forged.body));
     });
     await org.context.close();
     await rec.context.close();
