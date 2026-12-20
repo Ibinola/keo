@@ -13,6 +13,7 @@ import {
   getChainCollection,
   getChainRequest,
   latestReconciliation,
+  loadAccounting,
   memberOf,
   setPrepared,
   type ChainCollection,
@@ -506,8 +507,13 @@ export async function releaseView(
         amountBase: String(e.amount),
       }))
     : [];
+  // Shown only while the last reconciled balance still equals what Keo has counted since: a
+  // payment counted after that check makes the stored balance stale (seen live on 20 Dec).
+  const held = (await loadAccounting(deps.db, c.id)).heldBase;
   const balance =
-    reconciliation?.outcome === 'reconciled' ? reconciliation.onChainBalanceBase : null;
+    reconciliation?.outcome === 'reconciled' && reconciliation.onChainBalanceBase === held
+      ? held
+      : null;
   const decision =
     c.state === 'active' && balance !== null
       ? releaseDecision(role, {

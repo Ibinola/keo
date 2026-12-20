@@ -12,6 +12,7 @@ import {
   type Db,
 } from '@keo/db';
 import { checkCollection } from '../src/server/chain/contribute';
+import { syncPot } from '../src/server/chain/indexer';
 import {
   RELEASE_MAX_FEE,
   approveRelease,
@@ -86,8 +87,17 @@ test('before the deadline only the organizer releases; it pays the whole balance
   const before = (await releaseView(w.deps, ada.id, id)).decision;
   assert.deepEqual(before, { allowed: false, reason: 'organizer-only-before-deadline' });
 
+  // A payment counted after the last check makes the stored balance stale: no amount is shown.
+  w.chain.externalPayment(pot, USDC, nativeToScVal(1n, { type: 'u64' }));
+  await syncPot(w.deps, pot);
+  const stale = await releaseView(w.deps, organizer.id, id);
+  assert.equal(stale.balanceBase, null);
+  assert.equal(stale.decision, null);
+  await checkCollection(w.deps, organizer.id, id);
+  assert.equal((await releaseView(w.deps, organizer.id, id)).balanceBase, (4n * USDC).toString());
+
   const prep = await prepare(w, organizer, id);
-  assert.equal(prep.review.amountBase, (3n * USDC).toString());
+  assert.equal(prep.review.amountBase, (4n * USDC).toString());
   assert.equal(prep.review.recipient, recipient.wallet);
   assert.equal(prep.review.caller, organizer.wallet);
   assert.equal(prep.review.reason, 'organizer-before-deadline');
@@ -96,15 +106,15 @@ test('before the deadline only the organizer releases; it pays the whole balance
   assert.equal(r.state, 'done');
   assert.equal(w.chain.sent.length, sent + 1);
   assert.equal(w.chain.balances.get(pot), 0n);
-  assert.equal(w.chain.balances.get(recipient.wallet!), 3n * USDC);
+  assert.equal(w.chain.balances.get(recipient.wallet!), 4n * USDC);
 
   // Indexed once, reconciled, and visible to every role as a payout with its hash.
   const acc = await loadAccounting(w.db, id);
-  assert.equal(acc.releasedBase, 3n * USDC);
+  assert.equal(acc.releasedBase, 4n * USDC);
   assert.equal(acc.heldBase, 0n);
   const v = await releaseView(w.deps, ada.id, id);
   assert.equal(v.payouts.length, 1);
-  assert.equal(v.payouts[0]!.amountBase, (3n * USDC).toString());
+  assert.equal(v.payouts[0]!.amountBase, (4n * USDC).toString());
   assert.equal(v.payouts[0]!.txHash, (await getChainRequest(w.db, prep.requestId)).hash);
   assert.equal(v.balanceBase, '0');
   assert.deepEqual(v.decision, { allowed: false, reason: 'nothing-to-release' });

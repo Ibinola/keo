@@ -282,3 +282,25 @@ Read from the confirmed transactions' ledger changes on Soroban RPC (`getTransac
 | member 2, `3f91d947…9366ed` (1,430,147 total) | 1,419,035    | extending the TTL of the wallet's `SignerData` and `ContextRuleData` entries to about 30 days (ledger 6348333 + 518,400) |
 
 Member 2's wallet had only been deployed and funded (by the treasury grant), never used to sign. The first signature from a new wallet makes the account contract extend its read-only rule entries (two entries, about 0.7M each); the organizer's wallet had already done this when it signed `accept` and `create`. So the cost is a one-off per wallet per about 30 days, paid by the sponsor, not a fault: the same pattern shows in the first factory calls (accept 2,036,969 before the wallet's entries were fresh, 657,341 once they were). The first payment ever to a pot instead pays for the pot's balance entry (about 0.69M). A 1.10M cap therefore refuses any first payment from a never-signed wallet; the maximum simulated cost seen is 1.65M, inside D52's 2.0M.
+
+## Live release (payout) on Testnet (D53, 20 Dec 2026)
+
+Live, not simulated. Local server on port 3100 with the `.local/live16` database, Chrome with real Touch ID, signed in as the organizer "Dorcas Chrome". Collection "Live minimum pot" (Minimum, closes 23 Dec 2026 12:00 WAT), so before the deadline only the organizer may release (D04).
+
+| Fact                                   | Value                                                                                           |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Pot                                    | `CBKMQIDTNP5XB2QAHEDDNV5OKUADT6Z2V3BSXSDHVCQN7TJ7FUH7DN6P`                                      |
+| Caller and recipient (self-collection) | `CAIVAHFHLIC346RGRO7ZK4MMKE35EYKVYVHW7NXLD4YK3V2J5AVIDRUC`                                      |
+| Release transaction                    | `6204d41cd3118e1ff71c72a5fdc399d6d7e219133b0361b43a574d5d4cf6548e`, ledger 6,348,981, `SUCCESS` |
+| Amount                                 | 25,000,000 base units (2.50 test USDC), the whole balance                                       |
+| Fee charged to the sponsor             | 14,675 stroops (cap 2,000,000)                                                                  |
+| Sends for the request                  | 1                                                                                               |
+| Prepared to confirmed                  | 12:08:57 to 12:09:23 UTC (includes the Touch ID approval)                                       |
+
+Checked independently of the app:
+
+- `getTransaction` events: USDC SAC `transfer` from the pot to `CAIVAH…VIDRUC` for 25,000,000, and the pot's `released` event with `caller` `CAIVAH…VIDRUC`, `amount` and `total` 25,000,000 and `payouts` 1.
+- Live reads after the release (project-local CLI, simulation only): pot USDC balance `0`; pot `state` `{"payouts":1,"released":"25000000"}`; recipient wallet USDC balance `50000000`.
+- Keo's database: one `released` chain event for the hash (counted once); reconciliation before the release 25,000,000 = 25,000,000 and after it 0 = 0, both `reconciled`.
+
+The review screen showed the amount, the recipient account and the D04 reason before the passkey prompt. Found during the run and fixed afterwards: before "Check now", the release card showed the balance from an older reconciliation (1.50 instead of 2.50); it now shows no amount until the stored balance equals what Keo has counted. Not run live: a release by a non-organizer (after the deadline or for late funds) and a refused release; those are covered by offline tests only.
