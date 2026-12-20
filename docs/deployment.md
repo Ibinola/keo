@@ -304,3 +304,26 @@ Checked independently of the app:
 - Keo's database: one `released` chain event for the hash (counted once); reconciliation before the release 25,000,000 = 25,000,000 and after it 0 = 0, both `reconciled`.
 
 The review screen showed the amount, the recipient account and the D04 reason before the passkey prompt. Found during the run and fixed afterwards: before "Check now", the release card showed the balance from an older reconciliation (1.50 instead of 2.50); it now shows no amount until the stored balance equals what Keo has counted. Not run live: a release by a non-organizer (after the deadline or for late funds) and a refused release; those are covered by offline tests only.
+
+## Prompt 17 verification and Testnet e2e (20 Dec 2026)
+
+**Repeatable verification of the Prompt 16 runs.** `contracts/testnet/evidence/app-20261220.json` (registered in `deployments.json` as `app16`) records both live pots (offers from the app database), the 13 transactions of the Chrome run and the 4 of the abandoned first run. `npm run verify:deployment` now checks, read-only, for P16-fixed and P16-minimum: pinned pot code, registry record = accepted offer (organizer, recipient, token, deadline, terms hash, salt), config, live state and balance, every transaction's success, ledger and fee on RPC and Horizon, and a rebuild of each pot from Horizon transfers (member attribution by member number, payments in − payouts = recorded balance, no payout to anyone but the recipient). Result on 20 Dec: **138 verified, 0 failed, 0 unavailable**. When RPC retention passes these ledgers, RPC reports them unavailable and Horizon still confirms; a check confirmed by no source is reported unavailable, never verified.
+
+**Index probe** (`npm run probe:index`, read-only): now reports received, released and remaining separately using the production accounting (`computeAccounting`; payouts are never added to payments in). 20 Dec: P16-fixed received 10,000,000, released 0, remaining 10,000,000 = live balance; P16-minimum received 25,000,000 (member 1: 15,000,000, member 2: 10,000,000), released 25,000,000 in 1 payout, remaining 0 = live balance; both Prompt 15 pots 0. Factory caught up to ledger 6,350,754, 29 pots created, no gap.
+
+**Testnet e2e, virtual authenticator (not Touch ID).** `KEO_E2E_TESTNET=1 KEO_E2E_GRANT=refused KEO_E2E_PORT=3201 npm run test:e2e`: 22 passed, 0 failed. The grant was refused live (`409 GRANT_REFUSED`: treasury below floor), so no USDC moved. The release panel on the real empty pot was checked with the check request held back: busy status line shown, every other panel action disabled, ready again after the response. Transactions (sponsored):
+
+| Step                              | Transaction                                                                                                                          |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| wallet `CAFLE3…KY5XW4M`           | [`f651d17c…045b30fd`](https://stellar.expert/explorer/testnet/tx/f651d17cbbd1d6d66d1e86310e2213f005abcb721043db7d0eabef60045b30fd)   |
+| wallet `CCCP4E…S7J6KRLL`          | [`02da856e…337dec72`](https://stellar.expert/explorer/testnet/tx/02da856ef75479b06c8ccf2f4f1c86fc835ffd4fef2136cfe3829dd1337dec72)   |
+| accept                            | [`ed3168e9…dd7eb722`](https://stellar.expert/explorer/testnet/tx/ed3168e9c3ba45884d7ebaa7ec61d5c4fb1cc1dc18d701d4d0f870a7dd7eb722)   |
+| revoke                            | [`846c6f74…7dec82`](https://stellar.expert/explorer/testnet/tx/846c6f7455ae764ab7c84599ae2c15e47e20c8aa1c3da6cc8d675e7986dbae82)     |
+| accept again                      | [`eb0a16b5…dd1d4f6`](https://stellar.expert/explorer/testnet/tx/eb0a16b5855439f23f8d3fefb09098625e20a3832a1f70e22fe17a375ed1d4f6)    |
+| create, pot `CDIS37…TDYT4K`       | [`15c58b81…2499f771`](https://stellar.expert/explorer/testnet/tx/15c58b819e38eca60b342e838ef14772d2a22db29e75d60d6eadff352499f771)   |
+| self accept                       | [`26373c65…4aeb9a6f`](https://stellar.expert/explorer/testnet/tx/26373c651f983788180c6c956a7cc2df997b0750b5d4a2809bf1263b4aeb9a6f)   |
+| self create, pot `CDIYNJ…77A2ZG7` | [`93e56c18…2967c3e2a5`](https://stellar.expert/explorer/testnet/tx/93e56c18896ab382e6c37770060ac00e6d73c35d0bb6184f9ffd132967c3e2a5) |
+
+**Balances, 20 Dec (Horizon, read-only).** Treasury `keo-e1` 23.2975 USDC: a 5 USDC grant would leave 18.2975, below the D19 20 USDC floor, so every grant is refused until the maintainer adds faucet funds. The funded browser step (`KEO_E2E_GRANT=confirmed`) is therefore still not verified end to end. Sponsor 9,951.7 XLM.
+
+**Not run live (blocked):** releases by a non-organizer after the deadline (scenario B) and for late funds (scenario C), and a three-account organizer release (scenario A). The only funded wallets are the maintainer's real Touch ID wallets, which need physical approval; the checklist is in [progress.md](progress.md#prompt-17-payout-reliability-and-verification-20-dec). These paths are covered by offline tests only.

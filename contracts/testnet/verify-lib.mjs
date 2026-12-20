@@ -193,6 +193,20 @@ export function reconcilePot(transfers, { pot, recipient, token, asset, known })
 }
 
 /** Storage lifetime of a ledger entry, assuming about 5 s per ledger. */
+/**
+ * A pot rebuilt from its recorded transactions agrees with the end of the run: the same payouts,
+ * none to anyone but the recipient, and payments in minus payouts equal to the balance it was
+ * left holding (a pot need not be emptied: late or unreleased funds stay in it).
+ */
+export function matchesRecordedEnd(rc, end) {
+  return (
+    rc.paidOut === end.released &&
+    rc.payouts === end.payouts &&
+    rc.toOthers === 0 &&
+    BigInt(rc.summary.settlement.total) - BigInt(rc.paidOut) === BigInt(end.balance)
+  );
+}
+
 export function ttl(liveUntil, latest) {
   if (liveUntil == null) return { level: 'missing', days: null };
   const days = ((Number(liveUntil) - Number(latest)) * 5) / 86_400;

@@ -137,7 +137,7 @@ USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer
 
 - No technical blockers. Passkey `accept`/`create` proven (D23 milestone met 16 Dec, ahead of 20 Dec).
 - Not built: hosted passkey domain (RP ID) and a shared rate limiter, payout (release) UI.
-- Treasury `keo-e1` holds 28.2975 USDC after two grants in the live run; each further grant needs it to stay at or above 20.
+- Treasury `keo-e1` holds 23.2975 USDC (20 Dec, after three live grants); a 5 USDC grant needs at least 25, so grants are refused until a faucet top-up.
 - Prerequisites before M6: hosting account, Supabase project, funded treasury (about 96 USDC more by 22 Dec, manual faucet). D26 architecture approved; `KEOTEST` factory not deployed.
 - Optional: OpenZeppelin Relayer API key if Channels should replace the Keo sponsor (D18).
 
@@ -219,6 +219,20 @@ D48 applies D3b with the original B icon to the app, favicon and [design system]
 - Live (20 Dec): the organizer released 2.50 test USDC from "Live minimum pot" to its recipient with real Touch ID, tx `6204d41c…4cf6548e`, fee 14,675 stroops, pot balance 0, indexed once and reconciled ([evidence](deployment.md#live-release-payout-on-testnet-d53-20-dec-2026)). Found live and fixed: the release card showed a stale balance before "Check now".
 - Not done: a live release by a non-organizer (after the deadline or for late funds); the release panel has a Testnet-mode e2e step for the empty pot only (panel copy, no Review button, `NOTHING_TO_RELEASE` 409, outsider 404, forged approval 404); a funded, passkey-approved release in the browser has a step too (`KEO_E2E_GRANT=confirmed`: grant, join, pay 2.00, release, check payout and zero balance) that is NOT yet verified end to end: three confirmed-grant runs on 20 Dec reached the payment screen but the first two never opened the approval (the panel ignores a click while a check is still running; the step now waits for the check), and a fourth run was refused by the daily grant limit (3 per connection, D19, not lowered). Re-run it after the limit resets; until it passes, the live run is the only evidence for a funded release in the browser.
 
+## Prompt 17 payout reliability and verification (20 Dec)
+
+- Rules and Details re-read 20 Dec in the browser (direct fetch refused with 405): unchanged; deadline 29 Dec 21:00 WAT.
+- Fixed (D54): the payments and release panels share one action lock; a click during a check is no longer ignored (conflicting buttons are disabled, a status line names what is running, a wallet's first payment says it can take up to a minute). Two concurrent approved releases could both send (shown by a test before the fix); release prepare and approve now run one at a time per collection. "Check now" settles any participant's unfinished release by its hash; others see when a release is in flight. The release card shows who receives the money, received in total, already sent, in the collection now, and what happens to late funds. The e2e uses a held-back check request instead of fixed waits; `KEO_E2E_PORT` overrides port 3200.
+- Probe: `npm run probe:index` reports received, released and remaining per pot with the production accounting (it used to add payouts to the indexed total); covers the two Prompt 16 pots. Deployment verification covers the Prompt 16 pots and transactions (`app16` evidence).
+- Evidence: `npm run check`; `npm test` 126 package and 142 web tests; `npm run test:deployment` 19; `npm run verify:deployment` 138 verified, 0 failed; e2e offline 18/18; Testnet e2e with a virtual authenticator 22/22 (grant refused live). Live results and transactions: [deployment.md](deployment.md#prompt-17-verification-and-testnet-e2e-20-dec-2026). No new live payment or release: blocked (below).
+- Blocked: the treasury holds 23.2975 USDC, so a 5 USDC grant would breach the 20 USDC floor and is refused; the funded `KEO_E2E_GRANT=confirmed` step stays unverified. The remaining funded wallets are the maintainer's Touch ID wallets (organizer `CAIVAH…VIDRUC` 5.00, member 2 `CCSOZT…5HB7AB` 4.00 test USDC), so scenarios A to C need physical approval.
+- Manual checklist (maintainer; Chrome with Touch ID; `npm run build`, then `cd apps/web && KEO_PGLITE_DIR=.local/live16 npx next start -p 3100`; open `http://localhost:3100`):
+  - C, any time: sign in as "Tunde Chrome", open "Live minimum pot", pay 1.00, then (still Tunde) Check now, Review sending (reason: sent once already), Approve. Expect: the organizer's wallet (the recipient) +1.00, pot 0, payouts 2.
+  - A, before 22 Dec 12:00 WAT: as "Dorcas Chrome" create a Fixed 1.00 collection with the recipient account used for "Live test pot 2" as recipient; that account accepts; "Tunde Chrome" joins and pays 1.00; Dorcas releases. Expect: only the recipient wallet `CCHSEC…ELHQYX` gains 1.00.
+  - B, after 22 Dec 12:00 WAT: on "Live test pot 2" (holds 1.00, no payout yet), the recipient account (not the organizer) presses Check now, Review sending (reason: closing date passed), Approve. Expect: recipient +1.00, pot 0.
+  - After each: copy the hashes from the payout receipts; then ask a session to add them to a new evidence file and rerun `npm run verify:deployment`. After a faucet top-up to 25 USDC or more: `KEO_E2E_TESTNET=1 KEO_E2E_GRANT=confirmed npm run test:e2e`.
+- Found: an orphaned `next-server` from an earlier run held port 3200 (left running; stop it by hand if not needed).
+
 ## Next task
 
-To be decided by the maintainer. Candidates: an e2e test for the release panel; a live release by a member after a deadline. Optional: a gentler UX for a new wallet's first payment (it costs the sponsor about 1.4M stroops of rent once per wallet per 30 days; D52 covers it). Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval.
+To be decided by the maintainer. First: the Prompt 17 manual checklist (scenarios A to C) and a treasury top-up so the funded e2e can run. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval.

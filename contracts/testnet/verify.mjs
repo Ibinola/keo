@@ -441,7 +441,7 @@ const transfers = accTxs.flatMap((t) =>
   (ops.get(t.hash) ?? []).flatMap((o) => V.horizonTransfers(o.id, o.asset_balance_changes)),
 );
 for (const p of X.pots) {
-  const name = `pot ${p.label} payments in = payouts to the recipient`;
+  const name = `pot ${p.label} payments in − payouts = balance; payouts only to the recipient`;
   if (missing.length) {
     add(
       V.result(
@@ -468,11 +468,7 @@ for (const p of X.pots) {
     check(
       'reconciliation',
       name,
-      sameMembers &&
-        rc.paidOut === p.end.released &&
-        rc.payouts === p.end.payouts &&
-        rc.toOthers === 0 &&
-        rc.summary.settlement.total === rc.paidOut,
+      sameMembers && V.matchesRecordedEnd(rc, p.end),
       `in ${rc.summary.settlement.total} over ${rc.summary.settlement.payments} payments (${Object.entries(
         rc.summary.settlement.members,
       )

@@ -143,3 +143,51 @@ test('cancelled payment attempts are shown only while they are the latest', () =
   // other states are never hidden, and at most five are listed
   assert.equal(visibleAttempts(Array.from({ length: 8 }, (_, i) => a('credited', i))).length, 5);
 });
+
+test('action lock: one request at a time, a refused click says who holds the lock', async () => {
+  const { createActionLock, busyText } = await import('../src/lib/action-lock');
+  const seen: (string | null)[] = [];
+  const lock = createActionLock((h) => seen.push(h));
+  let finish!: () => void;
+  const first = lock.run('check', () => new Promise<string>((r) => (finish = () => r('done'))));
+  // A second click while the check runs does not start a request.
+  let called = false;
+  const second = await lock.run('review', async () => {
+    called = true;
+  });
+  assert.deepEqual(second, { ran: false, heldBy: 'check' });
+  assert.equal(called, false);
+  assert.equal(lock.holder, 'check');
+  finish();
+  assert.deepEqual(await first, { ran: true, value: 'done' });
+  assert.equal(lock.holder, null);
+  // A failed action still releases the lock.
+  await assert.rejects(lock.run('approve', () => Promise.reject(new Error('x'))));
+  assert.equal(lock.holder, null);
+  assert.deepEqual(seen, ['check', null, 'approve', null]);
+  assert.match(busyText('check') ?? '', /Checking the collection/);
+  assert.equal(busyText(null), null);
+});
+
+test('release panel disables its actions while another panel action runs', async () => {
+  const { ReleasePanel } = await import('../src/components/contribute/ReleasePanel');
+  const release = {
+    role: 'organizer' as const,
+    deadlineUnix: 0,
+    deadlinePassed: false,
+    payouts: [],
+    balanceBase: '20000000',
+    decision: { allowed: true, reason: 'organizer-before-deadline' as const },
+    requests: [],
+  };
+  const run = (async () => ({ ran: false, heldBy: 'check' })) as never;
+  const busy = html(
+    <ReleasePanel path="/x" release={release} onView={() => {}} busy="check" run={run} />,
+  );
+  assert.match(busy, /<button[^>]*disabled=""[^>]*>.*Review sending/s);
+  const idle = html(
+    <ReleasePanel path="/x" release={release} onView={() => {}} busy={null} run={run} />,
+  );
+  assert.doesNotMatch(idle, /disabled=""/);
+  assert.match(idle, /2\.00 test USDC/);
+});

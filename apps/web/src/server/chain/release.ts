@@ -32,7 +32,7 @@ import { buildTx, checkTransferAuth } from './contribute';
 import { ensurePotStream, syncPot } from './indexer';
 import { authDigest, checkSignedEntry } from './policy';
 import { reconcilePot } from './reconcile';
-import { checkSponsorLimits, recover, submit, type ChainDeps } from './sponsor';
+import { checkSponsorLimits, recover, serialised, submit, type ChainDeps } from './sponsor';
 import { verifyCollectionPot } from './verify';
 
 export const RELEASE_OPERATION = 'pot.release';
@@ -226,6 +226,15 @@ async function openReleases(deps: Pick<ChainDeps, 'db'>, collectionId: string) {
 }
 
 /**
+ * Release decisions for one collection run one at a time in this process (prepare, and approve
+ * from its guard to its send). Two approvals that both passed review can therefore never both
+ * send: the second re-reads the pot after the first and is withdrawn when nothing is left or the
+ * amount changed. Per process only, like the signer queues (one server, D49).
+ */
+const oneAtATime = <T>(collectionId: string, fn: () => Promise<T>) =>
+  serialised(`release:${collectionId}`, fn);
+
+/**
  * Prepares one release for the signed-in account: checks everything, records the exact
  * authorization entry the wallet must sign. Repeating the same idempotency key resumes the same
  * prepared release. A release that may still reach the network blocks a new one (for anyone).
@@ -235,6 +244,14 @@ export async function prepareRelease(
   p: { accountId: string; collectionId: string; idempotencyKey: unknown; rpId: string },
 ): Promise<PreparedRelease> {
   const key = parseKey(p.idempotencyKey);
+  return oneAtATime(p.collectionId, () => prepareLocked(deps, p, key));
+}
+
+async function prepareLocked(
+  deps: ChainDeps,
+  p: { accountId: string; collectionId: string; rpId: string },
+  key: string,
+): Promise<PreparedRelease> {
   const g = await guard(deps, p.accountId, p.collectionId);
   if (!g.decision.allowed) throw new KeoError('RELEASE_NOT_ALLOWED'); // narrowed by guard
 
@@ -319,6 +336,16 @@ export async function approveRelease(
   const r = await getChainRequest(deps.db, p.requestId).catch(() => null);
   if (!r || r.actor !== p.accountId || r.operation !== RELEASE_OPERATION || !r.collectionId)
     throw new KeoError('NOT_FOUND');
+  return oneAtATime(r.collectionId, () => approveLocked(deps, p));
+}
+
+async function approveLocked(
+  deps: ChainDeps,
+  p: { accountId: string; requestId: string; response: unknown; webauthn: WebAuthnConfig },
+): Promise<ReleaseRequestView> {
+  // Re-read inside the lock: a concurrent approval of the same request may have moved it on.
+  const r = await getChainRequest(deps.db, p.requestId);
+  if (!r.collectionId) throw new KeoError('NOT_FOUND');
   if (r.status !== 'awaiting_authorization' || !r.preparedEntry || !r.signatureExpirationLedger)
     throw new KeoError('TRANSACTION_STATE', r.status);
   const intent = intentOf(r);
@@ -471,6 +498,8 @@ export interface ReleaseView {
   decision: ReleaseDecision | null;
   /** This account's release requests, newest first, at most five. */
   requests: ReleaseRequestView[];
+  /** Another person's release may still reach the network: nobody can start one until it settles. */
+  othersInFlight: boolean;
 }
 
 /** Passive projection (GET): stored facts only, no network call. */
@@ -531,6 +560,11 @@ export async function releaseView(
   const requests = await Promise.all(
     rows.map(async (r) => releaseRequestView(await getChainRequest(deps.db, r.id))),
   );
+  const others = await deps.db.query<{ n: string }>(
+    `select count(*)::text n from transaction_requests where collection_id = $1 and operation = $2
+        and actor_user_id <> $3 and status in ('submitting','submitted','uncertain')`,
+    [c.id, RELEASE_OPERATION, accountId],
+  );
   return {
     role,
     deadlineUnix: c.deadlineUnix,
@@ -539,5 +573,6 @@ export async function releaseView(
     balanceBase: balance?.toString() ?? null,
     decision,
     requests,
+    othersInFlight: Number(others[0]?.n ?? 0) > 0,
   };
 }

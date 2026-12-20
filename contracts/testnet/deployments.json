@@ -41,6 +41,11 @@
         "app": {
           "file": "evidence/app-20261217.json",
           "sha256": "4a1dbb0f1230e496784927b5cd50eed615c5edf450efaf370add872b2a26a6f5"
+        },
+        "app16": {
+          "file": "evidence/app-20261220.json",
+          "sha256": "5e47c4d2a5d16d653e091efd4b4da1093986c6c0e8ad12206ffea18e1cc47bd5",
+          "note": "Prompt 16 and D53 live runs: two pots, three guided contributions (two members), one organizer release to the recipient."
         }
       },
       "runs": [
@@ -82,6 +87,20 @@
           "status": "complete",
           "source": "app",
           "txsField": "txs"
+        },
+        {
+          "id": "app-2026-12-20-abandoned",
+          "status": "interrupted",
+          "source": "app16",
+          "txsField": "abandonedTxs",
+          "note": "First Prompt 16 attempt in the built-in browser, abandoned when that browser lost passkey support for localhost; its pot was never created and no USDC reached a pot."
+        },
+        {
+          "id": "app-2026-12-20",
+          "status": "complete",
+          "source": "app16",
+          "txsField": "txs",
+          "note": "Chrome, real Touch ID: P16-fixed (1.00 by member 1) and P16-minimum (1.50 by member 1, 1.00 by member 2, 2.50 released by the organizer to the recipient)."
         }
       ]
     }

@@ -18,6 +18,7 @@ import {
   approveRelease,
   checkReleaseCall,
   prepareRelease,
+  refreshReleases,
   releaseCall,
   releaseView,
   type PreparedRelease,
@@ -170,4 +171,72 @@ test('fees above the cap are refused before sending; an in-flight release blocks
   assert.notEqual(r.state, 'done');
   await pastDeadline(w, id);
   assert.equal(await code(() => prepare(w, ada, id)), 'TRANSACTION_UNCERTAIN');
+});
+
+test('two approved releases at once: exactly one sends, the other is withdrawn unsigned', async () => {
+  const { w, id, organizer, recipient, ada } = await funded();
+  await pastDeadline(w, id); // anyone may release: the organizer and Ada both review
+  const a = await prepare(w, organizer, id);
+  const b = await prepare(w, ada, id);
+  const sent = w.chain.sent.length;
+  const [ra, rb] = await Promise.allSettled([approve(w, organizer, a), approve(w, ada, b)]);
+  const done = [ra, rb].filter((r) => r.status === 'fulfilled' && r.value.state === 'done');
+  assert.equal(done.length, 1, 'one release goes through');
+  assert.equal(w.chain.sent.length, sent + 1, 'only one transaction reaches the network');
+  const loser = ra.status === 'rejected' ? ra : rb;
+  assert.equal(loser.status, 'rejected');
+  assert.equal(loser.reason.code, 'NOTHING_TO_RELEASE');
+  assert.equal(w.chain.balances.get(recipient.wallet!), 3n * USDC);
+  // The payout is indexed once and the totals add up: 3.00 in, 3.00 out, 0 held.
+  const acc = await loadAccounting(w.db, id);
+  assert.equal(acc.releasedBase, 3n * USDC);
+  assert.equal(acc.heldBase, 0n);
+  const v = await releaseView(w.deps, ada.id, id);
+  assert.equal(v.payouts.length, 1);
+  assert.equal(v.othersInFlight, false);
+});
+
+test('a duplicate approval of the same release sends once', async () => {
+  const { w, id, organizer, recipient } = await funded();
+  const prep = await prepare(w, organizer, id);
+  const sent = w.chain.sent.length;
+  const results = await Promise.allSettled([
+    approve(w, organizer, prep),
+    approve(w, organizer, prep),
+  ]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  assert.equal(w.chain.sent.length, sent + 1);
+  assert.equal(w.chain.balances.get(recipient.wallet!), 3n * USDC);
+});
+
+test('another person’s release in flight is shown to others and blocks their review', async () => {
+  const { w, id, organizer, ada } = await funded();
+  w.chain.sendMode = 'drop'; // sent, not yet included
+  await approve(w, organizer, await prepare(w, organizer, id));
+  const v = await releaseView(w.deps, ada.id, id);
+  assert.equal(v.othersInFlight, true);
+  assert.equal((await releaseView(w.deps, organizer.id, id)).othersInFlight, false);
+  await pastDeadline(w, id);
+  assert.equal(await code(() => prepare(w, ada, id)), 'TRANSACTION_UNCERTAIN');
+});
+
+test('an unsettled release is settled by its hash for anyone, never re-signed, paid once', async () => {
+  const { w, id, organizer, recipient, ada } = await funded();
+  w.chain.sendMode = 'drop'; // sent, but the network has not included it (e.g. the server restarted)
+  const before = w.chain.sent.length;
+  const r = await approve(w, organizer, await prepare(w, organizer, id));
+  assert.notEqual(r.state, 'done');
+  assert.equal((await releaseView(w.deps, ada.id, id)).othersInFlight, true);
+  // Ada presses "Check now" (it settles open releases): recovery resends only the identical
+  // envelope, so there is one distinct transaction and one payout.
+  w.chain.sendMode = 'ok';
+  await refreshReleases(w.deps, ada.id, id);
+  await refreshReleases(w.deps, ada.id, id);
+  assert.equal(new Set(w.chain.sent.slice(before)).size, 1, 'never re-signed');
+  assert.equal((await releaseView(w.deps, organizer.id, id)).requests[0]!.state, 'done');
+  assert.equal(w.chain.balances.get(recipient.wallet!), 3n * USDC);
+  const v = await releaseView(w.deps, ada.id, id);
+  assert.equal(v.othersInFlight, false);
+  assert.equal(v.payouts.length, 1);
+  assert.equal((await loadAccounting(w.db, id)).releasedBase, 3n * USDC);
 });

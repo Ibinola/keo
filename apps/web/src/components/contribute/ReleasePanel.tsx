@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { formatDecimal } from '@keo/shared';
 import { api, ApiError } from '../../lib/api';
+import type { ActionLock } from '../../lib/action-lock';
 import type { Tone } from '../../lib/present';
 import { Button } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
@@ -38,6 +39,8 @@ export interface ReleaseViewData {
     txHash: string | null;
     createdAt: string;
   }[];
+  /** Another person's release may still reach the network. */
+  othersInFlight?: boolean;
 }
 
 interface Prepared {
@@ -85,36 +88,43 @@ export function ReleasePanel({
   path,
   release,
   onView,
+  busy,
+  run,
+  recipient,
 }: {
   path: string;
+  /** The recipient account from the latest pot check, when known. */
+  recipient?: string | null;
   release: ReleaseViewData;
+  /** The payments panel's shared lock: one request at a time across both panels. */
+  busy: string | null;
+  run: ActionLock['run'];
   /** Called with the server's fresh view after an action (or null to reload). */
   onView: (v: unknown | null) => void | Promise<void>;
 }) {
-  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [prep, setPrep] = useState<Prepared | null>(null);
   const key = useRef<string | null>(null);
   const r = release;
   const pending = r.requests.some((q) => q.state === 'sent' || q.state === 'uncertain');
 
+  const blocked = (label: string) => busy !== null && busy !== label;
   const post = async (label: string, body: Record<string, unknown>) => {
-    if (busy) return null;
-    setBusy(label);
-    setError(null);
-    try {
-      return await api<unknown>(path, { method: 'POST', body });
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'That did not work. Try again.');
-      return null;
-    } finally {
-      setBusy(null);
-    }
+    const r = await run(label, async () => {
+      setError(null);
+      try {
+        return await api<unknown>(path, { method: 'POST', body });
+      } catch (e) {
+        setError(e instanceof ApiError ? e.message : 'That did not work. Try again.');
+        return null;
+      }
+    });
+    return r.ran ? r.value : null;
   };
 
   const review = async () => {
     key.current ??= newKey();
-    const p = (await post('review', {
+    const p = (await post('release-review', {
       action: 'release-prepare',
       idempotencyKey: key.current,
     })) as Prepared | null;
@@ -122,57 +132,56 @@ export function ReleasePanel({
     else key.current = null;
   };
 
-  const approve = async () => {
-    if (!prep || busy) return;
-    setBusy('approve');
-    setError(null);
-    try {
-      const response = await startAuthentication({
-        optionsJSON: {
-          challenge: prep.challenge,
-          rpId: prep.rpId,
-          allowCredentials: [{ id: prep.credentialId, type: 'public-key' }],
-          userVerification: 'required',
-          timeout: 120_000,
-        },
-      });
-      const v = await api<unknown>(path, {
-        method: 'POST',
-        body: { action: 'release-approve', requestId: prep.requestId, response },
-      });
-      setPrep(null);
-      key.current = null;
-      await onView(v);
-    } catch (e) {
-      const cancelled = e instanceof Error && e.name === 'NotAllowedError';
-      setError(
-        cancelled
-          ? 'The passkey approval was cancelled. Nothing was signed or sent.'
-          : e instanceof ApiError
-            ? e.message
-            : 'The money was not sent.',
-      );
-      if (!cancelled) {
+  const approve = () =>
+    run('release-approve', async () => {
+      if (!prep) return;
+      setError(null);
+      try {
+        const response = await startAuthentication({
+          optionsJSON: {
+            challenge: prep.challenge,
+            rpId: prep.rpId,
+            allowCredentials: [{ id: prep.credentialId, type: 'public-key' }],
+            userVerification: 'required',
+            timeout: 120_000,
+          },
+        });
+        const v = await api<unknown>(path, {
+          method: 'POST',
+          body: { action: 'release-approve', requestId: prep.requestId, response },
+        });
         setPrep(null);
         key.current = null;
+        await onView(v);
+      } catch (e) {
+        const cancelled = e instanceof Error && e.name === 'NotAllowedError';
+        setError(
+          cancelled
+            ? 'The passkey approval was cancelled. Nothing was signed or sent.'
+            : e instanceof ApiError
+              ? e.message
+              : 'The money was not sent.',
+        );
+        if (!cancelled) {
+          setPrep(null);
+          key.current = null;
+        }
+        await onView(null);
       }
-      await onView(null);
-    } finally {
-      setBusy(null);
-    }
-  };
+    });
 
   const cancel = async () => {
     if (!prep) return;
-    const v = await post('cancel', { action: 'release-cancel', requestId: prep.requestId });
+    const v = await post('release-cancel', { action: 'release-cancel', requestId: prep.requestId });
     setPrep(null);
     key.current = null;
     await onView(v);
   };
 
-  const refresh = async () => onView(await post('refresh', { action: 'release-refresh' }));
+  const refresh = async () => onView(await post('release-refresh', { action: 'release-refresh' }));
 
-  const canTry = r.decision?.allowed === true && !pending;
+  const sent = r.payouts.reduce((a, p) => a + BigInt(p.amountBase), 0n);
+  const canTry = r.decision?.allowed === true && !pending && !r.othersInFlight;
   return (
     <Card className="k-stack">
       <h2>Send to the recipient</h2>
@@ -180,9 +189,28 @@ export function ReleasePanel({
         Keo sends everything in the collection to the recipient agreed when it opened. Nobody can
         choose another account.
       </p>
-      {r.balanceBase !== null && (
-        <SummaryList items={[{ term: 'In the collection now', detail: usdc(r.balanceBase) }]} />
-      )}
+      <SummaryList
+        items={[
+          {
+            term: 'Who receives it',
+            detail: recipient
+              ? `The recipient who accepted this collection (account ${short(recipient)})`
+              : 'The recipient who accepted this collection',
+          },
+          ...(r.balanceBase !== null
+            ? [
+                {
+                  term: 'Received in total',
+                  detail: usdc((BigInt(r.balanceBase) + sent).toString()),
+                },
+                { term: 'Already sent to the recipient', detail: usdc(sent.toString()) },
+                { term: 'In the collection now', detail: usdc(r.balanceBase) },
+              ]
+            : sent > 0n
+              ? [{ term: 'Already sent to the recipient', detail: usdc(sent.toString()) }]
+              : []),
+        ]}
+      />
       {r.decision ? (
         <p className="k-small">{WHY[r.decision.reason]}</p>
       ) : (
@@ -191,8 +219,24 @@ export function ReleasePanel({
         </p>
       )}
 
+      <p className="k-small k-muted">
+        Money that arrives after a transfer stays in the collection until someone sends it. It can
+        only ever go to the same recipient.
+      </p>
+      {r.othersInFlight && (
+        <Notice tone="info">
+          Someone in this collection is sending the money right now. Use &ldquo;Check now&rdquo;
+          above in a moment to see the result.
+        </Notice>
+      )}
+
       {canTry && !prep && (
-        <Button onClick={review} loading={busy === 'review'}>
+        <Button
+          onClick={review}
+          loading={busy === 'release-review'}
+          loadingLabel="Preparing"
+          disabled={blocked('release-review')}
+        >
           Review sending
         </Button>
       )}
@@ -224,10 +268,20 @@ export function ReleasePanel({
             />
           </Disclosure>
           <div className="k-row">
-            <Button onClick={approve} loading={busy === 'approve'}>
+            <Button
+              onClick={approve}
+              loading={busy === 'release-approve'}
+              loadingLabel="Approving"
+              disabled={blocked('release-approve')}
+            >
               Approve with passkey
             </Button>
-            <Button variant="ghost" onClick={cancel} loading={busy === 'cancel'}>
+            <Button
+              variant="ghost"
+              onClick={cancel}
+              loading={busy === 'release-cancel'}
+              disabled={blocked('release-cancel')}
+            >
               Cancel
             </Button>
           </div>
@@ -254,7 +308,12 @@ export function ReleasePanel({
         </ul>
       )}
       {pending && (
-        <Button variant="ghost" onClick={refresh} loading={busy === 'refresh'}>
+        <Button
+          variant="ghost"
+          onClick={refresh}
+          loading={busy === 'release-refresh'}
+          disabled={blocked('release-refresh')}
+        >
           Check sending status
         </Button>
       )}

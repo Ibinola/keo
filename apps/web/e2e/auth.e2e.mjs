@@ -3,7 +3,7 @@
 // automated evidence only; it is NOT real-device (Touch ID) evidence.
 //
 // Usage: npm run build && npm run test:e2e   (needs Google Chrome; starts its own server on
-// port 3200 with a throwaway database at .local/e2e, removed before and after the run).
+// port 3200 (or KEO_E2E_PORT) with a throwaway database at .local/e2e, removed before and after the run).
 //
 // Offline by default: the chain secrets are blanked, so every network step must fail closed.
 // KEO_E2E_TESTNET=1 (with FEE_SPONSOR_SECRET, KEO_ENVELOPE_KEY and, only with KEO_E2E_GRANT=refused
@@ -17,7 +17,7 @@ import { chromium } from 'playwright-core';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const WEB = resolve(ROOT, 'apps', 'web');
-const PORT = 3200;
+const PORT = Number(process.env.KEO_E2E_PORT ?? 3200); // override when 3200 is taken
 const BASE = `http://localhost:${PORT}`;
 const DB_DIR = '.local/e2e';
 const TESTNET = process.env.KEO_E2E_TESTNET === '1';
@@ -186,6 +186,37 @@ const draftBody = (id, title) => ({
     acknowledged: true,
   },
 });
+
+// Clicks "Check now" with the check request held back, so the busy state is observed
+// deterministically (no fixed waits): the status line names the check, every other panel action
+// is disabled, and once the response arrives the panel reports ready again.
+async function checkNow(page, T = 150_000) {
+  let open;
+  const gate = new Promise((r) => (open = r));
+  const handler = async (route) => {
+    const req = route.request();
+    if (req.method() === 'POST' && req.postData()?.includes('"action":"check"')) await gate;
+    await route.continue();
+  };
+  await page.route('**/api/collections/*/contributions', handler);
+  try {
+    await page.getByRole('button', { name: 'Check now' }).first().click();
+    const panel = page.locator('[data-panel-state]').first();
+    await page.locator('[data-panel-state="busy"]').first().waitFor({ timeout: T });
+    assert.match(
+      await panel.getByRole('status').first().innerText(),
+      /Checking the collection on the Stellar test network/,
+    );
+    for (const name of ['Review payment', 'Review sending', 'Approve with passkey']) {
+      for (const b of await page.getByRole('button', { name }).all())
+        assert.equal(await b.isDisabled(), true, `${name} must be disabled during a check`);
+    }
+  } finally {
+    open();
+  }
+  await page.locator('[data-panel-state="ready"]').first().waitFor({ timeout: T });
+  await page.unroute('**/api/collections/*/contributions', handler);
+}
 
 async function noOverflow(page, path) {
   for (const width of [320, 375, 390, 1440]) {
@@ -720,7 +751,7 @@ try {
       // Before any check the panel shows no amount and offers no sending.
       await org.page.getByText('Use “Check now” above to see what can be sent.').waitFor();
       assert.equal(await org.page.getByRole('button', { name: 'Review sending' }).count(), 0);
-      await org.page.getByRole('button', { name: 'Check now' }).first().click();
+      await checkNow(org.page);
       await org.page.getByText('In the collection now').waitFor({ timeout: T });
       await org.page.getByText('There is nothing in the collection to send right now.').waitFor();
       assert.equal(await org.page.getByRole('button', { name: 'Review sending' }).count(), 0);
@@ -766,16 +797,8 @@ try {
           const joined = await call(org.page, `/api/c/${publicCode}/join`, 'POST', {});
           assert.ok([200, 201].includes(joined.status), JSON.stringify(joined.body));
           await org.page.goto(`/collections/${id}`);
-          await org.page.getByRole('button', { name: 'Check now' }).first().click();
-          await org.page.waitForTimeout(500);
-          // The panel ignores other actions while a check runs: wait for no busy button.
-          await org.page.waitForFunction(
-            () => !document.querySelector('button[aria-busy="true"]'),
-            null,
-            {
-              timeout: T,
-            },
-          );
+          // While the check runs, conflicting buttons are disabled and the status line says why.
+          await checkNow(org.page);
           await org.page
             .getByText('Every payment Keo has counted matches the balance')
             .waitFor({ timeout: T });
@@ -811,7 +834,7 @@ try {
 
           // Release: before the deadline the organizer may, and the panel shows the exact amount.
           await org.page.goto(`/collections/${id}`);
-          await org.page.getByRole('button', { name: 'Check now' }).first().click();
+          await checkNow(org.page);
           await org.page
             .getByText('As the organizer, you can send the money before the closing date.')
             .first()

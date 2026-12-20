@@ -45,10 +45,20 @@ test('fees stay separate per run; the combined total is reported apart', () => {
   assert.equal(by['passkey-2026-12-16-factory'].stroops, 14_111_595n);
   assert.equal(by['passkey-2026-12-16-factory'].count, 4);
   assert.equal(by['app-2026-12-17'].stroops, 32_320_295n);
-  assert.equal(f.combined.count, 40);
+  assert.equal(by['app-2026-12-20-abandoned'].stroops, 4_153_164n);
+  assert.equal(by['app-2026-12-20'].stroops, 49_688_957n);
+  assert.equal(by['app-2026-12-20'].count, 13);
+  assert.equal(f.combined.count, 57);
   assert.equal(
     f.combined.stroops,
-    849_619_285n + 300n + 516_328_067n + 852_740n + 14_111_595n + 32_320_295n,
+    849_619_285n +
+      300n +
+      516_328_067n +
+      852_740n +
+      14_111_595n +
+      32_320_295n +
+      4_153_164n +
+      49_688_957n,
   );
   // The historical file's own total covers its complete run only.
   assert.equal(BigInt(acceptance.feesTotalStroops), by['acceptance-2026-12-16'].stroops);
@@ -176,6 +186,8 @@ test('expectations come from the recorded evidence', () => {
       ['P11', 'CDSAT4QDYWTDWHZNWDIT5WCKVXWY7SNZ2MQMDLW5VALFXOFORYXWDTOV', 6278767],
       ['P15', 'CB5MGZGTBJYYXZJ3J5ZEHGFJPNXMK4WLRO342LO6EH2FB7ZWVSWSI6G5', 6296078],
       ['P15-self', 'CB6MALST664OOX6KGCDBJW5XQCNBS562ZU7FU2PX3LS5J7H4ZEVXUT5S', 6296082],
+      ['P16-fixed', 'CA5TTNYIQRQNIKYK4LEEJC3DEN3JFNY6J3KNEAAE5VIRHDE7N7QXUA3F', 6347014],
+      ['P16-minimum', 'CBKMQIDTNP5XB2QAHEDDNV5OKUADT6Z2V3BSXSDHVCQN7TJ7FUH7DN6P', 6347898],
     ],
   );
   assert.equal('expires_at' in X.pots[0].record, false);
@@ -412,4 +424,45 @@ test('app run ties each offer and passkey to its own participant', () => {
     assert.equal(a.fn, ['accept', 'revoke', 'accept', 'create', 'accept', 'create'][i]);
     assert.deepEqual(a.signers, [w.signer]);
   }
+});
+
+test('Prompt 16 evidence: contributions per member, one payout to the recipient, held balance', () => {
+  const pot = 'CBKMQIDTNP5XB2QAHEDDNV5OKUADT6Z2V3BSXSDHVCQN7TJ7FUH7DN6P';
+  const fixed = 'CA5TTNYIQRQNIKYK4LEEJC3DEN3JFNY6J3KNEAAE5VIRHDE7N7QXUA3F';
+  const recipient = 'CAIVAHFHLIC346RGRO7ZK4MMKE35EYKVYVHW7NXLD4YK3V2J5AVIDRUC';
+  const asset = 'USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5';
+  const token = 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA';
+  const P = Object.fromEntries(X.pots.map((p) => [p.label, p]));
+  assert.equal(P['P16-minimum'].recipient, recipient);
+  assert.equal(
+    P['P16-fixed'].recipient,
+    'CCHSECSNQ242W7A6EM7VGCR3CHL4NBWRBP2UUFBLV6IB2LOZDDELHQYX',
+  );
+  const t = (id, from, to, amount, muxedId = null) => ({ id, asset, from, to, amount, muxedId });
+  const flows = [
+    t('a', recipient, pot, '15000000', '1'),
+    t('b', 'CCSOZTQV54PI7UB2Z7VQ2J26AHCQLZWXC2SGACDWML5CXCXZWZ5HB7AB', pot, '10000000', '2'),
+    t('c', pot, recipient, '25000000'),
+    t('d', recipient, fixed, '10000000', '1'),
+  ];
+  const known = (p) => new Set(Object.keys(p.end.summary.settlement.members));
+  const min = V.reconcilePot(flows, {
+    pot,
+    recipient,
+    token,
+    asset,
+    known: known(P['P16-minimum']),
+  });
+  assert.equal(V.matchesRecordedEnd(min, P['P16-minimum'].end), true);
+  const fx = { pot: fixed, recipient: P['P16-fixed'].recipient, token, asset };
+  const held = V.reconcilePot(flows, { ...fx, known: known(P['P16-fixed']) });
+  // Unreleased funds stay in the pot: 1.00 in, nothing out, 1.00 held.
+  assert.equal(V.matchesRecordedEnd(held, P['P16-fixed'].end), true);
+  // A payout to anyone else, or a held balance that disagrees, fails.
+  const stolen = V.reconcilePot([...flows, t('e', fixed, recipient, '10000000')], {
+    ...fx,
+    known: known(P['P16-fixed']),
+  });
+  assert.equal(V.matchesRecordedEnd(stolen, P['P16-fixed'].end), false);
+  assert.equal(V.matchesRecordedEnd(held, { ...P['P16-fixed'].end, balance: '0' }), false);
 });

@@ -1,0 +1,208 @@
+{
+  "description": "Prompt 16 and D53 live runs (19 and 20 Dec 2026): production app on localhost port 3100, real Touch ID passkeys in Chrome, Stellar Testnet, Circle test USDC. Pots, offers and transaction hashes copied from the app database (.local/live16, not committed); ledgers and fees as the app recorded them, each re-read from Horizon when this file was written (20 Dec). Recorded once; the verifier re-checks everything read-only.",
+  "pots": [
+    {
+      "label": "P16-fixed",
+      "address": "CA5TTNYIQRQNIKYK4LEEJC3DEN3JFNY6J3KNEAAE5VIRHDE7N7QXUA3F",
+      "createdLedger": 6347014,
+      "offer": {
+        "deadline": "1797937200",
+        "expires_at": "1797937200",
+        "organizer": "CAIVAHFHLIC346RGRO7ZK4MMKE35EYKVYVHW7NXLD4YK3V2J5AVIDRUC",
+        "recipient": "CCHSECSNQ242W7A6EM7VGCR3CHL4NBWRBP2UUFBLV6IB2LOZDDELHQYX",
+        "salt": "54c6fed52887874f4fb2ba5ddd6a762e29fd30abc3ba916647a1de3d259cfcc7",
+        "terms_hash": "a347128edfbd979408c4840c6d107d380f1a635c2dbedb0fe13ac42b4ca25923",
+        "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+      },
+      "end": {
+        "released": "0",
+        "payouts": 0,
+        "balance": "10000000",
+        "summary": {
+          "uniqueEvents": 1,
+          "settlement": {
+            "payments": 1,
+            "total": "10000000",
+            "members": {
+              "1": {
+                "payments": 1,
+                "total": "10000000"
+              }
+            },
+            "unknownMembers": {},
+            "unassigned": {
+              "payments": 0,
+              "total": "0"
+            }
+          },
+          "foreignAssets": []
+        }
+      }
+    },
+    {
+      "label": "P16-minimum",
+      "address": "CBKMQIDTNP5XB2QAHEDDNV5OKUADT6Z2V3BSXSDHVCQN7TJ7FUH7DN6P",
+      "createdLedger": 6347898,
+      "offer": {
+        "deadline": "1798023600",
+        "expires_at": "1798023600",
+        "organizer": "CAIVAHFHLIC346RGRO7ZK4MMKE35EYKVYVHW7NXLD4YK3V2J5AVIDRUC",
+        "recipient": "CAIVAHFHLIC346RGRO7ZK4MMKE35EYKVYVHW7NXLD4YK3V2J5AVIDRUC",
+        "salt": "0586a625c5da274c071d370fab44c0245fe745d2e413b815db8c17f3ee4ea3cd",
+        "terms_hash": "4342777a75895557835c5a521a9164d311869c02b8b2b943f69bb504727b15f3",
+        "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+      },
+      "end": {
+        "released": "25000000",
+        "payouts": 1,
+        "balance": "0",
+        "summary": {
+          "uniqueEvents": 2,
+          "settlement": {
+            "payments": 2,
+            "total": "25000000",
+            "members": {
+              "1": {
+                "payments": 1,
+                "total": "15000000"
+              },
+              "2": {
+                "payments": 1,
+                "total": "10000000"
+              }
+            },
+            "unknownMembers": {},
+            "unassigned": {
+              "payments": 0,
+              "total": "0"
+            }
+          },
+          "foreignAssets": []
+        }
+      }
+    }
+  ],
+  "txs": [
+    {
+      "label": "Organizer wallet (Dorcas Chrome)",
+      "hash": "3f08e892a0386ff7cd421655c588a8f562652cbe45fc4ca9c79649f8570aa469",
+      "ledger": 6346957,
+      "feeCharged": "693500",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    },
+    {
+      "label": "Grant 5 test USDC to the organizer (D19)",
+      "hash": "0e9c649ceabe9d6a7d7ba2cc758a159c3ada050fe3703b23ebe3993ec07913bb",
+      "ledger": 6346961,
+      "feeCharged": "687335",
+      "feeAccount": "GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2"
+    },
+    {
+      "label": "Recipient wallet (P16-fixed)",
+      "hash": "086cd4e9ccfe7366ae2e027b1c0c4a1b685905ea3c6ecbd1b1c8c17d1265388e",
+      "ledger": 6346986,
+      "feeCharged": "693500",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    },
+    {
+      "label": "Accept P16-fixed (recipient passkey)",
+      "hash": "5b6621e530c07b9a0899ecb74ecb429470fa3567a5f30aedb6ae8e5671c0af10",
+      "ledger": 6346994,
+      "feeCharged": "2036969",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    },
+    {
+      "label": "Create P16-fixed (organizer passkey)",
+      "hash": "db0906d32c575bf453baae2d88c44daf4ffa37945628800dcede5554a4acd235",
+      "ledger": 6347014,
+      "feeCharged": "20909583",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    },
+    {
+      "label": "Contribution P16-fixed member 1, 1.00",
+      "hash": "8e9aaf231e98fec127855c328a181e3ef7e1c9f72888861fec2512d9f959a466",
+      "ledger": 6347068,
+      "feeCharged": "693893",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    },
+    {
+      "label": "Accept P16-minimum (self-collection, organizer passkey)",
+      "hash": "aed16c1368a5d7b38e8fe1958f2311bd872da8d9bef0cfc8b357066a101bcc19",
+      "ledger": 6347743,
+      "feeCharged": "657341",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    },
+    {
+      "label": "Create P16-minimum (organizer passkey)",
+      "hash": "38bf75df1aa0959c7e700ea3412d3a4a401492f75847f7e5250692beb3cd26ea",
+      "ledger": 6347898,
+      "feeCharged": "19767940",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    },
+    {
+      "label": "Contribution P16-minimum member 1, 1.50",
+      "hash": "886254a92481e684dd9da4d85d713f447e1791e8784de7c86e5323c909978a2f",
+      "ledger": 6347916,
+      "feeCharged": "703531",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    },
+    {
+      "label": "Member 2 wallet (Tunde Chrome)",
+      "hash": "e40a348b7accacf957e2badffc96c6315a7b1d921f9c6923913d5e7d5aaeb773",
+      "ledger": 6347932,
+      "feeCharged": "703314",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    },
+    {
+      "label": "Grant 5 test USDC to member 2 (D19)",
+      "hash": "b0da6df7cb64b933161582ea4fe3a5ac01ed47cc8ec32971566f24b23dcf6014",
+      "ledger": 6347938,
+      "feeCharged": "697229",
+      "feeAccount": "GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2"
+    },
+    {
+      "label": "Contribution P16-minimum member 2, 1.00",
+      "hash": "3f91d947dcc13db5409ba50fa9d7f7a2134fd5749558bb53f65a952bc99366ed",
+      "ledger": 6348333,
+      "feeCharged": "1430147",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    },
+    {
+      "label": "Release P16-minimum 2.50 to the recipient (organizer passkey, D53)",
+      "hash": "6204d41cd3118e1ff71c72a5fdc399d6d7e219133b0361b43a574d5d4cf6548e",
+      "ledger": 6348981,
+      "feeCharged": "14675",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    }
+  ],
+  "abandonedTxs": [
+    {
+      "label": "Abandoned run: organizer wallet",
+      "hash": "a60f95f913e2123879ea5a7f58497b6d6f1192e4a7b682c0c84f56b299baf109",
+      "ledger": 6346859,
+      "feeCharged": "701416",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    },
+    {
+      "label": "Abandoned run: grant 5 test USDC (D19)",
+      "hash": "beadf286ebc7d89a23d13113ab63293fe34e48862478a274dbe5330bda64fc61",
+      "ledger": 6346862,
+      "feeCharged": "686682",
+      "feeAccount": "GC724N5VIFPS6R5AGQH45SQACR2QTRGJFVML5LCCBNY353TAOZHESSD2"
+    },
+    {
+      "label": "Abandoned run: recipient wallet",
+      "hash": "6bea51552ea9fd450fc864eee8bff23f875f72d5a84c6c5f10fe75139bb56d0e",
+      "ledger": 6346891,
+      "feeCharged": "701603",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    },
+    {
+      "label": "Abandoned run: accept (pot never created)",
+      "hash": "70398e105e4ed6e8fd8addc8ceeca8078b48b0318620b23c5094a99bb4229c5d",
+      "ledger": 6346900,
+      "feeCharged": "2063463",
+      "feeAccount": "GC7ZLFZRPVDTCYBIR6KCZFWA4MGHE2DJZXU4O3SBYGEL2ZTDYM6IX736"
+    }
+  ]
+}

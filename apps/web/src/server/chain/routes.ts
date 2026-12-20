@@ -248,6 +248,9 @@ export async function contributionAction(
   switch (body.action) {
     case 'check':
       await checkCollection(deps, accountId, collectionId);
+      // Also settles any participant's unfinished release by its hash (never re-signs), so a
+      // release left open by a restart does not block everyone until its sender returns.
+      await refreshReleases(deps, accountId, collectionId).catch(() => undefined);
       return fullView(deps, accountId, collectionId);
     case 'refresh':
       await refreshContributions(deps, accountId, collectionId);

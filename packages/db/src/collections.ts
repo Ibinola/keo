@@ -377,6 +377,45 @@ export async function getVerifiedTerms(db: Db, collectionId: string): Promise<Te
  * Accounting rows for one collection. `maxLedger` limits events to those at or before a ledger, so a
  * projection can be compared with a balance read at that ledger (reconciliation, D51).
  */
+const FLOW_COLUMNS =
+  'event_id, name, pot_address, token_contract_id, asset, muxed_id::text as muxed_id, amount::text as amount';
+
+/** Indexed events as accounting input: payments in (transfers) and positive payouts (released). */
+function flowsFromEvents(events: Raw[]): {
+  transfers: NormalizedTransfer[];
+  releases: { id: string; amountBase: bigint }[];
+} {
+  const transfers: NormalizedTransfer[] = events
+    .filter((e) => e.name === 'transfer')
+    .map((e) => ({
+      id: e.event_id as string,
+      name: 'transfer',
+      to: e.pot_address as string,
+      contractId: e.token_contract_id as string,
+      asset: e.asset as string,
+      muxed: e.muxed_id === null ? null : { type: 'ScValU64', value: String(e.muxed_id) },
+      amount: big(e.amount),
+    }));
+  const releases = events
+    .filter((e) => e.name === 'released' && big(e.amount) > 0n)
+    .map((e) => ({ id: e.event_id as string, amountBase: big(e.amount) }));
+  return { transfers, releases };
+}
+
+/**
+ * The same flows for a pot that has no collection row (read-only probes): every indexed event of
+ * the pot, mapped exactly as for a collection, so payouts are never counted as payments in.
+ */
+export async function loadPotFlows(db: Db, network: 'testnet', pot: string) {
+  return flowsFromEvents(
+    await db.query<Raw>(
+      `select ${FLOW_COLUMNS} from chain_events where network = $1 and pot_address = $2
+        order by closed_at nulls last, id`,
+      [network, pot],
+    ),
+  );
+}
+
 export async function loadAccountingInput(
   db: Db,
   collectionId: string,
@@ -393,11 +432,13 @@ export async function loadAccountingInput(
     'select member_number, display_name from members where collection_id = $1 order by member_number',
     [collectionId],
   );
-  const events = await db.query<Raw>(
-    `select event_id, name, pot_address, token_contract_id, asset, muxed_id::text as muxed_id, amount::text as amount
-       from chain_events where collection_id = $1 and ($2::bigint is null or ledger <= $2)
-      order by closed_at nulls last, id`,
-    [collectionId, opts.maxLedger ?? null],
+  const { transfers, releases } = flowsFromEvents(
+    await db.query<Raw>(
+      `select ${FLOW_COLUMNS} from chain_events
+        where collection_id = $1 and ($2::bigint is null or ledger <= $2)
+        order by closed_at nulls last, id`,
+      [collectionId, opts.maxLedger ?? null],
+    ),
   );
   const asset: Asset = {
     key: `${a.network}:${a.code}:${a.issuer}:${a.contract_id}`,
@@ -408,20 +449,6 @@ export async function loadAccountingInput(
     decimals: num(a.decimals),
   };
   const pot = c.potAddress ?? '';
-  const transfers: NormalizedTransfer[] = events
-    .filter((e) => e.name === 'transfer')
-    .map((e) => ({
-      id: e.event_id as string,
-      name: 'transfer',
-      to: e.pot_address as string,
-      contractId: e.token_contract_id as string,
-      asset: e.asset as string,
-      muxed: e.muxed_id === null ? null : { type: 'ScValU64', value: String(e.muxed_id) },
-      amount: big(e.amount),
-    }));
-  const releases = events
-    .filter((e) => e.name === 'released' && big(e.amount) > 0n)
-    .map((e) => ({ id: e.event_id as string, amountBase: big(e.amount) }));
   return {
     terms: {
       type: c.type,

@@ -3,6 +3,7 @@
 // server re-checks the pot, the index, the rules and the balance before preparing and again before
 // sending. Nothing here is simulated: a state is shown only as the server reports it.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { busyText, createActionLock, type ActionLock } from '../../lib/action-lock';
 import { useRouter } from 'next/navigation';
 import { startAuthentication } from '@simplewebauthn/browser';
 import {
@@ -206,6 +207,12 @@ export function LivePayments({
   const path = `/api/collections/${collectionId}/contributions`;
   const router = useRouter();
   const seenReceipts = useRef<number | null>(null);
+  // One lock for this panel and the release panel inside it: no two requests at once.
+  const lockRef = useRef<ActionLock | null>(null);
+  lockRef.current ??= createActionLock(setBusy);
+  const lock = lockRef.current;
+  /** True when another action holds the lock: that button is disabled, not silently ignored. */
+  const blocked = (label: string) => busy !== null && busy !== label;
 
   const load = useCallback(async () => {
     try {
@@ -219,17 +226,16 @@ export function LivePayments({
   }, [load]);
 
   const act = async (label: string, body: Record<string, unknown>) => {
-    if (busy) return null;
-    setBusy(label);
-    setError(null);
-    try {
-      return await api<unknown>(path, { method: 'POST', body });
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'That did not work. Try again.');
-      return null;
-    } finally {
-      setBusy(null);
-    }
+    const r = await lock.run(label, async () => {
+      setError(null);
+      try {
+        return await api<unknown>(path, { method: 'POST', body });
+      } catch (e) {
+        setError(e instanceof ApiError ? e.message : 'That did not work. Try again.');
+        return null;
+      }
+    });
+    return r.ran ? r.value : null;
   };
 
   const v = view && view.configured ? view : null;
@@ -244,18 +250,21 @@ export function LivePayments({
   const pending = v?.attempts.some((a) => PENDING.includes(a.state)) ?? false;
 
   // After sending, ask the server to read the network (guarded POST) every 3 s for up to 60 s.
+  // The check takes the shared lock, so it never overlaps a click; it waits while one runs.
   useEffect(() => {
-    if (!pending || lastSentAt === null) return;
+    if (!pending || lastSentAt === null || busy !== null) return;
     if (Date.now() - lastSentAt > 60_000) return;
-    const t = setTimeout(async () => {
-      try {
-        setView(await api<View>(path, { method: 'POST', body: { action: 'refresh' } }));
-      } catch {
-        /* a throttled or failed refresh leaves the last known state on screen */
-      }
+    const t = setTimeout(() => {
+      void lock.run('sync', async () => {
+        try {
+          setView(await api<View>(path, { method: 'POST', body: { action: 'refresh' } }));
+        } catch {
+          /* a throttled or failed refresh leaves the last known state on screen */
+        }
+      });
     }, 3_000);
     return () => clearTimeout(t);
-  }, [pending, lastSentAt, path, view]);
+  }, [pending, lastSentAt, path, view, busy, lock]);
 
   if (!view) return <p className="k-muted">Loading payments…</p>;
   if (!v)
@@ -296,43 +305,41 @@ export function LivePayments({
     await load();
   };
 
-  const approve = async () => {
-    if (!prep || busy) return;
-    setBusy('approve');
-    setError(null);
-    try {
-      const response = await startAuthentication({
-        optionsJSON: {
-          challenge: prep.challenge,
-          rpId: prep.rpId,
-          allowCredentials: [{ id: prep.credentialId, type: 'public-key' }],
-          userVerification: 'required',
-          timeout: 120_000,
-        },
-      });
-      await api(path, {
-        method: 'POST',
-        body: { action: 'approve', requestId: prep.requestId, response },
-      });
-      setPrep(null);
-      key.current = null;
-      setAmount('');
-      setLastSentAt(Date.now());
-    } catch (e) {
-      const cancelled = e instanceof Error && e.name === 'NotAllowedError';
-      setError(
-        cancelled
-          ? 'The passkey approval was cancelled. Nothing was signed or sent.'
-          : e instanceof ApiError
-            ? e.message
-            : 'The payment was not approved.',
-      );
-      if (!cancelled) setPrep(null);
-    } finally {
-      setBusy(null);
+  const approve = () =>
+    lock.run('approve', async () => {
+      if (!prep) return;
+      setError(null);
+      try {
+        const response = await startAuthentication({
+          optionsJSON: {
+            challenge: prep.challenge,
+            rpId: prep.rpId,
+            allowCredentials: [{ id: prep.credentialId, type: 'public-key' }],
+            userVerification: 'required',
+            timeout: 120_000,
+          },
+        });
+        await api(path, {
+          method: 'POST',
+          body: { action: 'approve', requestId: prep.requestId, response },
+        });
+        setPrep(null);
+        key.current = null;
+        setAmount('');
+        setLastSentAt(Date.now());
+      } catch (e) {
+        const cancelled = e instanceof Error && e.name === 'NotAllowedError';
+        setError(
+          cancelled
+            ? 'The passkey approval was cancelled. Nothing was signed or sent.'
+            : e instanceof ApiError
+              ? e.message
+              : 'The payment was not approved.',
+        );
+        if (!cancelled) setPrep(null);
+      }
       await load();
-    }
-  };
+    });
 
   const cancel = async () => {
     if (!prep) return;
@@ -351,8 +358,19 @@ export function LivePayments({
 
   const estimate = (base: string) => `about ${estimateIn(BigInt(base), currency)}`;
 
+  const status = busyText(busy);
   return (
-    <div className="k-stack" aria-live="polite">
+    <div className="k-stack" aria-live="polite" data-panel-state={busy ? 'busy' : 'ready'}>
+      <p role="status" className="k-small k-muted" aria-live="polite">
+        {status}
+        {busy === 'approve' && (
+          <>
+            {' '}
+            A wallet&rsquo;s first payment can take up to a minute while its account is set up. Keo
+            never sends a payment twice.
+          </>
+        )}
+      </p>
       <Card className="k-stack">
         <div className="k-row k-between">
           <h2>Collection check</h2>
@@ -361,7 +379,13 @@ export function LivePayments({
         <p>{check.text}</p>
         {v.reconciliation && <p className="k-small">{RECONCILE[v.reconciliation.outcome]}</p>}
         <p className="k-small k-muted">Last check: {when(v.verification.checkedAt)}</p>
-        <Button variant="ghost" onClick={recheck} loading={busy === 'check'}>
+        <Button
+          variant="ghost"
+          onClick={recheck}
+          loading={busy === 'check'}
+          loadingLabel="Checking"
+          disabled={blocked('check')}
+        >
           Check now
         </Button>
         <Disclosure summary="Technical proof">
@@ -414,6 +438,13 @@ export function LivePayments({
         <ReleasePanel
           path={path}
           release={v.release}
+          busy={busy}
+          run={lock.run}
+          recipient={
+            typeof v.verification.proof?.recipient === 'string'
+              ? v.verification.proof.recipient
+              : null
+          }
           onView={async (x) => {
             if (x && typeof x === 'object' && 'configured' in x) setView(x as View);
             else await load();
@@ -462,7 +493,11 @@ export function LivePayments({
               <Button
                 onClick={review}
                 loading={busy === 'review'}
-                disabled={type !== 'fixed' && (parsed === null || amountProblem !== null)}
+                loadingLabel="Preparing"
+                disabled={
+                  blocked('review') ||
+                  (type !== 'fixed' && (parsed === null || amountProblem !== null))
+                }
               >
                 Review payment
               </Button>
@@ -497,10 +532,20 @@ export function LivePayments({
                 />
               </Disclosure>
               <div className="k-row">
-                <Button onClick={approve} loading={busy === 'approve'}>
+                <Button
+                  onClick={approve}
+                  loading={busy === 'approve'}
+                  loadingLabel="Approving"
+                  disabled={blocked('approve')}
+                >
                   Approve with passkey
                 </Button>
-                <Button variant="ghost" onClick={cancel} loading={busy === 'cancel'}>
+                <Button
+                  variant="ghost"
+                  onClick={cancel}
+                  loading={busy === 'cancel'}
+                  disabled={blocked('cancel')}
+                >
                   Cancel
                 </Button>
               </div>
@@ -531,6 +576,7 @@ export function LivePayments({
             <Button
               variant="ghost"
               loading={busy === 'refresh'}
+              disabled={blocked('refresh')}
               onClick={async () => {
                 const r = (await act('refresh', { action: 'refresh' })) as View | null;
                 if (r) setView(r);
