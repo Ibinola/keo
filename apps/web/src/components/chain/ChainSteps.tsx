@@ -4,41 +4,35 @@
 // recipient invitation, acceptance, check code and activation. Every network step is an explicit
 // button followed by a fresh passkey approval of the exact terms shown; nothing here is simulated.
 // A step that is pending or uncertain is shown as such, never as done.
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { startAuthentication } from '@simplewebauthn/browser';
 import type { CollectionType } from '@keo/shared';
 import { api, ApiError } from '../../lib/api';
-import { formatDay, settle } from '../../lib/draft';
+import { formatDay, formatDeadline, settle } from '../../lib/draft';
+import { approvalFailure, outcomeUnknown } from '../../lib/outcome';
 import { TYPE_COPY } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { TextField } from '../ui/Field';
+import { FocusHeading } from '../ui/FocusHeading';
+import { CopyField, ShareButton } from '../ui/Interactive';
 import { Disclosure } from '../ui/Keo';
+import { ContractLink, TxLink } from '../ui/Proof';
+import { LoadingCard, StatePanel } from '../ui/States';
 
-const EXPLORER = 'https://stellar.expert/explorer/testnet';
-const short = (s: string) => (s.length > 16 ? `${s.slice(0, 6)}…${s.slice(-6)}` : s);
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
+const goalText = (base: string) => (BigInt(base) > 0n ? settle(BigInt(base)) : 'None');
+/** The agreed amount in the words of the collection type. Flexible has no required amount. */
+const amountRow = (type: string, base: string) =>
+  type === 'flexible'
+    ? { term: 'Amount', detail: 'Each person chooses' }
+    : {
+        term: type === 'fixed' ? 'Amount per person' : 'Minimum per person',
+        detail: settle(BigInt(base)),
+      };
+const closesAt = (unix: number) => formatDeadline(unix * 1000, 'Africa/Lagos');
 const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : null);
-
-function TxLink({ hash, label = 'View transaction' }: { hash: string; label?: string }) {
-  return (
-    <a href={`${EXPLORER}/tx/${hash}`} target="_blank" rel="noreferrer noopener" className="k-num">
-      {label} ({short(hash)})
-    </a>
-  );
-}
-function ContractLink({ id }: { id: string }) {
-  return (
-    <a
-      href={`${EXPLORER}/contract/${id}`}
-      target="_blank"
-      rel="noreferrer noopener"
-      className="k-num"
-    >
-      {short(id)}
-    </a>
-  );
-}
 
 // ---------------------------------------------------------------- wallet and grant
 
@@ -81,14 +75,37 @@ export function WalletPanel() {
     try {
       setData(await api<WalletPayload>('/api/wallet', { method: 'POST', body: { action } }));
     } catch (e) {
-      setError(message(e, 'That did not work. Nothing was charged to you.'));
+      setError(
+        outcomeUnknown(e)
+          ? 'The connection dropped before Keo could confirm the result. Check again in a moment. Keo never sets up a second wallet or sends test USDC twice.'
+          : message(e, 'That did not work. Nothing was charged to you.'),
+      );
       void load();
     } finally {
       setBusy(null);
     }
   };
   if (!data)
-    return error ? <Notice tone="danger">{error}</Notice> : <p className="k-muted">Loading…</p>;
+    return error ? (
+      <Notice
+        tone="danger"
+        action={
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setError(null);
+              void load();
+            }}
+          >
+            Try again
+          </Button>
+        }
+      >
+        {error}
+      </Notice>
+    ) : (
+      <p className="k-muted">Loading your wallet…</p>
+    );
   if (!data.configured)
     return (
       <Notice tone="neutral" title="Not available on this server">
@@ -113,8 +130,9 @@ export function WalletPanel() {
       ) : (
         <>
           <p className="k-muted">
-            A Stellar test-network wallet controlled only by your passkey. Keo pays the network fee.
-            It holds test money only and is needed to accept or open a collection.
+            Your wallet is where your test USDC is kept. Only your passkey can use it, and Keo pays
+            the network fees. You need one to pay into, receive or open a collection. It holds test
+            money only.
           </p>
           {(w.status === 'deploying' || w.status === 'uncertain') && (
             <Notice tone="warning" title="Waiting for the test network">
@@ -155,9 +173,9 @@ export function WalletPanel() {
           ) : data.grant.status === 'none' || data.grant.status === 'failed' ? (
             <>
               <p className="k-muted">
-                One free grant of {settle(BigInt(data.grant.amountBase))} per account, to try
-                contributions later. It has no real value and is not needed to accept or open a
-                collection.
+                Get {settle(BigInt(data.grant.amountBase))} once, free, to try paying into a
+                collection. Test USDC has no real value and cannot be cashed out. You do not need it
+                to receive or open a collection.
               </p>
               <div className="k-row">
                 <Button
@@ -245,12 +263,9 @@ function TermsReview({ p }: { p: Prepared }) {
         items={[
           { term: 'Collection', detail: t.title },
           { term: 'Type', detail: type },
-          {
-            term: t.type === 'flexible' ? 'Suggested amount' : 'Amount per person',
-            detail: settle(BigInt(t.amountBase)),
-          },
-          { term: 'Goal (information only)', detail: settle(BigInt(t.goalBase)) },
-          { term: 'Closes', detail: formatDay(t.deadlineUnix * 1000) },
+          amountRow(t.type, t.amountBase),
+          { term: 'Goal (information only)', detail: goalText(t.goalBase) },
+          { term: 'Closes', detail: closesAt(t.deadlineUnix) },
           { term: 'Pays out only to', detail: <ContractLink id={t.recipient} /> },
           { term: 'Organizer', detail: <ContractLink id={t.organizer} /> },
           {
@@ -280,16 +295,23 @@ function ApprovalButton({
   label,
   variant = 'primary',
   onDone,
+  onRefused,
 }: {
   collectionId: string;
   operation: 'accept' | 'revoke' | 'create';
   label: string;
   variant?: 'primary' | 'secondary' | 'outline' | 'destructive';
   onDone: () => void;
+  /** Keo refused the approval: refresh the steps but keep the explanation on screen. */
+  onRefused: () => void;
 }) {
   const [prep, setPrep] = useState<Prepared | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ text: string; code: string | null } | null>(null);
+  const [error, setError] = useState<{
+    text: string;
+    code: string | null;
+    unknown?: boolean;
+  } | null>(null);
   const prepare = async () => {
     setBusy(true);
     setError(null);
@@ -327,16 +349,15 @@ function ApprovalButton({
       setPrep(null);
       onDone();
     } catch (e) {
-      const cancelled = e instanceof Error && e.name === 'NotAllowedError';
-      setError({
-        text: cancelled
-          ? 'The passkey approval was cancelled. Nothing was signed or sent.'
-          : message(e, 'The approval did not go through.'),
-        code: codeOf(e),
+      const f = approvalFailure(e, {
+        refused: 'The approval did not go through.',
+        unknown:
+          'Your approval may already have been received. Do not approve again until you have checked. Keo never processes the same approval twice.',
       });
-      // A throttled request never reached the approval handler. Keep the review and
-      // the wait message visible so the user can try again without a silent reload.
-      if (!cancelled && codeOf(e) !== 'RATE_LIMITED') onDone();
+      setError({ text: f.text, code: codeOf(e), unknown: f.kind === 'unknown' });
+      // Cancelled or throttled requests never reached the approval: keep the review open to retry.
+      if (f.kind === 'refused' || f.kind === 'unknown') setPrep(null);
+      if (f.kind === 'refused') onRefused();
     } finally {
       setBusy(false);
     }
@@ -353,8 +374,8 @@ function ApprovalButton({
   return (
     <div className="k-stack">
       {prep && copy ? (
-        <Card className="k-stack">
-          <h3 className="k-card-title">{copy.title}</h3>
+        <div className="k-approve k-stack">
+          <FocusHeading>{copy.title}</FocusHeading>
           <p>{copy.lead}</p>
           <TermsReview p={prep} />
           <p className="k-muted">
@@ -369,18 +390,34 @@ function ApprovalButton({
               Not now
             </Button>
           </div>
-        </Card>
+        </div>
       ) : (
         <div className="k-row">
-          <Button variant={variant} loading={busy} onClick={() => void prepare()}>
+          <Button
+            variant={variant}
+            loading={busy}
+            disabled={error?.unknown}
+            onClick={() => void prepare()}
+          >
             {label}
           </Button>
         </div>
       )}
       {error && (
-        <Notice tone="danger" live>
+        <Notice
+          tone={error.unknown ? 'warning' : 'danger'}
+          live
+          title={error.unknown ? 'We lost the connection' : undefined}
+          action={
+            error.unknown ? (
+              <Button variant="secondary" onClick={onDone}>
+                Check what happened
+              </Button>
+            ) : undefined
+          }
+        >
           {error.text}{' '}
-          {error.code === 'WALLET_REQUIRED' && <a href="/profile">Set up your test wallet</a>}
+          {error.code === 'WALLET_REQUIRED' && <Link href="/profile">Set up your test wallet</Link>}
         </Notice>
       )}
     </div>
@@ -474,7 +511,27 @@ export function CollectionSteps({
       void load();
     }
   };
-  if (!p) return error ? <Notice tone="danger">{error}</Notice> : null;
+  if (!p)
+    return error ? (
+      <Notice
+        tone="danger"
+        action={
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setError(null);
+              void load();
+            }}
+          >
+            Try again
+          </Button>
+        }
+      >
+        {error}
+      </Notice>
+    ) : (
+      <LoadingCard label="Loading the next steps" />
+    );
   if (!p.configured)
     return (
       <Notice tone="neutral" title="What happens next">
@@ -495,7 +552,7 @@ export function CollectionSteps({
 
   return (
     <Card className="k-stack">
-      <h2 className="k-card-title">On the Stellar test network</h2>
+      <h2>{s === 'active' ? 'On the test network' : 'What happens next'}</h2>
 
       {pending && (
         <Notice tone="warning" title="Waiting for the test network">
@@ -557,14 +614,21 @@ export function CollectionSteps({
             </Notice>
           ) : null}
           {shareUrl && (
-            <Notice tone="info" title="Send this link privately to the recipient">
-              <span className="k-num" style={{ wordBreak: 'break-all' }}>
-                {shareUrl}
-              </span>
-              <br />
-              It is shown only once and works for one person. Anyone with it could take the
-              recipient role, so share it directly.
-            </Notice>
+            <div className="k-stack">
+              <CopyField label="Private invitation link" value={shareUrl} />
+              <Notice tone="warning" title="Send it only to the person who will receive the money">
+                This link is shown once and works for one person. Whoever opens it first can join as
+                the recipient.
+              </Notice>
+              <div className="k-row">
+                <ShareButton
+                  title="Keo invitation"
+                  text="Please join as the recipient of our collection on Keo. This link is only for you."
+                  url={shareUrl}
+                  label="Share the invitation"
+                />
+              </div>
+            </div>
           )}
           <div className="k-row">
             <Button
@@ -616,6 +680,7 @@ export function CollectionSteps({
               operation="accept"
               label="Review and accept"
               onDone={refreshAll}
+              onRefused={() => void load()}
             />
           </div>
         )}
@@ -658,6 +723,7 @@ export function CollectionSteps({
             label="Withdraw my acceptance"
             variant="outline"
             onDone={refreshAll}
+            onRefused={() => void load()}
           />
         </div>
       )}
@@ -717,6 +783,7 @@ export function CollectionSteps({
                 operation="create"
                 label="Review and open"
                 onDone={refreshAll}
+                onRefused={() => void load()}
               />
             </>
           )}
@@ -724,7 +791,7 @@ export function CollectionSteps({
       )}
 
       {p.requests && p.requests.length > 0 && (
-        <Disclosure summary="Technical proof">
+        <Disclosure summary="Approvals on the network">
           <SummaryList
             items={p.requests.map((r, i) => ({
               term: `${OP_NAME[r.operation] ?? r.operation} ${i + 1}`,
@@ -748,12 +815,10 @@ export function CollectionSteps({
           {error}
         </Notice>
       )}
-      {roles.organizer && s !== 'active' && (
-        <p className="k-muted">
-          Your wallet must be set up first:{' '}
-          <LinkButton href="/profile" variant="ghost" size="sm">
-            Profile
-          </LinkButton>
+      {s !== 'active' && (
+        <p className="k-small k-muted">
+          Approving needs your test wallet. If you have not set it up yet,{' '}
+          <Link href="/profile">do that in Profile</Link> first.
         </p>
       )}
     </Card>
@@ -773,6 +838,24 @@ interface InvitationView {
   terms: { type: string; amountBase: string; goalBase: string; deadlineUnix: number } | null;
 }
 
+function InvitationState({
+  title,
+  children,
+  action,
+}: {
+  title: string;
+  children: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <Card>
+      <StatePanel kind="empty" title={title} headingLevel="h1" action={action}>
+        {children}
+      </StatePanel>
+    </Card>
+  );
+}
+
 const PENDING_KEY = 'keo.pendingInvite';
 
 /**
@@ -783,6 +866,7 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
   const [token, setToken] = useState<string | null>(null);
   const [v, setV] = useState<InvitationView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState<'bind' | 'decline' | null>(null);
   useEffect(() => {
     const fromHash = window.location.hash.slice(1);
@@ -812,8 +896,15 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
       .catch((e) => setError(message(e, 'This invitation could not be opened.')));
   }, [signedIn]);
 
-  if (error) return <Notice tone="danger">{error}</Notice>;
-  if (!token) return null;
+  if (error)
+    return (
+      <Card>
+        <StatePanel kind="error" title="This invitation could not be opened" headingLevel="h1">
+          {error}
+        </StatePanel>
+      </Card>
+    );
+  if (!token) return <LoadingCard label="Opening your invitation" />;
   if (!signedIn)
     return (
       <Card className="k-stack">
@@ -827,36 +918,38 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
         </div>
       </Card>
     );
-  if (!v) return <p className="k-muted">Opening invitation…</p>;
+  if (!v) return <LoadingCard label="Opening your invitation" />;
   if (v.youAreOrganizer)
     return (
-      <Notice tone="warning">This is your own invitation. Send it to the recipient instead.</Notice>
+      <InvitationState title="This is your own invitation">
+        Send the link to the person who will receive the money instead.
+      </InvitationState>
     );
   if (v.boundToYou && v.collectionId)
     return (
-      <Notice
-        tone="success"
+      <InvitationState
         title="You are the invited recipient"
         action={
           <LinkButton href={`/collections/${v.collectionId}`}>Open the collection</LinkButton>
         }
       >
         Next, review the terms and accept with your passkey.
-      </Notice>
+      </InvitationState>
     );
   if (v.status !== 'open')
     return (
-      <Notice tone="neutral" title="This invitation cannot be used">
+      <InvitationState title="This invitation cannot be used">
         {v.status === 'expired'
           ? 'It has expired. Ask the organizer for a new one.'
           : v.status === 'declined'
             ? 'It was declined.'
             : 'It was already used or withdrawn. Ask the organizer if you expected it.'}
-      </Notice>
+      </InvitationState>
     );
   const t = v.terms!;
   const respond = async (decision: 'bind' | 'decline') => {
     setBusy(decision);
+    setFailed(null);
     try {
       const r = await api<{ collectionId: string }>('/api/recipient-invitations', {
         method: 'POST',
@@ -867,7 +960,7 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
         decision === 'bind' ? `/collections/${r.collectionId}` : '/collections',
       );
     } catch (e) {
-      setError(message(e, 'That did not work.'));
+      setFailed(message(e, 'That did not work. Try again.'));
       setBusy(null);
     }
   };
@@ -875,15 +968,15 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
     <Card className="k-stack">
       <h1>{v.title}</h1>
       <p>
-        {v.organizer} invited you to be the recipient. Payouts from this collection can only ever go
-        to your Keo test wallet.
+        {v.organizer} is asking people to contribute, and wants the money to go to you. If you
+        accept, everything collected can only ever be sent to your Keo test wallet.
       </p>
       <SummaryList
         items={[
           { term: 'Type', detail: TYPE_COPY[t.type as CollectionType]?.name ?? t.type },
-          { term: 'Amount', detail: settle(BigInt(t.amountBase)) },
-          { term: 'Goal (information only)', detail: settle(BigInt(t.goalBase)) },
-          { term: 'Closes', detail: formatDay(t.deadlineUnix * 1000) },
+          amountRow(t.type, t.amountBase),
+          { term: 'Goal (information only)', detail: goalText(t.goalBase) },
+          { term: 'Closes', detail: closesAt(t.deadlineUnix) },
           { term: 'Invitation ends', detail: formatDay(Date.parse(v.expiresAt)) },
         ]}
       />
@@ -904,6 +997,11 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
           Decline
         </Button>
       </div>
+      {failed && (
+        <Notice tone="danger" live>
+          {failed}
+        </Notice>
+      )}
     </Card>
   );
 }

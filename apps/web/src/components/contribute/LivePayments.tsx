@@ -4,30 +4,38 @@
 // sending. Nothing here is simulated: a state is shown only as the server reports it.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { busyText, createActionLock, type ActionLock } from '../../lib/action-lock';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { startAuthentication } from '@simplewebauthn/browser';
 import {
   DEMO_RATE_LABEL,
   DISPLAY_CURRENCIES,
-  formatDecimal,
   isDisplayCurrency,
   parseMoneyInput,
   type CollectionType,
   type DisplayCurrency,
 } from '@keo/shared';
 import { api, ApiError } from '../../lib/api';
-import { estimateIn } from '../../lib/draft';
+import { estimateIn, settle } from '../../lib/draft';
+import { approvalFailure } from '../../lib/outcome';
 import type { Tone } from '../../lib/present';
 import { Button } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { SelectField, TextField } from '../ui/Field';
+import { FocusHeading } from '../ui/FocusHeading';
 import { Disclosure } from '../ui/Keo';
+import { shortId, TxLink } from '../ui/Proof';
+import { LoadingCard, StatePanel } from '../ui/States';
 import { ReleasePanel, type ReleaseViewData } from './ReleasePanel';
 
-const EXPLORER = 'https://stellar.expert/explorer/testnet';
 const DECIMALS = 7;
-const usdc = (base: string | bigint) => `${formatDecimal(BigInt(base), DECIMALS, 2)} test USDC`;
-const short = (s: string) => (s.length > 16 ? `${s.slice(0, 6)}…${s.slice(-6)}` : s);
+const usdc = (base: string | bigint) => settle(BigInt(base));
+const CURRENCY_NAME: Record<DisplayCurrency, string> = {
+  NGN: 'Naira (NGN)',
+  GBP: 'Pounds (GBP)',
+  USD: 'US dollars (USD)',
+  EUR: 'Euros (EUR)',
+};
 const when = (iso: string | null) =>
   iso
     ? new Date(iso).toLocaleString('en-GB', {
@@ -132,12 +140,12 @@ const CHECK: Record<View['verification']['status'], { tone: Tone; label: string;
   unavailable: {
     tone: 'warning',
     label: 'Could not check',
-    text: 'The Stellar test network could not be reached. Payments are paused; you can still view.',
+    text: 'The Stellar test network could not be reached, so payments are paused. Try again in a moment.',
   },
   unchecked: {
     tone: 'neutral',
     label: 'Not checked yet',
-    text: 'Keo has not checked this collection on the Stellar test network yet.',
+    text: 'Keo compares a collection with the Stellar test network before any money moves. It takes a few seconds.',
   },
 };
 
@@ -168,6 +176,8 @@ const PAYMENT: Record<PaymentState, { tone: Tone; label: string }> = {
 export function visibleAttempts<T extends { state: PaymentState }>(attempts: T[]): T[] {
   return attempts.filter((a, i) => a.state !== 'not_sent' || i === 0).slice(0, 5);
 }
+const paymentsWord = (n: number) => `${n} ${n === 1 ? 'payment' : 'payments'}`;
+const WAITING = 'Waiting for the test network’s answer. You can leave this page open.';
 const PENDING: PaymentState[] = ['submitted', 'uncertain', 'confirmed_awaiting_indexing'];
 
 function boundsText(type: CollectionType, b: NonNullable<View['bounds']>, paid: bigint): string {
@@ -175,12 +185,35 @@ function boundsText(type: CollectionType, b: NonNullable<View['bounds']>, paid: 
     return type === 'fixed'
       ? 'You have paid the full amount. Nothing more is needed.'
       : 'Payments are not possible right now.';
-  if (type === 'fixed') return `Amount to pay: ${usdc(b.minBase)}.`;
+  if (type === 'fixed') return 'Everyone pays the same amount.';
   if (type === 'minimum')
     return paid === 0n
       ? `Pay at least ${usdc(b.minBase)}. You can add more later.`
       : `Optional top-up, from ${usdc(b.minBase)}.`;
   return `Any amount you choose, from ${usdc(b.minBase)}.`;
+}
+
+/**
+ * An approval whose answer never came back. `checked` turns true once Keo has answered since and
+ * still shows it unapproved; any other answer replaces this with the ordinary status.
+ */
+export interface Unsure {
+  kind: 'payment' | 'release';
+  requestId: string;
+  checked: boolean;
+}
+
+/** Re-reads an unanswered approval against a fresh server view. */
+export function settleUnsure(
+  u: Unsure | null,
+  v: Pick<View, 'attempts'> & {
+    release?: { requests: Pick<ReleaseViewData['requests'][number], 'requestId' | 'state'>[] };
+  },
+): Unsure | null {
+  if (!u) return null;
+  const rows = u.kind === 'payment' ? v.attempts : (v.release?.requests ?? []);
+  const row = rows.find((r) => r.requestId === u.requestId);
+  return !row || row.state === 'awaiting_approval' ? { ...u, checked: true } : null;
 }
 
 // 32 hex characters; the server adds its own namespace.
@@ -190,18 +223,23 @@ export function LivePayments({
   collectionId,
   type,
   title,
+  recipientName = null,
 }: {
   collectionId: string;
   type: CollectionType;
   title: string;
+  recipientName?: string | null;
 }) {
-  const [view, setView] = useState<View | { configured: false } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [view, setViewState] = useState<View | { configured: false } | null>(null);
+  const [error, setError] = useState<{ text: string; code: string | null } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<DisplayCurrency>('NGN');
   const [prep, setPrep] = useState<Prepared | null>(null);
+  const [unsure, setUnsure] = useState<Unsure | null>(null);
   const [lastSentAt, setLastSentAt] = useState<number | null>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
   // One idempotency key per amount: repeating "Review" for the same amount resumes the same payment.
   const key = useRef<{ amount: string; key: string } | null>(null);
   const path = `/api/collections/${collectionId}/contributions`;
@@ -214,24 +252,47 @@ export function LivePayments({
   /** True when another action holds the lock: that button is disabled, not silently ignored. */
   const blocked = (label: string) => busy !== null && busy !== label;
 
+  const setView = useCallback((x: View | { configured: false }) => {
+    setViewState(x);
+    if (x.configured) setUnsure((u) => settleUnsure(u, x));
+  }, []);
   const load = useCallback(async () => {
     try {
       setView(await api<View | { configured: false }>(path));
+      return true;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not load payments.');
+      // Keep whatever explanation is already on screen; the last known figures stay visible too.
+      setError(
+        (old) =>
+          old ?? {
+            text: e instanceof ApiError ? e.message : 'Payments could not be loaded.',
+            code: null,
+          },
+      );
+      return false;
     }
-  }, [path]);
+  }, [path, setView]);
   useEffect(() => {
     void load();
   }, [load]);
+  const retryLoad = () =>
+    lock.run('load', async () => {
+      setError(null);
+      await load();
+    });
 
   const act = async (label: string, body: Record<string, unknown>) => {
     const r = await lock.run(label, async () => {
       setError(null);
+      setNote(null);
       try {
         return await api<unknown>(path, { method: 'POST', body });
       } catch (e) {
-        setError(e instanceof ApiError ? e.message : 'That did not work. Try again.');
+        setError(
+          e instanceof ApiError
+            ? { text: e.message, code: e.code }
+            : { text: 'That did not work. Try again.', code: null },
+        );
         return null;
       }
     });
@@ -248,25 +309,58 @@ export function LivePayments({
     seenReceipts.current = receiptCount;
   }, [receiptCount, router]);
   const pending = v?.attempts.some((a) => PENDING.includes(a.state)) ?? false;
+  const releasePending =
+    v?.release?.requests.some((q) => q.state === 'sent' || q.state === 'uncertain') ?? false;
+  const watching =
+    pending || unsure?.kind === 'payment'
+      ? 'refresh'
+      : releasePending || unsure?.kind === 'release'
+        ? 'release-refresh'
+        : null;
 
   // After sending, ask the server to read the network (guarded POST) every 3 s for up to 60 s.
   // The check takes the shared lock, so it never overlaps a click; it waits while one runs.
   useEffect(() => {
-    if (!pending || lastSentAt === null || busy !== null) return;
+    if (!watching || lastSentAt === null || busy !== null) return;
     if (Date.now() - lastSentAt > 60_000) return;
     const t = setTimeout(() => {
       void lock.run('sync', async () => {
         try {
-          setView(await api<View>(path, { method: 'POST', body: { action: 'refresh' } }));
+          setView(await api<View>(path, { method: 'POST', body: { action: watching } }));
         } catch {
           /* a throttled or failed refresh leaves the last known state on screen */
         }
       });
     }, 3_000);
     return () => clearTimeout(t);
-  }, [pending, lastSentAt, path, view, busy, lock]);
+  }, [watching, lastSentAt, path, view, busy, lock, setView]);
 
-  if (!view) return <p className="k-muted">Loading payments…</p>;
+  // Back online after losing the connection: look for the answer straight away.
+  useEffect(() => {
+    if (!watching) return;
+    const resume = () => setLastSentAt(Date.now());
+    window.addEventListener('online', resume);
+    return () => window.removeEventListener('online', resume);
+  }, [watching]);
+
+  if (!view)
+    return error ? (
+      <Card>
+        <StatePanel
+          kind="error"
+          title="Payments could not be loaded"
+          action={
+            <Button variant="secondary" onClick={retryLoad} loading={busy === 'load'}>
+              Try again
+            </Button>
+          }
+        >
+          {error.text} Nothing was sent or changed.
+        </StatePanel>
+      </Card>
+    ) : (
+      <LoadingCard label="Loading payments" />
+    );
   if (!v)
     return (
       <Notice tone="neutral" title="Payments">
@@ -275,6 +369,11 @@ export function LivePayments({
     );
 
   const check = CHECK[v.verification.status];
+  const closed = v.release?.deadlinePassed ?? false;
+  const reconciled = v.reconciliation?.outcome === 'reconciled';
+  const fresh = v.verification.status === 'verified' && reconciled;
+  // One place to check from: at the top while something needs it, otherwise in the check card.
+  const needsCheck = !fresh || v.release?.decision === null;
   const paid = BigInt(v.member?.paidBase ?? '0');
   let parsed: bigint | null = null;
   let amountProblem: string | null = null;
@@ -301,7 +400,10 @@ export function LivePayments({
       amountBase: value,
       idempotencyKey: key.current.key,
     })) as Prepared | null;
-    if (r) setPrep(r);
+    if (r) {
+      setPrep(r);
+      setUnsure(null);
+    }
     await load();
   };
 
@@ -309,6 +411,7 @@ export function LivePayments({
     lock.run('approve', async () => {
       if (!prep) return;
       setError(null);
+      setNote(null);
       try {
         const response = await startAuthentication({
           optionsJSON: {
@@ -328,15 +431,17 @@ export function LivePayments({
         setAmount('');
         setLastSentAt(Date.now());
       } catch (e) {
-        const cancelled = e instanceof Error && e.name === 'NotAllowedError';
-        setError(
-          cancelled
-            ? 'The passkey approval was cancelled. Nothing was signed or sent.'
-            : e instanceof ApiError
-              ? e.message
-              : 'The payment was not approved.',
-        );
-        if (!cancelled) setPrep(null);
+        const f = approvalFailure(e, { refused: 'The payment was not approved.', unknown: '' });
+        if (f.kind === 'unknown') {
+          // The approval left this browser and no answer came back. The idempotency key is kept,
+          // so reviewing the same amount again resumes this payment instead of starting another.
+          setUnsure({ kind: 'payment', requestId: prep.requestId, checked: false });
+          setLastSentAt(Date.now());
+          setPrep(null);
+          return;
+        }
+        setError({ text: f.text, code: e instanceof ApiError ? e.code : null });
+        if (f.kind === 'refused') setPrep(null);
       }
       await load();
     });
@@ -350,18 +455,58 @@ export function LivePayments({
     else await load();
   };
 
+  const refresh = async () => {
+    const r = (await act('refresh', { action: 'refresh' })) as View | null;
+    if (r) setView(r);
+  };
+
   const recheck = async () => {
     const r = (await act('check', { action: 'check' })) as View | null;
-    if (r) setView(r);
-    else await load();
+    if (r) {
+      setView(r);
+      const ok = r.verification.status === 'verified' && r.reconciliation?.outcome === 'reconciled';
+      setNote(ok ? 'Checked. The collection matches the network.' : 'Check finished.');
+      // The button that was pressed may be gone now: continue from the result, not the page top.
+      statusRef.current?.focus();
+    } else await load();
   };
 
   const estimate = (base: string) => `about ${estimateIn(BigInt(base), currency)}`;
 
-  const status = busyText(busy);
+  // One steady sentence while waiting, so the regular background checks do not keep announcing.
+  const waiting = watching && lastSentAt !== null ? WAITING : null;
+  const status = (busy === 'sync' ? null : busyText(busy)) ?? waiting ?? note;
+  const paymentUnsure = unsure?.kind === 'payment' ? unsure : null;
+  const checkButton = (
+    <Button
+      variant={v.member && !v.open && !closed ? 'primary' : 'outline'}
+      onClick={recheck}
+      loading={busy === 'check'}
+      loadingLabel="Checking"
+      disabled={blocked('check')}
+    >
+      Check now
+    </Button>
+  );
+  const problem = error && (
+    <Notice tone="danger" live>
+      {error.text}{' '}
+      {(error.code === 'WALLET_REQUIRED' || error.code === 'INSUFFICIENT_FUNDS') && (
+        <Link href="/profile">Open your wallet in Profile</Link>
+      )}
+    </Notice>
+  );
+  const exceptions =
+    v.exceptions &&
+    (v.exceptions.unassigned.payments > 0 ||
+      v.exceptions.unknownMembers.length > 0 ||
+      v.exceptions.foreignAssets.length > 0)
+      ? v.exceptions
+      : null;
+
   return (
-    <div className="k-stack" aria-live="polite" data-panel-state={busy ? 'busy' : 'ready'}>
-      <p role="status" className="k-small k-muted" aria-live="polite">
+    <div className="k-stack" data-panel-state={busy ? 'busy' : 'ready'}>
+      <p ref={statusRef} role="status" tabIndex={-1} className="k-panel-status">
         {status}
         {busy === 'approve' && (
           <>
@@ -371,23 +516,330 @@ export function LivePayments({
           </>
         )}
       </p>
+
+      {needsCheck && (
+        <Notice
+          tone={
+            v.verification.status === 'mismatch' || v.reconciliation?.outcome === 'mismatch'
+              ? 'danger'
+              : v.verification.status === 'unavailable'
+                ? 'warning'
+                : 'info'
+          }
+          title={
+            v.verification.status === 'unchecked'
+              ? 'Check this collection first'
+              : v.verification.status === 'mismatch'
+                ? 'This collection does not match its terms'
+                : v.verification.status === 'unavailable'
+                  ? 'The network could not be reached'
+                  : 'Check this collection again'
+          }
+          action={checkButton}
+        >
+          {v.verification.status !== 'verified'
+            ? check.text
+            : v.reconciliation && !reconciled
+              ? RECONCILE[v.reconciliation.outcome]
+              : 'Something changed since the last check. Check again to see what can be sent.'}
+        </Notice>
+      )}
+
+      {!v.member && problem}
+
+      {v.member && (
+        <Card className="k-stack">
+          <h2>Your payments</h2>
+          <SummaryList
+            items={[
+              {
+                term: 'Paid so far',
+                detail: `${usdc(paid)} (member ${v.member.memberNumber})`,
+              },
+              ...(type === 'fixed' && v.bounds?.allowed
+                ? [
+                    {
+                      term: 'Left to pay',
+                      detail: (
+                        <>
+                          {usdc(v.bounds.minBase)}
+                          <span className="k-summary__sub">{estimate(v.bounds.minBase)}</span>
+                        </>
+                      ),
+                      emphasis: true,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+          {closed ? (
+            <Notice tone="neutral" title="This collection has closed">
+              Keo no longer takes payments for it. Money already received can still be sent to the
+              recipient.
+            </Notice>
+          ) : (
+            v.bounds && <p>{boundsText(type, v.bounds, paid)}</p>
+          )}
+
+          {paymentUnsure && (
+            <Notice
+              tone="warning"
+              live
+              title={
+                paymentUnsure.checked ? 'Your approval did not arrive' : 'We lost the connection'
+              }
+              action={
+                <div className="k-row">
+                  {paymentUnsure.checked && (
+                    <Button
+                      variant="secondary"
+                      disabled={blocked('review')}
+                      loading={busy === 'review'}
+                      onClick={review}
+                    >
+                      Review the same payment
+                    </Button>
+                  )}
+                  <Button
+                    variant={paymentUnsure.checked ? 'ghost' : 'secondary'}
+                    loading={busy === 'refresh'}
+                    loadingLabel="Checking"
+                    disabled={blocked('refresh')}
+                    onClick={refresh}
+                  >
+                    Check payment status
+                  </Button>
+                </div>
+              }
+            >
+              {paymentUnsure.checked
+                ? 'Keo is still waiting for this payment’s approval, so nothing has been sent so far. If the approval arrives late, Keo still sends it only once.'
+                : 'Your payment may already be on its way. Do not start another one. Keo checks what happened as soon as you are back online and never sends the same payment twice.'}
+            </Notice>
+          )}
+
+          {v.open && v.bounds?.allowed && !prep && !pending && !paymentUnsure && (
+            <div className="k-stack">
+              {type !== 'fixed' && (
+                <TextField
+                  label="Amount (test USDC)"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  error={amountProblem ?? undefined}
+                  hint={parsed !== null && !amountProblem ? estimate(parsed.toString()) : undefined}
+                />
+              )}
+              <Button
+                block
+                onClick={review}
+                loading={busy === 'review'}
+                loadingLabel="Preparing"
+                disabled={
+                  blocked('review') ||
+                  (type !== 'fixed' && (parsed === null || amountProblem !== null))
+                }
+              >
+                Review payment
+              </Button>
+              <p className="k-small k-muted">
+                You see every detail before your passkey approves anything. This is test money with
+                no real value.
+              </p>
+            </div>
+          )}
+          {!v.open && !closed && v.bounds?.allowed !== false && (
+            <p className="k-small k-muted">You can pay here once the check above has passed.</p>
+          )}
+
+          {prep && (
+            <div className="k-approve k-stack">
+              <FocusHeading>Check before you approve</FocusHeading>
+              <SummaryList
+                items={[
+                  {
+                    term: 'You pay',
+                    detail: (
+                      <>
+                        {usdc(prep.review.amountBase)}
+                        <span className="k-summary__sub">{estimate(prep.review.amountBase)}</span>
+                      </>
+                    ),
+                    emphasis: true,
+                  },
+                  { term: 'Collection', detail: title },
+                  ...(recipientName ? [{ term: 'For', detail: recipientName }] : []),
+                  { term: 'Credited to', detail: `You, member ${prep.review.memberNumber}` },
+                  { term: 'Recipient account', detail: shortId(prep.review.recipient) },
+                  { term: 'Fees', detail: 'Paid by Keo on the test network' },
+                ]}
+              />
+              <Disclosure summary="Technical details">
+                <SummaryList
+                  items={[
+                    { term: 'Asset', detail: prep.review.asset },
+                    { term: 'Exact amount (base units)', detail: prep.review.amountBase },
+                    { term: 'From (your wallet)', detail: prep.review.payer },
+                    { term: 'To (your member address)', detail: prep.review.destination },
+                    { term: 'Collection account', detail: prep.review.pot },
+                    { term: 'Recipient', detail: prep.review.recipient },
+                  ]}
+                />
+              </Disclosure>
+              <div className="k-row">
+                <Button
+                  onClick={approve}
+                  loading={busy === 'approve'}
+                  loadingLabel="Approving"
+                  disabled={blocked('approve')}
+                >
+                  Approve with passkey
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={cancel}
+                  loading={busy === 'cancel'}
+                  disabled={blocked('cancel')}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {problem}
+
+          {shownAttempts.length > 0 && (
+            <ul className="k-stack k-plain-list" aria-label="Your payments from Keo">
+              {shownAttempts.map((a) => (
+                <li key={a.id} className="k-row k-between">
+                  <span>
+                    {usdc(a.amountBase)}
+                    {a.secondsToCredit !== null && (
+                      <span className="k-small k-muted"> · counted in {a.secondsToCredit}s</span>
+                    )}
+                  </span>
+                  <StatusBadge tone={PAYMENT[a.state].tone}>{PAYMENT[a.state].label}</StatusBadge>
+                </li>
+              ))}
+            </ul>
+          )}
+          {v.attempts.some((a) => a.state === 'uncertain') && (
+            <Notice tone="warning">
+              Keo is checking whether a payment went through. It will not send it again. Wait for
+              this to settle before paying more.
+            </Notice>
+          )}
+          {pending && (
+            <Button
+              variant="secondary"
+              loading={busy === 'refresh'}
+              loadingLabel="Checking"
+              disabled={blocked('refresh')}
+              onClick={refresh}
+            >
+              Check payment status
+            </Button>
+          )}
+          {v.bounds?.allowed && !closed && (
+            <SelectField
+              label="Show estimates in"
+              hint={`${DEMO_RATE_LABEL}. You always pay in test USDC.`}
+              value={currency}
+              onChange={(e) => isDisplayCurrency(e.target.value) && setCurrency(e.target.value)}
+              options={DISPLAY_CURRENCIES.map((c) => ({ value: c, label: CURRENCY_NAME[c] }))}
+            />
+          )}
+        </Card>
+      )}
+
+      {v.receipts.length > 0 && (
+        <Card className="k-stack">
+          <h2>Receipts</h2>
+          <ul className="k-plain-list k-divided">
+            {v.receipts.map((r) => (
+              <li key={r.eventId} className="k-stack k-tight">
+                <div className="k-row k-between">
+                  <strong className="k-num">{usdc(r.amountBase)}</strong>
+                  <span className="k-small k-muted">{when(r.closedAt)}</span>
+                </div>
+                {!r.guided && (
+                  <span className="k-small k-muted">Paid to your member address outside Keo</span>
+                )}
+                <TxLink hash={r.txHash} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {v.release && (
+        <ReleasePanel
+          path={path}
+          release={v.release}
+          busy={busy}
+          run={lock.run}
+          recipientName={recipientName}
+          recipient={
+            typeof v.verification.proof?.recipient === 'string'
+              ? v.verification.proof.recipient
+              : null
+          }
+          unsure={unsure?.kind === 'release' ? unsure : null}
+          onReviewed={() => setUnsure(null)}
+          onSent={(requestId) => {
+            setLastSentAt(Date.now());
+            if (requestId) setUnsure({ kind: 'release', requestId, checked: false });
+          }}
+          onView={async (x) => {
+            if (x && typeof x === 'object' && 'configured' in x) setView(x as View);
+            else await load();
+          }}
+        />
+      )}
+
+      {exceptions && (
+        <Card className="k-stack">
+          <h2>Payments not credited to a member</h2>
+          <p className="k-small k-muted">
+            Only you, the organizer, see this. Test USDC here counts towards the total but credits
+            no one. Keo never guesses who sent it.
+          </p>
+          <SummaryList
+            items={[
+              ...(exceptions.unassigned.payments > 0
+                ? [
+                    {
+                      term: 'Without a member number',
+                      detail: `${paymentsWord(exceptions.unassigned.payments)}, ${usdc(exceptions.unassigned.totalBase)}`,
+                    },
+                  ]
+                : []),
+              ...exceptions.unknownMembers.map((u) => ({
+                term: `Unknown member ${u.memberNumber}`,
+                detail: `${paymentsWord(u.payments)}, ${usdc(u.totalBase)}`,
+              })),
+              ...exceptions.foreignAssets.map((f) => ({
+                term: `Other asset ${shortId(f.contractId)}`,
+                detail: `${paymentsWord(f.payments)} (raw amount ${f.rawAmount}); not counted`,
+              })),
+            ]}
+          />
+        </Card>
+      )}
+
       <Card className="k-stack">
         <div className="k-row k-between">
           <h2>Collection check</h2>
           <StatusBadge tone={check.tone}>{check.label}</StatusBadge>
         </div>
-        <p>{check.text}</p>
-        {v.reconciliation && <p className="k-small">{RECONCILE[v.reconciliation.outcome]}</p>}
+        {fresh && <p>{check.text}</p>}
+        {fresh && v.reconciliation && (
+          <p className="k-small">{RECONCILE[v.reconciliation.outcome]}</p>
+        )}
         <p className="k-small k-muted">Last check: {when(v.verification.checkedAt)}</p>
-        <Button
-          variant="ghost"
-          onClick={recheck}
-          loading={busy === 'check'}
-          loadingLabel="Checking"
-          disabled={blocked('check')}
-        >
-          Check now
-        </Button>
+        {!needsCheck && <div className="k-row">{checkButton}</div>}
         <Disclosure summary="Technical proof">
           <SummaryList
             items={[
@@ -424,229 +876,12 @@ export function LivePayments({
             ]}
           />
           {v.verification.proof && (
-            <pre
-              className="k-small k-num"
-              style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}
-            >
+            <pre className="k-small k-num k-pre">
               {JSON.stringify(v.verification.proof, null, 2)}
             </pre>
           )}
         </Disclosure>
       </Card>
-
-      {v.release && (
-        <ReleasePanel
-          path={path}
-          release={v.release}
-          busy={busy}
-          run={lock.run}
-          recipient={
-            typeof v.verification.proof?.recipient === 'string'
-              ? v.verification.proof.recipient
-              : null
-          }
-          onView={async (x) => {
-            if (x && typeof x === 'object' && 'configured' in x) setView(x as View);
-            else await load();
-          }}
-        />
-      )}
-
-      {v.member && (
-        <Card className="k-stack">
-          <h2>Your payments</h2>
-          <SummaryList
-            items={[
-              { term: 'Paid so far', detail: `${usdc(paid)} (member ${v.member.memberNumber})` },
-              ...(v.receipts.length
-                ? [{ term: 'Payments counted', detail: String(v.receipts.length) }]
-                : []),
-            ]}
-          />
-          {v.bounds && <p>{boundsText(type, v.bounds, paid)}</p>}
-          <SelectField
-            label="Show estimates in"
-            hint={`${DEMO_RATE_LABEL}. Changing this changes the display only; payments are in test USDC.`}
-            value={currency}
-            onChange={(e) => isDisplayCurrency(e.target.value) && setCurrency(e.target.value)}
-            options={DISPLAY_CURRENCIES.map((c) => ({ value: c, label: c }))}
-          />
-          {!v.open && v.bounds?.allowed !== false && (
-            <Notice tone="neutral">
-              Paying from Keo opens once this collection has been checked and its payments are
-              counted up to date. Use &ldquo;Check now&rdquo; above.
-            </Notice>
-          )}
-          {v.open && v.bounds?.allowed && !prep && !pending && (
-            <div className="k-stack">
-              {type !== 'fixed' && (
-                <TextField
-                  label="Amount (test USDC)"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  error={amountProblem ?? undefined}
-                  hint={parsed !== null && !amountProblem ? estimate(parsed.toString()) : undefined}
-                />
-              )}
-              <Button
-                onClick={review}
-                loading={busy === 'review'}
-                loadingLabel="Preparing"
-                disabled={
-                  blocked('review') ||
-                  (type !== 'fixed' && (parsed === null || amountProblem !== null))
-                }
-              >
-                Review payment
-              </Button>
-            </div>
-          )}
-          {prep && (
-            <Card className="k-stack">
-              <h3>Check before you approve</h3>
-              <SummaryList
-                items={[
-                  { term: 'You pay', detail: usdc(prep.review.amountBase) },
-                  {
-                    term: 'Estimate',
-                    detail: `${estimate(prep.review.amountBase)} · ${DEMO_RATE_LABEL}`,
-                  },
-                  { term: 'Collection', detail: title },
-                  { term: 'Credited to', detail: `Member ${prep.review.memberNumber}` },
-                  { term: 'Recipient account', detail: short(prep.review.recipient) },
-                  { term: 'Fees', detail: 'Paid by Keo on the test network' },
-                ]}
-              />
-              <Disclosure summary="Technical details">
-                <SummaryList
-                  items={[
-                    { term: 'Asset', detail: prep.review.asset },
-                    { term: 'Exact amount (base units)', detail: prep.review.amountBase },
-                    { term: 'From (your wallet)', detail: prep.review.payer },
-                    { term: 'To (your member address)', detail: prep.review.destination },
-                    { term: 'Collection account', detail: prep.review.pot },
-                    { term: 'Recipient', detail: prep.review.recipient },
-                  ]}
-                />
-              </Disclosure>
-              <div className="k-row">
-                <Button
-                  onClick={approve}
-                  loading={busy === 'approve'}
-                  loadingLabel="Approving"
-                  disabled={blocked('approve')}
-                >
-                  Approve with passkey
-                </Button>
-                <Button
-                  variant="ghost"
-                  onClick={cancel}
-                  loading={busy === 'cancel'}
-                  disabled={blocked('cancel')}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </Card>
-          )}
-          {shownAttempts.length > 0 && (
-            <ul className="k-stack k-plain-list" aria-label="Your payments from Keo">
-              {shownAttempts.map((a) => (
-                <li key={a.id} className="k-row k-between">
-                  <span>
-                    {usdc(a.amountBase)}
-                    {a.secondsToCredit !== null && (
-                      <span className="k-small k-muted"> · counted in {a.secondsToCredit}s</span>
-                    )}
-                  </span>
-                  <StatusBadge tone={PAYMENT[a.state].tone}>{PAYMENT[a.state].label}</StatusBadge>
-                </li>
-              ))}
-            </ul>
-          )}
-          {v.attempts.some((a) => a.state === 'uncertain') && (
-            <Notice tone="warning">
-              Keo is checking whether a payment went through. It will not send it again. Wait for
-              this to settle before paying more.
-            </Notice>
-          )}
-          {pending && (
-            <Button
-              variant="ghost"
-              loading={busy === 'refresh'}
-              disabled={blocked('refresh')}
-              onClick={async () => {
-                const r = (await act('refresh', { action: 'refresh' })) as View | null;
-                if (r) setView(r);
-              }}
-            >
-              Check payment status
-            </Button>
-          )}
-        </Card>
-      )}
-
-      {v.receipts.length > 0 && (
-        <Card className="k-stack">
-          <h2>Receipts</h2>
-          <ul className="k-stack k-plain-list">
-            {v.receipts.map((r) => (
-              <li key={r.eventId} className="k-stack">
-                <div className="k-row k-between">
-                  <strong>{usdc(r.amountBase)}</strong>
-                  <span className="k-small k-muted">{when(r.closedAt)}</span>
-                </div>
-                <span className="k-small">
-                  {estimate(r.amountBase)} · {DEMO_RATE_LABEL}
-                  {!r.guided && ' · paid to your member address outside Keo'}
-                </span>
-                <a
-                  href={`${EXPLORER}/tx/${r.txHash}`}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="k-small k-num"
-                >
-                  View on Stellar Expert ({short(r.txHash)})
-                </a>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      {v.exceptions && (
-        <Card className="k-stack">
-          <h2>Payments not credited to a member</h2>
-          <p className="k-small k-muted">
-            Only you, the organizer, see this. These count towards the total but credit no one. Keo
-            never guesses who sent them.
-          </p>
-          <SummaryList
-            items={[
-              {
-                term: 'Without a member number',
-                detail: `${v.exceptions.unassigned.payments} payments, ${usdc(v.exceptions.unassigned.totalBase)}`,
-              },
-              ...v.exceptions.unknownMembers.map((u) => ({
-                term: `Unknown member ${u.memberNumber}`,
-                detail: `${u.payments} payments, ${usdc(u.totalBase)}`,
-              })),
-              ...v.exceptions.foreignAssets.map((f) => ({
-                term: `Other asset ${short(f.contractId)}`,
-                detail: `${f.payments} payments (raw amount ${f.rawAmount}); not counted`,
-              })),
-            ]}
-          />
-        </Card>
-      )}
-
-      {error && (
-        <Notice tone="danger" live>
-          {error}
-        </Notice>
-      )}
     </div>
   );
 }

@@ -242,6 +242,16 @@ D48 applies D3b with the original B icon to the app, favicon and [design system]
 - Still open from Prompt 17 (physical, maintainer): scenarios A (distinct organizer, contributor and recipient; before 22 Dec 12:00 WAT), B (non-organizer release after the deadline) and C (late contribution then non-organizer release), checklist in the Prompt 17 section above, run locally with Touch ID. Treasury `keo-e1` holds 23.2975 USDC (checked 21 Dec 22:19 WAT), below the 25 needed for a grant, so the funded `KEO_E2E_GRANT=confirmed` run stays blocked.
 - Found: port 3200 is still held by the orphaned `next-server` from Prompt 17 (left running; e2e used `KEO_E2E_PORT=3210`).
 
+## Prompt 19 product refinement, UX and accessibility (21 Dec)
+
+- Rules and Details re-read 21 Dec in the browser: unchanged.
+- Payment safety (interface only; no contract, financial rule, authorization or idempotency change): a connection lost after a passkey approval used to read as a plain error with the payment form still offered; it is now an unknown outcome that blocks a new payment until the same request is checked (contributions and releases). Load failures can be retried, a refused wallet approval keeps its reason on screen, closed collections say so.
+- Link page: a contributor now sees who organizes, who receives, what is asked, the total and the closing date before signing in (D59).
+- Also: Activity lists the account's own payments and its collections' payouts with network links (it was a placeholder); collection page shows contributors, progress and a two-column desktop layout; amounts have thousands separators; filter labels no longer break inside words; homepage chip no longer covers the last row; copy that said accounts and payments were "still being built" and unsupported "Most popular" badges removed.
+- Evidence, local: `npm run check`; 134 package and 151 web tests on PGlite (5 PostgreSQL-only skips), 137 and 153 with none skipped on a throwaway PostgreSQL 15; experiments 42; deployment tests 19; build; `npm run test:e2e` 18/18 (virtual authenticator, offline); new `npm run test:ui` 10/10 (seeded data, scripted payment answers, also in CI). `integrity.test.ts` crashed once while three suites ran at the same time and passed in every later run.
+- Not verified: Touch ID, a physical phone, a screen reader, signed-in screens in Safari, live Testnet payments or releases with the new panels, anything hosted. Nothing was sent to Testnet.
+- Still open (maintainer): Prompt 17 scenarios A (before 22 Dec 12:00 WAT), B and C, and the funded `KEO_E2E_GRANT=confirmed` run (treasury 23.2975 USDC when last checked, 25 needed). Its link step was updated for the new link field but has not been run.
+
 ## Next task
 
-Prompt 19, to be decided by the maintainer. External, about 25 Dec: buy the domain, activate Render and run the [activation checklist](hosting.md#activation-checklist-25-dec), then record the hosted evidence. Before that: the Prompt 17 physical scenarios A to C and a treasury top-up for the funded e2e. Do not start the `KEOTEST` factory, E8 or E9 before approval.
+Independent review of Prompt 19, then Prompt 20, to be decided by the maintainer. External, about 25 Dec: buy the domain, activate Render and run the [activation checklist](hosting.md#activation-checklist-25-dec), then record the hosted evidence. Before that: the Prompt 17 physical scenarios A to C and a treasury top-up for the funded e2e. Do not start the `KEOTEST` factory, E8 or E9 before approval.

@@ -69,6 +69,7 @@ export function LockedTerms({ recipient }: { recipient: string }) {
  * are shown separately. A goal, if any, is informational and never required for release.
  */
 export function ContributionProgress({
+  ruleLabel = 'Reached the minimum',
   meeting,
   contributors,
   expected,
@@ -77,6 +78,8 @@ export function ContributionProgress({
   participationBps,
   participation,
 }: {
+  /** What the first bar counts, in the words of the collection type. */
+  ruleLabel?: string;
   meeting: number;
   contributors: number;
   expected: number;
@@ -89,14 +92,14 @@ export function ContributionProgress({
     <div className="k-progress-summary">
       <div className="k-progress-summary__item">
         <div className="k-row k-between">
-          <span className="k-progress-summary__label">Reached the minimum</span>
+          <span className="k-progress-summary__label">{ruleLabel}</span>
           <span className="k-progress-summary__value k-num">
             {meeting} of {expected}
           </span>
         </div>
         <ProgressBar
           bps={ruleCompletionBps}
-          label="Members who reached the minimum"
+          label={ruleLabel}
           valueText={`${meeting} of ${expected} members, ${ruleCompletion}`}
         />
       </div>

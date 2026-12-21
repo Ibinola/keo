@@ -721,6 +721,12 @@
   font-weight: var(--weight-medium);
   min-width: 0;
 }
+.k-summary__sub {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  color: var(--color-text-muted);
+}
 .k-summary__row--em dd {
   font-weight: var(--weight-bold);
   font-size: var(--text-lg);
@@ -756,7 +762,6 @@
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
   background: var(--notice-bg);
-  border-left: 3px solid var(--notice-fg);
 }
 .k-notice__icon {
   color: var(--notice-fg);

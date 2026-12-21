@@ -45,6 +45,9 @@ jobs:
       - name: Browser tests with a virtual passkey (Chrome DevTools authenticator, not a real device)
         timeout-minutes: 10
         run: npm run test:e2e
+      - name: Interface checks (six widths, contrast, keyboard, lost connection; scripted payment states)
+        timeout-minutes: 5
+        run: npm run test:ui
       - run: npm ci
         working-directory: experiments/e4
       - run: npm ci

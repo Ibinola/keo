@@ -25,6 +25,7 @@ import {
   getAccountDraft,
   getCollectionByCode,
   getVerifiedTerms,
+  listAccountActivity,
   joinCollection,
   listAccountCollections,
   listAccountDrafts,
@@ -366,6 +367,12 @@ test('different people, same name; recipient and contributor independent; public
   assert.equal(pub.view.accounting, null);
   assert.equal('registeredMembers' in pub.view.aggregate, false);
   assert.equal(pub.view.aggregate.collectedBase, 12_500_000n);
+  // D59: a visitor learns who organizes, who receives and what is asked; no member is named.
+  assert.deepEqual([pub.organizerName, pub.recipientName], ['Dorcas', 'Nafiu']);
+  assert.equal(pub.selfCollection, false);
+  assert.ok(pub.amountBase !== null && pub.amountBase > 0n);
+  const shown = JSON.stringify(pub, (_, v) => (typeof v === 'bigint' ? v.toString() : v));
+  assert.equal(shown.includes('Yusuf'), false, 'contributors are never named publicly');
   // Unknown and malformed codes.
   assert.equal(await code(() => getCollectionByCode(db, 'nosuchcode0000', null)), 'NOT_FOUND');
   assert.equal(await code(() => getCollectionByCode(db, '../../x', yusuf)), 'NOT_FOUND');
@@ -380,4 +387,46 @@ test('the recipient cannot be changed by the organizer after acceptance', async 
   assert.ok(await code(() => setRecipient(db, w.id, yusuf)));
   assert.equal((await getAccountCollection(db, w.id, w.nafiu)).view.roles.recipient, true);
   assert.equal(await code(() => getAccountCollection(db, w.id, yusuf)), 'NOT_FOUND');
+});
+
+test('activity: own payments and payouts of my collections only, never another member’s payment', async () => {
+  const db = await fresh();
+  const w = await activeWedding(db);
+  const yusuf = await account(db, 'Yusuf');
+  const stranger = await account(db, 'Stranger');
+  await joinCollection(db, { code: w.code, accountId: w.dorcas });
+  await joinCollection(db, { code: w.code, accountId: yusuf });
+  const event = (name: string, member: number | null, amount: string, ledger: number) =>
+    db.query(
+      `insert into chain_events(network,event_id,collection_id,pot_address,name,token_contract_id,asset,muxed_id,amount,is_synthetic,ledger,tx_hash,closed_at)
+       values ('testnet',$1,$2,$3,$4,$5,$6,$7,$8,false,$9,$10,now())`,
+      [
+        randomHex32(),
+        w.id,
+        POT,
+        name,
+        CIRCLE_TESTNET_USDC.contractId,
+        sep11(CIRCLE_TESTNET_USDC),
+        member,
+        amount,
+        ledger,
+        randomHex32(),
+      ],
+    );
+  await event('transfer', 1, '10000000', 10);
+  await event('transfer', 2, '20000000', 11);
+  await event('released', null, '30000000', 12);
+  const seen = async (id: string) =>
+    (await listAccountActivity(db, id)).map((r) => [r.kind, r.amountBase]);
+  assert.deepEqual(await seen(w.dorcas), [
+    ['payout', 30_000_000n],
+    ['payment', 10_000_000n],
+  ]);
+  assert.deepEqual(await seen(yusuf), [
+    ['payout', 30_000_000n],
+    ['payment', 20_000_000n],
+  ]);
+  assert.deepEqual(await seen(w.nafiu), [['payout', 30_000_000n]]);
+  assert.deepEqual(await seen(stranger), []);
+  assert.equal((await listAccountActivity(db, w.dorcas, 1)).length, 1);
 });

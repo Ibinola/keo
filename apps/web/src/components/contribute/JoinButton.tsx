@@ -37,10 +37,13 @@ export function JoinButton({ code }: { code: string }) {
         onChange={(e) => setName(e.target.value)}
         hint="Leave empty to use your account name. It stays in Keo, never on the network."
       />
-      <Button onClick={join} loading={busy}>
+      <Button onClick={join} loading={busy} loadingLabel="Joining" block>
         Join this collection
       </Button>
-      <p className="k-small k-muted">Joining does not pay anything. You choose the amount later.</p>
+      <p className="k-small k-muted">
+        Joining does not pay anything. To pay you also need a test wallet with test USDC, which you
+        can set up in your Profile.
+      </p>
       {error && (
         <Notice tone="danger" live>
           {error}

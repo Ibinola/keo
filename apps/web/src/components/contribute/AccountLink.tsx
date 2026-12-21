@@ -2,11 +2,10 @@
 // server's projection for this viewer (public totals, or the account's combined roles).
 import Link from 'next/link';
 import type { AccountCollectionDetail } from '@keo/db';
-import { settle } from '../../lib/draft';
-import { TYPE_COPY } from '../../lib/present';
 import { LinkButton } from '../ui/Button';
 import { Card, Notice, SummaryList } from '../ui/Display';
-import { rolesLabel } from '../organizer/AccountCollection';
+import { LockedTerms } from '../ui/Keo';
+import { askFor, dateItems, CollectionProgress, ReleaseRuleText, WhoLine } from './CollectionTerms';
 import { JoinButton } from './JoinButton';
 import { LivePayments } from './LivePayments';
 
@@ -14,72 +13,103 @@ export function AccountLink({
   c,
   code,
   signedIn,
+  closed,
 }: {
   c: AccountCollectionDetail;
   code: string;
   signedIn: boolean;
+  /** The closing date has passed (server clock). */
+  closed: boolean;
 }) {
   const v = c.view;
   const open = c.state === 'active';
   const here = `/c/${code}`;
+  const ask = askFor(c);
+  const joined = v.roles.memberNumber !== null;
+  const terms = (
+    <Card className="k-stack">
+      <div className="k-stack k-tight">
+        <h2>{ask.headline}</h2>
+        <p className="k-muted">{ask.note}</p>
+      </div>
+      <CollectionProgress c={c} />
+      <SummaryList items={dateItems(c, closed)} />
+    </Card>
+  );
   return (
-    <div className="k-stack">
-      <h1>{c.title}</h1>
-      <Card className="k-stack">
-        <SummaryList
-          items={[
-            { term: 'Type', detail: TYPE_COPY[c.type].name },
-            { term: 'Collected so far', detail: settle(v.aggregate.collectedBase) },
-            ...(signedIn ? [{ term: 'You are', detail: rolesLabel(v.roles) }] : []),
-            ...(v.own
-              ? [
-                  {
-                    term: 'Your contributions',
-                    detail: `${settle(v.own.paidBase)}, credited to member ${v.own.memberNumber}`,
-                  },
-                ]
-              : []),
-          ]}
-        />
-      </Card>
-      {!open ? (
-        <Notice tone="neutral" title="Not open for contributions yet">
-          This collection is waiting for the recipient&rsquo;s acceptance and activation on the
-          Stellar test network.
-        </Notice>
-      ) : !signedIn ? (
-        <Card className="k-stack">
-          <p>
-            To contribute, join with your Keo account. Joining gives you a member number so your
-            payments are counted.
+    <>
+      <header className="k-stack k-tight">
+        <h1>{c.title}</h1>
+        <WhoLine c={c} />
+        {v.roles.organizer && (
+          <p className="k-small">
+            <Link href={`/collections/${c.id}`}>Open the organizer view</Link>
           </p>
-          <LinkButton href={`/sign-in?next=${encodeURIComponent(here)}`}>
-            Sign in to join
-          </LinkButton>
-        </Card>
-      ) : v.roles.memberNumber === null ? (
-        <Card className="k-stack">
-          {v.roles.organizer && (
-            <p className="k-muted">
-              You organize this collection. Contributing is your choice; it is never required.
-            </p>
+        )}
+      </header>
+
+      {!open ? (
+        <>
+          <Notice tone="neutral" title="Not open for contributions yet">
+            The recipient still has to accept, and then the organizer opens the collection.
+          </Notice>
+          {terms}
+        </>
+      ) : !joined ? (
+        <>
+          {terms}
+          {closed ? (
+            <Notice tone="neutral" title="This collection has closed">
+              Keo no longer takes payments for it.
+            </Notice>
+          ) : !signedIn ? (
+            <Card className="k-stack">
+              <h2>Join to contribute</h2>
+              <p>
+                Sign in with a passkey, which is your fingerprint, face or device PIN. You then get
+                a member number so your payments are counted as yours. Joining pays nothing.
+              </p>
+              <LinkButton href={`/sign-in?next=${encodeURIComponent(here)}`} block>
+                Sign in to join
+              </LinkButton>
+            </Card>
+          ) : (
+            <Card className="k-stack">
+              <h2>Join to contribute</h2>
+              {v.roles.organizer && (
+                <p className="k-muted">
+                  You organize this collection. Contributing is your choice; it is never required.
+                </p>
+              )}
+              <JoinButton code={code} />
+            </Card>
           )}
-          <JoinButton code={code} />
-        </Card>
+        </>
       ) : (
         <>
-          <Notice tone="info" title={`You are member ${v.roles.memberNumber}`}>
-            Payments credited to member {v.roles.memberNumber} count towards your total. A member
-            number shows where a payment was credited, not who sent it.
-          </Notice>
-          <LivePayments collectionId={c.id} type={c.type} title={c.title} />
+          <LivePayments
+            collectionId={c.id}
+            type={c.type}
+            title={c.title}
+            recipientName={c.recipientName}
+          />
+          {terms}
         </>
       )}
-      {v.roles.organizer && (
-        <p className="k-small">
-          <Link href={`/collections/${c.id}`}>Open the organizer view</Link>
-        </p>
+
+      {open && (
+        <Card className="k-stack">
+          <h2>When the money is sent</h2>
+          <ReleaseRuleText c={c} />
+          <LockedTerms recipient={c.recipientName ?? 'the recipient'} />
+          {joined && (
+            <p className="k-small k-muted">
+              Payments credited to member {v.roles.memberNumber} count towards your total. A member
+              number shows where a payment was credited, not who sent it.
+            </p>
+          )}
+        </Card>
       )}
-    </div>
+    </>
   );
 }

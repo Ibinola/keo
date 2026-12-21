@@ -1,0 +1,118 @@
+// Disposable data for the interface checks (e2e/ui.e2e.mjs): real rows written by Keo's own
+// services against the in-memory chain (fakechain.ts), into a throwaway PGlite directory. No
+// network, no secrets, no real accounts. The hashes are the fake chain's, never Testnet evidence.
+//
+// Usage: TSX_TSCONFIG_PATH=apps/web/test/tsconfig.json node --import tsx apps/web/test/ui-seed.ts .local/<dir>
+// Prints JSON: session tokens per person and the seeded collection ids and link codes.
+import { randomBytes } from 'node:crypto';
+import { resolve } from 'node:path';
+import { nativeToScVal } from '@stellar/stellar-sdk';
+import { createSession, joinCollection, migrate, openPglite, prepareLocalDatabase } from '@keo/db';
+import { SESSION_TTL_MS, parseServerEnv } from '@keo/shared';
+import { checkCollection } from '../src/server/chain/contribute';
+import { approveRelease, prepareRelease } from '../src/server/chain/release';
+import { hashToken } from '../src/server/auth/service';
+import { WEBAUTHN, activeCollection, lockCollection, sign, world, type Person } from './world';
+
+const USDC = 10_000_000n;
+const dir = process.argv[2] ?? '';
+if (!/^\.local\/ui-[a-z0-9-]+$/.test(dir)) throw new Error('usage: ui-seed.ts .local/ui-<name>');
+const root = resolve(import.meta.dirname, '..', '..', '..');
+const env = parseServerEnv({ KEO_APP_ENV: 'local', KEO_PGLITE_DIR: dir });
+async function main() {
+  const db = await openPglite(prepareLocalDatabase(env, root));
+  await migrate(db);
+  const w = await world(db);
+
+  const session = async (p: Person) => {
+    const token = randomBytes(32).toString('base64url');
+    await createSession(db, {
+      accountId: p.id,
+      tokenHash: hashToken(token),
+      ttlMs: SESSION_TTL_MS,
+    });
+    return token;
+  };
+  const codeOf = async (id: string) =>
+    (
+      await db.query<{ public_code: string }>('select public_code from collections where id = $1', [
+        id,
+      ])
+    )[0]!.public_code;
+  const join = async (id: string, p: Person) =>
+    joinCollection(db, { code: await codeOf(id), accountId: p.id });
+  const pay = (pot: string, member: bigint, amount: bigint) =>
+    w.chain.externalPayment(pot, amount, nativeToScVal(member, { type: 'u64' }));
+
+  const ada = await w.person('Ada');
+  const newcomer = await w.person('Chukwuemeka Oluwaseun Adebayo-Williams', false);
+
+  // Minimum: Ada has paid, nothing sent yet.
+  const min = await activeCollection(w);
+  await join(min.id, ada);
+  pay(min.pot, 1n, 3n * USDC);
+  await checkCollection(w.deps, ada.id, min.id);
+
+  // Fixed: joined, nothing paid.
+  const fixed = await activeCollection(w, {
+    title:
+      'Class of 2009 reunion hall deposit and refreshments, Obafemi Awolowo University chapter',
+    type: 'fixed',
+    amount: '5000',
+  });
+  await join(fixed.id, ada);
+  await checkCollection(w.deps, ada.id, fixed.id);
+
+  // Flexible: a large amount, sent once, then late money.
+  const flex = await activeCollection(w, {
+    title: 'Support for Mama Ngozi',
+    type: 'flexible',
+    amount: '',
+  });
+  await join(flex.id, ada);
+  pay(flex.pot, 1n, 123_456n * USDC + 7_890_000n);
+  await checkCollection(w.deps, flex.organizer.id, flex.id);
+  const rel = await prepareRelease(w.deps, {
+    accountId: flex.organizer.id,
+    collectionId: flex.id,
+    idempotencyKey: randomBytes(16).toString('hex'),
+    rpId: 'localhost',
+  });
+  await approveRelease(w.deps, {
+    accountId: flex.organizer.id,
+    requestId: rel.requestId,
+    response: sign(flex.organizer, rel.challenge),
+    webauthn: WEBAUTHN,
+  });
+  pay(flex.pot, 1n, 2n * USDC);
+  await checkCollection(w.deps, ada.id, flex.id);
+
+  // Terms locked, recipient not invited yet.
+  const locked = await lockCollection(db, min.organizer.id, { title: 'Baba Segun at 70' });
+
+  const out = {
+    people: {
+      organizer: await session(min.organizer),
+      recipient: await session(min.recipient),
+      member: await session(ada),
+      newcomer: await session(newcomer),
+      flexOrganizer: await session(flex.organizer),
+    },
+    collections: {
+      minimum: { id: min.id, code: await codeOf(min.id) },
+      fixed: { id: fixed.id, code: await codeOf(fixed.id) },
+      flexible: { id: flex.id, code: await codeOf(flex.id) },
+      locked: { id: locked },
+    },
+  };
+  await db.close();
+  console.log(JSON.stringify(out));
+}
+
+main().then(
+  () => process.exit(0),
+  (e) => {
+    console.error(e);
+    process.exit(1);
+  },
+);

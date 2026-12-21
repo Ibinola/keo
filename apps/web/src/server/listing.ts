@@ -9,6 +9,10 @@ import { getDb } from './db';
 export async function accountListing(): Promise<AccountListing | null> {
   const s = await getCurrentSession();
   if (!s) return null;
+  const now = Date.now();
   const rows = await listAccountCollections(await getDb(), s.accountId);
-  return { name: s.displayName, collections: rows.map(summaryFromAccountCollection) };
+  return {
+    name: s.displayName,
+    collections: rows.map((r) => summaryFromAccountCollection(r, now)),
+  };
 }

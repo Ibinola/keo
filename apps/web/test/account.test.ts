@@ -116,9 +116,10 @@ test('locking re-derives terms on the server, creates one owned collection, and 
   const terms = (await getVerifiedTerms(db, r.collectionId)) as unknown as Record<string, unknown>;
   assert.equal(terms.amount_base, '12500000', '₦2,000 at the demo rate is 1.25 test USDC');
   assert.equal(await code(() => getAccountCollection(db, r.collectionId, yusuf)), 'NOT_FOUND');
-  const s = summaryFromAccountCollection({ ...c, roles: c.view.roles });
+  const s = summaryFromAccountCollection({ ...c, roles: c.view.roles }, NOW);
   assert.equal(s.status.label, 'Terms locked');
   assert.deepEqual(s.roles, ['organizing']);
+  assert.deepEqual([s.next.label, s.next.attention], ['Invite the recipient', true]);
 });
 
 test('invalid drafts are not locked; a self-collection locks with the organizer as recipient', async () => {

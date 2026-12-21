@@ -4,17 +4,18 @@
 // the balance, the payout count and the deadline before preparing and again before signing.
 import { useRef, useState } from 'react';
 import { startAuthentication } from '@simplewebauthn/browser';
-import { formatDecimal } from '@keo/shared';
 import { api, ApiError } from '../../lib/api';
 import type { ActionLock } from '../../lib/action-lock';
+import { settle } from '../../lib/draft';
+import { approvalFailure } from '../../lib/outcome';
 import type { Tone } from '../../lib/present';
 import { Button } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
+import { FocusHeading } from '../ui/FocusHeading';
 import { Disclosure } from '../ui/Keo';
+import { shortId, TxLink } from '../ui/Proof';
 
-const EXPLORER = 'https://stellar.expert/explorer/testnet';
-const usdc = (base: string) => `${formatDecimal(BigInt(base), 7, 2)} test USDC`;
-const short = (s: string) => (s.length > 16 ? `${s.slice(0, 6)}…${s.slice(-6)}` : s);
+const usdc = (base: string) => settle(BigInt(base));
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '';
 
@@ -91,11 +92,22 @@ export function ReleasePanel({
   busy,
   run,
   recipient,
+  recipientName,
+  unsure,
+  onSent,
+  onReviewed,
 }: {
   path: string;
   /** The recipient account from the latest pot check, when known. */
   recipient?: string | null;
+  recipientName?: string | null;
   release: ReleaseViewData;
+  /** An approval of this panel whose answer never came back (held by the payments panel). */
+  unsure: { checked: boolean } | null;
+  /** An approval left the browser. The request id is given only when its result is unknown. */
+  onSent: (unknownRequestId: string | null) => void;
+  /** A fresh review replaced the unanswered one. */
+  onReviewed: () => void;
   /** The payments panel's shared lock: one request at a time across both panels. */
   busy: string | null;
   run: ActionLock['run'];
@@ -128,8 +140,10 @@ export function ReleasePanel({
       action: 'release-prepare',
       idempotencyKey: key.current,
     })) as Prepared | null;
-    if (p) setPrep(p);
-    else key.current = null;
+    if (p) {
+      setPrep(p);
+      onReviewed();
+    } else key.current = null;
   };
 
   const approve = () =>
@@ -152,17 +166,18 @@ export function ReleasePanel({
         });
         setPrep(null);
         key.current = null;
+        onSent(null);
         await onView(v);
       } catch (e) {
-        const cancelled = e instanceof Error && e.name === 'NotAllowedError';
-        setError(
-          cancelled
-            ? 'The passkey approval was cancelled. Nothing was signed or sent.'
-            : e instanceof ApiError
-              ? e.message
-              : 'The money was not sent.',
-        );
-        if (!cancelled) {
+        const f = approvalFailure(e, { refused: 'The money was not sent.', unknown: '' });
+        if (f.kind === 'unknown') {
+          // No answer after the approval left: keep the key so a new review resumes this request.
+          onSent(prep.requestId);
+          setPrep(null);
+          return;
+        }
+        setError(f.text);
+        if (f.kind === 'refused') {
           setPrep(null);
           key.current = null;
         }
@@ -181,21 +196,25 @@ export function ReleasePanel({
   const refresh = async () => onView(await post('release-refresh', { action: 'release-refresh' }));
 
   const sent = r.payouts.reduce((a, p) => a + BigInt(p.amountBase), 0n);
-  const canTry = r.decision?.allowed === true && !pending && !r.othersInFlight;
+  const canTry = r.decision?.allowed === true && !pending && !r.othersInFlight && !unsure;
+  const who = recipientName ?? 'the recipient who accepted this collection';
   return (
     <Card className="k-stack">
       <h2>Send to the recipient</h2>
       <p>
-        Keo sends everything in the collection to the recipient agreed when it opened. Nobody can
-        choose another account.
+        Everything in the collection goes to {who}. Nobody can choose another account, and the
+        recipient can never change.
       </p>
       <SummaryList
         items={[
           {
             term: 'Who receives it',
-            detail: recipient
-              ? `The recipient who accepted this collection (account ${short(recipient)})`
-              : 'The recipient who accepted this collection',
+            detail: (
+              <>
+                {recipientName ?? 'The recipient who accepted this collection'}
+                {recipient && <span className="k-summary__sub">account {shortId(recipient)}</span>}
+              </>
+            ),
           },
           ...(r.balanceBase !== null
             ? [
@@ -204,7 +223,7 @@ export function ReleasePanel({
                   detail: usdc((BigInt(r.balanceBase) + sent).toString()),
                 },
                 { term: 'Already sent to the recipient', detail: usdc(sent.toString()) },
-                { term: 'In the collection now', detail: usdc(r.balanceBase) },
+                { term: 'In the collection now', detail: usdc(r.balanceBase), emphasis: true },
               ]
             : sent > 0n
               ? [{ term: 'Already sent to the recipient', detail: usdc(sent.toString()) }]
@@ -220,18 +239,54 @@ export function ReleasePanel({
       )}
 
       <p className="k-small k-muted">
-        Money that arrives after a transfer stays in the collection until someone sends it. It can
-        only ever go to the same recipient.
+        Money that arrives later stays in the collection until someone sends it to the same
+        recipient.
       </p>
       {r.othersInFlight && (
         <Notice tone="info">
-          Someone in this collection is sending the money right now. Use &ldquo;Check now&rdquo;
-          above in a moment to see the result.
+          Someone in this collection is sending the money right now. Use &ldquo;Check now&rdquo; in
+          a moment to see the result.
+        </Notice>
+      )}
+
+      {unsure && (
+        <Notice
+          tone="warning"
+          live
+          title={unsure.checked ? 'Your approval did not arrive' : 'We lost the connection'}
+          action={
+            <div className="k-row">
+              {unsure.checked && (
+                <Button
+                  variant="secondary"
+                  onClick={review}
+                  loading={busy === 'release-review'}
+                  disabled={blocked('release-review')}
+                >
+                  Review sending again
+                </Button>
+              )}
+              <Button
+                variant={unsure.checked ? 'ghost' : 'secondary'}
+                onClick={refresh}
+                loading={busy === 'release-refresh'}
+                loadingLabel="Checking"
+                disabled={blocked('release-refresh')}
+              >
+                Check sending status
+              </Button>
+            </div>
+          }
+        >
+          {unsure.checked
+            ? 'Keo is still waiting for this approval, so nothing has been sent so far. If it arrives late, Keo still sends it only once.'
+            : 'The money may already be on its way to the recipient. Do not start again. Keo checks what happened as soon as you are back online.'}
         </Notice>
       )}
 
       {canTry && !prep && (
         <Button
+          block
           onClick={review}
           loading={busy === 'release-review'}
           loadingLabel="Preparing"
@@ -242,24 +297,36 @@ export function ReleasePanel({
       )}
 
       {prep && (
-        <Card className="k-stack">
-          <h3>Check before you approve</h3>
+        <div className="k-approve k-stack">
+          <FocusHeading>Check before you approve</FocusHeading>
           <SummaryList
             items={[
-              { term: 'Sends now', detail: `${usdc(prep.review.amountBase)} (the whole balance)` },
-              { term: 'To (recipient account)', detail: short(prep.review.recipient) },
+              {
+                term: 'Sends now',
+                detail: (
+                  <>
+                    {usdc(prep.review.amountBase)}
+                    <span className="k-summary__sub">the whole balance</span>
+                  </>
+                ),
+                emphasis: true,
+              },
+              {
+                term: 'To',
+                detail: (
+                  <>
+                    {recipientName ?? 'The recipient'}
+                    <span className="k-summary__sub">account {shortId(prep.review.recipient)}</span>
+                  </>
+                ),
+              },
               { term: 'Why you can', detail: WHY[prep.review.reason] },
               { term: 'Fees', detail: 'Paid by Keo on the test network' },
             ]}
           />
-          <Notice tone="info">
-            The collection always sends its whole balance at the moment the network processes this.
-            If someone pays in while it is being processed, that payment is sent too, so the final
-            amount can be higher than shown here. Your receipt shows the exact amount sent. If the
-            balance changes before you approve, Keo asks you to review again.
-          </Notice>
-          <Notice tone="warning">
-            This cannot be undone. If more money arrives later, it can be sent the same way.
+          <Notice tone="warning" title="This cannot be undone">
+            If someone pays in while the network is processing this, that payment is sent too, so
+            the final amount can be higher. Your receipt shows the exact amount.
           </Notice>
           <Disclosure summary="Technical details">
             <SummaryList
@@ -291,13 +358,13 @@ export function ReleasePanel({
               Cancel
             </Button>
           </div>
-        </Card>
+        </div>
       )}
 
       {error && (
-        <p className="k-field__error" role="alert">
+        <Notice tone="danger" live>
           {error}
-        </p>
+        </Notice>
       )}
 
       {r.requests.length > 0 && (
@@ -317,9 +384,10 @@ export function ReleasePanel({
       )}
       {pending && (
         <Button
-          variant="ghost"
+          variant="secondary"
           onClick={refresh}
           loading={busy === 'release-refresh'}
+          loadingLabel="Checking"
           disabled={blocked('release-refresh')}
         >
           Check sending status
@@ -329,13 +397,13 @@ export function ReleasePanel({
       {r.payouts.length > 0 && (
         <div className="k-stack">
           <h3>Sent to the recipient</h3>
-          <ul className="k-stack k-plain-list">
+          <ul className="k-plain-list k-divided">
             {r.payouts.map((p) => {
               // The receipt is the confirmed on-chain amount; a request of yours with the same
               // hash keeps the amount you reviewed, shown only when the two differ.
               const reviewed = r.requests.find((q) => q.txHash === p.txHash)?.amountBase;
               return (
-                <li key={p.txHash} className="k-stack">
+                <li key={p.txHash} className="k-stack k-tight">
                   <div className="k-row k-between">
                     <span>
                       <strong>{usdc(p.amountBase)}</strong>{' '}
@@ -349,14 +417,7 @@ export function ReleasePanel({
                       and the whole balance was sent.
                     </p>
                   )}
-                  <a
-                    href={`${EXPLORER}/tx/${p.txHash}`}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="k-small k-num"
-                  >
-                    View on Stellar Expert ({short(p.txHash)})
-                  </a>
+                  <TxLink hash={p.txHash} />
                 </li>
               );
             })}

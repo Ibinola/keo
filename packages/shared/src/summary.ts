@@ -2,7 +2,7 @@
 // Minimum and Flexible summaries never contain individual amounts or individual statuses.
 // Fixed summaries name members who still owe (names only, no amounts).
 import type { Accounting } from './accounting';
-import { assetLabel, formatDecimal, type Asset } from './money';
+import { assetLabel, formatDecimal, groupDigits, type Asset } from './money';
 import { formatMinor, displayMinorFromBase, type RateSnapshot } from './currency';
 
 export interface SummaryInput {
@@ -19,7 +19,7 @@ const utcDate = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 1
 
 export function whatsappSummary(i: SummaryInput): string {
   const a = i.accounting;
-  const total = formatDecimal(a.collectedBase, i.asset.decimals, 2);
+  const total = groupDigits(formatDecimal(a.collectedBase, i.asset.decimals, 2));
   const est = formatMinor(
     displayMinorFromBase(a.collectedBase, i.rate, i.asset.decimals),
     i.rate.currency,
@@ -42,7 +42,7 @@ export function whatsappSummary(i: SummaryInput): string {
   );
   if (a.goalBase !== null && a.goalBase > 0n)
     lines.push(
-      `Goal: ${formatDecimal(a.goalBase, i.asset.decimals, 2)} ${assetLabel(i.asset)} (a target, not a requirement).`,
+      `Goal: ${groupDigits(formatDecimal(a.goalBase, i.asset.decimals, 2))} ${assetLabel(i.asset)} (a target, not a requirement).`,
     );
   return lines.join('\n');
 }

@@ -121,10 +121,11 @@ test('the contribution link is for the organizer of an open collection, and show
   assert.equal(can('active', false, 'c51ywanh6egev0z2'), false);
   assert.equal(can('invitation_pending', true, 'c51ywanh6egev0z2'), false);
   assert.equal(can('active', true, null), false);
-  const markup = html(<ContributionLink code="c51ywanh6egev0z2" />);
+  const markup = html(<ContributionLink code="c51ywanh6egev0z2" title="Ward fund" />);
   assert.match(markup, /Contribution link/);
   assert.match(markup, /\/c\/c51ywanh6egev0z2/);
-  assert.match(markup, /Copy link/);
+  assert.match(markup, />Copy</);
+  assert.match(markup, /Share link/);
 });
 
 test('cancelled payment attempts are shown only while they are the latest', () => {
@@ -182,11 +183,29 @@ test('release panel disables its actions while another panel action runs', async
   };
   const run = (async () => ({ ran: false, heldBy: 'check' })) as never;
   const busy = html(
-    <ReleasePanel path="/x" release={release} onView={() => {}} busy="check" run={run} />,
+    <ReleasePanel
+      path="/x"
+      release={release}
+      unsure={null}
+      onSent={() => {}}
+      onReviewed={() => {}}
+      onView={() => {}}
+      busy="check"
+      run={run}
+    />,
   );
   assert.match(busy, /<button[^>]*disabled=""[^>]*>.*Review sending/s);
   const idle = html(
-    <ReleasePanel path="/x" release={release} onView={() => {}} busy={null} run={run} />,
+    <ReleasePanel
+      path="/x"
+      release={release}
+      unsure={null}
+      onSent={() => {}}
+      onReviewed={() => {}}
+      onView={() => {}}
+      busy={null}
+      run={run}
+    />,
   );
   assert.doesNotMatch(idle, /disabled=""/);
   assert.match(idle, /2\.00 test USDC/);

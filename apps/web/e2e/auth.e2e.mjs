@@ -380,7 +380,7 @@ try {
     // The account view never mixes in the demonstration examples.
     assert.equal(await page.getByText('Demo user · made-up examples').count(), 0);
     await page.goto('/create');
-    await page.getByText('Drafts are saved to your Keo account.').waitFor();
+    await page.getByRole('heading', { level: 1 }).waitFor();
   });
 
   await step(
@@ -812,10 +812,7 @@ try {
           const path = `/api/collections/${id}/contributions`;
           const base = 20_000_000n; // 2.00 test USDC, above the Minimum floor, below the grant
           await org.page.goto(`/collections/${id}`);
-          const link = await org.page
-            .getByText(/\/c\/[a-z0-9]{8,}/)
-            .first()
-            .textContent();
+          const link = await org.page.getByTestId('contribution-link').inputValue();
           const publicCode = link.match(/\/c\/([a-z0-9]+)/)[1];
           const joined = await call(org.page, `/api/c/${publicCode}/join`, 'POST', {});
           assert.ok([200, 201].includes(joined.status), JSON.stringify(joined.body));

@@ -29,7 +29,7 @@ export default async function Page() {
   return (
     <>
       <PageHeader title="Profile" description="Your name, passkeys, test wallet and sign-in." />
-      <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-5)' }}>
+      <div className="k-stack k-detail" style={{ ['--gap' as string]: 'var(--space-5)' }}>
         <Card className="k-stack">
           <h2 className="k-card-title">Your name</h2>
           <ProfileName initial={s.displayName} />
@@ -37,7 +37,7 @@ export default async function Page() {
 
         <Card className="k-stack">
           <h2 className="k-card-title">Passkeys</h2>
-          <ul className="k-stack" style={{ ['--gap' as string]: 'var(--space-3)' }}>
+          <ul className="k-plain-list k-divided">
             {passkeys.map((p, i) => (
               <li key={p.id}>
                 <SummaryList
@@ -50,8 +50,7 @@ export default async function Page() {
                     { term: 'Last used', detail: when(p.lastUsedAt) },
                     {
                       term: 'Works at',
-                      detail:
-                        p.rpId === 'localhost' ? 'This computer’s local test address only' : p.rpId,
+                      detail: p.rpId === 'localhost' ? 'localhost (local test address)' : p.rpId,
                     },
                   ]}
                 />
@@ -69,7 +68,7 @@ export default async function Page() {
         </Card>
 
         <Card className="k-stack">
-          <h2 className="k-card-title">Test network wallet</h2>
+          <h2 className="k-card-title">Test wallet</h2>
           <WalletPanel />
         </Card>
 

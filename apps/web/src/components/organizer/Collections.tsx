@@ -69,7 +69,7 @@ export function CollectionCard({ c }: { c: CollectionSummary }) {
               ? NO_RECIPIENT
               : `For ${c.recipient}`
             : `From ${c.organizer}`}{' '}
-          · {c.typeLabel} · Closes {c.closes}
+          · {c.typeLabel} · {c.closed ? 'Closed' : 'Closes'} {c.closes}
         </span>
         <span className="k-ccard__roles k-xs">
           You: {c.roles.map((r) => ROLE_WORD[r]).join(' · ')}
@@ -170,7 +170,7 @@ export function OrganizerHome({
               <h2 id="recent-title" className="k-section-title">
                 Recent collections
               </h2>
-              <Link href="/collections" className="k-small">
+              <Link href="/collections" className="k-small k-tap">
                 View all collections
               </Link>
             </div>

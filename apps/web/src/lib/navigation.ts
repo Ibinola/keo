@@ -27,7 +27,7 @@ export const PUBLIC_NAV: readonly NavItem<PublicPath>[] = [
 
 export const SIGN_IN: NavItem<PublicPath> = { href: '/sign-in', label: 'Sign in', match: 'exact' };
 
-/** Primary public call to action: the synthetic demo (creating a collection is not built yet). */
+/** Primary public call to action: the synthetic demo needs no account, passkey or test funds. */
 export const DEMO: NavItem<PublicPath> = { href: '/demo', label: 'Try the demo', match: 'exact' };
 
 /** Primary call to action in the app shell. */

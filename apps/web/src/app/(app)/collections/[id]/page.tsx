@@ -22,7 +22,13 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     if (!s) redirect(`/sign-in?next=${encodeURIComponent(`/collections/${id}`)}`);
     try {
       const c = await getAccountCollection(await getDb(), id, s.accountId);
-      return <AccountCollection c={c} origin={process.env.NEXT_PUBLIC_APP_ORIGIN || null} />;
+      return (
+        <AccountCollection
+          c={c}
+          origin={process.env.NEXT_PUBLIC_APP_ORIGIN || null}
+          closed={Date.now() >= c.deadlineUnix * 1000}
+        />
+      );
     } catch (e) {
       if (isKeoError(e) && e.code === 'NOT_FOUND') notFound(); // unknown and not-yours look the same
       throw e;

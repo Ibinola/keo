@@ -10,11 +10,6 @@
 .k-create__heading:focus {
   outline: none;
 }
-.k-create__heading:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 4px;
-  border-radius: var(--radius-sm);
-}
 .k-create__actions {
   display: grid;
   gap: var(--space-3);
@@ -171,6 +166,7 @@ button.k-create-progress__btn {
 }
 .k-ccard {
   display: grid;
+  grid-template-rows: 1fr auto; /* the action lines up across a row of uneven cards */
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -178,6 +174,7 @@ button.k-create-progress__btn {
 }
 .k-ccard__main {
   display: grid;
+  align-content: start;
   gap: var(--space-2);
   padding: var(--space-4);
   color: inherit;
@@ -248,8 +245,8 @@ button.k-create-progress__btn {
   list-style: none;
   margin: 0;
   padding: 4px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   border-radius: var(--radius-md);
   background: var(--color-surface-sunken);
@@ -261,11 +258,12 @@ button.k-create-progress__btn {
   gap: var(--space-2);
   width: 100%;
   min-height: var(--target-min);
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   font: inherit;
+  white-space: nowrap;
   font-weight: var(--weight-semibold);
   color: var(--color-text);
   cursor: pointer;
@@ -393,6 +391,65 @@ button.k-create-progress__btn {
   letter-spacing: 0.12em;
   margin: 0;
 }
+/* Real collections: agreed facts beside the money actions once there is room for both. */
+.k-detail-wide {
+  max-width: 70rem;
+}
+.k-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+/* In rem, so larger text returns to one column instead of overflowing. */
+@container shell (min-width: 72.5rem) {
+  .k-split {
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+}
+.k-total {
+  display: grid;
+  gap: 2px;
+}
+.k-total__value {
+  font-family: var(--font-heading);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-extrabold);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+/* Always takes its line, so a message never pushes the buttons below it. */
+.k-panel-status {
+  margin-block: calc(-1 * var(--space-3));
+  min-height: 1.5em;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+/* The exact thing a passkey is about to approve. */
+.k-approve {
+  padding: var(--space-4);
+  border: 1.5px solid var(--color-brand);
+  border-radius: var(--radius-md);
+}
+.k-person {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  align-items: start;
+}
+.k-person__who,
+.k-person__money {
+  display: grid;
+  min-width: 0;
+}
+.k-person__money {
+  text-align: right;
+}
+.k-person .k-badge {
+  justify-self: start;
+}
+
 @media print {
   .k-linkshell__bar,
   .k-demo-controls,
@@ -403,7 +460,7 @@ button.k-create-progress__btn {
 }
 
 /* Headings that receive focus on step changes are not controls: no ring, but they stay focusable. */
-main h1[tabindex='-1']:focus {
+main :is(h1, h2, h3, p)[tabindex='-1']:focus {
   outline: none;
 }
 

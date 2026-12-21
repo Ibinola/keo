@@ -35,6 +35,7 @@
     "probe:index": "TSX_TSCONFIG_PATH=apps/web/test/tsconfig.json node --import tsx apps/web/test/live-probe.ts",
     "verify:deployment": "npm --prefix contracts/testnet ci --no-audit --no-fund --silent && node contracts/testnet/verify.mjs",
     "test:e2e": "node apps/web/e2e/auth.e2e.mjs",
+    "test:ui": "node apps/web/e2e/ui.e2e.mjs",
     "db:migrate:hosted": "tsx packages/db/scripts/migrate-hosted.ts",
     "test:pg": "node scripts/pg-test-cleanup.mjs && npm test && node scripts/pg-test-cleanup.mjs",
     "start:hosted": "npm run start -w @keo/web -- -H 0.0.0.0"

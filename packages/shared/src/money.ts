@@ -128,6 +128,13 @@ export function formatDecimal(base: bigint, decimals: number, minFrac = 0): stri
   return frac ? `${whole}.${frac}` : `${whole}`;
 }
 
+/** Display only: "123458.789" → "123,458.789". Never feed the result back into a calculation. */
+export function groupDigits(decimal: string): string {
+  const [whole = '', frac] = decimal.split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return frac === undefined ? grouped : `${grouped}.${frac}`;
+}
+
 /** JSON-safe transport and PostgreSQL `numeric(39,0)` input: a base-10 integer string. */
 export const toTransport = (base: bigint): string => assertBaseUnits(base).toString();
 

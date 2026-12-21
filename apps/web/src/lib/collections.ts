@@ -8,6 +8,7 @@ import {
   computeEconomics,
   formatDay,
   isSelf,
+  NO_RECIPIENT,
   ORGANIZER,
   parseLocalDeadline,
   recipientLabel,
@@ -51,6 +52,8 @@ export interface CollectionSummary {
   state: CollectionState;
   status: StatusView;
   closes: string;
+  /** The closing date has passed. */
+  closed?: boolean;
   /** Active collections only. */
   progress?: { collected?: string; people: string };
   next: NextAction;
@@ -355,39 +358,105 @@ export interface AccountCollectionFacts {
   type: CollectionType;
   deadlineUnix: number;
   roles: { organizer: boolean; recipient: boolean; memberNumber: string | null };
+  organizerName: string;
+  recipientName: string | null;
 }
 
-/**
- * Summary card for an account-owned collection. Only facts the server authorised are used; live
- * steps that do not exist yet (invitation delivery, acceptance, activation) are stated as such.
- */
-export function summaryFromAccountCollection(c: AccountCollectionFacts): CollectionSummary {
+type Statused = Pick<AccountCollectionFacts, 'state' | 'roles' | 'recipientName'>;
+
+/** Status of a real collection record. `closed`: the closing date has passed. */
+export function accountStatus(c: Statused, closed: boolean): StatusView {
+  const self = c.roles.organizer && c.roles.recipient;
+  if (c.state === 'invitation_pending' || (self && c.state === 'draft'))
+    return {
+      label: 'Terms locked',
+      tone: 'info',
+      detail: self
+        ? 'The terms are saved. Approve twice with your passkey to open the collection.'
+        : c.roles.recipient
+          ? 'Review the terms and accept with your passkey. The organizer can then open it.'
+          : c.recipientName
+            ? `${c.recipientName} has joined and still needs to accept with a passkey.`
+            : 'The terms are saved. Next, invite the person who will receive the money.',
+    };
+  if (c.state === 'active' && closed)
+    return {
+      label: 'Closed',
+      tone: 'neutral',
+      detail:
+        'The closing date has passed. Money in the collection can still be sent to the recipient.',
+    };
+  if (c.roles.recipient && !self && c.state === 'accepted')
+    return {
+      label: 'You accepted',
+      tone: 'success',
+      detail: 'Read your check code to the organizer. They can then open the collection.',
+    };
+  if (c.roles.recipient && !self && (c.state === 'revoked' || c.state === 'approval_expired'))
+    return {
+      label: c.state === 'revoked' ? 'Acceptance withdrawn' : 'Approval expired',
+      tone: 'neutral',
+      detail: 'The organizer can send you a new invitation.',
+    };
+  return statusView(c.state, { self, recipient: c.recipientName ?? 'The recipient' });
+}
+
+/** The one step this account can take now. Attention only when others are waiting for it. */
+function accountNext(c: AccountCollectionFacts, href: string, closed: boolean): NextAction {
+  const { organizer, recipient } = c.roles;
+  const self = organizer && recipient;
+  const step = (label: string, attention = true): NextAction => ({ label, href, attention });
+  if (c.state === 'active') {
+    if (closed) return step('See the result', false);
+    if (organizer) return step('Share and view', false);
+    return step(c.roles.memberNumber !== null ? 'View and contribute' : 'View collection', false);
+  }
+  if (closed) return step('View collection', false);
+  switch (c.state) {
+    case 'draft':
+      return self ? step('Approve and open') : step('View collection', false);
+    case 'invitation_pending':
+      if (recipient) return step('Review and accept');
+      return organizer && c.recipientName === null
+        ? step('Invite the recipient')
+        : step('View collection', false);
+    case 'accepted':
+      if (self) return step('Open the collection');
+      return organizer ? step('Confirm and open') : step('See your check code', false);
+    case 'revoked':
+    case 'approval_expired':
+      return organizer
+        ? step(self ? 'Approve again' : 'Invite the recipient again')
+        : step('View collection', false);
+    default:
+      return step('See status', false);
+  }
+}
+
+/** Summary card for an account-owned collection. Only facts the server authorised are used. */
+export function summaryFromAccountCollection(
+  c: AccountCollectionFacts,
+  nowMs: number,
+): CollectionSummary {
   const href = `/collections/${c.id}`;
+  const closed = nowMs >= c.deadlineUnix * 1000;
   const roles: MyRole[] = [];
   if (c.roles.organizer) roles.push('organizing');
   if (c.roles.memberNumber !== null) roles.push('contributing');
   if (c.roles.recipient) roles.push('receiving');
-  const status: StatusView =
-    c.state === 'invitation_pending'
-      ? {
-          label: 'Terms locked',
-          tone: 'info',
-          detail:
-            'Saved to your account. Inviting the recipient needs the live test-network step, which is not available yet.',
-        }
-      : statusView(c.state, { self: false, recipient: 'the recipient' });
   return {
     id: c.id,
     title: c.title,
-    recipient: 'the recipient',
-    organizer: c.roles.organizer ? 'you' : 'the organizer',
+    recipient: c.roles.recipient ? 'you' : (c.recipientName ?? NO_RECIPIENT),
+    organizer: c.roles.organizer ? 'you' : c.organizerName,
     roles,
     type: c.type,
     typeLabel: TYPE_COPY[c.type].name,
     state: c.state,
-    status,
+    status: accountStatus(c, closed),
     closes: formatDay(c.deadlineUnix * 1000, 'Africa/Lagos'),
-    next: { label: 'Open', href, attention: false },
+    closed,
+    next: accountNext(c, href, closed),
     href,
     local: false,
   };

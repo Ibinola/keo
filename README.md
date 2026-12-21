@@ -79,6 +79,7 @@ npm run dev          # web app at http://localhost:3000, health at /api/health
 npm run build        # production build
 npm run verify       # check, test, experiment and deployment tests, build
 npm run test:e2e     # browser tests with a virtual passkey (needs Google Chrome; run after npm run build)
+npm run test:ui      # layout, contrast, keyboard and lost-connection checks on seeded data (same needs)
 npm run test:contracts      # needs Rust and .tools/bin/stellar 30.0.1; see contracts/factory/README.md
 npm run verify:deployment   # read-only check of the Testnet deployment (network access, no keys)
 ```

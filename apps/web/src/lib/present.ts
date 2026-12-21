@@ -7,6 +7,7 @@ import {
   DISPLAY_CURRENCIES,
   formatDecimal,
   formatMinor,
+  groupDigits,
   viewInCurrency,
   type Asset,
   type CollectionType,
@@ -152,7 +153,7 @@ export function formatBps(bps: number): string {
 
 /** "33.75 test USDC": exact settlement amount, never rounded for display. */
 export function settlementText(base: bigint, asset: Asset): string {
-  return `${formatDecimal(base, asset.decimals, 2)} ${assetLabel(asset)}`;
+  return `${groupDigits(formatDecimal(base, asset.decimals, 2))} ${assetLabel(asset)}`;
 }
 
 /** Labelled demo-rate estimates in every display currency (D12). Estimates only. */

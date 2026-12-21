@@ -29,7 +29,7 @@ export const FAQ: readonly FaqItem[] = [
       'Keo helps a group collect money for someone. One person sets up a collection, shares a link, and everyone can see contributions come in. When it is time, the money goes to the person it was collected for, and only to them.',
     ],
     more: [
-      'This is an early test version on the Stellar test network. You can explore a demonstration today; creating real collections and paying are still being built.',
+      'This is an early test version on the Stellar test network. You can explore a demonstration without an account, or create an account with a passkey and run a real test collection with test money.',
     ],
   },
   {
@@ -37,7 +37,7 @@ export const FAQ: readonly FaqItem[] = [
     group: 'basics',
     q: 'Who can create a collection?',
     a: [
-      'Anyone with a Keo account will be able to start one, for a wedding, a birthday, family support or a community project. Creating collections is not open yet in this test version.',
+      'Anyone with a Keo account can start one, for a wedding, a birthday, family support or a community project. Everything in this version runs on test money.',
     ],
   },
   {
@@ -63,7 +63,7 @@ export const FAQ: readonly FaqItem[] = [
     group: 'money',
     q: 'What happens if someone gives below the minimum?',
     a: [
-      'Their payment is kept and counted in the total. They are shown as below the minimum until their payments add up to it; they can top up at any time before the collection closes.',
+      'Their payment is kept and counted in the total. They are shown as below the minimum until their payments add up to it; they can add more at any time before the collection closes.',
     ],
   },
   {
@@ -98,7 +98,7 @@ export const FAQ: readonly FaqItem[] = [
     home: true,
     q: 'Who can see individual contribution amounts?',
     a: [
-      'The organizer sees each member’s amount so they can keep track. Each contributor sees their own. The recipient sees who joined and the totals, not who gave what. Anyone opening the shared link sees totals only.',
+      'The organizer sees each member’s amount so they can keep track. Each contributor sees their own. The recipient sees how many people contributed and the totals, not who gave what. Anyone opening the shared link sees who organizes the collection, who receives the money, what is asked and the total.',
     ],
     more: [
       'Payments are recorded on the Stellar network, and records there can be read publicly by anyone who knows where to look. Keo keeps names and personal details off the network, but it does not claim payments are anonymous.',
@@ -140,7 +140,7 @@ export const FAQ: readonly FaqItem[] = [
     group: 'technology',
     q: 'What is a passkey?',
     a: [
-      'A passkey lets you approve things with your fingerprint, face or phone PIN instead of a password. It stays on your device. Keo is building sign-in and approvals with passkeys; they are not part of the public demonstration yet.',
+      'A passkey lets you approve things with your fingerprint, face or phone PIN instead of a password. Your device or password manager keeps it; Keo never receives it. Keo uses it to sign you in, and asks for it again, separately, each time you accept, pay or send money. The demonstration does not need one.',
     ],
   },
   {

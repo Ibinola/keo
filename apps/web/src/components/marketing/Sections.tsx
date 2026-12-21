@@ -24,19 +24,16 @@ import { Avatar, ProgressBar, StatusBadge } from '../ui/Display';
 import { Disclosure } from '../ui/Keo';
 
 export function SectionHead({
-  eyebrow,
   title,
   lead,
   id,
 }: {
-  eyebrow?: string;
   title: ReactNode;
   lead?: ReactNode;
   id: string;
 }) {
   return (
     <div className="k-mk-head">
-      {eyebrow && <p className="k-mk-eyebrow">{eyebrow}</p>}
       <h2 id={id} className="k-mk-title">
         {title}
       </h2>
@@ -190,12 +187,14 @@ export function RecipientProtection({ data }: { data: HomeData }) {
         </li>
       </ul>
       <p className="k-protect__fine">
-        Before the closing date, only {o} can send the first payout to {r}. After the first payout
-        or the closing date, anyone can send the remaining contributions to {r}. Only a successful
-        payout of more than zero unlocks that: sending with nothing collected, or a failed payout,
-        unlocks nothing. The recipient cannot be changed. Money goes only to {r}. Keo is a test
-        version: this describes how the contract on the Stellar test network behaves, not a
-        guarantee, insurance or a regulated service.
+        <strong>Who can send the money.</strong> Before the closing date, only {o} can send the
+        first payout to {r}. After the first payout or the closing date, anyone can send the
+        remaining contributions to {r}. Only a successful payout of more than zero unlocks that:
+        sending with nothing collected, or a failed payout, unlocks nothing.
+      </p>
+      <p className="k-protect__fine">
+        Keo is a test version: this describes how the contract on the Stellar test network behaves,
+        not a guarantee, insurance or a regulated service.
       </p>
     </div>
   );

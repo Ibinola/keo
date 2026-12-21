@@ -22,7 +22,6 @@ export default function HowItWorks() {
     <div className="k-mk-page">
       <section className="k-mk-hero" aria-labelledby="hiw-title">
         <div className="k-container">
-          <p className="k-mk-eyebrow">How it works</p>
           <h1 id="hiw-title">From the first message to the moment the money arrives.</h1>
           <p>
             A walk through one collection: {data.organizer} collecting for {data.recipient}&apos;s
@@ -38,11 +37,7 @@ export default function HowItWorks() {
 
       <section className="k-mk-section k-mk-section--white" aria-labelledby="steps-title">
         <div className="k-container">
-          <SectionHead
-            id="steps-title"
-            eyebrow="The journey"
-            title="Three steps, in more detail."
-          />
+          <SectionHead id="steps-title" title="Three steps, in more detail." />
           <HowSteps data={data} detail />
         </div>
       </section>
@@ -51,7 +46,6 @@ export default function HowItWorks() {
         <div className="k-container k-mk-split">
           <SectionHead
             id="types-title"
-            eyebrow="Choosing a type"
             title="Fixed, Minimum or Flexible."
             lead="The organizer picks one when creating the collection. It is locked once the recipient has accepted and the collection opens."
           />
@@ -61,30 +55,25 @@ export default function HowItWorks() {
 
       <section className="k-mk-section k-mk-section--mint" aria-labelledby="protect-title">
         <div className="k-container">
-          <SectionHead
-            id="protect-title"
-            eyebrow="Recipient protection"
-            title="Agreed first, locked after."
-          />
+          <SectionHead id="protect-title" title="Agreed first, locked after." />
           <RecipientProtection data={data} />
         </div>
       </section>
 
       <section className="k-mk-section k-mk-section--white" aria-labelledby="facts-title">
         <div className="k-container">
-          <SectionHead
-            id="facts-title"
-            eyebrow="Good to know"
-            title="What Keo shows, and what it does not do."
-          />
+          <SectionHead id="facts-title" title="What Keo shows, and what it does not do." />
           <div className="k-mk-facts">
             <article className="k-mk-fact">
               <h3>Who sees what</h3>
               <ul>
                 <li>The organizer sees every member&apos;s amount and status.</li>
                 <li>Each contributor sees their own payments and receipt.</li>
-                <li>The recipient sees who joined and the totals.</li>
-                <li>Anyone with the link sees totals only.</li>
+                <li>The recipient sees how many people contributed and the totals.</li>
+                <li>
+                  Anyone with the link sees who organizes, who receives, what is asked and the
+                  total.
+                </li>
               </ul>
               <p>
                 Payments are recorded on the Stellar network, where records can be read publicly.
@@ -113,10 +102,13 @@ export default function HowItWorks() {
               <ul>
                 <li>The collection contracts run on the Stellar test network.</li>
                 <li>
-                  This site&apos;s demo shows the screens with made-up data; its actions are
-                  simulated.
+                  With a passkey account you can create, accept, join, pay and send, using test
+                  money only.
                 </li>
-                <li>Signing in, creating, joining and paying are still being built.</li>
+                <li>
+                  The demo is separate: it shows the screens with made-up data and simulated
+                  actions.
+                </li>
               </ul>
             </article>
           </div>

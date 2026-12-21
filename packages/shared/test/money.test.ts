@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  groupDigits,
   parseDecimal,
   formatDecimal,
   toTransport,
@@ -29,6 +30,13 @@ const code = (f: () => unknown) => {
   }
   return null;
 };
+
+test('digits are grouped without touching the decimals', () => {
+  assert.equal(groupDigits('123456.789'), '123,456.789');
+  assert.equal(groupDigits('1000000.0000001'), '1,000,000.0000001');
+  assert.equal(groupDigits('999'), '999');
+  assert.equal(groupDigits('0.00'), '0.00');
+});
 
 test('decimal parsing is exact for 7 decimals', () => {
   assert.equal(parseDecimal('1.25', 7), 12_500_000n);

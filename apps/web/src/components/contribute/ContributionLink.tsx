@@ -3,40 +3,29 @@
 // public totals and, after signing in, join; paying always needs that person's own passkey.
 import { useEffect, useState } from 'react';
 import { isDeviceLocal, sharePath } from '../../lib/share';
-import { Button } from '../ui/Button';
 import { Card, Notice } from '../ui/Display';
+import { CopyField, ShareButton } from '../ui/Interactive';
 
-export function ContributionLink({ code }: { code: string }) {
+export function ContributionLink({ code, title }: { code: string; title: string }) {
   const [origin, setOrigin] = useState<string | null>(null);
-  const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
   useEffect(() => setOrigin(window.location.origin), []);
   const url = `${origin ?? ''}${sharePath(code)}`;
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied('yes');
-    } catch {
-      setCopied('no'); // the link stays selectable on screen
-    }
-  };
   return (
     <Card className="k-stack">
-      <h2>Contribution link</h2>
+      <h2>Invite people to contribute</h2>
       <p>
-        Share this link with the people who should contribute. They sign in, join and pay from their
-        own Keo wallet. Anyone with the link can see the collection&rsquo;s totals.
+        Share this link in your group chat. People sign in, join and pay from their own Keo wallet.
+        Anyone with the link can see who organizes the collection, who receives the money and the
+        total.
       </p>
-      <p className="k-num" data-testid="contribution-link" style={{ wordBreak: 'break-all' }}>
-        {url}
-      </p>
+      <CopyField label="Contribution link" value={url} testId="contribution-link" />
       <div className="k-row">
-        <Button variant="ghost" onClick={copy} disabled={origin === null}>
-          Copy link
-        </Button>
-        <span className="k-small" role="status">
-          {copied === 'yes' && 'Link copied.'}
-          {copied === 'no' && 'Could not copy. Select the link above and copy it.'}
-        </span>
+        <ShareButton
+          title={title}
+          text={`Contribute to ${title} on Keo (test version, no real money).`}
+          url={url}
+          label="Share link"
+        />
       </div>
       {origin !== null && isDeviceLocal(origin) && (
         <Notice tone="neutral">

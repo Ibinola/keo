@@ -35,7 +35,7 @@ Conventions: global CSS with `k-` classes (BEM-style) in `styles/`, tokens only,
 - Typed definitions in `lib/navigation.ts`; a test checks every href has a page.
 - `(public)`: header with logo, How it works, FAQ, Sign in and the primary action Try the demo; mobile menu (Escape closes, focus returns). Routes `/`, `/how-it-works`, `/faq`, `/demo`, `/sign-in`. Footer: navigation, test-network and demo-data disclosure, Stellar and AI-assistance attribution, repository link.
 - `(app)`: authenticated-style shell. Under 600 px a top bar and five-item bottom bar (Create in the middle, safe-area padding); 600 to 899 px a compact rail; 900 px and up a sidebar with Create, destinations and profile area. Container queries, so `/design` can frame each layout. Routes `/home`, `/collections`, `/create`, `/activity`, `/profile` are labelled preview destinations.
-- `(link)`: `/c/[code]` opens without app navigation or sign-in; only `/c/demo-wedding` resolves (public projection, synthetic).
+- `(link)`: `/c/[code]` opens without app navigation or sign-in; `/c/demo-wedding` is the synthetic example; real codes show who organizes, who receives, what is asked and the total (D59).
 - `/design` is on in development and off in a production build unless `KEO_DESIGN_PREVIEW=1`; `noindex`.
 
 ## Public pages (Prompt 13B)
@@ -50,6 +50,15 @@ Conventions: global CSS with `k-` classes (BEM-style) in `styles/`, tokens only,
 ## Accessibility
 
 Target WCAG 2.2 AA: skip link, landmarks, visible 3 px focus ring (amber on dark), 44 px targets, labelled fields with linked errors, live regions for toasts and preview text, `aria-current` on navigation, reduced motion honoured, 16 px inputs (no iOS zoom), no horizontal overflow from 320 px. Checked 16 Dec: overflow at 320, 375, 390, 768, 1024 and 1440 px on every route; text contrast sweep on main routes; keyboard for dialog (focus trap, Escape, focus return), tabs (arrows, Home, End), mobile menu and amount validation. Rechecked 17 Dec after 13B on `/`, `/how-it-works`, `/faq`, `/demo` (all roles), `/c/demo-wedding`, `/sign-in` and `/home`: no overflow at the six widths, one h1 and no skipped heading levels per page, no duplicate ids, contrast sweep clean. No screen-reader session (VoiceOver or NVDA) has been run.
+
+Prompt 19 (21 Dec): `npm run test:ui` repeats the overflow, heading, target size, broken-word and contrast checks on 20 pages at the six widths, and text at 200%, in Chrome. Public pages were also looked at in Safari on an iPhone 16 simulator. Still no screen-reader session and no physical phone.
+
+## Money actions (Prompt 19)
+
+- An approval that gets no answer is "unknown", never "failed" (`lib/outcome.ts`): the panel stops offering payment, checks the same request, and only then offers to review that same payment again (same idempotency key).
+- `k-approve` frames exactly what a passkey is about to approve. `k-panel-status` always keeps its line, so messages never move the buttons. One "Check now" button: at the top while a check is needed, otherwise in the check card.
+- Network proof uses `TxLink` and `ContractLink` (`ui/Proof.tsx`). `FocusHeading` takes focus when a step replaces the button that was pressed.
+- `k-split` puts facts beside money actions from 72.5rem of shell width; the breakpoint is in rem so larger text returns to one column.
 
 ## Tests
 

@@ -20,7 +20,12 @@ export default async function ContributionLink({ params }: { params: Promise<{ c
       const c = await getCollectionByCode(await getDb(), code, s?.accountId ?? null);
       return (
         <LinkShell demo={false}>
-          <AccountLink c={c} code={code} signedIn={s !== null} />
+          <AccountLink
+            c={c}
+            code={code}
+            signedIn={s !== null}
+            closed={Date.now() >= c.deadlineUnix * 1000}
+          />
         </LinkShell>
       );
     } catch (e) {

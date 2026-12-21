@@ -221,7 +221,15 @@ export async function writeClipboard(text: string): Promise<boolean> {
 }
 
 /** A read-only link with a copy button. Feedback is spoken (toast) and shown on the button. */
-export function CopyField({ label, value }: { label: string; value: string }) {
+export function CopyField({
+  label,
+  value,
+  testId,
+}: {
+  label: string;
+  value: string;
+  testId?: string;
+}) {
   const id = useId();
   const toast = useToast();
   const [copied, setCopied] = useState(false);
@@ -239,6 +247,7 @@ export function CopyField({ label, value }: { label: string; value: string }) {
         <input
           id={id}
           className="k-input k-copy__input"
+          data-testid={testId}
           readOnly
           value={value}
           onFocus={(e) => e.currentTarget.select()}

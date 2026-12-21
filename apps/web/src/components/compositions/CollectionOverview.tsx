@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Copy, Send, UserRoundPlus } from 'lucide-react';
 import { DISPLAY_CURRENCIES, type DisplayCurrency, type Role } from '@keo/shared';
 import type { DemoCollection, MemberRow, RoleView } from '../../lib/demo';
-import { Button } from '../ui/Button';
+import { Button, LinkButton } from '../ui/Button';
 import { Segmented } from '../ui/Choice';
 import { Avatar, AvatarGroup, Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { Sheet, ShareButton, Tabs, useToast, writeClipboard } from '../ui/Interactive';
@@ -345,13 +345,13 @@ function PublicCard({ view, data }: { view: RoleView; data: DemoCollection }) {
     <Card>
       <h3 className="k-overview__card-title">Join this collection</h3>
       <p className="k-muted k-small">
-        You are viewing totals only. Join to contribute and get your own receipt. Joining arrives in
-        a later build.
+        You are viewing totals only. To try joining and contributing with made-up money, open the
+        interactive example.
       </p>
       <div className="k-row">
-        <Button icon={UserRoundPlus} disabled>
-          Join (not available yet)
-        </Button>
+        <LinkButton href="/c/demo-wedding" icon={UserRoundPlus}>
+          Open the interactive example
+        </LinkButton>
         <span className="k-xs k-muted k-num">
           {view.payments} payments for {data.recipient} so far
         </span>

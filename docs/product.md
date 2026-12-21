@@ -51,7 +51,7 @@ The pot is deployed only after the recipient accepts on their own device and the
 
 ## Membership and visibility
 
-Open invitation link plus an expected member count. Keo names only people who joined; it cannot name people it has no record of. Organizers see every amount. Contributors see their own receipt. The recipient sees names and the payout. Public visitors see only aggregate data on an optional verification page. Shared Minimum and Flexible summaries leave out individual amounts but keep totals, counts and display names. Underlying Stellar transactions may still be publicly readable; Keo makes no anonymity claim.
+Open invitation link plus an expected member count. Keo names only people who joined; it cannot name people it has no record of. Organizers see every amount. Contributors see their own receipt. The recipient sees names and the payout. Anyone opening the contribution link sees the organizer's and recipient's display names, what is asked and the total (D59); never a contributor or an individual amount. Shared Minimum and Flexible summaries leave out individual amounts but keep totals, counts and display names. Underlying Stellar transactions may still be publicly readable; Keo makes no anonymity claim.
 
 ## Currency
 

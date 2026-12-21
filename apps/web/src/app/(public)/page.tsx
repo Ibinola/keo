@@ -52,11 +52,14 @@ export default function Home() {
               <LinkButton href="/demo" iconEnd={ArrowRight}>
                 Try the demo
               </LinkButton>
-              <LinkButton href="/how-it-works" variant="outline">
-                How it works
+              <LinkButton href="/create" variant="outline">
+                Start a collection
               </LinkButton>
             </div>
-            <p className="k-hero__fine">The demo uses made-up data. Nothing is sent.</p>
+            <p className="k-hero__fine">
+              The demo uses made-up data and needs no account. A collection you start yourself runs
+              on the test network with test money.
+            </p>
           </div>
           <HeroDemo data={data} />
         </div>
@@ -66,7 +69,6 @@ export default function Home() {
         <div className="k-container k-mk-split">
           <SectionHead
             id="problem-title"
-            eyebrow="Sound familiar?"
             title="The group chat was never meant to be a ledger."
             lead="Someone collects into their own account, keeps a list by hand and chases people in front of everyone. Switch the view to see the same questions answered."
           />
@@ -78,7 +80,6 @@ export default function Home() {
         <div className="k-container">
           <SectionHead
             id="how-title"
-            eyebrow="How it works"
             title="Three steps, and the money only has one place to go."
           />
           <HowSteps data={data} />
@@ -94,7 +95,6 @@ export default function Home() {
         <div className="k-container k-mk-split">
           <SectionHead
             id="types-title"
-            eyebrow="Contribution options"
             title="Ask in the way that suits the occasion."
             lead="Choose once when you create the collection. The rule is locked when it opens, so nobody changes it halfway."
           />
@@ -106,7 +106,6 @@ export default function Home() {
         <div className="k-container">
           <SectionHead
             id="protect-title"
-            eyebrow="Recipient protection"
             title={`Collected for ${data.recipient}. Sent to ${data.recipient}.`}
             lead="The person the money is for is agreed before anyone pays, and the collection can only ever pay them."
           />
@@ -118,7 +117,6 @@ export default function Home() {
         <div className="k-container k-mk-split">
           <SectionHead
             id="fx-title"
-            eyebrow="Home and abroad"
             title="Lagos and London, looking at the same collection."
             lead={
               <>
@@ -135,11 +133,7 @@ export default function Home() {
 
       <section className="k-mk-section" aria-labelledby="uses-title">
         <div className="k-container">
-          <SectionHead
-            id="uses-title"
-            eyebrow="For every kind of giving"
-            title="Whenever a group comes together for someone."
-          />
+          <SectionHead id="uses-title" title="Whenever a group comes together for someone." />
           <UseCases />
         </div>
       </section>
@@ -148,7 +142,6 @@ export default function Home() {
         <div className="k-container k-mk-split k-mk-split--faq">
           <SectionHead
             id="faq-title"
-            eyebrow="Questions"
             title="Good to know."
             lead={
               <>

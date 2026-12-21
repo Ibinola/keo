@@ -92,6 +92,7 @@ export function CreateFlow() {
   const router = useRouter();
   const params = useSearchParams();
   const toast = useToast();
+  const account = useAccount();
   const drafts = useDrafts();
   const urlDraft = params.get('draft');
   const [createdId, setCreatedId] = useState<string | null>(null);
@@ -107,8 +108,9 @@ export function CreateFlow() {
         headingLevel="h2"
         action={<LinkButton href="/create">Start a new collection</LinkButton>}
       >
-        It may have been discarded, or it was saved in a different browser. Drafts in this test
-        version stay on the device where you made them.
+        {account
+          ? 'It may have been discarded, or it belongs to a different Keo account.'
+          : 'It may have been discarded, or it was saved in a different browser. Without an account, drafts stay in the browser where you made them.'}
       </StatePanel>
     );
   if (stored && stored.state !== 'draft')
@@ -177,7 +179,14 @@ function Flow({
   const step = (urlStep > reachedRef.current ? reachedRef.current : urlStep) as StepNumber;
   const dirty = JSON.stringify(input) !== saved;
 
+  // Continue from the new step's heading after moving between steps, but leave focus alone when the
+  // page first opens on a new collection.
+  const opening = useRef(stored === null && step === 1);
   useEffect(() => {
+    if (opening.current) {
+      opening.current = false;
+      return;
+    }
     headingRef.current?.focus({ preventScroll: false });
   }, [step]);
 
@@ -459,13 +468,6 @@ function Flow({
           {sync.message}
         </Notice>
       )}
-      {sync.account && (
-        <p className="k-xs k-muted" aria-live="polite">
-          {sync.status === 'saving'
-            ? 'Saving to your account…'
-            : 'Drafts are saved to your Keo account.'}
-        </p>
-      )}
 
       {step === 1 && <StepDetails input={input} errors={errors} update={update} />}
       {step === 2 && (
@@ -733,7 +735,6 @@ const TYPE_OPTIONS: {
     value: 'minimum',
     label: 'Minimum',
     description: 'Set a minimum and let people give more.',
-    badge: 'Most popular',
   },
   { value: 'flexible', label: 'Flexible', description: 'Everyone chooses how much to contribute.' },
 ];
@@ -1003,7 +1004,6 @@ function StepRecipient({ input, errors, update }: StepProps) {
             value: 'other',
             label: 'Someone else',
             icon: Users,
-            badge: 'Most common',
             description:
               "You'll organize the collection. The money will go directly to the person you choose.",
           },
@@ -1133,9 +1133,9 @@ function StepReview({
                   term: input.type === 'fixed' ? 'Each person pays' : 'Minimum contribution',
                   detail: formatMinor(eco.enteredMinor, input.currency),
                 },
-                { term: 'Exact settlement amount', detail: `${settle(eco.amountBase)} each` },
+                { term: 'Exact amount', detail: `${settle(eco.amountBase)} each` },
                 {
-                  term: input.type === 'fixed' ? 'Expected total' : 'Expected baseline',
+                  term: input.type === 'fixed' ? 'Expected total' : 'Expected at the minimum',
                   detail: `${formatMinor(eco.expectedTotalMinor as bigint, input.currency)} (${settle(eco.baselineBase as bigint)})`,
                   emphasis: true,
                 },
@@ -1195,14 +1195,17 @@ function StepReview({
       )}
       {signedIn ? (
         <p className="k-small k-muted">
-          Locking saves these terms to your Keo account as a collection record. Nothing is sent to
-          the recipient until you send the invitation. They accept on the Stellar test network, and
-          you open the collection once they have. Only test money is involved.
+          Locking saves these terms to your Keo account.{' '}
+          {self
+            ? 'Next, you approve twice with your passkey: once to receive the money and once to open the collection.'
+            : 'Next, you send the recipient a private invitation. Once they accept, you open the collection.'}{' '}
+          Only test money is involved.
         </p>
       ) : (
         <p className="k-small k-muted">
-          This is a test version. Locking the terms here is simulated: nothing is sent to the
-          Stellar network yet, and no real money is involved. Nothing is saved to an account.
+          You are not signed in, so this is a simulation kept in this browser: nothing reaches the
+          Stellar test network. <Link href="/sign-in?mode=create">Create an account</Link> to run a
+          real test collection.
         </p>
       )}
     </div>

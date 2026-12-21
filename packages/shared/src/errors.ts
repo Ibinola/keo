@@ -25,9 +25,9 @@ export const ERROR_CODES = {
   TRANSACTION_UNCERTAIN:
     'We are still confirming an earlier attempt. Please wait before trying again.',
   TRANSACTION_INVALID_HASH: 'The transaction reference is not valid.',
-  TRANSACTION_STATE: 'That transaction cannot move to that state.',
-  CURSOR_CONFLICT:
-    'The event position is out of date. Reload and continue from the stored position.',
+  TRANSACTION_STATE:
+    'That request has already finished or was replaced. Check its status before starting again.',
+  CURSOR_CONFLICT: 'Keo was updating these records at the same moment. Reload the page.',
   GRANT_REFUSED: 'Test funds cannot be given to this wallet right now.',
   CONFIG_INVALID: 'The application is not configured correctly.',
   DB_RESET_REFUSED: 'Database reset is only allowed on an explicit local development database.',

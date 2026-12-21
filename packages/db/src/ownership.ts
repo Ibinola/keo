@@ -288,6 +288,10 @@ export interface AccountCollectionSummary {
   publicCode: string | null;
   deadlineUnix: number;
   roles: RoleSet;
+  /** Display names chosen by the people themselves; never proof of identity. */
+  organizerName: string;
+  /** Null until someone has joined as the recipient. */
+  recipientName: string | null;
 }
 
 /** Every real (non-synthetic) collection this account organizes, receives or belongs to. */
@@ -297,8 +301,10 @@ export async function listAccountCollections(
 ): Promise<AccountCollectionSummary[]> {
   const rows = await db.query<Raw>(
     `select c.id, c.title, c.state, c.type, c.public_code, c.deadline_unix, c.organizer_id, c.recipient_id,
-            m.member_number
+            m.member_number, o.display_name as organizer_name, r.display_name as recipient_name
        from collections c
+       join users o on o.id = c.organizer_id
+       left join users r on r.id = c.recipient_id
        left join members m on m.collection_id = c.id and m.user_id = $1
       where not c.is_synthetic and (c.organizer_id = $1 or c.recipient_id = $1 or m.user_id = $1)
       order by c.created_at desc`,
@@ -317,6 +323,8 @@ export async function listAccountCollections(
       memberNumber:
         r.member_number === null || r.member_number === undefined ? null : String(r.member_number),
     },
+    organizerName: r.organizer_name as string,
+    recipientName: (r.recipient_name as string | null) ?? null,
   }));
 }
 
@@ -345,14 +353,33 @@ export interface AccountCollectionDetail {
   publicCode: string | null;
   deadlineUnix: number;
   termsHash: string | null;
+  /**
+   * What a contributor needs before paying (D59): who organizes, who receives and the agreed
+   * amount. Shown to anyone allowed to open the collection; never any individual contribution.
+   */
+  organizerName: string;
+  /** Null until someone has joined as the recipient. */
+  recipientName: string | null;
+  /** The organizer is also the recipient (D32). */
+  selfCollection: boolean;
+  amountBase: bigint | null;
+  goalBase: bigint | null;
+  expectedMembers: number;
   view: AccountCollectionView;
 }
 
 async function detail(db: Db, id: string, roles: RoleSet): Promise<AccountCollectionDetail> {
   const c = await getCollection(db, id);
-  const code = one(
-    await db.query<{ public_code: string | null }>(
-      'select public_code from collections where id = $1',
+  const facts = one(
+    await db.query<{
+      public_code: string | null;
+      organizer_name: string;
+      recipient_name: string | null;
+    }>(
+      `select c.public_code, o.display_name as organizer_name, r.display_name as recipient_name
+         from collections c join users o on o.id = c.organizer_id
+         left join users r on r.id = c.recipient_id
+        where c.id = $1`,
       [id],
     ),
   );
@@ -361,9 +388,15 @@ async function detail(db: Db, id: string, roles: RoleSet): Promise<AccountCollec
     title: c.title,
     state: c.state,
     type: c.type,
-    publicCode: code.public_code,
+    publicCode: facts.public_code,
     deadlineUnix: c.deadlineUnix,
     termsHash: c.termsHash,
+    organizerName: facts.organizer_name,
+    recipientName: facts.recipient_name,
+    selfCollection: c.recipientId === c.organizerId,
+    amountBase: c.amountBase,
+    goalBase: c.goalBase,
+    expectedMembers: c.expectedMembers,
     view: projectForRoles(roles, await loadAccounting(db, id)),
   };
 }
@@ -467,4 +500,60 @@ export async function joinCollection(
       });
     return { collectionId: r.id as string, memberNumber: j.memberNumber, created: j.created };
   });
+}
+
+// ---------------------------------------------------------------- activity
+
+export interface AccountActivityRow {
+  eventId: string;
+  kind: 'payment' | 'payout';
+  collectionId: string;
+  title: string;
+  recipientName: string | null;
+  amountBase: bigint;
+  txHash: string;
+  closedAt: string | null;
+}
+
+/**
+ * What this account may already see in each collection, newest first: payments credited to its own
+ * member number, and payouts of collections it organizes, receives or belongs to. Other members'
+ * payments are never listed here.
+ */
+export async function listAccountActivity(
+  db: Db,
+  accountId: string,
+  limit = 50,
+): Promise<AccountActivityRow[]> {
+  const rows = await db.query<Raw>(
+    `select e.event_id, e.name, c.id, c.title, r.display_name as recipient_name,
+            e.amount::text as amount, e.tx_hash, e.closed_at
+       from collections c
+       join chain_events e on e.collection_id = c.id and not e.is_synthetic
+       join assets t on t.id = c.asset_id and t.contract_id = e.token_contract_id
+       left join users r on r.id = c.recipient_id
+       left join members m on m.collection_id = c.id and m.user_id = $1
+      where not c.is_synthetic
+        and ((e.name = 'transfer' and m.member_number is not null and e.muxed_id = m.member_number)
+          or (e.name = 'released'
+              and (c.organizer_id = $1 or c.recipient_id = $1 or m.user_id is not null)))
+      order by e.ledger desc, e.event_id desc
+      limit $2`,
+    [accountId, limit],
+  );
+  return rows.map((r) => ({
+    eventId: r.event_id as string,
+    kind: r.name === 'released' ? 'payout' : 'payment',
+    collectionId: r.id as string,
+    title: r.title as string,
+    recipientName: (r.recipient_name as string | null) ?? null,
+    amountBase: BigInt(r.amount as string),
+    txHash: r.tx_hash as string,
+    closedAt:
+      r.closed_at === null
+        ? null
+        : r.closed_at instanceof Date
+          ? r.closed_at.toISOString()
+          : String(r.closed_at),
+  }));
 }

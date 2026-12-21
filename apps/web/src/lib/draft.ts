@@ -10,6 +10,7 @@ import {
   displayMinorFromBase,
   formatDecimal,
   formatMinor,
+  groupDigits,
   KeoError,
   minimumGuidedContribution,
   parseMinor,
@@ -378,7 +379,7 @@ export function computeEconomics(i: DraftInput): Economics {
 }
 
 export const settle = (base: bigint): string =>
-  `${formatDecimal(base, ASSET.decimals, 2)} test USDC`;
+  `${groupDigits(formatDecimal(base, ASSET.decimals, 2))} test USDC`;
 
 /** Estimate of a settlement amount in the entry currency (an estimate, never an obligation). */
 export function estimateIn(base: bigint, currency: DisplayCurrency): string {

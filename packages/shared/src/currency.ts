@@ -4,6 +4,7 @@ import { KeoError } from './errors';
 import {
   assertBaseUnits,
   ceilDiv,
+  groupDigits,
   parseDecimal,
   parseMoneyInput,
   roundHalfUpDiv,
@@ -125,8 +126,7 @@ export function displayMinorFromBase(base: bigint, rate: RateSnapshot, decimals:
 export function formatMinor(minor: bigint, currency: DisplayCurrency): string {
   const whole = minor / minorPer;
   const frac = (minor % minorPer).toString().padStart(MINOR_DECIMALS, '0');
-  const grouped = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return `${CURRENCY_SYMBOL[currency]}${grouped}${frac === '00' ? '' : `.${frac}`}`;
+  return `${CURRENCY_SYMBOL[currency]}${groupDigits(whole.toString())}${frac === '00' ? '' : `.${frac}`}`;
 }
 
 /** The largest entered amount in minor units: the database stores it as a signed 64-bit integer. */

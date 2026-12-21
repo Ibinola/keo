@@ -36,7 +36,7 @@ export function describeFailure(e: unknown, mode: Mode): NonNullable<Problem> {
       return {
         tone: 'danger',
         title: 'Passkeys are not available at this address',
-        body: 'Open Keo at the address you were given (for local testing: http://localhost:3000).',
+        body: 'Passkeys only work at Keo’s own address. Check the address bar, or open the link you were given again.',
       };
   }
   // SimpleWebAuthn re-exposes the browser's DOMException name (NotAllowedError and so on).
@@ -63,7 +63,7 @@ export function describeFailure(e: unknown, mode: Mode): NonNullable<Problem> {
     return {
       tone: 'danger',
       title: 'Passkeys are not available at this address',
-      body: 'Open Keo at the address you were given (for local testing: http://localhost:3000).',
+      body: 'Passkeys only work at Keo’s own address. Check the address bar, or open the link you were given again.',
     };
   if (e instanceof ApiError) {
     if (e.code === 'CREDENTIAL_EXISTS')
