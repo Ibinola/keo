@@ -46,7 +46,16 @@ import {
   refreshReleases,
   releaseView,
 } from './release';
-import type { ChainDeps } from './sponsor';
+import { assertActive, serialised, type ChainDeps } from './sponsor';
+
+/**
+ * One durable lease per subject for every state-changing chain step (D56): a wallet, a
+ * collection's activation, one approval, one member's payment. Concurrent requests, other
+ * processes and an overlapping deploy wait their turn instead of racing; the signer lease inside
+ * `submit` still serialises sequence numbers.
+ */
+const locked = <T>(deps: ChainDeps, name: string, fn: () => Promise<T>) =>
+  serialised(deps.db, name, fn);
 
 export const INVITE_TTL_SECONDS = 7 * 86_400;
 
@@ -75,8 +84,10 @@ export async function walletAction(req: NextRequest, accountId: string, action: 
   if (action === 'reconcile') {
     await walletStatus(deps, accountId, true);
     if (deps.config.treasury) await reconcileGrant(deps, accountId);
-  } else if (action === 'deploy') await deployWallet(deps, accountId);
-  else if (action === 'grant') await requestGrant(deps, { accountId, clientKey: clientKey(req) });
+  } else if (action === 'deploy') {
+    assertActive(deps, 'sponsorship');
+    await locked(deps, `wallet:${accountId}`, () => deployWallet(deps, accountId));
+  } else if (action === 'grant') await requestGrant(deps, { accountId, clientKey: clientKey(req) });
   else throw new KeoError('REQUEST_REFUSED', 'action');
   return walletPayload(accountId);
 }
@@ -115,18 +126,30 @@ export async function collectionAction(
     case 'prepare': {
       const op = OPS[String(body.operation)];
       if (!op) throw new KeoError('REQUEST_REFUSED', 'operation');
-      return prepareApproval(await getChainDeps(), {
-        accountId,
-        collectionId,
-        operation: op,
-        rpId: getAuthConfig().rpId,
-      });
+      const deps = await getChainDeps();
+      assertActive(deps, 'sponsorship');
+      return locked(deps, `collection:${collectionId}`, () =>
+        prepareApproval(deps, {
+          accountId,
+          collectionId,
+          operation: op,
+          rpId: getAuthConfig().rpId,
+        }),
+      );
     }
-    case 'issue-code':
-      return { code: await newCheckCode(await getChainDeps(), accountId, collectionId) };
-    case 'confirm-code':
-      await confirmCheckCode(await getChainDeps(), accountId, collectionId, body.code);
+    case 'issue-code': {
+      const deps = await getChainDeps();
+      return locked(deps, `collection:${collectionId}`, async () => ({
+        code: await newCheckCode(deps, accountId, collectionId),
+      }));
+    }
+    case 'confirm-code': {
+      const deps = await getChainDeps();
+      await locked(deps, `collection:${collectionId}`, () =>
+        confirmCheckCode(deps, accountId, collectionId, body.code),
+      );
       return { ok: true };
+    }
     default:
       throw new KeoError('REQUEST_REFUSED', 'action');
   }
@@ -152,16 +175,18 @@ export async function approvalAction(
 ) {
   const deps = await getChainDeps();
   if (body.action === 'cancel') {
-    await cancelApproval(deps, accountId, requestId);
+    await locked(deps, `request:${requestId}`, () => cancelApproval(deps, accountId, requestId));
     return { status: 'cancelled' };
   }
   if (body.action !== 'approve') throw new KeoError('REQUEST_REFUSED', 'action');
-  const r = await approve(deps, {
-    accountId,
-    requestId,
-    response: body.response,
-    webauthn: getAuthConfig(),
-  });
+  const r = await locked(deps, `request:${requestId}`, () =>
+    approve(deps, {
+      accountId,
+      requestId,
+      response: body.response,
+      webauthn: getAuthConfig(),
+    }),
+  );
   return { status: r.status, hash: r.hash };
 }
 
@@ -245,6 +270,8 @@ export async function contributionAction(
   body: Record<string, unknown>,
 ) {
   const deps = await getChainDeps();
+  const mine = <T>(fn: () => Promise<T>) =>
+    locked(deps, `contribution:${collectionId}:${accountId}`, fn);
   switch (body.action) {
     case 'check':
       await checkCollection(deps, accountId, collectionId);
@@ -256,31 +283,39 @@ export async function contributionAction(
       await refreshContributions(deps, accountId, collectionId);
       return fullView(deps, accountId, collectionId);
     case 'prepare':
-      return prepareContribution(deps, {
-        accountId,
-        collectionId,
-        amountBase: body.amountBase,
-        idempotencyKey: body.idempotencyKey,
-        rpId: getAuthConfig().rpId,
-      });
+      assertActive(deps, 'sponsorship');
+      return mine(() =>
+        prepareContribution(deps, {
+          accountId,
+          collectionId,
+          amountBase: body.amountBase,
+          idempotencyKey: body.idempotencyKey,
+          rpId: getAuthConfig().rpId,
+        }),
+      );
     case 'approve': {
-      if (typeof body.requestId !== 'string') throw new KeoError('REQUEST_REFUSED', 'requestId');
-      await assertRequestInCollection(accountId, collectionId, body.requestId);
-      return approveContribution(deps, {
-        accountId,
-        requestId: body.requestId,
-        response: body.response,
-        webauthn: getAuthConfig(),
-      });
+      const requestId = body.requestId;
+      if (typeof requestId !== 'string') throw new KeoError('REQUEST_REFUSED', 'requestId');
+      await assertRequestInCollection(accountId, collectionId, requestId);
+      return mine(() =>
+        approveContribution(deps, {
+          accountId,
+          requestId,
+          response: body.response,
+          webauthn: getAuthConfig(),
+        }),
+      );
     }
     case 'cancel': {
-      if (typeof body.requestId !== 'string') throw new KeoError('REQUEST_REFUSED', 'requestId');
-      await assertRequestInCollection(accountId, collectionId, body.requestId);
-      await cancelApproval(deps, accountId, body.requestId);
+      const requestId = body.requestId;
+      if (typeof requestId !== 'string') throw new KeoError('REQUEST_REFUSED', 'requestId');
+      await assertRequestInCollection(accountId, collectionId, requestId);
+      await mine(() => cancelApproval(deps, accountId, requestId));
       await refreshContributions(deps, accountId, collectionId);
       return fullView(deps, accountId, collectionId);
     }
     case 'release-prepare':
+      assertActive(deps, 'sponsorship');
       return prepareRelease(deps, {
         accountId,
         collectionId,

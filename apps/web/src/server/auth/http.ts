@@ -12,10 +12,11 @@ import {
   toErrorBody,
   type WebAuthnConfig,
 } from '@keo/shared';
-import { getSession, type SessionInfo } from '@keo/db';
+import { getSession, takeRate, type SessionInfo } from '@keo/db';
+import { clientKeyHash } from '../chain/config';
 import { getDb } from '../db';
 import { getEnv } from '../env';
-import { assertSafeMutation, RateLimiter, REQUEST_HEADER } from './guard';
+import { assertSafeMutation, clientKeyFrom, REQUEST_HEADER } from './guard';
 import { hashToken, isToken, type AuthContext } from './service';
 
 let config: WebAuthnConfig | undefined;
@@ -80,31 +81,22 @@ export const ceremonyFrom = (req: NextRequest): string | null =>
   req.cookies.get(cookieNames().ceremony)?.value ?? null;
 
 // ------------------------------------------------------------------ guards
-// Shared by every route bundle in the process (see server/db.ts for why globalThis).
-const LIMITERS = Symbol.for('keo.web.limiters');
-const makeLimiters = () => ({
-  ceremony: new RateLimiter(30, 60_000),
-  verify: new RateLimiter(20, 60_000),
-  write: new RateLimiter(120, 60_000),
-  // Sponsored chain steps (Prompt 15); durable daily limits are enforced again in the database.
-  chain: new RateLimiter(20, 60_000),
-});
-const limiterHolder = globalThis as { [LIMITERS]?: ReturnType<typeof makeLimiters> };
-const limiters = (limiterHolder[LIMITERS] ??= makeLimiters());
+// Fixed-window limits per route group (D56). Durable in the database, so every process (and an
+// old and a new server overlapping during a deploy) shares one count. Keys are hashed.
+const LIMITS = {
+  ceremony: [30, 60_000],
+  verify: [20, 60_000],
+  write: [120, 60_000],
+  // Sponsored chain steps (Prompt 15); durable daily limits are enforced again per operation.
+  chain: [20, 60_000],
+} as const satisfies Record<string, readonly [number, number]>;
+export type LimitBucket = keyof typeof LIMITS;
 
-/**
- * Client key for rate limiting. Only a proxy the deployment explicitly trusts may supply it;
- * locally every request shares one bucket per route group.
- */
 export function clientKey(req: NextRequest): string {
-  if (process.env.KEO_TRUST_PROXY === '1') {
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-    if (ip && ip.length <= 64) return ip;
-  }
-  return 'local';
+  return clientKeyFrom(req.headers.get('x-forwarded-for'), getEnv());
 }
 
-export function guardMutation(req: NextRequest, bucket: keyof typeof limiters): void {
+export async function guardMutation(req: NextRequest, bucket: LimitBucket): Promise<void> {
   assertSafeMutation(
     {
       origin: req.headers.get('origin'),
@@ -114,7 +106,8 @@ export function guardMutation(req: NextRequest, bucket: keyof typeof limiters): 
     },
     getAuthConfig(),
   );
-  limiters[bucket].take(`${bucket}:${clientKey(req)}`);
+  const [limit, windowMs] = LIMITS[bucket];
+  await takeRate(await getDb(), `${bucket}:${clientKeyHash(clientKey(req))}`, limit, windowMs);
 }
 
 /** Reads a small JSON body (refuses more than 64 KiB). */

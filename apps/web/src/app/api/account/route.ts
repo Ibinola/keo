@@ -13,7 +13,7 @@ import {
 /** Changes the signed-in account's display name. A name is a label, never an identity. */
 export async function POST(req: NextRequest) {
   try {
-    guardMutation(req, 'write');
+    await guardMutation(req, 'write');
     const s = await requireSession(req);
     const body = await readJson(req);
     const name = normalizeDisplayName(body.displayName);

@@ -6,6 +6,19 @@ on:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    services:
+      # Real PostgreSQL (the hosted engine, D55), isolated to this job. Same major as render.yaml.
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: keo
+          POSTGRES_PASSWORD: keo-ci-only
+          POSTGRES_DB: keo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U keo -d keo_test" --health-interval 5s --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,6 +32,10 @@ jobs:
       - run: npm run typecheck
       - name: Shared and database tests (PGlite, no external services)
         run: npm test
+      - name: Shared, database and web tests on PostgreSQL 18 (two pools, crash and restart cases)
+        env:
+          KEO_TEST_DATABASE_URL: postgres://keo:keo-ci-only@localhost:5432/keo_test
+        run: npm run test:pg
       - name: Local database reproducibility (reset, migrate, seed from empty)
         run: |
           npm run db:reset

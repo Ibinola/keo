@@ -11,7 +11,7 @@ import {
 /** Step 1 of sign-in. No account hint is accepted or returned. */
 export async function POST(req: NextRequest) {
   try {
-    guardMutation(req, 'ceremony');
+    await guardMutation(req, 'ceremony');
     const { options, binding } = await beginAuthentication(await getAuthContext());
     const res = ok({ options });
     setCeremonyCookie(res, binding);

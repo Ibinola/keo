@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
 /** Creates a draft for the signed-in account (idempotent for a retried request). */
 export async function POST(req: NextRequest) {
   try {
-    guardMutation(req, 'write');
+    await guardMutation(req, 'write');
     const s = await requireSession(req);
     const d = acceptDraftBody((await readJson(req)).draft);
     const row = await createAccountDraft(await getDb(), s.accountId, d.id, { ...d });

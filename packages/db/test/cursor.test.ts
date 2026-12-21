@@ -9,7 +9,7 @@ import {
   getCursor,
   getStream,
   migrate,
-  openPglite,
+  openTestDatabase,
   openStream,
   recordStreamGap,
   type Db,
@@ -31,7 +31,7 @@ const ev = (id: string, ledger: number): IndexedEvent => ({
   closedAt: '2026-12-19T12:00:00Z',
 });
 const fresh = async () => {
-  const db = await openPglite();
+  const db = await openTestDatabase();
   await migrate(db);
   return db;
 };

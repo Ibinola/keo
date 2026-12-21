@@ -15,7 +15,7 @@ import {
 /** Signs out this browser, or (`everywhere: true`) every session of the account. */
 export async function POST(req: NextRequest) {
   try {
-    guardMutation(req, 'write');
+    await guardMutation(req, 'write');
     const body = await readJson(req);
     const db = await getDb();
     const token = sessionTokenFrom(req);

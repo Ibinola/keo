@@ -32,6 +32,7 @@ import {
   lockAccountDraft,
   migrate,
   openPglite,
+  openTestDatabase,
   POT_WASM_HASH,
   saveAccountDraft,
   setRecipient,
@@ -154,7 +155,7 @@ async function pay(
 test('migrations: fresh, repeated (no-op) and upgrade from the Prompt 12B schema with data', async () => {
   const db = await fresh();
   assert.deepEqual(await migrate(db), []);
-  const old = await openPglite();
+  const old = await openTestDatabase();
   const all = loadMigrations();
   await migrate(
     old,
@@ -169,6 +170,7 @@ test('migrations: fresh, repeated (no-op) and upgrade from the Prompt 12B schema
     '0006_accounts.sql',
     '0007_chain.sql',
     '0008_contributions.sql',
+    '0009_coordination.sql',
   ]);
   const w = await old.query<{ status: string }>('select status from wallets');
   assert.equal(w[0]!.status, 'deployed', 'an existing wallet with an address keeps its meaning');

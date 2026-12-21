@@ -45,7 +45,7 @@ D22, D23 (primary two-step on-chain acceptance only), D24, D25, D26, D27, and th
 
 - Passkey `factory.accept` and `create`: proven on Testnet 16 Dec (Prompt 11); app integration remains.
 - Treasury below floor; about 96 USDC more needed by 22 Dec, manual faucet only.
-- Hosting provider and Supabase project not chosen or created (maintainer accounts needed).
+- Hosting chosen 21 Dec (Render and Render PostgreSQL, D55); not yet provisioned (see Prompt 18 below).
 - PGlite is a new dependency, added only at K19; if it fails, fresh clones need another no-Docker Postgres option.
 - Kit and contracts unaudited; testnet only. Schedule is tight: 13 days, solo-paced.
 - Eligibility, solo or team, and DoraHacks registration unconfirmed.
@@ -136,9 +136,9 @@ USDC contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer
 ## Blockers and open items
 
 - No technical blockers. Passkey `accept`/`create` proven (D23 milestone met 16 Dec, ahead of 20 Dec).
-- Not built: hosted passkey domain (RP ID) and a shared rate limiter, payout (release) UI.
+- Built in Prompt 18: hosted PostgreSQL, durable leases and rate limits, canonical origin (`givewithkeo.com`). Not deployed: the domain and paid Render resources are planned for about 25 Dec.
 - Treasury `keo-e1` holds 23.2975 USDC (20 Dec, after three live grants); a 5 USDC grant needs at least 25, so grants are refused until a faucet top-up.
-- Prerequisites before M6: hosting account, Supabase project, funded treasury (about 96 USDC more by 22 Dec, manual faucet). D26 architecture approved; `KEOTEST` factory not deployed.
+- Prerequisites before M6: Render account and domain (about 25 Dec, [hosting.md](hosting.md)), funded hosted treasury (about 96 USDC more by 22 Dec, manual faucet). D26 architecture approved; `KEOTEST` factory not deployed.
 - Optional: OpenZeppelin Relayer API key if Channels should replace the Keo sponsor (D18).
 
 ## Manual steps still required
@@ -233,6 +233,15 @@ D48 applies D3b with the original B icon to the app, favicon and [design system]
   - After each: copy the hashes from the payout receipts; then ask a session to add them to a new evidence file and rerun `npm run verify:deployment`. After a faucet top-up to 25 USDC or more: `KEO_E2E_TESTNET=1 KEO_E2E_GRANT=confirmed npm run test:e2e`.
 - Found: an orphaned `next-server` from an earlier run held port 3200 (left running; stop it by hand if not needed).
 
+## Prompt 18 hosting readiness (21 Dec)
+
+- Rules and Details re-read 21 Dec in the browser: rules last updated 9 Dec, unchanged; deadline 29 Dec 21:00 WAT; "a live link works too". Paid hosting does not conflict with them.
+- Built (D55 to D58, [hosting.md](hosting.md)): `pg` adapter behind `SqlClient` (fails closed, explicit TLS, bounded pool and timeouts, exact `int8`); advisory-locked migrations and `npm run db:migrate:hosted`; migration `0009_coordination` (leases with fencing tokens, durable rate windows); leases replace every per-process queue (signer, recover, wallet, collection, request, contribution, release, grant, indexer); proxy-aware client key; `KEO_SPONSORSHIP` and `KEO_GRANTS` switches (`PAUSED`); Next 16 `proxy.ts` host canonicalisation; security headers; `/api/health/ready` and `/api/health/client`; SIGTERM drain; [render.yaml](../render.yaml); CI PostgreSQL 18 service. Release review explains the whole-balance release; receipts show the confirmed amount and, when different, the reviewed amount.
+- Evidence, local (21 Dec, PostgreSQL 16 on this machine): `npm run verify` passed (132 package and 147 web tests on PGlite, where 5 PostgreSQL-only cases skip; experiments; deployment tests; build) and `npm run test:pg` passed all 135 package and 149 web tests on PostgreSQL, including two independent pools (no lease overlap, migrations once, shared limits), a child process killed with SIGKILL while holding a lease (taken over after expiry), restart persistence, two "processes" deploying wallets with one sponsor (no reused sequence) and approving releases at once (one sends). Control: with the database lease disabled those two cross-process tests fail (sequence reuse, two releases sent). Browser e2e 18/18 offline on PGlite and 18/18 with the app on PostgreSQL (`KEO_E2E_DATABASE_URL`). Hosted-mode production build against PostgreSQL: health and readiness OK; `www` and `*.onrender.com` 308 to `https://givewithkeo.com`; writes on other hosts 421; foreign Origin 403; forged `X-Forwarded-For` does not change the key; per-client limit 429 while another client passes; headers including HSTS present; SIGTERM drained and closed the pool in about 1 s; restart kept data and migrations were a no-op; indexer read live Testnet under its lease (31 factory pots). `npm run verify:deployment`: 138 verified, 0 failed. Memory about 190 MB idle, 245 MB peak under 64 concurrent page loads: 512 MB is adequate.
+- Not deployed. The domain was unregistered on 21 Dec ("No match" at the .com registry); purchase and paid Render activation are planned for about 25 Dec (maintainer). Nothing hosted is verified until the [activation checklist](hosting.md#activation-checklist-25-dec) passes.
+- Still open from Prompt 17 (physical, maintainer): scenarios A (distinct organizer, contributor and recipient; before 22 Dec 12:00 WAT), B (non-organizer release after the deadline) and C (late contribution then non-organizer release), checklist in the Prompt 17 section above, run locally with Touch ID. Treasury `keo-e1` holds 23.2975 USDC (checked 21 Dec 22:19 WAT), below the 25 needed for a grant, so the funded `KEO_E2E_GRANT=confirmed` run stays blocked.
+- Found: port 3200 is still held by the orphaned `next-server` from Prompt 17 (left running; e2e used `KEO_E2E_PORT=3210`).
+
 ## Next task
 
-To be decided by the maintainer. First: the Prompt 17 manual checklist (scenarios A to C) and a treasury top-up so the funded e2e can run. Do not start hosting, the `KEOTEST` factory, E8 or E9 before approval.
+Prompt 19, to be decided by the maintainer. External, about 25 Dec: buy the domain, activate Render and run the [activation checklist](hosting.md#activation-checklist-25-dec), then record the hosted evidence. Before that: the Prompt 17 physical scenarios A to C and a treasury top-up for the funded e2e. Do not start the `KEOTEST` factory, E8 or E9 before approval.

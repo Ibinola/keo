@@ -246,12 +246,18 @@ export function ReleasePanel({
           <h3>Check before you approve</h3>
           <SummaryList
             items={[
-              { term: 'Sends', detail: usdc(prep.review.amountBase) },
+              { term: 'Sends now', detail: `${usdc(prep.review.amountBase)} (the whole balance)` },
               { term: 'To (recipient account)', detail: short(prep.review.recipient) },
               { term: 'Why you can', detail: WHY[prep.review.reason] },
               { term: 'Fees', detail: 'Paid by Keo on the test network' },
             ]}
           />
+          <Notice tone="info">
+            The collection always sends its whole balance at the moment the network processes this.
+            If someone pays in while it is being processed, that payment is sent too, so the final
+            amount can be higher than shown here. Your receipt shows the exact amount sent. If the
+            balance changes before you approve, Keo asks you to review again.
+          </Notice>
           <Notice tone="warning">
             This cannot be undone. If more money arrives later, it can be sent the same way.
           </Notice>
@@ -301,7 +307,9 @@ export function ReleasePanel({
             .slice(0, 3)
             .map((q) => (
               <li key={q.requestId} className="k-row k-between">
-                <span>{usdc(q.amountBase)}</span>
+                <span>
+                  {usdc(q.amountBase)} <span className="k-small k-muted">reviewed</span>
+                </span>
                 <StatusBadge tone={REQUEST[q.state].tone}>{REQUEST[q.state].label}</StatusBadge>
               </li>
             ))}
@@ -322,22 +330,36 @@ export function ReleasePanel({
         <div className="k-stack">
           <h3>Sent to the recipient</h3>
           <ul className="k-stack k-plain-list">
-            {r.payouts.map((p) => (
-              <li key={p.txHash} className="k-stack">
-                <div className="k-row k-between">
-                  <strong>{usdc(p.amountBase)}</strong>
-                  <span className="k-small k-muted">{when(p.closedAt)}</span>
-                </div>
-                <a
-                  href={`${EXPLORER}/tx/${p.txHash}`}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="k-small k-num"
-                >
-                  View on Stellar Expert ({short(p.txHash)})
-                </a>
-              </li>
-            ))}
+            {r.payouts.map((p) => {
+              // The receipt is the confirmed on-chain amount; a request of yours with the same
+              // hash keeps the amount you reviewed, shown only when the two differ.
+              const reviewed = r.requests.find((q) => q.txHash === p.txHash)?.amountBase;
+              return (
+                <li key={p.txHash} className="k-stack">
+                  <div className="k-row k-between">
+                    <span>
+                      <strong>{usdc(p.amountBase)}</strong>{' '}
+                      <span className="k-small k-muted">confirmed sent</span>
+                    </span>
+                    <span className="k-small k-muted">{when(p.closedAt)}</span>
+                  </div>
+                  {reviewed !== undefined && reviewed !== p.amountBase && (
+                    <p className="k-small k-muted">
+                      You reviewed {usdc(reviewed)}; more arrived before the network processed it,
+                      and the whole balance was sent.
+                    </p>
+                  )}
+                  <a
+                    href={`${EXPLORER}/tx/${p.txHash}`}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="k-small k-num"
+                  >
+                    View on Stellar Expert ({short(p.txHash)})
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

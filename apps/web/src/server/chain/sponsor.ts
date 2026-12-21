@@ -3,10 +3,13 @@
 //   sign -> persist sealed envelope + hash ('signed') -> 'send_started' -> send -> poll -> reconcile.
 // Nothing is sent before it is stored, a request is sent at most once except an identical resend
 // inside its time bound, and an uncertain outcome is resolved by its hash, never by re-signing.
-// One in-process queue per signing account serialises sequence numbers.
+// One durable lease per signing account serialises sequence numbers across every process sharing
+// the database (D56), so an old and a new server overlapping during a deploy never sign with the
+// same sequence at the same time.
 import { TransactionBuilder, type Keypair, type Transaction, type xdr } from '@stellar/stellar-sdk';
 import {
   applyEvent,
+  withLease,
   countSigned,
   getRequest,
   getRequestForSubmission,
@@ -49,22 +52,23 @@ export async function checkSponsorLimits(db: Db, actorId: string): Promise<void>
   if (all >= SPONSOR_LIMITS.perDay) throw new KeoError('RATE_LIMITED');
 }
 
-// ---------------------------------------------------------------- per-signer queue
+// ---------------------------------------------------------------- coordination
 
-const QUEUES = Symbol.for('keo.web.chain.queues');
-type QHolder = { [QUEUES]?: Map<string, Promise<unknown>> };
-const queues = ((globalThis as QHolder)[QUEUES] ??= new Map());
+/**
+ * Runs `fn` while holding the named durable lease (D56): one holder at a time across processes,
+ * waiting up to 90 s, expiring 60 s after a crash. Replaces the per-process queue of D49/D54.
+ */
+export function serialised<T>(
+  db: Db,
+  name: string,
+  fn: (lease: import('@keo/db').Lease) => Promise<T>,
+): Promise<T> {
+  return withLease(db, name, fn);
+}
 
-/** Runs `fn` after every earlier task for the same signer has finished (success or not). */
-export function serialised<T>(signer: string, fn: () => Promise<T>): Promise<T> {
-  const prev = queues.get(signer) ?? Promise.resolve();
-  const run = prev.then(fn, fn);
-  const tail = run.catch(() => undefined);
-  queues.set(signer, tail);
-  void tail.then(() => {
-    if (queues.get(signer) === tail) queues.delete(signer);
-  });
-  return run;
+/** D57: refuses a NEW sponsored or treasury transaction while its switch is off. */
+export function assertActive(deps: ChainDeps, kind: 'sponsorship' | 'grants'): void {
+  if (!deps.config[kind]) throw new KeoError('PAUSED', kind);
 }
 
 // ---------------------------------------------------------------- submit
@@ -91,12 +95,14 @@ export interface SubmitSpec {
  * (nothing was signed); everything after signing is resolved by reconciliation only.
  */
 export async function submit(deps: ChainDeps, spec: SubmitSpec): Promise<TxRequest> {
-  return serialised(spec.signer.publicKey(), async () => {
+  return serialised(deps.db, `signer:${spec.signer.publicKey()}`, async (lease) => {
     const current = await getRequest(deps.db, spec.requestId);
     if (current.status !== 'awaiting_authorization')
       throw new KeoError('TRANSACTION_STATE', current.status);
     let assembled: Transaction;
     try {
+      const treasury = deps.config.treasury?.publicKey() === spec.signer.publicKey();
+      assertActive(deps, treasury ? 'grants' : 'sponsorship');
       const source = await deps.rpc.sourceAccount(spec.signer.publicKey());
       const tx = spec.build(source);
       const sim = await deps.rpc.simulate(tx, 'enforce');
@@ -117,6 +123,9 @@ export async function submit(deps: ChainDeps, spec: SubmitSpec): Promise<TxReque
       const maxTime = Number(assembled.timeBounds?.maxTime ?? 0);
       if (!(maxTime > deps.now()) || maxTime > deps.now() + TX_TIMEOUT_SECONDS + 5)
         throw new KeoError('POLICY_REJECTED', 'time bound');
+      // Fencing: the sequence was read under this lease; if it lapsed (a stalled process), another
+      // holder may have used the same sequence, so stop before signing anything.
+      if (!(await lease.stillHeld())) throw new KeoError('TRANSACTION_UNCERTAIN', 'lease lost');
       assembled.sign(spec.signer);
       // Persisted (sealed) before anything is sent; a crash after this is recovered by hash.
       await applyEvent(deps.db, spec.requestId, {
@@ -208,7 +217,7 @@ export async function recover(deps: ChainDeps, id: string): Promise<TxRequest> {
       [id],
     )
   )[0]?.signer;
-  return serialised(`recover:${signer || id}`, async () => {
+  return serialised(deps.db, `recover:${signer || id}`, async () => {
     const cur = await getRequestForSubmission(deps.db, id);
     const open = () => {
       if (!cur.envelope) throw new KeoError('TRANSACTION_STATE', 'no envelope');

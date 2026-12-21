@@ -16,7 +16,7 @@ type Ctx = { params: Promise<{ id: string }> };
 /** Saves an unsent draft of the signed-in account, refusing a stale revision. */
 export async function PUT(req: NextRequest, { params }: Ctx) {
   try {
-    guardMutation(req, 'write');
+    await guardMutation(req, 'write');
     const s = await requireSession(req);
     const { id } = await params;
     const body = await readJson(req);
@@ -34,7 +34,7 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
 /** Discards an unsent draft. Another account's draft id simply does nothing. */
 export async function DELETE(req: NextRequest, { params }: Ctx) {
   try {
-    guardMutation(req, 'write');
+    await guardMutation(req, 'write');
     const s = await requireSession(req);
     const { id } = await params;
     await deleteAccountDraft(await getDb(), s.accountId, id);

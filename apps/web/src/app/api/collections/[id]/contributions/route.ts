@@ -24,7 +24,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 /** Explicit: check / refresh / prepare / approve / cancel (see contributionAction). */
 export async function POST(req: NextRequest, { params }: Ctx) {
   try {
-    guardMutation(req, 'chain');
+    await guardMutation(req, 'chain');
     const s = await requireSession(req);
     const { id } = await params;
     return ok(await contributionAction(s.accountId, id, await readJson(req)));

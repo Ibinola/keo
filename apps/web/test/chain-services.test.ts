@@ -13,7 +13,7 @@ import {
   getChainRequest,
   inviteRecipient,
   migrate,
-  openPglite,
+  openTestDatabase,
   respondToRecipientInvitation,
   type Db,
 } from '@keo/db';
@@ -61,7 +61,7 @@ interface Person {
 }
 
 async function world() {
-  const db: Db = await openPglite();
+  const db: Db = await openTestDatabase();
   await migrate(db);
   const chain = new FakeChain(Math.floor(Date.now() / 1000));
   const treasury = Keypair.random();
@@ -74,6 +74,8 @@ async function world() {
       sponsor: Keypair.random(),
       treasury,
       envelopeKey: randomBytes(32),
+      sponsorship: true,
+      grants: true,
     },
     now: () => chain.now,
     sleep: async () => undefined,

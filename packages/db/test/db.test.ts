@@ -12,6 +12,7 @@ import {
 } from '@keo/shared/server';
 import {
   openPglite,
+  openTestDatabase,
   migrate,
   loadMigrations,
   createDemoSession,
@@ -56,13 +57,13 @@ import { fresh, base, draft, termsFor, code, rejects, confirmedCreate } from './
 const H = 'ab'.repeat(32);
 
 test('migrations apply from an empty database, are idempotent, and edited history is refused', async () => {
-  const db = await openPglite();
+  const db = await openTestDatabase();
   const names = loadMigrations().map((m) => m.name);
   assert.deepEqual(await migrate(db), names);
   assert.deepEqual(await migrate(db), []);
   const tables = await db.query<{ relname: string; relrowsecurity: boolean }>(
     `select c.relname, c.relrowsecurity from pg_class c join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'keo_migrations'`,
+      where n.nspname = current_schema() and c.relkind = 'r' and c.relname <> 'keo_migrations'`,
   );
   assert.ok(tables.length >= 20);
   assert.deepEqual(
@@ -417,7 +418,8 @@ test('member numbers: atomic under concurrency, unique, idempotent per user', as
       addMember(db, { collectionId: c, userId: u, displayName: 'U0' }),
     ),
   );
-  assert.deepEqual([...new Set(again.map((r) => r.memberNumber))], [1]);
+  // Joins ran concurrently (truly, on PostgreSQL), so U0's number is whichever it was given.
+  assert.deepEqual([...new Set(again.map((r) => r.memberNumber))], [results[0]!.memberNumber]);
   assert.ok(again.every((r) => !r.created));
   const next = await addMember(db, { collectionId: c, userId: null, displayName: 'Walk-in' });
   assert.equal(next.memberNumber, 26);

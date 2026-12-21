@@ -8,7 +8,7 @@ import {
   getSession,
   getWalletStatus,
   migrate,
-  openPglite,
+  openTestDatabase,
   revokeAllSessions,
   revokeSession,
   rotateSession,
@@ -23,14 +23,14 @@ import {
   newToken,
   type AuthContext,
 } from '../src/server/auth/service';
-import { assertSafeMutation, RateLimiter } from '../src/server/auth/guard';
+import { assertSafeMutation } from '../src/server/auth/guard';
 import { SoftAuthenticator, type Overrides } from './softauthn';
 
 const ORIGIN = 'http://localhost:3000';
 const local = parseWebAuthnConfig({ KEO_APP_ENV: 'local' });
 
 async function ctx(): Promise<AuthContext> {
-  const db = await openPglite();
+  const db = await openTestDatabase();
   await migrate(db);
   return { db, config: local };
 }
@@ -426,19 +426,6 @@ test('state-changing requests need a configured origin, same-origin fetch, JSON 
       (e: unknown) => (e as KeoError).code === 'REQUEST_REFUSED',
       JSON.stringify(bad),
     );
-});
-
-test('rate limiter allows a burst then refuses until the window passes', () => {
-  const r = new RateLimiter(3, 1000);
-  r.take('k', 0);
-  r.take('k', 1);
-  r.take('k', 2);
-  assert.throws(
-    () => r.take('k', 3),
-    (e: unknown) => (e as KeoError).code === 'RATE_LIMITED',
-  );
-  r.take('other', 3);
-  r.take('k', 1000);
 });
 
 test('display names are labels: trimmed, bounded, no markup', () => {

@@ -29,33 +29,47 @@ export function loadMigrations(dir = migrationsDir()): Migration[] {
     });
 }
 
-/** Applies pending migrations in order, each in its own transaction. Refuses edited history. */
+/** Advisory lock key that serialises migrations across processes (any constant; "keo-migr"). */
+export const MIGRATION_LOCK = 0x6b656f2d6d696772n;
+
+/**
+ * Applies pending migrations in order, each in its own transaction. Refuses edited history.
+ * Safe when several processes start at once (Render runs old and new instances side by side, and
+ * the pre-deploy command migrates too): every step holds a transaction-scoped advisory lock and
+ * re-reads what is applied inside it, so each migration runs exactly once. Forward-only; nothing
+ * is ever dropped or reset here.
+ */
 export async function migrate(db: SqlClient, migrations = loadMigrations()): Promise<string[]> {
-  await db.exec(`create table if not exists keo_migrations (
+  const lock = (tx: SqlClient) =>
+    tx.query('select pg_advisory_xact_lock($1::bigint)', [MIGRATION_LOCK.toString()]);
+  await db.transaction(async (tx) => {
+    await lock(tx);
+    await tx.exec(`create table if not exists keo_migrations (
     name text primary key, checksum text not null, applied_at timestamptz not null default now())`);
-  const done = new Map(
-    (
-      await db.query<{ name: string; checksum: string }>(
-        'select name, checksum from keo_migrations',
-      )
-    ).map((r) => [r.name, r.checksum]),
-  );
+  });
   const applied: string[] = [];
   for (const m of migrations) {
-    const prior = done.get(m.name);
-    if (prior !== undefined) {
-      if (prior !== m.checksum)
-        throw new KeoError('CONFLICT', `migration ${m.name} was edited after it was applied`);
-      continue;
-    }
-    await db.transaction(async (tx) => {
+    const ran = await db.transaction(async (tx) => {
+      await lock(tx);
+      const prior = (
+        await tx.query<{ checksum: string }>(
+          'select checksum from keo_migrations where name = $1',
+          [m.name],
+        )
+      )[0]?.checksum;
+      if (prior !== undefined) {
+        if (prior !== m.checksum)
+          throw new KeoError('CONFLICT', `migration ${m.name} was edited after it was applied`);
+        return false;
+      }
       await tx.exec(m.sql);
       await tx.query('insert into keo_migrations(name, checksum) values ($1, $2)', [
         m.name,
         m.checksum,
       ]);
+      return true;
     });
-    applied.push(m.name);
+    if (ran) applied.push(m.name);
   }
   return applied;
 }

@@ -19,7 +19,7 @@ type Ctx = { params: Promise<{ code: string }> };
  */
 export async function POST(req: NextRequest, { params }: Ctx) {
   try {
-    guardMutation(req, 'write');
+    await guardMutation(req, 'write');
     const s = await requireSession(req);
     const { code } = await params;
     const body = await readJson(req);

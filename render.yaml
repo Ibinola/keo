@@ -1,0 +1,89 @@
+# Keo on Render (Prompt 18, D55 to D58). Stellar Testnet only. Applying this Blueprint creates PAID
+# resources (about $13.30/month before usage and taxes): one Starter web service (0.5 CPU, 512 MB,
+# $7) and one Basic-256MB PostgreSQL ($6) with 1 GB storage ($0.30), both in Frankfurt.
+# Secrets are never in this file: every `sync: false` value is entered once in the dashboard.
+# Setup, DNS, verification and rollback: docs/hosting.md.
+services:
+  - type: web
+    runtime: node
+    name: keo-web
+    repo: https://github.com/Ibinola/keo
+    branch: main
+    region: frankfurt
+    plan: 0.5c-512mb
+    # Deploy only commits whose GitHub checks (CI) passed.
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci && npm run build
+    # Forward-only migrations under an advisory lock; a failure stops the deploy before traffic moves.
+    preDeployCommand: npm run db:migrate:hosted
+    startCommand: npm run start:hosted
+    # Ready = the database answers and migrations are applied.
+    healthCheckPath: /api/health/ready
+    # Keo drains in-flight chain steps (at most 40 s) on SIGTERM, then exits.
+    maxShutdownDelaySeconds: 60
+    domains:
+      - givewithkeo.com
+      - www.givewithkeo.com
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.1
+      - key: KEO_APP_ENV
+        value: hosted
+      - key: NEXT_MANUAL_SIG_HANDLE
+        value: 'true'
+      - key: NEXT_TELEMETRY_DISABLED
+        value: '1'
+      # Canonical origin and passkeys: the RP ID is the canonical host; no other origin is trusted.
+      - key: NEXT_PUBLIC_APP_ORIGIN
+        value: https://givewithkeo.com
+      - key: KEO_WEBAUTHN_RP_ID
+        value: givewithkeo.com
+      - key: KEO_WEBAUTHN_ORIGINS
+        value: https://givewithkeo.com
+      - key: KEO_WEBAUTHN_RP_NAME
+        value: Keo
+      # Abuse limits read X-Forwarded-For from the right (the entry a client cannot forge). Render does
+      # not document the header's shape: confirm after the first deploy with /api/health/client
+      # (docs/hosting.md). If it is wrong the limits only get stricter, never looser.
+      - key: KEO_TRUST_PROXY
+        value: '1'
+      - key: KEO_PROXY_HOPS
+        value: '1'
+      # Database: Render's internal connection string on the private network (no public access).
+      # Render offers only self-signed TLS internally, so Keo does not use TLS on this private
+      # link rather than skip certificate checks; external connections always verify (D55).
+      - key: DATABASE_URL
+        fromDatabase:
+          name: keo-db
+          property: connectionString
+      - key: KEO_DATABASE_TLS
+        value: 'off'
+      - key: KEO_DATABASE_POOL_MAX
+        value: '5'
+      # Stellar Testnet.
+      - key: STELLAR_NETWORK
+        value: testnet
+      - key: STELLAR_RPC_URL
+        value: https://soroban-testnet.stellar.org
+      # Operational switches (D57): set to off to stop new sponsored steps or new grants.
+      - key: KEO_SPONSORSHIP
+        value: 'on'
+      - key: KEO_GRANTS
+        value: 'on'
+      # Secrets: dedicated hosted Testnet keys, entered in the dashboard (never committed).
+      - key: FEE_SPONSOR_SECRET
+        sync: false
+      - key: TEST_FUNDS_TREASURY_SECRET
+        sync: false
+      - key: KEO_ENVELOPE_KEY
+        sync: false
+
+databases:
+  - name: keo-db
+    databaseName: keo
+    region: frankfurt
+    plan: 0.1c-256mb
+    diskSizeGB: 1
+    postgresMajorVersion: '18'
+    # Empty list: private-network connections only (no internet access to the database).
+    ipAllowList: []

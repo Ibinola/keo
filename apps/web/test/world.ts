@@ -11,7 +11,7 @@ import {
   getChainCollection,
   inviteRecipient,
   migrate,
-  openPglite,
+  openTestDatabase,
   respondToRecipientInvitation,
   type Db,
 } from '@keo/db';
@@ -55,7 +55,7 @@ export interface Person {
 }
 
 export async function world(db?: Db) {
-  const store = db ?? (await openPglite());
+  const store = db ?? (await openTestDatabase());
   if (!db) await migrate(store);
   const chain = new FakeChain(Math.floor(Date.now() / 1000));
   const deps: ChainDeps = {
@@ -67,6 +67,8 @@ export async function world(db?: Db) {
       sponsor: Keypair.random(),
       treasury: null,
       envelopeKey: randomBytes(32),
+      sponsorship: true,
+      grants: true,
     },
     now: () => chain.now,
     sleep: async () => undefined,

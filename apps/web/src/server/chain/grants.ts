@@ -36,7 +36,7 @@ import {
 } from '@keo/shared';
 import { clientKeyHash } from './config';
 import { GRANT_MAX_FEE, TX_TIMEOUT_SECONDS, addressCreds } from './policy';
-import { recover, serialised, submit, type ChainDeps } from './sponsor';
+import { assertActive, recover, serialised, submit, type ChainDeps } from './sponsor';
 
 /** D19, unchanged: 5 USDC each, 20 USDC floor, 3 per connection and 40 overall per day. */
 export const GRANT_RULES = {
@@ -143,16 +143,17 @@ export async function grantStatus(deps: ChainDeps, accountId: string): Promise<G
 
 /** Explicit recovery for this account only. Never starts a new grant. */
 export function reconcileGrant(deps: ChainDeps, accountId: string) {
-  return serialised('grant:' + accountId, async () => {
+  return serialised(deps.db, 'grant:' + accountId, async () => {
     const g = await latestGrantOf(deps.db, accountId);
     if (g) await settleLatest(deps, g);
   });
 }
 
 // An unfinished unsigned reservation can only be recovered after its writer exits.
-// All grant actions for this account share a queue on the single local server.
+// All grant actions for this account share one durable lease across processes (D56).
 export function requestGrant(deps: ChainDeps, p: { accountId: string; clientKey: string }) {
-  return serialised('grant:' + p.accountId, () => sendGrant(deps, p));
+  assertActive(deps, 'grants');
+  return serialised(deps.db, 'grant:' + p.accountId, () => sendGrant(deps, p));
 }
 
 async function sendGrant(

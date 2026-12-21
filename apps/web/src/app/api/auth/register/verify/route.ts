@@ -16,7 +16,7 @@ import {
 /** Step 2: verify the new passkey, create the account (wallet pending) and start a session. */
 export async function POST(req: NextRequest) {
   try {
-    guardMutation(req, 'verify');
+    await guardMutation(req, 'verify');
     const body = await readJson(req);
     const r = await finishRegistration(
       await getAuthContext(),

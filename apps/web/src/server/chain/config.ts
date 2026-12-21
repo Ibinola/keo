@@ -13,6 +13,9 @@ export interface ChainConfig {
   /** Only for test-USDC grants (D19); null when not configured (grants then fail closed). */
   treasury: Keypair | null;
   envelopeKey: Buffer;
+  /** D57 operational switches: false stops NEW sponsored transactions or NEW grants. */
+  sponsorship: boolean;
+  grants: boolean;
 }
 
 export const DEFAULT_RPC = 'https://soroban-testnet.stellar.org';
@@ -42,6 +45,8 @@ export function parseChainConfig(env: ServerEnv): ChainConfig {
     sponsor,
     treasury,
     envelopeKey: key,
+    sponsorship: env.KEO_SPONSORSHIP !== 'off',
+    grants: env.KEO_GRANTS !== 'off',
   };
 }
 

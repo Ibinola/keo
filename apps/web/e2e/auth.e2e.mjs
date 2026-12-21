@@ -20,6 +20,21 @@ const WEB = resolve(ROOT, 'apps', 'web');
 const PORT = Number(process.env.KEO_E2E_PORT ?? 3200); // override when 3200 is taken
 const BASE = `http://localhost:${PORT}`;
 const DB_DIR = '.local/e2e';
+// Optional: run the app server on PostgreSQL (the hosted engine, D55) instead of PGlite. A fresh
+// throwaway database is created on that server for this run and dropped afterwards.
+const PG_URL = process.env.KEO_E2E_DATABASE_URL ?? '';
+let pgDatabaseUrl = '';
+async function pgAdmin(sql) {
+  const { default: pg } = await import('pg');
+  const c = new pg.Client({ connectionString: PG_URL });
+  await c.connect();
+  try {
+    await c.query(sql);
+  } finally {
+    await c.end();
+  }
+}
+const PG_DB = `keo_e2e_${Date.now().toString(36)}`;
 const TESTNET = process.env.KEO_E2E_TESTNET === '1';
 const evidence = [];
 const results = [];
@@ -37,7 +52,8 @@ function startServer() {
         KEO_APP_ENV: 'local',
         KEO_PGLITE_DIR: DB_DIR,
         KEO_WEBAUTHN_ORIGINS: BASE,
-        DATABASE_URL: '',
+        DATABASE_URL: pgDatabaseUrl,
+        KEO_DATABASE_TLS: pgDatabaseUrl ? 'off' : '',
         ...(TESTNET
           ? // The server also reads apps/web/.env.local, so the treasury is blanked explicitly
             // unless a grant outcome was requested: the test's mode must match the server's.
@@ -248,6 +264,13 @@ async function noOverflow(page, path) {
 
 // ------------------------------------------------------------------ run
 rmSync(resolve(ROOT, DB_DIR), { recursive: true, force: true });
+if (PG_URL) {
+  await pgAdmin(`create database ${PG_DB}`);
+  const u = new URL(PG_URL);
+  u.pathname = `/${PG_DB}`;
+  pgDatabaseUrl = u.toString();
+  console.log('database: PostgreSQL (throwaway database for this run)');
+}
 try {
   await fetch(`${BASE}/api/health`);
   throw new Error(`port ${PORT} is already in use; stop that server first`);
@@ -895,6 +918,8 @@ try {
   await browser.close();
   await stop(server);
   rmSync(resolve(ROOT, DB_DIR), { recursive: true, force: true });
+  if (pgDatabaseUrl)
+    await pgAdmin(`drop database if exists ${PG_DB} with (force)`).catch(() => undefined);
 }
 
 if (evidence.length) {

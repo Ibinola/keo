@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
 /** Explicit actions: { action: 'deploy' } or { action: 'grant' } or { action: 'reconcile' }. */
 export async function POST(req: NextRequest) {
   try {
-    guardMutation(req, 'chain');
+    await guardMutation(req, 'chain');
     const s = await requireSession(req);
     const body = await readJson(req);
     return ok(await walletAction(req, s.accountId, body.action));

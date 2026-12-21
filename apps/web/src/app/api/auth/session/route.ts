@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
 /** Rotates the session token (same account, same absolute expiry); the old token stops working. */
 export async function POST(req: NextRequest) {
   try {
-    guardMutation(req, 'write');
+    await guardMutation(req, 'write');
     const t = sessionTokenFrom(req);
     if (!t) return ok({ signedIn: false }, { status: 401 });
     const next = newToken();

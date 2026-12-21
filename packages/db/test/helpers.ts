@@ -11,7 +11,7 @@ import {
   type DisplayCurrency,
 } from '@keo/shared/server';
 import {
-  openPglite,
+  openTestDatabase,
   migrate,
   createUser,
   ensureAsset,
@@ -26,7 +26,7 @@ import {
 } from '../src/index';
 
 export async function fresh(): Promise<Db> {
-  const db = await openPglite();
+  const db = await openTestDatabase();
   await migrate(db);
   return db;
 }

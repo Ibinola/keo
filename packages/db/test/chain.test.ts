@@ -572,22 +572,26 @@ test('treasury grants: INSERT and UPDATE need matching confirmed evidence; D19 l
 });
 
 test('migration 0007: upgrades a Prompt 14 database in place; a mislinked grant stops it unchanged', async () => {
-  const { loadMigrations, migrate, openPglite } = await import('../src/index');
+  const { loadMigrations, migrate, openTestDatabase } = await import('../src/index');
   const all = loadMigrations();
   const upTo6 = all.filter((m) => m.name <= '0006_accounts.sql');
   // Existing data survives: an account with a pending wallet and a locked collection.
-  const db = await openPglite();
+  const db = await openTestDatabase();
   await migrate(db, upTo6);
   const a = await account(db, 'Ada');
   const id = await locked(db, a);
-  assert.deepEqual(await migrate(db, all), ['0007_chain.sql', '0008_contributions.sql']);
+  assert.deepEqual(await migrate(db, all), [
+    '0007_chain.sql',
+    '0008_contributions.sql',
+    '0009_coordination.sql',
+  ]);
   assert.equal((await getAccountWallet(db, a))!.status, 'pending');
   assert.equal((await getChainCollection(db, id)).state, 'invitation_pending');
   assert.deepEqual(await migrate(db, all), []);
 
   // Under 0006 a grant could be INSERTED already linked to another operation's request (the
   // guard ran on UPDATE only). Such data stops 0007 and nothing is changed.
-  const old = await openPglite();
+  const old = await openTestDatabase();
   await migrate(old, upTo6);
   const u = await account(old, 'Bola');
   const assetId = await ensureAsset(old, CIRCLE_TESTNET_USDC, 'circle-usdc');

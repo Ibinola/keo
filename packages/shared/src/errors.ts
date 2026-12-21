@@ -61,6 +61,8 @@ export const ERROR_CODES = {
     'This collection’s deadline has passed, so Keo no longer guides payments to it.',
   RELEASE_NOT_ALLOWED:
     'Before the closing date, only the organizer can send the money to the recipient. Nothing was sent.',
+  PAUSED:
+    'Keo has paused this test network action for now. Nothing was sent or signed. Please try again later.',
   NOTHING_TO_RELEASE:
     'There is no test USDC in this collection to send right now. Nothing was sent.',
 } as const;
@@ -89,6 +91,7 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   RATE_LIMITED: 429,
   REQUEST_REFUSED: 403,
   CHAIN_NOT_CONFIGURED: 503,
+  PAUSED: 503,
   CHAIN_UNAVAILABLE: 503,
   POLICY_REJECTED: 422,
   WALLET_REQUIRED: 409,

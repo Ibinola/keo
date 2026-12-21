@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Keo PostgreSQL schema, migrations and repositories (PGlite locally, Supabase-compatible).",
+  "description": "Keo PostgreSQL schema, migrations and repositories (PGlite locally, PostgreSQL via pg when hosted).",
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts"
@@ -17,6 +17,10 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.3",
-    "@keo/shared": "*"
+    "@keo/shared": "*",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
   }
 }

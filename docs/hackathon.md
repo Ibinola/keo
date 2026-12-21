@@ -1,6 +1,6 @@
 # Stellar Hacks: Full Orbit
 
-Rules were last updated 9 Dec 2026 and re-read on 19 Dec 2026 (Prompt 16, Rules and Details opened in the browser; previous check 17 Dec); Rules and the Details submission requirements were reachable and unchanged in substance. Official rules always take precedence over this page. Re-verify at each gate.
+Rules were last updated 9 Dec 2026 and re-read on 21 Dec 2026 (Prompt 18, Rules and Details opened in the browser; previous checks 20, 19 and 17 Dec); Rules and the Details submission requirements were reachable and unchanged in substance. Official rules always take precedence over this page. Re-verify at each gate.
 
 ## Official links
 

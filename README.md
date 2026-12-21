@@ -64,12 +64,15 @@ docs/           Product, architecture, requirements, decisions, experiments, hac
 
 From the repository root, install dependencies with `npm ci`. Start the local demo with **`npm run dev`** and open [localhost:3000/demo](http://localhost:3000/demo). No credentials, wallet or environment file are required for this simulation. The app uses local PGlite. See [.env.example](.env.example) for configuration, including `KEO_APP_ENV`, `KEO_PGLITE_DIR` and `KEO_WEBAUTHN_ORIGINS`. Keep `DATABASE_URL` unset for this local run. For verifiable Stellar activity see [deployment evidence](docs/deployment.md).
 
+Hosted version: **not live yet.** The code, [render.yaml](render.yaml) and PostgreSQL support are ready and tested locally and in CI; the public site `https://givewithkeo.com` will exist only after the domain is bought and the paid Render resources are activated (planned around 25 Dec 2026). Status, costs and the activation checklist: [docs/hosting.md](docs/hosting.md). Until then, judges run the local demo above.
+
 ## Development commands
 
 ```bash
 npm ci
 npm run check        # format, lint, typecheck, docs
 npm test             # shared and database tests (in-memory PGlite, no services)
+npm run test:pg      # the same suites on PostgreSQL: set KEO_TEST_DATABASE_URL (throwaway databases)
 npm run db:migrate   # apply outstanding migrations while keeping existing data
 npm run db:seed      # synthetic wedding session (made-up rows, not blockchain evidence)
 npm run dev          # web app at http://localhost:3000, health at /api/health
@@ -90,11 +93,11 @@ Passkeys: open the app at `http://localhost:3000` (not `127.0.0.1`, which is a d
 
 Contributions (Prompt 16): on an active collection a member joins from its link (optional display name), presses **Check now** (the server verifies the pot against the accepted terms and reconciles indexed payments with the live balance), enters an amount within the type's rules, reviews the exact test USDC, member address and a labelled estimate, and approves with a passkey. Keo's sponsor pays the fee. A payment counts only once its own transfer event is indexed. The indexer runs inside the server every 5 s when the chain variables are set (`KEO_INDEXER=off` disables it; optional `STELLAR_RPC_URL`). `npm run probe:index` runs a read-only Testnet indexer check without keys.
 
-Real and simulated: the `/demo` journey and the seeded example collections are simulated and labelled. Signed-in wallets, invitations, acceptance, activation, pot verification, indexing and guided payments use Stellar Testnet. Limitations: Testnet only, localhost passkeys, one server process per database, only one live release so far (by an organizer, before the deadline; releases by others after the deadline or for late funds are tested offline only), estimates use labelled demo rates, and three live contributions so far (more need a funded test-USDC treasury: grants stop at its 20 USDC floor).
+Real and simulated: the `/demo` journey and the seeded example collections are simulated and labelled. Signed-in wallets, invitations, acceptance, activation, pot verification, indexing and guided payments use Stellar Testnet. Limitations: Testnet only, localhost passkeys until the hosted site is live (see [hosting](docs/hosting.md)), only one live release so far (by an organizer, before the deadline; releases by others after the deadline or for late funds are tested offline only), estimates use labelled demo rates, and three live contributions so far (more need a funded test-USDC treasury: grants stop at its 20 USDC floor).
 
 Use **Check again** to recover an unfinished network operation. Viewing status alone never sends a transaction. If self-collection approval expires before the deadline, accept the original terms again and approve opening separately.
 
-For live browser tests, export the test credentials in the test process. Leave the treasury unset to check disabled grants. With a treasury, set `KEO_E2E_GRANT=refused` for an underfunded account or `KEO_E2E_GRANT=confirmed` to send **5 test USDC** and verify a duplicate returns the same transaction. A network outage fails either test.
+For live browser tests, export the test credentials in the test process. Leave the treasury unset to check disabled grants. With a treasury, set `KEO_E2E_GRANT=refused` for an underfunded account or `KEO_E2E_GRANT=confirmed` to send **5 test USDC** and verify a duplicate returns the same transaction. A network outage fails either test. `KEO_E2E_DATABASE_URL=postgres://…` runs the browser tests with the app on PostgreSQL (a throwaway database is created and dropped).
 
 ## Development status
 

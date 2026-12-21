@@ -13,7 +13,7 @@ type Ctx = { params: Promise<{ id: string }> };
 /** { action: 'approve', response } with a fresh passkey assertion, or { action: 'cancel' }. */
 export async function POST(req: NextRequest, { params }: Ctx) {
   try {
-    guardMutation(req, 'chain');
+    await guardMutation(req, 'chain');
     const s = await requireSession(req);
     const { id } = await params;
     return ok(await approvalAction(s.accountId, id, await readJson(req)));

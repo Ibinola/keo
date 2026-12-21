@@ -1,5 +1,7 @@
-// Request-safety rules for state-changing requests and a small rate limiter (Prompt 14).
+// Request-safety rules for state-changing requests (Prompt 14). Rate limits are durable (D56,
+// auth/http.ts and @keo/db takeRate).
 // Pure functions over header values so they are unit-tested without a server.
+import { isIP } from 'node:net';
 import { KeoError, type WebAuthnConfig } from '@keo/shared';
 
 export const REQUEST_HEADER = 'x-keo-request';
@@ -28,24 +30,18 @@ export function assertSafeMutation(f: RequestFacts, config: WebAuthnConfig): voi
 }
 
 /**
- * Fixed-window limiter, in process memory. Adequate for one local server; a hosted deployment with
- * several instances needs a shared store (recorded as a hosting prerequisite in docs).
+ * Client key for abuse limits (D56). Only behind a proxy the deployment explicitly trusts
+ * (KEO_TRUST_PROXY=1): X-Forwarded-For is read from the RIGHT, skipping KEO_PROXY_HOPS - 1
+ * trusted proxies, so a client cannot choose its own key by sending the header itself (entries it
+ * sends sit to the left). The entry must be a valid IP address. Otherwise every request shares
+ * one bucket per route group (fails safe: stricter, never looser).
  */
-export class RateLimiter {
-  private hits = new Map<string, { start: number; n: number }>();
-  constructor(
-    private readonly limit: number,
-    private readonly windowMs: number,
-  ) {}
-
-  take(key: string, now = Date.now()): void {
-    const cur = this.hits.get(key);
-    if (!cur || now - cur.start >= this.windowMs) {
-      if (this.hits.size > 10_000) this.hits.clear(); // bounded memory
-      this.hits.set(key, { start: now, n: 1 });
-      return;
-    }
-    cur.n += 1;
-    if (cur.n > this.limit) throw new KeoError('RATE_LIMITED');
-  }
+export function clientKeyFrom(
+  forwardedFor: string | null,
+  env: { KEO_TRUST_PROXY?: '0' | '1' | undefined; KEO_PROXY_HOPS?: number | undefined },
+): string {
+  if (env.KEO_TRUST_PROXY !== '1' || !forwardedFor || forwardedFor.length > 1_000) return 'local';
+  const parts = forwardedFor.split(',').map((p) => p.trim());
+  const ip = parts[parts.length - (env.KEO_PROXY_HOPS ?? 1)];
+  return ip && isIP(ip) ? ip : 'unknown';
 }

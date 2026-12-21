@@ -18,6 +18,7 @@ import {
   setPrepared,
   type ChainCollection,
   type ChainRequest,
+  type Db,
 } from '@keo/db';
 import {
   KeoError,
@@ -229,10 +230,10 @@ async function openReleases(deps: Pick<ChainDeps, 'db'>, collectionId: string) {
  * Release decisions for one collection run one at a time in this process (prepare, and approve
  * from its guard to its send). Two approvals that both passed review can therefore never both
  * send: the second re-reads the pot after the first and is withdrawn when nothing is left or the
- * amount changed. Per process only, like the signer queues (one server, D49).
+ * amount changed. A durable lease (D56), so this holds across processes and deploy overlap too.
  */
-const oneAtATime = <T>(collectionId: string, fn: () => Promise<T>) =>
-  serialised(`release:${collectionId}`, fn);
+const oneAtATime = <T>(db: Db, collectionId: string, fn: () => Promise<T>) =>
+  serialised(db, `release:${collectionId}`, fn);
 
 /**
  * Prepares one release for the signed-in account: checks everything, records the exact
@@ -244,7 +245,7 @@ export async function prepareRelease(
   p: { accountId: string; collectionId: string; idempotencyKey: unknown; rpId: string },
 ): Promise<PreparedRelease> {
   const key = parseKey(p.idempotencyKey);
-  return oneAtATime(p.collectionId, () => prepareLocked(deps, p, key));
+  return oneAtATime(deps.db, p.collectionId, () => prepareLocked(deps, p, key));
 }
 
 async function prepareLocked(
@@ -336,7 +337,7 @@ export async function approveRelease(
   const r = await getChainRequest(deps.db, p.requestId).catch(() => null);
   if (!r || r.actor !== p.accountId || r.operation !== RELEASE_OPERATION || !r.collectionId)
     throw new KeoError('NOT_FOUND');
-  return oneAtATime(r.collectionId, () => approveLocked(deps, p));
+  return oneAtATime(deps.db, r.collectionId, () => approveLocked(deps, p));
 }
 
 async function approveLocked(

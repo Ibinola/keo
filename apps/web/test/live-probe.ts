@@ -108,6 +108,8 @@ async function main() {
       sponsor: Keypair.random(),
       treasury: null,
       envelopeKey: Buffer.alloc(32),
+      sponsorship: true,
+      grants: true,
     },
     now: () => Math.floor(Date.now() / 1000),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),

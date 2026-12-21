@@ -11,7 +11,7 @@ import { respondToInvitation } from '../../../server/chain/routes';
 /** The invitee's explicit answer: { token, decision: 'bind' | 'decline' }. */
 export async function POST(req: NextRequest) {
   try {
-    guardMutation(req, 'write');
+    await guardMutation(req, 'write');
     const s = await requireSession(req);
     return ok(await respondToInvitation(s.accountId, await readJson(req)));
   } catch (e) {

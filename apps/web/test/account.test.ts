@@ -8,7 +8,7 @@ import {
   getAccountCollection,
   getVerifiedTerms,
   migrate,
-  openPglite,
+  openTestDatabase,
   saveAccountDraft,
   type Db,
 } from '@keo/db';
@@ -44,7 +44,7 @@ const draft = (id: string, over: Partial<Draft> = {}): Draft => ({
 });
 
 async function setup(): Promise<{ db: Db; dorcas: string; yusuf: string }> {
-  const db = await openPglite();
+  const db = await openTestDatabase();
   await migrate(db);
   const mk = async (name: string, n: number) =>
     (

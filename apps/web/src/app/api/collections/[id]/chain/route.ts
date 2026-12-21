@@ -27,7 +27,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
  */
 export async function POST(req: NextRequest, { params }: Ctx) {
   try {
-    guardMutation(req, 'chain');
+    await guardMutation(req, 'chain');
     const s = await requireSession(req);
     const { id } = await params;
     return ok(await collectionAction(s.accountId, id, await readJson(req)));

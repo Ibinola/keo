@@ -16,7 +16,7 @@ import {
 /** Step 2 of sign-in: verify the assertion and issue a NEW session token (rotation). */
 export async function POST(req: NextRequest) {
   try {
-    guardMutation(req, 'verify');
+    await guardMutation(req, 'verify');
     const body = await readJson(req);
     const r = await finishAuthentication(
       await getAuthContext(),

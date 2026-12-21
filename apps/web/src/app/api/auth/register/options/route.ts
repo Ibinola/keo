@@ -12,7 +12,7 @@ import {
 /** Step 1 of account creation: a single-use challenge bound to this browser's ceremony cookie. */
 export async function POST(req: NextRequest) {
   try {
-    guardMutation(req, 'ceremony');
+    await guardMutation(req, 'ceremony');
     const body = await readJson(req);
     const { options, binding } = await beginRegistration(await getAuthContext(), body.displayName);
     const res = ok({ options });

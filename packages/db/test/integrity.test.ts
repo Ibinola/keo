@@ -29,6 +29,7 @@ import {
 } from '@keo/shared/server';
 import {
   openPglite,
+  openTestDatabase,
   migrate,
   loadMigrations,
   resolveLocalDatabase,
@@ -247,7 +248,7 @@ test('the collection row and its terms snapshot must agree on hash and salt', as
 });
 
 test('upgrade: a frozen v1 collection survives migration byte for byte and still verifies; new v1 is refused', async () => {
-  const db = await openPglite();
+  const db = await openTestDatabase();
   await migrate(db, loadMigrations().slice(0, 2)); // the schema as of Prompt 12
   const assetId = await ensureAsset(db, CIRCLE_TESTNET_USDC, 'circle-usdc');
   const factoryId = await ensureFactory(db, 'testnet', FACTORY_CONTRACT, POT_WASM_HASH);
@@ -308,6 +309,7 @@ test('upgrade: a frozen v1 collection survives migration byte for byte and still
     '0006_accounts.sql',
     '0007_chain.sql',
     '0008_contributions.sql',
+    '0009_coordination.sql',
   ]);
   assert.deepEqual(
     await db.query(
@@ -569,7 +571,7 @@ test('Prompt 12 defect: the same non-demo treasury cannot exist twice; demo sess
 });
 
 test('treasury migration: duplicates in existing data stop the upgrade safely; nothing is deleted or merged', async () => {
-  const db = await openPglite();
+  const db = await openTestDatabase();
   await migrate(db, loadMigrations().slice(0, 3));
   const assetId = await ensureAsset(db, CIRCLE_TESTNET_USDC, 'circle-usdc');
   await treasuryRow(db, assetId, ADDR, null);
@@ -584,7 +586,13 @@ test('treasury migration: duplicates in existing data stop the upgrade safely; n
     rows,
   );
   assert.equal(await count(db, `keo_migrations where name = '0004_integrity.sql'`), 0); // rolled back as a unit
-  assert.equal(await count(db, `pg_trigger where tgname = 'transaction_requests_guard'`), 0);
+  assert.equal(
+    await count(
+      db,
+      `pg_trigger t join pg_class c on c.oid = t.tgrelid where t.tgname = 'transaction_requests_guard' and c.relnamespace = current_schema()::regnamespace`,
+    ),
+    0,
+  );
   // After a person resolves the conflict by hand, the same migration applies.
   await db.query('delete from treasury_accounts where id = $1', [(rows[1] as { id: string }).id]);
   assert.deepEqual(await migrate(db), [
@@ -593,6 +601,7 @@ test('treasury migration: duplicates in existing data stop the upgrade safely; n
     '0006_accounts.sql',
     '0007_chain.sql',
     '0008_contributions.sql',
+    '0009_coordination.sql',
   ]);
   assert.ok(await rejects(() => treasuryRow(db, assetId, ADDR, null), /unique|duplicate/));
   await db.close();
@@ -720,7 +729,7 @@ test('idempotency: terms and asset come from the database; concurrency; identity
 });
 
 test('idempotency: requests stored before the migration are still matched safely', async () => {
-  const db = await openPglite();
+  const db = await openTestDatabase();
   await migrate(db, loadMigrations().slice(0, 3));
   const assetId = await ensureAsset(db, CIRCLE_TESTNET_USDC, 'circle-usdc');
   const factoryId = await ensureFactory(db, 'testnet', FACTORY_CONTRACT, POT_WASM_HASH);
