@@ -41,7 +41,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!seed) return <CollectionDetail id={id} />;
   return (
     <div className="k-stack k-detail">
-      <DemoLabel>Example · made-up data</DemoLabel>
+      <DemoLabel>Simulated · made-up data</DemoLabel>
       <div className="k-row k-between">
         <h1 className="k-detail__title">{seed.title}</h1>
         <StatusBadge tone={seed.status.tone}>{seed.status.label}</StatusBadge>

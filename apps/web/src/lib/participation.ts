@@ -33,6 +33,7 @@ import {
   type NormalizedTransfer,
 } from '@keo/shared';
 import { DEMO_LINK_CODE } from './demo';
+import { DEMO_WEDDING_DAYS, demoDay } from './demo-dates';
 import { amountErrorMessage } from './present';
 import {
   formatDeadline,
@@ -73,9 +74,23 @@ export interface Attempt {
   updatedAt: string;
 }
 
+/** Who someone is acting as while trying a simulated collection. */
+export type Player = 'organizer' | 'recipient' | 'contributor';
+
+/** A simulated payout. Always the whole balance, always to the recipient. */
+export interface Payout {
+  id: string;
+  base: string;
+  by: Player;
+  createdAt: string;
+}
+
 export interface Part {
   members: LocalMember[];
   attempts: Attempt[];
+  payouts?: Payout[];
+  /** The closing date was moved into the past with a demonstration control. */
+  closed?: boolean;
   /** Which member number each identity has on this device (the returning-contributor memory). */
   device: Partial<Record<Identity, string>>;
 }
@@ -131,7 +146,7 @@ export function ctxForWedding(): Ctx {
     terms: WEDDING_TERMS,
     entryCurrency: 'NGN',
     enteredMinor: 200_000n,
-    deadlineMs: Date.parse(WEDDING_CAPTURED_AT) + 14 * 86_400_000,
+    deadlineMs: demoDay(DEMO_WEDDING_DAYS),
     timeZone: 'Africa/Lagos',
     active: true,
     organizerMember: WEDDING_MEMBERS.find((m) => m.name === ORGANIZER)?.memberNumber ?? null,
@@ -289,6 +304,7 @@ export function accountingFor(ctx: Ctx, part: Part): Accounting {
     pot: POT,
     members,
     transfers: [...ctx.baseTransfers, ...local],
+    releases: (part.payouts ?? []).map((p) => ({ id: p.id, amountBase: BigInt(p.base) })),
   });
 }
 

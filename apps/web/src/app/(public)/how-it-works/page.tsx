@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { TypeSelector } from '../../../components/marketing/HomeInteractive';
 import {
@@ -28,7 +29,7 @@ export default function HowItWorks() {
             wedding with a group of {data.expected} at home and abroad.
           </p>
           <div className="k-row" style={{ marginTop: 'var(--space-6)' }}>
-            <LinkButton href="/demo" iconEnd={ArrowRight}>
+            <LinkButton href="/start" iconEnd={ArrowRight}>
               Try the demo
             </LinkButton>
           </div>
@@ -103,11 +104,18 @@ export default function HowItWorks() {
                 <li>The collection contracts run on the Stellar test network.</li>
                 <li>
                   With a passkey account you can create, accept, join, pay and send, using test
-                  money only.
+                  money only. This needs a Keo server that is connected to the test network; the
+                  downloadable demo is not.
                 </li>
                 <li>
                   The demo is separate: it shows the screens with made-up data and simulated
                   actions.
+                </li>
+                <li>
+                  <p>
+                    <Link href="/evidence">Eight recorded transactions</Link> show the whole path,
+                    and <Link href="/about-demo">About this demo</Link> lists what is not built.
+                  </p>
                 </li>
               </ul>
             </article>

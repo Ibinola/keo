@@ -3,3 +3,7 @@ target/
 node_modules/
 # Evidence files are immutable; their SHA-256 values are recorded in deployments.json
 contracts/testnet/evidence/
+# Codex's evidence package is kept exactly as supplied; its SHA-256 values are tested
+evidence/replay/*.json
+evidence/replay/*.cjs
+evidence/replay/VERIFY.md

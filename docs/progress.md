@@ -2,6 +2,16 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Hackathon submission preparation · 22 December 2026
+
+Local branch `submission`, based on `wallet-affordability`. Not pushed. See D66.
+
+- `npm run demo`: isolated, keyless and offline after installation. Judges start at `/start`.
+- Practice run: create, customise, accept, open, pay in, pay out and late funds, with a person switcher and reset. Simulated, browser only.
+- `/evidence` shows Codex's eight recorded transactions; `npm run verify:replay` checks them live or offline. `/about-demo` and the README share one "What is real" list.
+- Example closing dates are counted from today, so no open example has a past date.
+- Remaining: this work must reach `main` before the deadline (maintainer's decision), a run by a second person, a real-phone check, and the maintainer-only items in [hackathon.md](hackathon.md).
+
 ## Private beta preparation · 22 December 2026
 
 The registry confirms givewithkeo.com is registered with Spaceship. [Beta setup](beta.md) targets a separate Render service. Local hosted checks covered invitation gating and PostgreSQL readiness.

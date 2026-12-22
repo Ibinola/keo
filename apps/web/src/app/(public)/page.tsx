@@ -49,7 +49,7 @@ export default function Home() {
               you&apos;re ready, send the money to the person it&apos;s meant for.
             </p>
             <div className="k-row k-hero__actions">
-              <LinkButton href="/demo" iconEnd={ArrowRight}>
+              <LinkButton href="/start" iconEnd={ArrowRight}>
                 Try the demo
               </LinkButton>
               <LinkButton href="/create" variant="outline">
@@ -57,8 +57,8 @@ export default function Home() {
               </LinkButton>
             </div>
             <p className="k-hero__fine">
-              The demo uses made-up data and needs no account. A collection you start yourself runs
-              on the test network with test money.
+              No account needed. Until you sign in, everything is simulated in your browser.
+              Recorded test network payments are <Link href="/evidence">shown separately</Link>.
             </p>
           </div>
           <HeroDemo data={data} />

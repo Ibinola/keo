@@ -1,0 +1,301 @@
+// The judge journey, end to end, through the real `npm run demo` command on a phone-sized screen.
+//
+// Fake credentials are planted in the shell and must be ignored. The browser refuses every request
+// that leaves this computer, so the run also shows that the pages work offline. All collections,
+// payments and payouts here are SIMULATED: this proves the demo, never a Stellar transaction.
+//
+// Usage: npm run test:demo   (needs Google Chrome; KEO_DEMO_TEST_PORT overrides 3349;
+//        KEO_DEMO_SHOTS=<folder> saves a picture of each stage)
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const PORT = Number(process.env.KEO_DEMO_TEST_PORT ?? 3349);
+const BASE = `http://localhost:${PORT}`;
+const DATABASE = resolve(ROOT, '.local', `demo-${PORT}`);
+const SHOTS = process.env.KEO_DEMO_SHOTS;
+const RECORDS = JSON.parse(readFileSync(resolve(ROOT, 'evidence/replay/verified.json'), 'utf8'));
+let passes = 0;
+let failures = 0;
+let stopped = false;
+
+async function step(name, fn) {
+  if (stopped) return;
+  try {
+    await fn();
+    passes++;
+    console.log(`ok - ${name}`);
+  } catch (e) {
+    failures++;
+    stopped = true; // each stage builds on the one before
+    console.log(`not ok - ${name}\n  ${String(e?.message ?? e).slice(0, 1500)}`);
+  }
+}
+
+const demo = spawn(process.execPath, ['scripts/demo.mjs', '--port', String(PORT), '--no-open'], {
+  cwd: ROOT,
+  env: {
+    ...process.env,
+    FEE_SPONSOR_SECRET: 'planted-sponsor',
+    TEST_FUNDS_TREASURY_SECRET: 'planted-treasury',
+    KEO_ENVELOPE_KEY: 'planted-envelope',
+    DATABASE_URL: 'postgres://planted:planted@127.0.0.1:1/planted',
+    KEO_APP_ENV: 'hosted',
+    KEO_BETA: 'on',
+    KEO_INDEXER: 'on',
+  },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+let output = '';
+const exited = new Promise((r) => demo.once('exit', r));
+await new Promise((ready, fail) => {
+  for (const s of [demo.stdout, demo.stderr])
+    s.on('data', (d) => {
+      output += d;
+      if (output.includes('Keo is ready')) ready();
+    });
+  demo.once('exit', (code) => fail(new Error(`the demo command stopped (${code})\n${output}`)));
+});
+
+const browser = await chromium.launch({ channel: 'chrome' });
+const blocked = [];
+const errors = [];
+try {
+  const context = await browser.newContext({
+    baseURL: BASE,
+    viewport: { width: 375, height: 812 },
+    reducedMotion: 'reduce',
+  });
+  await context.route(
+    (url) => url.origin !== BASE,
+    (route) => {
+      blocked.push(route.request().url());
+      return route.abort();
+    },
+  );
+  context.setDefaultTimeout(8_000);
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  let shots = 0;
+  const shot = async (name) => {
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 812 });
+      const over = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      assert.ok(over <= 0, `${name} scrolls sideways at ${width} by ${over}`);
+    }
+    if (SHOTS)
+      await page.screenshot({
+        path: resolve(SHOTS, `${String(++shots).padStart(2, '0')}-${name}.png`),
+        fullPage: true,
+      });
+  };
+  const guide = page.getByRole('complementary', { name: 'Practice run' });
+  const button = (name) => page.getByRole('button', { name });
+  const be = async (who) => {
+    await guide
+      .getByRole('navigation', { name: 'Switch person' })
+      .getByText(who, { exact: true })
+      .click();
+  };
+
+  await step('the demo ignores planted credentials and reports a local setup', async () => {
+    const health = await (await fetch(`${BASE}/api/health`)).json();
+    assert.equal(health.environment, 'local');
+    assert.equal(health.database, 'local');
+    assert.ok(!output.includes('planted'));
+    assert.ok(existsSync(DATABASE), 'its own database');
+  });
+
+  await step('start page: the hands-on run comes first, then evidence, then About', async () => {
+    await page.goto('/start');
+    assert.deepEqual(await page.locator('main h2').allTextContents(), [
+      'Run your own collection',
+      'Explore verified Testnet transactions',
+      'About this demo',
+    ]);
+    await shot('start');
+  });
+
+  await step('a blank collection can be set up and customised', async () => {
+    await page.getByRole('link', { name: 'Create a collection', exact: true }).click();
+    await guide.getByText('You are Dorcas, the organizer.').waitFor();
+    await page.locator('[name="title"]').fill('Class of 2010 reunion');
+    await shot('create');
+    await page.goto('/start');
+  });
+
+  await step('the example opens on the review and can still be changed', async () => {
+    await button('Start from a filled-in example').click();
+    await page.waitForURL(/\/create\?draft=/);
+    await page.getByText('Amaka’s 60th birthday').first().waitFor();
+    await shot('review');
+    const url = new URL(page.url());
+    url.searchParams.set('step', '1');
+    await page.goto(url.href);
+    await page.locator('[name="title"]').fill('Judge’s own party');
+    await button('Continue').click();
+    await page.waitForURL(/step=2/);
+    await button('Continue').click();
+    await page.waitForURL(/step=3/);
+    await button('Continue').click();
+    await page.waitForURL(/step=4/);
+    await page.getByRole('checkbox').check();
+    await page.locator('form button[type="submit"]').click();
+    await page.waitForURL(/\/collections\//);
+    await guide.getByText('Now be Amaka: read the terms and accept.').waitFor();
+    await shot('invited');
+  });
+
+  await step('the recipient reads the terms and accepts', async () => {
+    await guide.getByRole('link', { name: 'Switch to Amaka' }).click();
+    await page.waitForURL(/\/invite\//);
+    await page.getByRole('heading', { level: 1, name: 'Judge’s own party' }).waitFor();
+    await shot('recipient');
+    await page.getByRole('checkbox').check();
+    await button('Accept and receive').click();
+    await button('Simulate the network confirming').click();
+    await page.getByText('You accepted. You are the recipient.').waitFor();
+  });
+
+  await step('the organizer confirms the check code and opens the collection', async () => {
+    const code = (await page.locator('.k-j-code').textContent()).replace(/\D/g, '');
+    await be('Dorcas');
+    await page.getByRole('textbox', { name: 'Check code' }).fill(code);
+    await button('Confirm code').click();
+    await button('Open the collection').click();
+    await page.getByText('In the collection now').waitFor();
+    await guide.getByText('Be a contributor and pay into the collection.').waitFor();
+  });
+
+  await step('a contributor joins and pays, and the balance rises', async () => {
+    await guide.getByRole('link', { name: 'Switch to a contributor' }).click();
+    await page.waitForURL(/\/c\/new-/);
+    await page.getByRole('link', { name: 'Contribute', exact: true }).click();
+    await page.waitForURL(/\/pay/);
+    await page.getByLabel(/name/i).fill('Kemi');
+    await page.locator('form button[type="submit"]').click();
+    await shot('pay');
+    await page.locator('[name="amount"], input[inputmode="decimal"]').first().fill('5000');
+    await button(/review/i).click();
+    await button('Confirm contribution').click();
+    await page
+      .getByRole('link', { name: /receipt/i })
+      .first()
+      .waitFor();
+    await shot('paid');
+    await be('Dorcas');
+    await page.getByText('1 of 8', { exact: true }).waitFor();
+    await page.getByText('Kemi').waitFor();
+  });
+
+  await step('friends pay, then the organizer sends the whole balance', async () => {
+    await button('Let Tunde pay').click();
+    await page.getByText('2 of 8', { exact: true }).waitFor();
+    await button('Let Amina pay').click();
+    await page.getByText('3 of 8', { exact: true }).waitFor();
+    await shot('balance');
+    await be('Amaka');
+    await page.getByText('Only Dorcas can send the first payout for now').waitFor();
+    assert.equal(await button(/^Send ₦/).count(), 0, 'the recipient cannot send yet');
+    await be('Dorcas');
+    await button(/^Send ₦.* to Amaka$/).click();
+    await button('Send now').click();
+    await page.getByText(/sent to Amaka$/).waitFor();
+    await page.getByText('it has no transaction hash').waitFor();
+    await guide.getByText('You finished.').waitFor();
+    await shot('paid-out');
+  });
+
+  await step('late money: a contributor can send it, still only to the recipient', async () => {
+    await button(/^Let \w+ pay$/).click();
+    await guide.getByText('Late money arrived.').waitFor();
+    await be('Contributor');
+    await button(/^Send ₦.* to Amaka$/).click();
+    await button('Send now').click();
+    await page.getByText('Sent by a contributor').waitFor();
+    await be('Amaka');
+    await page.getByText('2 (simulated)').waitFor();
+    await shot('recipient-paid');
+  });
+
+  await step('no simulated screen shows a transaction hash or explorer link', async () => {
+    const hash = /\b[0-9a-f]{64}\b/;
+    for (const who of ['Dorcas', 'Amaka', 'Contributor']) {
+      await be(who);
+      await page.waitForLoadState('networkidle');
+      const html = await page.locator('main').innerHTML();
+      assert.ok(!html.includes('stellar.expert'), `${who}: explorer link`);
+      for (const r of RECORDS) assert.ok(!html.includes(r.hash), `${who}: recorded hash`);
+      if (who !== 'Dorcas') assert.ok(!hash.test(html), `${who}: a hash`);
+    }
+  });
+
+  await step('nothing reached the server: no account, collection or payment there', async () => {
+    const session = await (await context.request.get('/api/auth/session')).json();
+    assert.ok(!session.account, 'still signed out');
+    const wallet = await context.request.get('/api/wallet');
+    assert.equal(wallet.status(), 401);
+  });
+
+  await step('start over clears the run', async () => {
+    await guide.getByRole('button', { name: 'Start over' }).click();
+    await button('Clear and start over').click();
+    await page.waitForURL(/\/start$/);
+    assert.equal(await page.getByRole('link', { name: /^Continue/ }).count(), 0);
+    const left = await page.evaluate(() => [
+      JSON.parse(localStorage.getItem('keo.demo.drafts.v1')).drafts.length,
+      localStorage.getItem('keo.demo.participation.v1'),
+    ]);
+    assert.deepEqual(left, [0, null]);
+  });
+
+  await step('evidence: eight recorded steps, each with its own hash', async () => {
+    await page.getByRole('link', { name: 'Explore the transactions' }).click();
+    const seen = [];
+    for (let i = 1; i <= 8; i++) {
+      await page.getByText(`Step ${i} of 8`).waitFor();
+      const href = await page
+        .getByRole('link', { name: /Open in explorer/ })
+        .first()
+        .getAttribute('href');
+      seen.push(href.split('/').at(-1));
+      if (i === 4) await shot('evidence');
+      if (i < 8) await page.getByRole('link', { name: /^Next/ }).click();
+    }
+    assert.deepEqual([...seen].sort(), RECORDS.map((r) => r.hash).sort());
+    await page.getByRole('link', { name: 'Start again' }).click();
+    await page.getByText('Step 1 of 8').waitFor();
+  });
+
+  await step('About this demo lists what is real', async () => {
+    await page.goto('/about-demo');
+    assert.ok((await page.locator('.k-reality li').count()) >= 8);
+    await shot('about');
+  });
+
+  await step('no page error, and no request left this computer', async () => {
+    assert.deepEqual(errors, []);
+    assert.deepEqual(blocked, []);
+  });
+  if (stopped) {
+    console.log(`  at ${page.url()}`);
+    if (SHOTS) await page.screenshot({ path: resolve(SHOTS, 'failed.png'), fullPage: true });
+  }
+} finally {
+  await browser.close();
+  stopped = false;
+  await step('Ctrl+C stops the demo and removes its database', async () => {
+    demo.kill('SIGINT');
+    assert.equal(await exited, 0);
+    assert.ok(!existsSync(DATABASE), 'database left behind');
+    assert.ok(!existsSync(`${DATABASE}.keo-dev-db`), 'marker left behind');
+    await assert.rejects(fetch(`${BASE}/api/health`));
+  });
+}
+console.log(`\n${passes} passed, ${failures} failed`);
+process.exit(failures ? 1 : 0);

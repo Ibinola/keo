@@ -4,6 +4,7 @@
 import type { CollectionState, CollectionType } from '@keo/shared';
 import { formatMinor } from '@keo/shared';
 import { DEMO_LINK_CODE, weddingDemo } from './demo';
+import { demoDayText } from './demo-dates';
 import {
   computeEconomics,
   formatDay,
@@ -260,7 +261,7 @@ export function seedSummaries(): CollectionSummary[] {
       roles: ['organizing'],
       type: 'flexible',
       state: 'invitation_pending',
-      closes: '28 Feb 2027',
+      closes: demoDayText(60),
       next: { label: 'Open invitation', href: '/collections/seed-church-roof', attention: false },
       href: '/collections/seed-church-roof',
     }),
@@ -271,7 +272,7 @@ export function seedSummaries(): CollectionSummary[] {
       roles: ['organizing'],
       type: 'fixed',
       state: 'approval_expired',
-      closes: '10 Jan 2027',
+      closes: demoDayText(20),
       next: { label: 'Send a new invitation', href: '/collections/seed-naming', attention: true },
       href: '/collections/seed-naming',
     }),
@@ -283,7 +284,7 @@ export function seedSummaries(): CollectionSummary[] {
       roles: ['contributing'],
       type: 'fixed',
       state: 'active',
-      closes: '20 Dec 2026',
+      closes: demoDayText(10),
       progress: { people: '14 of 18 contributed' },
       next: { label: 'View collection', href: '/collections/seed-farewell', attention: false },
       href: '/collections/seed-farewell',
@@ -296,7 +297,7 @@ export function seedSummaries(): CollectionSummary[] {
       roles: ['receiving'],
       type: 'flexible',
       state: 'active',
-      closes: '31 Jan 2027',
+      closes: demoDayText(40),
       progress: { people: '9 people contributed' },
       next: { label: 'View collection', href: '/collections/seed-graduation', attention: false },
       href: '/collections/seed-graduation',

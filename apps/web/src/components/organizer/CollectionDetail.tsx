@@ -48,6 +48,8 @@ import { useOrigin } from './useOrigin';
 import { accountingFor, ctxForDraft, partOf } from '../../lib/participation';
 import { useParticipation } from '../../lib/participation-store';
 import { OrganizerContributeCard } from '../contribute/Organizer';
+import { PracticeGuide } from '../practice/PracticeGuide';
+import { PracticeMoney } from '../practice/PracticeMoney';
 
 export function CollectionDetail({ id }: { id: string }) {
   const draft = useDraft(id);
@@ -417,6 +419,7 @@ function Detail({ draft }: { draft: Draft }) {
   } else if (draft.state === 'active') {
     body = (
       <>
+        <ActiveMoney draft={draft} />
         <SharePanel draft={draft} origin={origin} />
         <OrganizerContributeCard id={draft.id} />
       </>
@@ -437,6 +440,7 @@ function Detail({ draft }: { draft: Draft }) {
 
   return (
     <div className="k-stack k-detail">
+      <PracticeGuide id={draft.id} as="organizer" />
       {header}
       {notice && (
         <Notice tone="warning" live>
@@ -446,7 +450,10 @@ function Detail({ draft }: { draft: Draft }) {
       {body}
       {draft.state !== 'active' && terms}
       {draft.state !== 'draft' && draft.state !== 'abandoned' && (
-        <LockedTerms recipient={recipient} />
+        <LockedTerms
+          recipient={recipient}
+          accepted={draft.state === 'accepted' || draft.state === 'active'}
+        />
       )}
       <p className="k-small k-muted">
         <FlaskConical aria-hidden size={14} style={{ verticalAlign: '-2px' }} /> This is a
@@ -455,6 +462,13 @@ function Detail({ draft }: { draft: Draft }) {
       </p>
     </div>
   );
+}
+
+function ActiveMoney({ draft }: { draft: Draft }) {
+  const data = useParticipation();
+  const ctx = ctxForDraft(draft);
+  if (!ctx || data === undefined) return null;
+  return <PracticeMoney ctx={ctx} part={partOf(data, ctx.code)} as="organizer" />;
 }
 
 function CancelRow({ onCancel }: { onCancel: () => void }) {

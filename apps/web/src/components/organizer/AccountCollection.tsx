@@ -3,10 +3,10 @@
 // live in CollectionSteps, payments and sending in LivePayments.
 import { CoverArt } from '../organizer/CoverArt';
 import type { AccountCollectionDetail } from '@keo/db';
+import { ContributorList } from './ContributorList';
 import { DetailsLink } from './DetailsLink';
-import { settle } from '../../lib/draft';
 import { accountStatus } from '../../lib/collections';
-import { memberStatusView, TYPE_COPY } from '../../lib/present';
+import { TYPE_COPY } from '../../lib/present';
 import { LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { Disclosure } from '../ui/Keo';
@@ -45,29 +45,7 @@ function Contributors({ c }: { c: AccountCollectionDetail }) {
       {acc.members.length === 0 ? (
         <p className="k-muted">Nobody has joined yet. Share the contribution link to start.</p>
       ) : (
-        <ul className="k-plain-list k-divided">
-          {acc.members.map((m) => {
-            const status = memberStatusView(c.type, m.status);
-            return (
-              <li key={m.memberNumber} className="k-person">
-                <span className="k-person__who">
-                  <strong>{m.name}</strong>
-                  <span className="k-small k-muted">Member {m.memberNumber}</span>
-                </span>
-                <span className="k-person__money k-num">
-                  <strong>{settle(m.paidBase)}</strong>
-                  {m.outstandingBase !== null && m.outstandingBase > 0n && (
-                    <span className="k-small k-muted">{settle(m.outstandingBase)} left</span>
-                  )}
-                  {m.overpaidBase > 0n && (
-                    <span className="k-small k-muted">{settle(m.overpaidBase)} extra</span>
-                  )}
-                </span>
-                <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-              </li>
-            );
-          })}
-        </ul>
+        <ContributorList type={c.type} acc={acc} />
       )}
       <p className="k-small k-muted">
         Only you see individual amounts. Names are what people chose; Keo does not verify identity.

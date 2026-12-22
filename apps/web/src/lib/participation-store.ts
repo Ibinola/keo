@@ -15,6 +15,7 @@ import {
   type Attempt,
   type LocalMember,
   type Part,
+  type Payout,
   type ParticipationData,
 } from './participation';
 
@@ -51,6 +52,15 @@ function parseAttempt(a: unknown): Attempt | null {
   return r as unknown as Attempt;
 }
 
+function parsePayout(p: unknown): Payout | null {
+  const r = p as Record<string, unknown>;
+  if (typeof r !== 'object' || r === null) return null;
+  if (!isStr(r.id, 40) || !isStr(r.base, 40) || !/^[1-9]\d{0,38}$/.test(r.base)) return null;
+  if (!['organizer', 'recipient', 'contributor'].includes(r.by as string)) return null;
+  if (!isStr(r.createdAt, 40)) return null;
+  return r as unknown as Payout;
+}
+
 /** Anything unexpected is dropped, never trusted. */
 export function parsePart(raw: unknown): Part | null {
   const r = raw as Record<string, unknown>;
@@ -67,7 +77,16 @@ export function parsePart(raw: unknown): Part | null {
     if (!isStr(v, 9) || !NUM_RE.test(v)) return null;
     device[k] = v;
   }
-  return { members: members as LocalMember[], attempts: attempts as Attempt[], device };
+  if (r.payouts !== undefined && !Array.isArray(r.payouts)) return null;
+  const payouts = (r.payouts ?? []).slice(0, MAX_ROWS).map(parsePayout);
+  if (payouts.includes(null)) return null;
+  return {
+    members: members as LocalMember[],
+    attempts: attempts as Attempt[],
+    device,
+    ...(payouts.length > 0 ? { payouts: payouts as Payout[] } : {}),
+    ...(r.closed === true ? { closed: true } : {}),
+  };
 }
 
 export function decode(raw: string): ParticipationData {

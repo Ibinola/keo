@@ -1,6 +1,6 @@
 # Hosting (Prompt 18)
 
-Status, 21 Dec 2026: **implementation ready, not deployed.** No Render resource exists and no DNS record has been changed. The domain `givewithkeo.com` was not registered on 21 Dec 2026 (the .com registry answered "No match" at 21:18 UTC). The maintainer plans to buy it through Spaceship and activate the paid Render resources around 25 Dec 2026. Nothing on this page is live until the [activation checklist](#activation-checklist-25-dec) is done and its checks pass.
+Status, 22 Dec 2026: **the public site is not deployed.** The domain `givewithkeo.com` is registered, and a separate invitation-only beta runs at `beta.givewithkeo.com` with wallets and payments off ([beta.md](beta.md)). The production service described here does not exist yet. Nothing on this page is live until the [activation checklist](#activation-checklist-25-dec) is done and its checks pass.
 
 Decisions: D55 (Render and PostgreSQL, superseding the Supabase part of D26), D56 (durable coordination), D57 (operational switches), D58 (canonical origin and runtime). See [decisions.md](decisions.md).
 

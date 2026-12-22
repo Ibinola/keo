@@ -196,7 +196,7 @@ export function SignInPanel({
           <Notice tone="warning" title="This browser cannot use passkeys">
             Open Keo in an up-to-date browser such as Safari, Chrome, Edge or Firefox, on a device
             with a fingerprint, face or screen-lock check. You can still{' '}
-            <Link href="/demo">try the demo</Link> without an account.
+            <Link href="/start">try the demo</Link> without an account.
           </Notice>
         ) : (
           <Card className="k-stack">

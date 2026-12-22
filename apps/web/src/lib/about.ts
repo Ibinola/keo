@@ -1,0 +1,61 @@
+// What is real in this version, in one list. The "About this demo" page shows it and the README
+// table repeats it; a test keeps the two in step.
+export type Source = 'simulated' | 'recorded' | 'live' | 'local' | 'missing';
+
+export interface RealityRow {
+  what: string;
+  source: Source;
+  detail: string;
+}
+
+export const REALITY: readonly RealityRow[] = [
+  {
+    what: 'Practice runs and example collections',
+    source: 'simulated',
+    detail:
+      'You play every person and the payments are made up. Kept in your browser. No transaction exists, so no hash is shown.',
+  },
+  {
+    what: 'Naira, pound, dollar and euro figures',
+    source: 'simulated',
+    detail: 'Estimates at fixed example rates. Keo moves test USDC only.',
+  },
+  {
+    what: 'Passkey accounts and saved drafts',
+    source: 'local',
+    detail: 'Working code. An account you create is stored in this copy’s own database.',
+  },
+  {
+    what: 'Factory and collection contracts',
+    source: 'live',
+    detail: 'Deployed on Stellar Testnet. Read their current state with npm run verify:deployment.',
+  },
+  {
+    what: 'Acceptance, opening, payment and payout',
+    source: 'recorded',
+    detail:
+      'Run with passkey wallets in earlier local builds. Check all eight again with npm run verify:replay. Your practice run does not create them.',
+  },
+  {
+    what: 'Matching a payment to a member',
+    source: 'recorded',
+    detail:
+      'The member number is in the recorded transfer events. npm run demo turns off the indexer that reads them.',
+  },
+  {
+    what: 'WhatsApp progress summary',
+    source: 'missing',
+    detail:
+      'The text generator is written and tested, but no screen uses it yet. Invitations can be shared.',
+  },
+  {
+    what: 'Bank transfers, naira payouts and Mainnet',
+    source: 'missing',
+    detail: 'Not built. Everything uses test money with no value.',
+  },
+  {
+    what: 'Recovering a lost passkey',
+    source: 'missing',
+    detail: 'Not built. Losing the passkey means losing that test account.',
+  },
+];

@@ -48,6 +48,9 @@ jobs:
       - name: Interface checks (six widths, contrast, keyboard, lost connection; scripted payment states)
         timeout-minutes: 5
         run: npm run test:ui
+      - name: Judge journey through the real `npm run demo` command (simulated, outside requests refused)
+        timeout-minutes: 5
+        run: npm run test:demo
       - run: npm ci
         working-directory: experiments/e4
       - run: npm ci

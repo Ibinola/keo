@@ -40,7 +40,7 @@ export function CollectionOverview({
       <header className="k-overview__head">
         <div className="k-row" style={{ ['--gap' as string]: 'var(--space-2)' }}>
           <StatusBadge tone="brand">{data.type} collection</StatusBadge>
-          <DemoLabel>Demo data</DemoLabel>
+          <DemoLabel />
         </div>
         <h2 className="k-overview__title">{data.title}</h2>
         <p className="k-overview__by">

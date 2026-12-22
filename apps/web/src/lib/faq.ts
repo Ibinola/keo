@@ -29,7 +29,7 @@ export const FAQ: readonly FaqItem[] = [
       'Keo helps a group collect money for someone. One person sets up a collection, shares a link, and everyone can see contributions come in. When it is time, the money goes to the person it was collected for, and only to them.',
     ],
     more: [
-      'This is an early test version on the Stellar test network. You can explore a demonstration without an account, or create an account with a passkey and run a real test collection with test money.',
+      'This is an early test version on the Stellar test network. You can explore a demonstration without an account, or create an account with a passkey. On a Keo server connected to the test network, that account can run a collection with test money.',
     ],
   },
   {
@@ -132,7 +132,7 @@ export const FAQ: readonly FaqItem[] = [
       'Stellar is a public payment network. Keo uses it to hold each collection and to make sure the money can only be sent to the agreed recipient. You do not need to know anything about it to use Keo.',
     ],
     more: [
-      'This version runs on the Stellar test network, which works like the real one but uses money with no value. Each real collection and payment has a public record that can be opened as proof; the demonstration on this site is made-up data, so it has none.',
+      'This version runs on the Stellar test network, which works like the real one but uses money with no value. Each collection and payment made there has a public record that can be opened as proof; the demonstration on this site is made-up data, so it has none.',
     ],
   },
   {

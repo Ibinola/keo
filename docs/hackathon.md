@@ -79,15 +79,15 @@ Each claim needs evidence a judge can reproduce. Experiment evidence (E1 to E7) 
 
 - [ ] DoraHacks registration, one account.
 - [ ] Public repository, MIT licence, third-party licences checked.
-- [ ] README with a "What is real" table.
+- [x] README with a "What is real" table.
 - [ ] `.env.example` without values; secret scan clean.
-- [ ] README "How to run": setup steps, environment variable names, the one demo command.
-- [ ] AI-assistance disclosure in the README and the submission text.
+- [x] README "How to run": setup steps, environment variable names, the one demo command.
+- [ ] AI-assistance disclosure in the README (done) and the submission text.
 - [ ] One documented demo command that works from a fresh clone on Node 22.13.
 - [ ] Hosted testnet link working.
 - [ ] Fresh-clone run by a second person.
 - [ ] Test results (CI link).
-- [ ] Known limitations listed.
+- [x] Known limitations listed (README).
 - [ ] Market-validation notes, or a statement of how many conversations took place.
 - [ ] Optional two-minute demo video.
 - [ ] Submitted before 18:00 WAT on 29 Dec, then the page checked.
@@ -97,7 +97,7 @@ Each claim needs evidence a judge can reproduce. Experiment evidence (E1 to E7) 
 In order of risk to a judged run:
 
 1. **Testnet rent.** Contract data is above the network's target, so a new wallet is quoted about 34 test XLM against a 0.11 cap, and wallets not used for about a day fail their caps too (D64, D65). A judge cannot complete a fresh live journey today. No date for recovery is known. Changing caps is a maintainer decision.
-2. **No one-command demo of the real flow.** `npm run dev` opens the simulated demo; `npm run demo` does not exist.
+2. **The one-command demo is simulated.** `npm run demo` gives a hands-on simulated run plus recorded transactions. It cannot run the real flow because of blocker 1 and because it carries no keys.
 3. **Judged branch.** `main` lacks the redesign and everything on `staging`; the repository is judged as it stands at the deadline.
 4. **Hosted link.** The beta needs an invitation and has sponsorship and grants off, so judges cannot use it as it is.
 5. **Test funds.** The treasury was last recorded near its 20 USDC floor, so grants cannot cover a demo.
@@ -105,7 +105,8 @@ In order of risk to a judged run:
 
 ## Demo requirements
 
-- Judge journey: sign up with a passkey, get test funds, open the seeded wedding collection or create one and accept it as the recipient, contribute under the Minimum rule, see the list update within 30 seconds, copy the summary (no amounts), watch a stranger's early release fail, release as the organizer, open the receipt on the explorer.
+- What `npm run demo` delivers (D66): a simulated run in which one person plays organizer, recipient and contributor, plus the recorded transactions.
+- Original target, not met: sign up with a passkey, get test funds, open the seeded wedding collection or create one and accept it as the recipient, contribute under the Minimum rule, see the list update within 30 seconds, copy the summary (no amounts), watch a stranger's early release fail, release as the organizer, open the receipt on the explorer.
 - Each judge session is isolated (D10 in [decisions.md](decisions.md)).
 - Seed fixtures: the table below.
 

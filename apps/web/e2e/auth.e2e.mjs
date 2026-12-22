@@ -293,7 +293,7 @@ try {
       assert.equal(r.status(), 200, path);
     }
     await page.goto('/home');
-    await page.getByText('Demo user · made-up examples').waitFor();
+    await page.getByText('Simulated · made-up examples').waitFor();
   });
 
   await step(
@@ -380,7 +380,7 @@ try {
     await page.getByText("Nafiu's wedding").first().waitFor();
     await page.getByText('Saved to your Keo account.').waitFor();
     // The account view never mixes in the demonstration examples.
-    assert.equal(await page.getByText('Demo user · made-up examples').count(), 0);
+    assert.equal(await page.getByText('Simulated · made-up examples').count(), 0);
     await page.goto('/create');
     await page.getByRole('heading', { level: 1 }).waitFor();
   });
@@ -502,7 +502,7 @@ try {
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await page.waitForURL((u) => u.pathname === '/sign-in');
     await page.goto('/home');
-    await page.getByText('Demo user · made-up examples').waitFor();
+    await page.getByText('Simulated · made-up examples').waitFor();
     assert.equal(await page.getByText('Choir travel fund').count(), 0);
     const api = await call(page, '/api/drafts');
     assert.equal(api.status, 401);

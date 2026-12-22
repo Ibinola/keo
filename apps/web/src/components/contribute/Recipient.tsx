@@ -11,7 +11,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CircleCheck, Clock, ShieldCheck } from 'lucide-react';
-import { formatMinor, KeoError, payoutStatus, projectCollection } from '@keo/shared';
+import { formatMinor, KeoError } from '@keo/shared';
 import {
   apply,
   demoCheckCode,
@@ -24,7 +24,7 @@ import {
   type Draft,
 } from '../../lib/draft';
 import { getDraft, saveDraft, useDraft } from '../../lib/draft-store';
-import { accountingFor, ctxForDraft, estimateText, partOf } from '../../lib/participation';
+import { ctxForDraft, estimateText, partOf } from '../../lib/participation';
 import { useParticipation } from '../../lib/participation-store';
 import { RELEASE_UNLOCK_NOTE, releaseRule, TYPE_COPY } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
@@ -32,8 +32,9 @@ import { Checkbox } from '../ui/Field';
 import { DemoControls } from '../ui/DemoControls';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { Disclosure, LockedTerms } from '../ui/Keo';
-import { EstimatedAmount } from '../ui/Money';
 import { LoadingCard, StatePanel } from '../ui/States';
+import { PracticeGuide } from '../practice/PracticeGuide';
+import { PracticeMoney } from '../practice/PracticeMoney';
 
 const CODE = /^demo-([a-z0-9]{6,24})-(\d{1,3})$/;
 
@@ -186,6 +187,7 @@ type P = {
 function Head({ draft, status }: { draft: Draft; status?: ReactNode }) {
   return (
     <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
+      <PracticeGuide id={draft.id} as="recipient" />
       <p className="k-eyebrow">Private invitation for {draft.input.recipientName.trim()}</p>
       <div className="k-row k-between">
         <h1 className="k-detail__title">{draft.input.title.trim()}</h1>
@@ -544,51 +546,19 @@ function Overview({ draft }: { draft: Draft }) {
   const ctx = ctxForDraft(draft);
   const data = useParticipation();
   if (!ctx || data === undefined) return <LoadingCard label="Opening the collection" />;
-  const acc = accountingFor(ctx, partOf(data, ctx.code));
-  const v = projectCollection('recipient', acc, null);
-  if (v.role !== 'recipient') return null;
-  const a = v.aggregate;
-  const cur = ctx.entryCurrency;
-  const payout = payoutStatus([]);
+  const part = partOf(data, ctx.code);
+  const sent = part.payouts?.length ?? 0;
   return (
     <Shell>
       <Head draft={draft} status={<StatusBadge tone="success">Open</StatusBadge>} />
+      <PracticeMoney ctx={ctx} part={part} as="recipient" />
       <Card className="k-stack">
-        <EstimatedAmount
-          caption="Collected for you so far"
-          estimate={estimateText(a.collectedBase, cur)}
-          settlement={settle(a.collectedBase)}
-          currency={cur}
-          size="lg"
-        />
-        <p className="k-small k-num">
-          {a.contributorCount} of {ctx.terms.expectedMembers} people have contributed ·{' '}
-          {a.transactionCount} {a.transactionCount === 1 ? 'payment' : 'payments'}
-        </p>
-        <p className="k-xs k-muted">
-          You see totals, not who gave what. Estimates use a fixed example rate.
-        </p>
-      </Card>
-      <Card className="k-stack">
-        <h2 className="k-card-title">Payout</h2>
-        <SummaryList
-          items={[
-            {
-              term: 'Status',
-              detail: payout === 'none' ? 'No payout yet' : payout,
-            },
-            { term: 'Held for you', detail: settle(a.heldBase) },
-            { term: 'Already sent to you', detail: settle(a.releasedBase) },
-            { term: 'Closes', detail: formatDeadline(ctx.deadlineMs, ctx.timeZone) },
-          ]}
-        />
-        <p className="k-small">
+        <h2 className="k-card-title">Who can send it</h2>
+        <p>
           {releaseRule({ organizer: ORGANIZER, recipient: ctx.recipient, viewer: 'recipient' })}
         </p>
-        <p className="k-xs k-muted">{RELEASE_UNLOCK_NOTE}</p>
-        <Notice tone="neutral">
-          Sending a payout is not part of this demonstration yet, so nothing can be released here.
-        </Notice>
+        <p className="k-small k-muted">{RELEASE_UNLOCK_NOTE}</p>
+        <p className="k-small k-muted">You see totals, not who gave what.</p>
       </Card>
       <Card className="k-stack">
         <h2 className="k-card-title">Receipts</h2>
@@ -600,7 +570,10 @@ function Overview({ draft }: { draft: Draft }) {
                 ? `You accepted on ${formatDeadline(Date.parse(draft.acceptedAt), draft.input.timeZone)} (simulated)`
                 : 'Accepted (simulated)',
             },
-            { term: 'Payout receipt', detail: 'None yet. It appears after the first payout.' },
+            {
+              term: 'Payouts received',
+              detail: sent === 0 ? 'None yet' : `${sent} (simulated)`,
+            },
           ]}
         />
         <p className="k-xs k-muted">

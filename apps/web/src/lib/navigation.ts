@@ -9,7 +9,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-export type PublicPath = '/' | '/how-it-works' | '/faq' | '/sign-in' | '/demo';
+export type PublicPath =
+  '/' | '/how-it-works' | '/faq' | '/sign-in' | '/demo' | '/start' | '/evidence' | '/about-demo';
 export type AppPath = '/home' | '/collections' | '/create' | '/activity' | '/profile';
 
 export interface NavItem<P extends string> {
@@ -27,8 +28,14 @@ export const PUBLIC_NAV: readonly NavItem<PublicPath>[] = [
 
 export const SIGN_IN: NavItem<PublicPath> = { href: '/sign-in', label: 'Sign in', match: 'exact' };
 
-/** Primary public call to action: the synthetic demo needs no account, passkey or test funds. */
-export const DEMO: NavItem<PublicPath> = { href: '/demo', label: 'Try the demo', match: 'exact' };
+/** Primary public call to action: the hands-on simulated run needs no account or test funds. */
+export const DEMO: NavItem<PublicPath> = { href: '/start', label: 'Try the demo', match: 'exact' };
+
+/** For judges and reviewers: the entry page and what it leads to. Shown in the footer. */
+export const REVIEW_NAV: readonly NavItem<PublicPath>[] = [
+  { href: '/evidence', label: 'Testnet transactions', match: 'exact' },
+  { href: '/about-demo', label: 'About this demo', match: 'exact' },
+];
 
 /** Primary call to action in the app shell. */
 export const CREATE: NavItem<AppPath> = {

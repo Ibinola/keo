@@ -75,7 +75,7 @@ export function WeddingOrganizer() {
   const number = resolveIdentity(ctx, part, 'organizer') ?? '1';
   return (
     <div className="k-stack k-detail">
-      <DemoLabel>Example · made-up data</DemoLabel>
+      <DemoLabel>Simulated · made-up data</DemoLabel>
       <div className="k-row k-between">
         <h1 className="k-detail__title">{ctx.title}</h1>
         <StatusBadge tone="success">Active</StatusBadge>

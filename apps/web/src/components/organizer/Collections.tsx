@@ -118,7 +118,7 @@ export function OrganizerHome({
     <div className="k-stack k-home-org" style={{ ['--gap' as string]: 'var(--space-6)' }}>
       <header className="k-home-hero">
         <div className="k-home-hero__copy">
-          {!account && <DemoLabel>Demo user · made-up examples</DemoLabel>}
+          {!account && <DemoLabel>Simulated · made-up examples</DemoLabel>}
           <h1>
             {hello}, {account ? account.name : ORGANIZER}
           </h1>
@@ -251,6 +251,11 @@ export function CollectionsList({
   const count = (f: CollectionFilter) => filterCollections(all, f).length;
   return (
     <div className="k-stack">
+      {!account && !hideSeeds && (
+        <div>
+          <DemoLabel>Simulated · made-up examples</DemoLabel>
+        </div>
+      )}
       <nav aria-label="Filter collections" className="k-filters">
         <ul>
           {FILTERS.map((f) => (

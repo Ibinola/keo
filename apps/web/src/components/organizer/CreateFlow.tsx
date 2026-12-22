@@ -75,6 +75,7 @@ import { Checkbox, FieldShell, SelectField, TextField } from '../ui/Field';
 import { useToast } from '../ui/Interactive';
 import { Disclosure } from '../ui/Keo';
 import { LoadingCard, StatePanel } from '../ui/States';
+import { PracticeGuide } from '../practice/PracticeGuide';
 
 const stepOf = (v: string | null): StepNumber => {
   const n = Number(v);
@@ -128,14 +129,17 @@ export function CreateFlow() {
       </StatePanel>
     );
   return (
-    <Flow
-      key={stored?.id ?? 'new'}
-      stored={stored}
-      step={stepOf(params.get('step'))}
-      router={router}
-      toast={toast}
-      onCreated={setCreatedId}
-    />
+    <>
+      <PracticeGuide id={stored?.id ?? null} as="organizer" />
+      <Flow
+        key={stored?.id ?? 'new'}
+        stored={stored}
+        step={stepOf(params.get('step'))}
+        router={router}
+        toast={toast}
+        onCreated={setCreatedId}
+      />
+    </>
   );
 }
 
