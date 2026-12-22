@@ -130,7 +130,7 @@ Passkeys made on `localhost` do not work on `givewithkeo.com` (a passkey belongs
 ## Risks and limits
 
 - Not deployed. Every hosted claim above is from local tests against PostgreSQL 16 and 18 (CI), a hosted-mode production build on this machine, and Render's documentation, not from Render itself.
-- Render does not document the `X-Forwarded-For` shape; the rightmost-entry rule is safe if wrong (limits get stricter) but must be checked on day one.
+- Render does not document the `X-Forwarded-For` shape. On the beta service (22 Dec) the rightmost entry was a rotating Cloudflare address, so with `KEO_PROXY_HOPS=1` one visitor was spread over many keys and visitors could share one: limits were looser, not only stricter. The beta Blueprint uses `2`. `render.yaml` still has `1`; change it once the beta check gives one steady key with and without a forged header.
 - One instance. Render's Basic database has no high availability; a database outage makes the app answer 503 on readiness and refuse writes.
 - The domain was unregistered on 21 Dec; until it is bought and verified, the public URL does not exist.
 - Hosted grants depend on a funded hosted treasury (faucet, maintainer only).

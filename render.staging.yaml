@@ -41,13 +41,13 @@ services:
         value: https://beta.givewithkeo.com
       - key: KEO_WEBAUTHN_RP_NAME
         value: Keo Beta
-      # Abuse limits read X-Forwarded-For from the right (the entry a client cannot forge). Render does
-      # not document the header's shape: confirm after the first deploy with /api/health/client
-      # (docs/hosting.md). If it is wrong the limits only get stricter, never looser.
+      # Abuse limits read X-Forwarded-For from the right (the entry a client cannot forge). On Render the
+      # rightmost entry is a rotating Cloudflare address (measured 22 Dec), so the visitor is the second
+      # from the right. Confirm with /api/health/client after a change (docs/hosting.md).
       - key: KEO_TRUST_PROXY
         value: '1'
       - key: KEO_PROXY_HOPS
-        value: '1'
+        value: '2'
       # Database: Render's internal connection string on the private network (no public access).
       # Render offers only self-signed TLS internally, so Keo does not use TLS on this private
       # link rather than skip certificate checks; external connections always verify (D55).

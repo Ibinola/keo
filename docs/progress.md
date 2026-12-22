@@ -4,7 +4,12 @@ Handoff for a fresh session. Update after each meaningful task. Evidence and det
 
 ## Private beta preparation · 22 December 2026
 
-The registry confirms givewithkeo.com is registered with Spaceship. [Beta setup](beta.md) targets a separate Render service. Local hosted checks covered invitation gating and PostgreSQL readiness. Live deployment, DNS and real-device passkey testing on the beta host remain pending.
+The registry confirms givewithkeo.com is registered with Spaceship. [Beta setup](beta.md) targets a separate Render service. Local hosted checks covered invitation gating and PostgreSQL readiness.
+
+- Live since 22 Dec at `https://beta.givewithkeo.com` (Render `keo-beta-web` and `keo-beta-db`, Frankfurt, branch `staging`, first deploy `e05a262` after CI passed; DNS is one `beta` CNAME). Grants and sponsorship are off and no signing keys are set.
+- Checked over HTTPS: readiness, certificate, HSTS, redirect from the Render host, invitation accepted, wrong code and uninvited requests refused.
+- Physical iPhone (maintainer's report, 22 Dec): invitation code, new account with a Face ID passkey, draft saved, sign out, sign in, draft still there. Not reported: a cancelled passkey prompt, the paused wallet and test-funds messages, other devices.
+- Found: client rate keys rotated because the wrong proxy hop was read (see [hosting](hosting.md#risks-and-limits)); fixed by `KEO_PROXY_HOPS=2`, to be confirmed on the next deploy and before grants are enabled.
 
 ## Approved redesign integrated locally · 22 December 2026
 
