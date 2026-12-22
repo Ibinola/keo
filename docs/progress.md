@@ -9,7 +9,9 @@ The registry confirms givewithkeo.com is registered with Spaceship. [Beta setup]
 - Live since 22 Dec at `https://beta.givewithkeo.com` (Render `keo-beta-web` and `keo-beta-db`, Frankfurt, branch `staging`, first deploy `e05a262` after CI passed; DNS is one `beta` CNAME). Grants and sponsorship are off and no signing keys are set.
 - Checked over HTTPS: readiness, certificate, HSTS, redirect from the Render host, invitation accepted, wrong code and uninvited requests refused.
 - Physical iPhone (maintainer's report, 22 Dec): invitation code, new account with a Face ID passkey, draft saved, sign out, sign in, draft still there. Not reported: a cancelled passkey prompt, the paused wallet and test-funds messages, other devices.
-- Found: client rate keys rotated because the wrong proxy hop was read (see [hosting](hosting.md#risks-and-limits)); fixed by `KEO_PROXY_HOPS=2`, to be confirmed on the next deploy and before grants are enabled.
+- Found: client rate keys rotated because the wrong proxy hop was read (see [hosting](hosting.md#risks-and-limits)); fixed by `KEO_PROXY_HOPS=2`. Confirmed on the live beta (`9cf8b60`): 12 of 12 requests, with and without forged address headers, gave one key.
+- The same iPhone account and draft were still there after that redeploy (maintainer's report).
+- Sponsorship-only change prepared on branch `beta-sponsorship`, not merged and not active ([steps](beta.md#sponsorship-only)). Blocked by Testnet rent: a new wallet is quoted about 32 XLM against the 0.11 XLM cap ([network fees](network-fees.md)). Next: maintainer decides whether to wait for the network or ask Stellar about the target.
 
 ## Approved redesign integrated locally · 22 December 2026
 
