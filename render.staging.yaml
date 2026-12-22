@@ -65,11 +65,17 @@ services:
       - key: STELLAR_RPC_URL
         value: https://soroban-testnet.stellar.org
       # Operational switches (D57): set to off to stop new sponsored steps or new grants.
+      # Sponsorship only: keep grants off. Enter both keys in the Dashboard before merging this file.
       - key: KEO_SPONSORSHIP
-        value: 'off'
+        value: 'on'
       - key: KEO_GRANTS
         value: 'off'
-      # No signing keys for the initial account-only rollout. See docs/beta.md.
+      # Beta-only keys, never in the repository. Render does not prompt for sync: false values when an
+      # existing Blueprint updates, so add them by hand (docs/beta.md). No treasury key while grants are off.
+      - key: FEE_SPONSOR_SECRET
+        sync: false
+      - key: KEO_ENVELOPE_KEY
+        sync: false
 
 databases:
   - name: keo-beta-db

@@ -15,7 +15,53 @@ Use [the staging Blueprint](../render.staging.yaml) on the staging branch. This 
 - In a fresh browser visit /profile and a collection link. Expect an invitation prompt. Verify a bad code fails. Check that an unauthenticated API request receives 403.
 - Enter a valid code in Safari. Create a fresh account, sign out, sign back in, save a draft, restart the beta service and confirm the same account and draft remain. Phone tunnel and localhost passkeys stay on their original hosts.
 - Test at mobile and desktop widths. Check the review checkbox, lock action, cancelled sign-in, FAQ, automatic checks, cover suggestions and photo upload.
-- Before enabling any Testnet payments, configure separate beta sponsor and treasury identities and a new envelope key per [hosting](hosting.md). Check network, funding and fees first. With owner approval, update the switches in the staging Blueprint. Verify one contribution and one payout against Stellar Testnet. Hosting does not change fee caps.
+- Turn on sponsorship first, alone, with [Sponsorship only](#sponsorship-only). Grants come later and need their own treasury identity ([hosting](hosting.md#secrets-and-accounts)) and approval. After both, verify one contribution and one payout against Stellar Testnet. Hosting does not change fee caps.
+
+## Sponsorship only
+
+Prepared, not active. Merging the change deploys it at once: Render applies Blueprint file changes without waiting for CI. Grants stay off, no treasury key is set, and every fee cap and daily limit is unchanged.
+
+**Gate.** Do not activate while a new wallet is quoted above the 0.11 XLM cap; every wallet setup would be refused. See [network fees](network-fees.md#check-before-activation).
+
+**Keys.** The maintainer makes these in a terminal at the main checkout, which has the project CLI. Use new names. Never reuse `keo-e1`, the local sponsor, the phone-test sponsor or a future production key. Never put a value in chat, a screenshot or the repository.
+
+1. Create and fund the sponsor (test XLM from Friendbot):
+
+   ```bash
+   .tools/bin/stellar keys generate keo-beta-sponsor --network testnet --fund
+   ```
+
+2. Note its public address. This one is safe to share and is what balance checks use:
+
+   ```bash
+   .tools/bin/stellar keys public-key keo-beta-sponsor
+   ```
+
+3. In Render open `keo-beta-web`, then Environment. Copy the secret without showing it, then paste it as `FEE_SPONSOR_SECRET`:
+
+   ```bash
+   .tools/bin/stellar keys secret keo-beta-sponsor | pbcopy
+   ```
+
+4. Make the envelope key and paste it as `KEO_ENVELOPE_KEY`:
+
+   ```bash
+   openssl rand -base64 32 | tr -d '\n' | pbcopy
+   ```
+
+5. Choose "Save only", so nothing restarts yet. Clear the clipboard:
+
+   ```bash
+   pbcopy < /dev/null
+   ```
+
+The envelope key encrypts stored signed transactions. Keep it for the life of this database: replacing it makes pending ones unreadable. The sponsor's secret also stays in the local Stellar CLI configuration in plain text; protect that computer account.
+
+**Order.** Enter the keys first, then merge. Render does not ask for `sync: false` values when an existing Blueprint updates. If a key is missing, sign-in and drafts still work, but every network step reports that it is not configured.
+
+**After activation.** Check readiness, that grants are still paused, one fresh wallet on the iPhone, its fee on Testnet and the sponsor balance.
+
+**Turn off.** Set `KEO_SPONSORSHIP` to `off` in the staging Blueprint. Keep both keys so steps already sent can be reconciled.
 
 ## Control access
 
