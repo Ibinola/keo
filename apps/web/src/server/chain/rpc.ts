@@ -80,6 +80,8 @@ export interface ChainRpc {
   getTransaction(hash: string): Promise<TxLookup>;
   /** Executable wasm hash of a contract instance; null when there is no such contract. */
   wasmHashOf(contractId: string): Promise<string | null>;
+  /** Ledgers each persistent entry has left before it is archived; null when it is not live. */
+  lifetimes(keys: xdr.LedgerKey[]): Promise<(number | null)[]>;
   /** Contract events (D15): read-only. Throws on transport or retention errors. */
   getEvents(req: EventsRequest): Promise<EventsPage>;
   /** The network passphrase the RPC serves and its retained ledger range. */
@@ -174,6 +176,14 @@ export function createRpc(url: string, network: string): ChainRpc {
       const exe = val.instance.executable;
       if (exe.type !== 'contractExecutableWasm') return null;
       return Buffer.from(exe.wasmHash.toBytes()).toString('hex');
+    },
+    async lifetimes(keys) {
+      const r = await server.getLedgerEntries(...keys);
+      return keys.map((k) => {
+        const id = k.toXDR('base64');
+        const until = r.entries.find((e) => e.key.toXDR('base64') === id)?.liveUntilLedgerSeq;
+        return until === undefined || until < r.latestLedger ? null : until - r.latestLedger;
+      });
     },
     async getEvents(req) {
       const filters = req.filters.map((f) => ({

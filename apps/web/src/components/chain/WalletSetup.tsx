@@ -3,7 +3,6 @@
 // The part of the wallet card shown before a wallet exists: can Keo pay for one right now, and what
 // works meanwhile. The network is read on entry, on return after a pause and on request; a wallet
 // is only ever set up by a tap, once, and the server checks the fee again before it signs.
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ActionLock } from '../../lib/action-lock';
 import { api, ApiError } from '../../lib/api';
@@ -16,7 +15,7 @@ import {
   type AffordabilityState,
   type WalletAffordability,
 } from '../../lib/wallet-setup';
-import { Button } from '../ui/Button';
+import { Button, LinkButton } from '../ui/Button';
 import { Notice } from '../ui/Display';
 import { Disclosure } from '../ui/Keo';
 
@@ -43,7 +42,15 @@ export function WalletUses() {
 /** Said in place of an action that needs a wallet. */
 export function WalletNeeded({ title, children }: { title: string; children: string }) {
   return (
-    <Notice tone="info" title={title} action={<Link href="/profile">Go to your test wallet</Link>}>
+    <Notice
+      tone="info"
+      title={title}
+      action={
+        <LinkButton href="/profile" variant="secondary" size="sm">
+          Go to your test wallet
+        </LinkButton>
+      }
+    >
       {children}
     </Notice>
   );

@@ -210,6 +210,10 @@ try {
     ['recipient', `/collections/${c.minimum.id}`],
     ['flexOrganizer', `/collections/${c.flexible.id}`],
     ['organizer', '/create'],
+    ['organizerNoWallet', `/collections/${c.toInvite.id}`],
+    ['recipientNoWallet', `/collections/${c.accepting.id}`],
+    ['waitingRecipient', `/collections/${c.waiting.id}`],
+    ['recipientNoWallet', `/c/${c.flexible.code}`],
   ];
   const settle = async (page, path) => {
     await page.goto(path, { waitUntil: 'networkidle' });
@@ -377,6 +381,7 @@ try {
       log.push(body);
       if (body.action === 'verify') return route.fulfill({ json: view() });
       if (body.action === 'prepare') {
+        if (script.prepare) return script.prepare(route);
         state.attempts = [attempt('awaiting_approval')];
         return route.fulfill({
           json: {
@@ -770,6 +775,154 @@ try {
       await p.page.goto(`/c/${c.fixed.code}`);
       await p.page.getByText('Paying needs your test wallet').waitFor();
       assert.equal(await p.page.getByRole('button', { name: 'Review payment' }).count(), 0);
+      await p.context.close();
+    },
+  );
+
+  // ---- Steps that need a wallet. Real rows and real server answers unless a step says otherwise.
+  const phone = { viewport: { width: 375, height: 812 } };
+  /** Opens a page and counts passkey prompts, which none of these states may cause. */
+  const visit = async (who, path, before) => {
+    const context = await open(who, phone);
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      globalThis.passkeyPrompts = 0;
+      globalThis.navigator.credentials.get = async () => {
+        globalThis.passkeyPrompts++;
+        throw new globalThis.DOMException('Cancelled', 'NotAllowedError');
+      };
+    });
+    await before?.(page);
+    await settle(page, path);
+    const button = (name) => page.getByRole('button', { name });
+    const prompts = () => page.evaluate(() => globalThis.passkeyPrompts);
+    return { context, page, button, prompts };
+  };
+  const toWallet = async (page, title) => {
+    await page
+      .locator('.k-notice', { hasText: title })
+      .getByRole('link', { name: 'Go to your test wallet' })
+      .click();
+    await page.waitForURL('**/profile');
+  };
+  const tooDear = {
+    status: 422,
+    json: {
+      error: {
+        code: 'POLICY_REJECTED',
+        message:
+          'The test network fee is higher than Keo can cover right now. Nothing was sent. Please try again later.',
+      },
+    },
+  };
+
+  await step(
+    'invitation: an organizer without a wallet is told what comes next and can still invite',
+    async () => {
+      const p = await visit('organizerNoWallet', `/collections/${c.toInvite.id}`);
+      await p.page.getByText('You can invite the recipient now').waitFor();
+      await p.page.getByText('Set up your own test wallet before they accept.').waitFor();
+      await p.button('Invite the recipient').click();
+      await p.page.getByText('Send it only to the person who will receive the money').waitFor();
+      await p.button('Create a new invitation link').waitFor();
+      await p.page.getByText('You can invite the recipient now').waitFor();
+      await toWallet(p.page, 'You can invite the recipient now');
+      await p.context.close();
+    },
+  );
+
+  await step('invitation: an organizer with a wallet sees no wallet message', async () => {
+    const p = await visit('organizer', `/collections/${c.accepting.id}`);
+    await p.page.getByText('The recipient has joined and now needs to accept').waitFor();
+    assert.equal(await p.page.getByText('You can invite the recipient now').count(), 0);
+    await p.context.close();
+  });
+
+  await step('acceptance: a recipient without a wallet is not offered an approval', async () => {
+    const p = await visit('recipientNoWallet', `/collections/${c.accepting.id}`);
+    await p.page.getByText('Accepting needs your test wallet').waitFor();
+    await p.page.getByText('Your place as the recipient is kept').waitFor();
+    assert.equal(await p.button('Review and accept').count(), 0);
+    assert.equal(await p.page.getByText('wallet is not ready').count(), 0);
+    await toWallet(p.page, 'Accepting needs your test wallet');
+    await p.context.close();
+  });
+
+  await step('acceptance: the recipient waits when the organizer has no wallet', async () => {
+    const p = await visit('waitingRecipient', `/collections/${c.waiting.id}`);
+    await p.page.getByText(/The organizer.s wallet is not ready/).waitFor();
+    assert.equal(await p.page.getByText('Accepting needs your test wallet').count(), 0);
+    assert.equal(await p.button('Review and accept').count(), 0);
+    await p.context.close();
+  });
+
+  await step(
+    'acceptance: with both wallets, a fee refusal is shown and no passkey is asked for',
+    async () => {
+      let posts = 0;
+      const p = await visit('waitingRecipient', `/collections/${c.waiting.id}`, (page) =>
+        page.route(`**/api/collections/${c.waiting.id}/chain`, async (route) => {
+          if (route.request().method() !== 'GET') {
+            posts++;
+            return route.fulfill(tooDear);
+          }
+          const json = await (await route.fetch()).json();
+          return route.fulfill({
+            json: { ...json, wallets: { organizer: true, recipient: true } },
+          });
+        }),
+      );
+      await p.button('Review and accept').click();
+      await p.page.getByText('The test network fee is higher').first().waitFor();
+      await p.page.waitForTimeout(150);
+      assert.equal(await p.prompts(), 0);
+      assert.equal(posts, 1, 'the refusal is not retried by itself');
+      await p.context.close();
+    },
+  );
+
+  await step('payout: a member without a wallet is told why sending is not offered', async () => {
+    const p = await visit('recipientNoWallet', `/c/${c.flexible.code}`);
+    await p.page.getByText('Sending needs your test wallet').waitFor();
+    await p.page.getByText('The money stays safely in the collection').waitFor();
+    assert.equal(await p.button(/Review sending/).count(), 0);
+    await toWallet(p.page, 'Sending needs your test wallet');
+    await p.context.close();
+  });
+
+  await step(
+    'payout: with a wallet, a fee refusal is shown and no passkey is asked for',
+    async () => {
+      const actions = [];
+      const p = await visit('member', `/c/${c.flexible.code}`, (page) =>
+        page.route(`**/api/collections/${c.flexible.id}/contributions`, async (route) => {
+          if (route.request().method() === 'GET') return route.continue();
+          actions.push(route.request().postDataJSON().action);
+          return route.fulfill(tooDear);
+        }),
+      );
+      assert.equal(await p.page.getByText('Sending needs your test wallet').count(), 0);
+      await p.button(/Review sending/).click();
+      await p.page.getByText('The test network fee is higher').first().waitFor();
+      await p.button(/Review sending/).waitFor();
+      assert.equal(await p.prompts(), 0);
+      assert.deepEqual(actions, ['release-prepare']);
+      await p.context.close();
+    },
+  );
+
+  await step(
+    'payment: a fee refusal at the review is shown and no passkey is asked for',
+    async () => {
+      const p = await paymentPage({ prepare: (route) => route.fulfill(tooDear) });
+      await p.page.goto(`/c/${c.fixed.code}`);
+      await p.page.getByRole('button', { name: 'Review payment' }).click();
+      await p.page.getByText('The test network fee is higher').first().waitFor();
+      assert.equal(await p.page.getByRole('button', { name: 'Approve with passkey' }).count(), 0);
+      assert.deepEqual(
+        p.log.map((b) => b.action),
+        ['prepare'],
+      );
       await p.context.close();
     },
   );

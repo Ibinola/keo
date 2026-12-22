@@ -61,6 +61,7 @@ import {
   withCreds,
 } from './policy';
 import { reconcilePot } from './reconcile';
+import { refuseCertainOverrun } from './fee-floor';
 import { checkSponsorLimits, recover, submit, type ChainDeps } from './sponsor';
 import { verificationView, verifyCollectionPot, type VerificationView } from './verify';
 
@@ -389,6 +390,7 @@ export async function prepareContribution(
   );
   if (!rec.ok) throw new KeoError('POLICY_REJECTED', `simulation: ${rec.error}`);
   const { entry, expiration } = checkTransferAuth(call, g.payer, rec.auth, rec.latestLedger);
+  await refuseCertainOverrun(deps, { call, wallet: g.payer, maxFee: CONTRIBUTION_MAX_FEE });
 
   const destination = memberAddress(g.pot, g.memberNumber);
   const { request, created } = await createRequest(deps.db, {

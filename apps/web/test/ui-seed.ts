@@ -7,7 +7,15 @@
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { nativeToScVal } from '@stellar/stellar-sdk';
-import { createSession, joinCollection, migrate, openPglite, prepareLocalDatabase } from '@keo/db';
+import {
+  createSession,
+  inviteRecipient,
+  joinCollection,
+  migrate,
+  openPglite,
+  prepareLocalDatabase,
+  respondToRecipientInvitation,
+} from '@keo/db';
 import { SESSION_TTL_MS, parseServerEnv } from '@keo/shared';
 import { checkCollection } from '../src/server/chain/contribute';
 import { approveRelease, prepareRelease } from '../src/server/chain/release';
@@ -90,6 +98,25 @@ async function main() {
   // Terms locked, recipient not invited yet.
   const locked = await lockCollection(db, min.organizer.id, { title: 'Baba Segun at 70' });
 
+  // Steps that need a wallet somebody does not have yet (D64).
+  const tunde = await w.person('Tunde', false);
+  const bola = await w.person('Bola', false);
+  const ngozi = await w.person('Ngozi');
+  const bound = async (organizer: Person, recipient: Person, title: string) => {
+    const id = await lockCollection(db, organizer.id, { title, recipientName: 'Ngozi' });
+    const { token } = await inviteRecipient(db, {
+      collectionId: id,
+      organizerId: organizer.id,
+      ttlSeconds: 3600,
+    });
+    await respondToRecipientInvitation(db, { token, accountId: recipient.id, decision: 'bind' });
+    return id;
+  };
+  const toInvite = await lockCollection(db, tunde.id, { title: 'Street party lights' });
+  const accepting = await bound(min.organizer, bola, 'New school desks');
+  const waiting = await bound(tunde, ngozi, 'Borehole repair');
+  await join(flex.id, bola); // late money is inside, so any member may send it
+
   const out = {
     people: {
       organizer: await session(min.organizer),
@@ -97,12 +124,18 @@ async function main() {
       member: await session(ada),
       newcomer: await session(newcomer),
       flexOrganizer: await session(flex.organizer),
+      organizerNoWallet: await session(tunde),
+      recipientNoWallet: await session(bola),
+      waitingRecipient: await session(ngozi),
     },
     collections: {
       minimum: { id: min.id, code: await codeOf(min.id) },
       fixed: { id: fixed.id, code: await codeOf(fixed.id) },
       flexible: { id: flex.id, code: await codeOf(flex.id) },
       locked: { id: locked },
+      toInvite: { id: toInvite },
+      accepting: { id: accepting },
+      waiting: { id: waiting },
     },
   };
   await db.close();

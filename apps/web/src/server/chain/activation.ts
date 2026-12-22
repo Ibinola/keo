@@ -58,6 +58,7 @@ import {
   type FactoryOp,
   type Offer,
 } from './policy';
+import { refuseCertainOverrun } from './fee-floor';
 import { checkSponsorLimits, recover, submit, type ChainDeps } from './sponsor';
 import { signWithPasskey } from './approvals';
 
@@ -278,6 +279,7 @@ export async function prepareApproval(
   if (!rec.ok) throw new KeoError('POLICY_REJECTED', `simulation: ${rec.error}`);
   const { entry, signer, expiration } = checkRecordedAuth(op, o, call, rec.auth, rec.latestLedger);
   if (signer !== signerAddress) throw new KeoError('POLICY_REJECTED', 'signer');
+  await refuseCertainOverrun(deps, { call, wallet: signer, maxFee: FACTORY_OPS[op].maxFee });
   const { request } = await createRequest(deps.db, {
     actorUserId: p.accountId,
     idempotencyKey: `${op}:${offer.digest}:${attempt}`,

@@ -160,8 +160,8 @@ test('a balance change between review and approval withdraws the release unsigne
 
 test('fees above the cap are refused before sending; an in-flight release blocks another', async () => {
   const { w, id, organizer, ada } = await funded();
-  w.chain.fees.release = RELEASE_MAX_FEE + 1;
   const prep = await prepare(w, organizer, id);
+  w.chain.fees.release = RELEASE_MAX_FEE + 1; // the price rose after the review
   const sent = w.chain.sent.length;
   assert.equal(await code(() => approve(w, organizer, prep)), 'POLICY_REJECTED');
   assert.equal(w.chain.sent.length, sent);
@@ -248,8 +248,13 @@ test('first post-deadline recipient release accepts B2 fee only within its bound
   await pastDeadline(w, id);
   const count = w.chain.sent.length;
   const refuse = async (person: Person, fee: number) => {
+    // Too dear already at the review: refused before a passkey, under the same cap (D65).
     w.chain.fees.release = fee;
+    assert.equal(await code(() => prepare(w, person, id)), 'POLICY_REJECTED');
+    // Too dear only after the review: the final check still refuses it.
+    w.chain.fees.release = 600_000;
     const review = await prepare(w, person, id);
+    w.chain.fees.release = fee;
     assert.equal(await code(() => approve(w, person, review)), 'POLICY_REJECTED');
     const request = await getChainRequest(w.db, review.requestId);
     assert.equal(request.status, 'cancelled');

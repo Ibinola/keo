@@ -13,11 +13,15 @@ The registry confirms givewithkeo.com is registered with Spaceship. [Beta setup]
 
 ## Wallet affordability check · 22 December 2026
 
-Local branch `wallet-affordability` (from `staging`), not pushed or deployed. See D64.
+Branch `wallet-affordability`, draft [PR 2](https://github.com/Ibinola/keo/pull/2) into `staging`, not merged or deployed. See D64 and D65.
 
 - The wallet card checks the fee before offering setup and explains a high fee, an unreachable network or a pause. Live read-only reading: 34.48 test XLM against the 0.11 XLM cap, so setup is not offered today.
 - Works without a wallet: account, drafts, locking terms, inviting, joining as recipient or member, browsing. Needs one: accept, open, pay, send the payout, test USDC. Those screens now say so in place of a button that would fail, including when it is the organizer's wallet that is missing.
-- Offline and scripted-browser evidence only: no wallet was deployed, and no real iPhone was used. Other sponsored steps (accept, open, pay, payout) have no fee check before the passkey; their caps still apply.
+- Accept, open, pay and payout now refuse before the passkey when the fee is certain to exceed the cap (D65). Live read-only readings on 22 Dec for a payout call: 0.009 test XLM from a recently used wallet (goes on) and 20.23 from wallets whose entries are due for renewal (refused; cap 0.2). So today **existing wallets are blocked too**, once their entries have under 29 days left, about a day after their last approval.
+- Remaining gap: the check is a lower limit. A step just under it can still be refused after the passkey, before anything is sent.
+- Browser coverage: invitation, acceptance and payout messages on seeded rows, and fee refusals (scripted answers) with no passkey prompt.
+- Local results: PostgreSQL 16 315 of 315; interface checks 32 of 32; account tests 18 of 18; production build passes. No wallet was deployed and no real iPhone was used.
+- Merge order: this branch first, then sponsorship ([PR 1](https://github.com/Ibinola/keo/pull/1)) only after its own activation checks.
 
 ## Approved redesign integrated locally · 22 December 2026
 

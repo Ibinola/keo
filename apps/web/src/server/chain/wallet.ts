@@ -205,7 +205,11 @@ export class WalletExistsError extends KeoError {
  * policy check, then the kit's public, shared deployer key authorizes that exact entry. It never
  * uses a Keo key, stores nothing and sends nothing.
  */
-export async function planDeployment(deps: DeployReader, m: Material, source: Account) {
+export async function planDeployment(
+  deps: DeployReader,
+  m: Pick<Material, 'publicKey65' | 'credentialId'>,
+  source: Account,
+) {
   const c = deps.config.constants;
   const fn = deployFunction(m.publicKey65, m.credentialId, c);
   const build = (src: Account, auth: xdr.SorobanAuthorizationEntry[]) =>

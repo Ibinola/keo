@@ -92,6 +92,17 @@ Each claim needs evidence a judge can reproduce. Experiment evidence (E1 to E7) 
 - [ ] Optional two-minute demo video.
 - [ ] Submitted before 18:00 WAT on 29 Dec, then the page checked.
 
+## Open blockers (22 Dec 2026)
+
+In order of risk to a judged run:
+
+1. **Testnet rent.** Contract data is above the network's target, so a new wallet is quoted about 34 test XLM against a 0.11 cap, and wallets not used for about a day fail their caps too (D64, D65). A judge cannot complete a fresh live journey today. No date for recovery is known. Changing caps is a maintainer decision.
+2. **No one-command demo of the real flow.** `npm run dev` opens the simulated demo; `npm run demo` does not exist.
+3. **Judged branch.** `main` lacks the redesign and everything on `staging`; the repository is judged as it stands at the deadline.
+4. **Hosted link.** The beta needs an invitation and has sponsorship and grants off, so judges cannot use it as it is.
+5. **Test funds.** The treasury was last recorded near its 20 USDC floor, so grants cannot cover a demo.
+6. **Maintainer only.** DoraHacks registration, eligibility confirmation, solo or team, market conversations, a fresh-clone run by a second person, submission text.
+
 ## Demo requirements
 
 - Judge journey: sign up with a passkey, get test funds, open the seeded wedding collection or create one and accept it as the recipient, contribute under the Minimum rule, see the list update within 30 seconds, copy the summary (no amounts), watch a stranger's early release fail, release as the organizer, open the receipt on the explorer.
