@@ -64,9 +64,11 @@ test("mismatched Horizon result is rejected", async () => {
     ),
   );
 });
-test("replay data matches the archive when original HTML is present", () => {
-  const html = path.join(__dirname, "Keo.html");
-  if (fs.existsSync(html))
+const html = path.join(__dirname, "Keo.html");
+test(
+  "replay data matches the archive when original HTML is present",
+  { skip: fs.existsSync(html) ? false : "Keo.html is not in this folder" },
+  () =>
     assert.deepEqual(
       JSON.parse(
         fs
@@ -75,8 +77,8 @@ test("replay data matches the archive when original HTML is present", () => {
           .split(";\nconst steps=")[0],
       ),
       rows,
-    );
-});
+    ),
+);
 if (process.argv.includes("--live-fallback"))
   test("RPC expired, real Horizon, eight full verifications", async () => {
     for (const row of rows)

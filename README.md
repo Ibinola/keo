@@ -15,7 +15,7 @@ npm ci
 npm run demo
 ```
 
-The command builds the app, starts it on your computer only and opens the **Start** page (it prints the address, normally <http://localhost:3000/start>). After `npm ci` it works without internet. It ignores any keys or `.env` files on your machine, uses its own new database and deletes that database when you press Ctrl+C. To choose a port: `npm run demo -- --port 4567`.
+The command builds the app, starts it on your computer only and opens the **Start** page (it prints the address, normally <http://localhost:3000/start>). After `npm ci` it works without internet. It ignores any keys or `.env` files on your machine, creates a new database for each run and deletes only that one when you press Ctrl+C. To choose a port: `npm run demo -- --port 4567`.
 
 | On the Start page                         | What you get                                                                                                                                                                                    |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -48,12 +48,12 @@ Everything in the app carries one of these labels. Simulated steps never show a 
 
 **Known limitations**
 
-- **A new wallet cannot be created on Testnet at today's prices.** On 22 December the network quoted about 34 test XLM for one wallet; Keo's safety cap is 0.11. Wallets unused for about a day are refused too. Keo explains this before asking for a passkey ([D64, D65](docs/decisions.md)). The recorded transactions used wallets that already existed.
+- **Wallet costs on Testnet can change sharply.** For part of 22 December one new wallet was quoted at about 34 test XLM, far above Keo's 0.11 safety cap, and Keo refused. The network's storage limit was then raised and wallets work again: that evening the private beta created a passkey wallet from an iPhone for 0.046 test XLM ([transaction](https://stellar.expert/explorer/testnet/tx/d3626ee3b51a32f0ffdfa825da5c720e312d5694e7cef1d1daa0ab2cc22c815c)). If the price rises again, Keo refuses rather than overpays; this copy explains why before asking for a passkey ([D64, D65](docs/decisions.md)).
 - The contract enforces **who** is paid and **when** a payout may be sent. How much each member should pay is an app rule: the contract cannot refuse a transfer of another size.
 - Accepting proves that a wallet agreed to the terms, not who holds it.
 - Payments on Stellar are public. Keo keeps names off the network but does not promise anonymity.
 - Test networks are reset from time to time. After the next Testnet reset, the explorer links stop working; only the saved copy can then be checked (`npm run verify:replay -- --offline`), which cannot prove that the network once included it.
-- The hosted beta at `https://beta.givewithkeo.com` needs an invitation and has wallets and payments switched off. Please use `npm run demo`.
+- The hosted beta at `https://beta.givewithkeo.com` needs an invitation. It can create wallets, but does not hand out test USDC yet, and a full collection has not been run on it. Please use `npm run demo`.
 - The contracts have had an internal review only, not a professional audit ([assurance](docs/assurance.md)).
 
 ## Evidence on Stellar Testnet

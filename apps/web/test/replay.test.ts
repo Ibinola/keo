@@ -10,13 +10,13 @@ import { sourceText } from '../src/components/ui/SourceLabel';
 const root = join(import.meta.dirname, '../../..');
 const read = (p: string) => readFileSync(join(root, p));
 
-test('Codex’s evidence package is stored exactly as supplied, as its README says', () => {
+test('the evidence package is unchanged: every file matches the hash in its README', () => {
   const pinned: Record<string, string> = {
     'verified.json': '3bb6e2f9bab92f1be295c4d1bda73a9ef393e5737c63ac3da19a4ff2f82818ee',
     'index.json': 'cba74a95234c3889701fa32afc486caceb510864d621336769e4b2fa8576fb47',
     'archive.json': '92cd0d9d8471026a9c940742d8b9d8cfbe3159fad836a81e8e25b363ef9ee280',
     'check.cjs': '07fe1a8da2f9259d0a6138c1907252056bdc54ca7dc0a9661d71474fac74aaf2',
-    'evidence.test.cjs': 'ad5bd35fdf6026c87b52912b9427f2c7c1ff19ef2e1cae26a33bc33b36a5df39',
+    'evidence.test.cjs': 'e68d59a778a07ec5670cea3265ac11d5a324d134d979bb0b8457ee60020446ef',
     'VERIFY.md': '7b62db6500b51c0443d49477b9e93088eb070fcf715c22ca4d638e4fcd42abf2',
   };
   const readme = read('evidence/replay/README.md').toString();

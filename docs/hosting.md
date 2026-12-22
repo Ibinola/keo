@@ -1,6 +1,6 @@
 # Hosting (Prompt 18)
 
-Status, 22 Dec 2026: **the public site is not deployed.** The domain `givewithkeo.com` is registered, and a separate invitation-only beta runs at `beta.givewithkeo.com` with wallets and payments off ([beta.md](beta.md)). The production service described here does not exist yet. Nothing on this page is live until the [activation checklist](#activation-checklist-25-dec) is done and its checks pass.
+Status, 22 Dec 2026: **the public site is not deployed.** The domain `givewithkeo.com` is registered, and a separate invitation-only beta runs at `beta.givewithkeo.com` with sponsorship on and grants off ([beta.md](beta.md)). The production service described here does not exist yet. Nothing on this page is live until the [activation checklist](#activation-checklist-25-dec) is done and its checks pass.
 
 Decisions: D55 (Render and PostgreSQL, superseding the Supabase part of D26), D56 (durable coordination), D57 (operational switches), D58 (canonical origin and runtime). See [decisions.md](decisions.md).
 

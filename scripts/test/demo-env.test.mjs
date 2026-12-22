@@ -26,7 +26,7 @@ test('nothing from the shell reaches the demo except system variables', () => {
     NODE_OPTIONS: '--require x',
     AWS_SECRET_ACCESS_KEY: 'x',
   };
-  const { env, databaseDir } = demoEnv(planted, 4567);
+  const env = demoEnv(planted, 4567, '.local/demo-4567-abc');
   assert.equal(env.PATH, '/bin');
   assert.equal(env.HOME, '/home/me');
   assert.ok(!Object.values(env).some((v) => v === 'x' || v === 'on' || v === 'hosted'));
@@ -39,8 +39,7 @@ test('nothing from the shell reaches the demo except system variables', () => {
   assert.equal(env.KEO_APP_ENV, 'local');
   assert.equal(env.KEO_INDEXER, 'off');
   assert.equal(env.KEO_WEBAUTHN_ORIGINS, 'http://localhost:4567');
-  assert.equal(databaseDir, '.local/demo-4567');
-  assert.equal(env.KEO_PGLITE_DIR, databaseDir);
+  assert.equal(env.KEO_PGLITE_DIR, '.local/demo-4567-abc');
 });
 
 test('a busy port is skipped, and never taken when it was asked for', async () => {

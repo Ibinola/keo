@@ -1,5 +1,5 @@
 // The parts of `npm run demo` that decide what the app may see. Pure where possible, so the rules
-// (no inherited configuration, no signing keys, a free port) are tested in apps/web/test/demo-env.
+// (no inherited configuration, no signing keys, a free port) are tested in scripts/test.
 import { connect, createServer } from 'node:net';
 
 export const DEMO_FIRST_PORT = 3000;
@@ -45,29 +45,25 @@ const NEVER = [
 ];
 
 /** The complete environment of the demo app. Nothing outside SYSTEM is inherited. */
-export function demoEnv(shell, port) {
+export function demoEnv(shell, port, databaseDir) {
   const env = {};
   for (const [key, value] of Object.entries(shell))
     if (value !== undefined && SYSTEM.includes(key.toUpperCase())) env[key] = value;
   for (const key of NEVER) env[key] = '';
-  const databaseDir = `.local/demo-${port}`;
   return {
-    databaseDir,
-    env: {
-      ...env,
-      // Next.js applies .env files unless this says it already has. With it, none are applied.
-      __NEXT_PROCESSED_ENV: 'true',
-      NEXT_TELEMETRY_DISABLED: '1',
-      NODE_ENV: 'production',
-      KEO_APP_ENV: 'local',
-      KEO_PGLITE_DIR: databaseDir,
-      KEO_WEBAUTHN_ORIGINS: `http://localhost:${port}`,
-      STELLAR_NETWORK: 'testnet',
-      STELLAR_NETWORK_PASSPHRASE: 'Test SDF Network ; September 2015',
-      KEO_INDEXER: 'off',
-      KEO_SPONSORSHIP: '',
-      KEO_GRANTS: 'off',
-    },
+    ...env,
+    // Next.js applies .env files unless this says it already has. With it, none are applied.
+    __NEXT_PROCESSED_ENV: 'true',
+    NEXT_TELEMETRY_DISABLED: '1',
+    NODE_ENV: 'production',
+    KEO_APP_ENV: 'local',
+    KEO_PGLITE_DIR: databaseDir,
+    KEO_WEBAUTHN_ORIGINS: `http://localhost:${port}`,
+    STELLAR_NETWORK: 'testnet',
+    STELLAR_NETWORK_PASSPHRASE: 'Test SDF Network ; September 2015',
+    KEO_INDEXER: 'off',
+    KEO_SPONSORSHIP: '',
+    KEO_GRANTS: 'off',
   };
 }
 

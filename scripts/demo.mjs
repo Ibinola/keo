@@ -1,15 +1,16 @@
 // npm run demo: the judge demonstration, from a fresh clone, with nothing to configure.
 //
 // - Builds the production app and serves it on this computer only (127.0.0.1).
-// - Uses its own new database under .local/, removed when the demo stops.
+// - Creates a database of its own under .local/ (scripts/demo-db.mjs) and removes only that one.
 // - Never reads signing keys: the app gets an explicit environment (scripts/demo-env.mjs), so
 //   variables in your shell and any .env file are ignored.
 // - Needs no network after `npm ci`. Explorer links open the public internet when you press them.
 //
 // Options: --port <n> (or KEO_DEMO_PORT), --no-open.
 import { spawn } from 'node:child_process';
-import { existsSync, lstatSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createDemoDatabase } from './demo-db.mjs';
 import { DEMO_FIRST_PORT, demoEnv, freePort, nodeIsSupported, portArg } from './demo-env.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -42,17 +43,9 @@ if (port === null)
       : `Port ${wanted} is in use. Choose another: npm run demo -- --port 4567`,
   );
 
-const { env, databaseDir } = demoEnv(process.env, port);
 const base = `http://localhost:${port}`;
-
-/** The port is ours, so a database with its name can only be left over from a demo that crashed. */
-function removeDatabase() {
-  const dir = resolve(ROOT, databaseDir);
-  for (const path of [dir, `${dir}.keo-dev-db`]) {
-    if (!existsSync(path) || lstatSync(path).isSymbolicLink()) continue;
-    rmSync(path, { recursive: true, force: true });
-  }
-}
+let database = null; // created below, once every way out of this process removes it
+let env = null;
 
 let child = null;
 let stopping = false;
@@ -91,10 +84,21 @@ async function stop(code) {
     await gone;
     clearTimeout(force);
   }
-  removeDatabase();
-  process.exit(code);
+  process.exit(code); // the exit handler removes the database
 }
 for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(name, () => void stop(0));
+// Every exit comes through here, an unexpected error included.
+process.on('exit', () => {
+  signal('SIGKILL');
+  database?.remove();
+});
+
+try {
+  database = createDemoDatabase(ROOT, port);
+} catch (e) {
+  fail(e.message);
+}
+env = demoEnv(process.env, port, database.dir);
 
 console.log('\nKeo demo: building the app. This is the slow part.');
 let log = '';
@@ -106,7 +110,6 @@ if ((await build.exit) !== 0 && !stopping) {
 }
 
 if (!stopping) {
-  removeDatabase();
   const server = run(['start', '-p', String(port), '-H', '127.0.0.1'], ['ignore', 'pipe', 'pipe']);
   log = '';
   for (const s of [server.child.stdout, server.child.stderr])
@@ -143,7 +146,7 @@ Keo is ready:  ${base}/start
 No keys are loaded and nothing here can send a transaction.
 Optional read-only checks of the test network, in another terminal, with internet:
 npm run verify:replay and npm run verify:deployment
-Press Ctrl+C to stop. The demo database is then deleted.
+Press Ctrl+C to stop. This run's database (${database.dir}) is then deleted.
 `);
     if (process.stdout.isTTY && !process.env.CI && !args.includes('--no-open')) {
       const [cmd, ...rest] =

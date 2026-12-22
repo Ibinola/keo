@@ -12,13 +12,16 @@ Local branch `submission`, based on `wallet-affordability`. Not pushed. See D66.
 - Example closing dates are counted from today, so no open example has a past date.
 - Results for `7359628` on 22 Dec, one Mac (Node 24.7): `npm run check`, build, unit tests, PostgreSQL 15.14 (336 passed, none skipped), experiments 42, deployment 19, interface 32, account 18, judge journey 16. `verify:replay` 8 of 8 live; `verify:deployment` 136 verified, 0 failed.
 - Clean clone: `npm ci`, then the judge journey passed. A second copy started and served its pages with outbound network blocked and fake credentials planted, and deleted its database on exit. Not run: contract tests (contracts unchanged), CI, a real phone, Node 22.13.
+- After Codex's review of `b3d6a31`: each demo run creates its own database folder and removes only that one; the browser test stops the demo on every way out; the absent `Keo.html` comparison is reported as skipped; statements that wallets cannot be created were corrected.
 - Remaining: this work must reach `main` before the deadline (maintainer's decision), a run by a second person, a real-phone check, and the maintainer-only items in [hackathon.md](hackathon.md).
 
 ## Private beta preparation · 22 December 2026
 
 The registry confirms givewithkeo.com is registered with Spaceship. [Beta setup](beta.md) targets a separate Render service. Local hosted checks covered invitation gating and PostgreSQL readiness.
 
-- Live since 22 Dec at `https://beta.givewithkeo.com` (Render `keo-beta-web` and `keo-beta-db`, Frankfurt, branch `staging`, first deploy `e05a262` after CI passed; DNS is one `beta` CNAME). Grants and sponsorship are off and no signing keys are set.
+- Live since 22 Dec at `https://beta.givewithkeo.com` (Render `keo-beta-web` and `keo-beta-db`, Frankfurt, branch `staging`, first deploy `e05a262` after CI passed; DNS is one `beta` CNAME). It started with grants and sponsorship off and no signing keys.
+- Sponsorship on since the evening of 22 Dec ([PR 1](https://github.com/Ibinola/keo/pull/1) merged into `staging`); grants still off ([PR 3](https://github.com/Ibinola/keo/pull/3) open).
+- First wallet on the beta, 22 Dec 20:49 WAT, from a real iPhone (maintainer's report). Checked on Testnet: [d3626ee3](https://stellar.expert/explorer/testnet/tx/d3626ee3b51a32f0ffdfa825da5c720e312d5694e7cef1d1daa0ab2cc22c815c) succeeded in ledger 6,389,068, was paid by the beta sponsor, cost 463,446 stroops (0.046 XLM) and created a contract running the approved account code. The network cannot show which device was used. Not done there yet: accept, open, pay, payout.
 - Checked over HTTPS: readiness, certificate, HSTS, redirect from the Render host, invitation accepted, wrong code and uninvited requests refused.
 - Physical iPhone (maintainer's report, 22 Dec): invitation code, new account with a Face ID passkey, draft saved, sign out, sign in, draft still there. Not reported: a cancelled passkey prompt, the paused wallet and test-funds messages, other devices.
 - Found: client rate keys rotated because the wrong proxy hop was read (see [hosting](hosting.md#risks-and-limits)); fixed by `KEO_PROXY_HOPS=2`, to be confirmed on the next deploy and before grants are enabled.
@@ -27,13 +30,13 @@ The registry confirms givewithkeo.com is registered with Spaceship. [Beta setup]
 
 Branch `wallet-affordability`, draft [PR 2](https://github.com/Ibinola/keo/pull/2) into `staging`, not merged or deployed. See D64 and D65.
 
-- The wallet card checks the fee before offering setup and explains a high fee, an unreachable network or a pause. Live read-only reading: 34.48 test XLM against the 0.11 XLM cap, so setup is not offered today.
+- The wallet card checks the fee before offering setup and explains a high fee, an unreachable network or a pause. Read-only readings on 22 Dec: 34.48 test XLM in the afternoon (setup not offered), 0.054 at 21:13 WAT (inside the 0.11 cap). In between, Testnet's storage target went from 7 GB to 9 GB, which put stored data at 81% of target.
 - Works without a wallet: account, drafts, locking terms, inviting, joining as recipient or member, browsing. Needs one: accept, open, pay, send the payout, test USDC. Those screens now say so in place of a button that would fail, including when it is the organizer's wallet that is missing.
-- Accept, open, pay and payout now refuse before the passkey when the fee is certain to exceed the cap (D65). Live read-only readings on 22 Dec for a payout call: 0.009 test XLM from a recently used wallet (goes on) and 20.23 from wallets whose entries are due for renewal (refused; cap 0.2). So today **existing wallets are blocked too**, once their entries have under 29 days left, about a day after their last approval.
+- Accept, open, pay and payout now refuse before the passkey when the fee is certain to exceed the cap (D65). Read-only readings on the afternoon of 22 Dec for a payout call: 0.009 test XLM from a recently used wallet (goes on) and 20.23 from wallets whose entries are due for renewal (refused; cap 0.2). So at that price existing wallets were blocked too, once their entries had under 29 days left, about a day after their last approval. Payout calls have not been read again since the price fell.
 - Remaining gap: the check is a lower limit. A step just under it can still be refused after the passkey, before anything is sent.
 - Browser coverage: invitation, acceptance and payout messages on seeded rows, and fee refusals (scripted answers) with no passkey prompt.
 - Local results: PostgreSQL 16 315 of 315; interface checks 32 of 32; account tests 18 of 18; production build passes. No wallet was deployed and no real iPhone was used.
-- Merge order: this branch first, then sponsorship ([PR 1](https://github.com/Ibinola/keo/pull/1)) only after its own activation checks.
+- PR 1 was merged first, so the live beta does not have these messages yet.
 
 ## Approved redesign integrated locally · 22 December 2026
 

@@ -96,11 +96,11 @@ Each claim needs evidence a judge can reproduce. Experiment evidence (E1 to E7) 
 
 In order of risk to a judged run:
 
-1. **Testnet rent.** Contract data is above the network's target, so a new wallet is quoted about 34 test XLM against a 0.11 cap, and wallets not used for about a day fail their caps too (D64, D65). A judge cannot complete a fresh live journey today. No date for recovery is known. Changing caps is a maintainer decision.
-2. **The one-command demo is simulated.** `npm run demo` gives a hands-on simulated run plus recorded transactions. It cannot run the real flow because of blocker 1 and because it carries no keys.
-3. **Judged branch.** `main` lacks the redesign and everything on `staging`; the repository is judged as it stands at the deadline.
-4. **Hosted link.** The beta needs an invitation and has sponsorship and grants off, so judges cannot use it as it is.
-5. **Test funds.** The treasury was last recorded near its 20 USDC floor, so grants cannot cover a demo.
+1. **Judged branch.** `main` lacks the redesign and everything on `staging` and `submission`; the repository is judged as it stands at the deadline.
+2. **The one-command demo is simulated.** `npm run demo` gives a hands-on simulated run plus recorded transactions. It carries no keys, so it cannot run the real flow.
+3. **Hosted link.** The beta creates wallets again (see [progress.md](progress.md)), but it needs an invitation, grants are off, and no collection has been opened, paid or paid out on it.
+4. **Test funds.** The local treasury was last recorded near its 20 USDC floor. A separate beta treasury is being prepared on [PR 3](https://github.com/Ibinola/keo/pull/3).
+5. **Testnet rent can return.** The price that blocked wallets on 22 December fell when the network's storage target went from 7 GB to 9 GB. It would rise again if stored data passed the new target (81% on 22 December, 21:12 WAT). The caps are unchanged.
 6. **Maintainer only.** DoraHacks registration, eligibility confirmation, solo or team, market conversations, a fresh-clone run by a second person, submission text.
 
 ## Demo requirements
