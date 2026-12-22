@@ -19,7 +19,7 @@ import { getDb } from '../db';
 import { clientKey, getAuthConfig } from '../auth/http';
 import { getChainDeps } from './deps';
 import { deployWallet, walletStatus, type WalletView } from './wallet';
-import { grantStatus, requestGrant, reconcileGrant, type GrantView } from './grants';
+import { tokenBalance, grantStatus, requestGrant, reconcileGrant, type GrantView } from './grants';
 import {
   approve,
   cancelApproval,
@@ -60,6 +60,7 @@ const locked = <T>(deps: ChainDeps, name: string, fn: () => Promise<T>) =>
 export const INVITE_TTL_SECONDS = 7 * 86_400;
 
 export interface WalletPayload {
+  balanceBase: string | null;
   configured: boolean;
   wallet: WalletView | null;
   grant: GrantView | null;
@@ -71,12 +72,19 @@ export async function walletPayload(accountId: string): Promise<WalletPayload> {
     deps = await getChainDeps();
   } catch (e) {
     if (e instanceof KeoError && e.code === 'CHAIN_NOT_CONFIGURED')
-      return { configured: false, wallet: null, grant: null };
+      return { configured: false, balanceBase: null, wallet: null, grant: null };
     throw e;
   }
   const wallet = await walletStatus(deps, accountId);
   const grant = deps.config.treasury ? await grantStatus(deps, accountId) : null;
-  return { configured: true, wallet, grant };
+  // A failed balance read must not turn a successful setup or grant into a failed action.
+  const balanceBase =
+    wallet.status === 'deployed' && wallet.address
+      ? await tokenBalance(deps, wallet.address)
+          .then((n) => n.toString())
+          .catch(() => null)
+      : null;
+  return { configured: true, wallet, grant, balanceBase };
 }
 
 export async function walletAction(req: NextRequest, accountId: string, action: unknown) {

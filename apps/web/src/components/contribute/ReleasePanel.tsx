@@ -61,9 +61,10 @@ interface Prepared {
 
 const WHY: Record<Reason, string> = {
   'organizer-before-deadline': 'As the organizer, you can send the money before the closing date.',
-  'after-deadline': 'The closing date has passed, so anyone in the collection can send the money.',
+  'after-deadline':
+    'The closing date has passed. Anyone can now send the balance to the original recipient.',
   'late-funds':
-    'The money was sent once already. Anyone in the collection can send what arrived since.',
+    'After the first payout, anyone can send later contributions so the group does not have to wait for the organizer. Only the original recipient can receive them.',
   'organizer-only-before-deadline':
     'Before the closing date, only the organizer can send the money. After it, anyone in the collection can.',
   'nothing-to-release': 'There is nothing in the collection to send right now.',
@@ -270,7 +271,7 @@ export function ReleasePanel({
         <Notice
           tone="warning"
           live
-          title={unsure.checked ? 'Your approval did not arrive' : 'We lost the connection'}
+          title={unsure.checked ? 'Your approval did not arrive' : 'Checking payout status'}
           action={
             <div className="k-row">
               {unsure.checked && (

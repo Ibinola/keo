@@ -509,17 +509,34 @@ try {
       });
       await p.page.goto(`/c/${c.fixed.code}`);
       await reviewAndApprove(p.page);
-      await p.page.getByText('We lost the connection').waitFor();
+      await p.page.getByText('Checking payment status').waitFor();
       assert.equal(await p.page.getByRole('button', { name: 'Review payment' }).count(), 0);
       assert.equal(await p.page.getByRole('button', { name: 'Approve with passkey' }).count(), 0);
       await p.page.getByRole('button', { name: 'Check payment status' }).first().click();
       await p.page.getByText('Sent, waiting for the network').waitFor();
-      assert.equal(await p.page.getByText('We lost the connection').count(), 0);
+      assert.equal(await p.page.getByText('Checking payment status').count(), 0);
       assert.equal(await p.page.getByRole('button', { name: 'Review payment' }).count(), 0);
       assert.equal(p.log.filter((b) => b.action === 'approve').length, 1);
       await p.context.close();
     },
   );
+
+  await step('payment review keeps the selected currency after a reload', async () => {
+    const p = await paymentPage({});
+    await p.page.goto(`/c/${c.fixed.code}`);
+    await p.page.getByText('Estimates in NGN').click();
+    await p.page.getByLabel('Show estimates in').selectOption('USD');
+    await p.page.reload();
+    await p.page.getByText('Estimates in USD').waitFor();
+    await p.page.getByRole('button', { name: 'Review payment' }).click();
+    await p.page.getByRole('heading', { name: 'Check before you approve' }).waitFor();
+    await p.page
+      .locator('.k-summary__sub')
+      .filter({ hasText: /about .*\$/ })
+      .last()
+      .waitFor();
+    await p.context.close();
+  });
 
   await step('the approval never arrived: reviewing again resumes the same payment', async () => {
     const p = await paymentPage({ approve: (route) => route.abort('internetdisconnected') });

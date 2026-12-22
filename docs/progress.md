@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Beta usability · 22 December 2026
+
+Organizer contribution shortcut, payout guidance, wallet progress and balance, per-tab collection currency and approval recovery. Payment rules and contracts unchanged.
+
 ## Private beta preparation · 22 December 2026
 
 The registry confirms givewithkeo.com is registered with Spaceship. [Beta setup](beta.md) targets a separate Render service. Local hosted checks covered invitation gating and PostgreSQL readiness.
