@@ -10,6 +10,8 @@ Local branch `submission`, based on `wallet-affordability`. Not pushed. See D66.
 - Practice run: create, customise, accept, open, pay in, pay out and late funds, with a person switcher and reset. Simulated, browser only.
 - `/evidence` shows Codex's eight recorded transactions; `npm run verify:replay` checks them live or offline. `/about-demo` and the README share one "What is real" list.
 - Example closing dates are counted from today, so no open example has a past date.
+- Results for `7359628` on 22 Dec, one Mac (Node 24.7): `npm run check`, build, unit tests, PostgreSQL 15.14 (336 passed, none skipped), experiments 42, deployment 19, interface 32, account 18, judge journey 16. `verify:replay` 8 of 8 live; `verify:deployment` 136 verified, 0 failed.
+- Clean clone: `npm ci`, then the judge journey passed. A second copy started and served its pages with outbound network blocked and fake credentials planted, and deleted its database on exit. Not run: contract tests (contracts unchanged), CI, a real phone, Node 22.13.
 - Remaining: this work must reach `main` before the deadline (maintainer's decision), a run by a second person, a real-phone check, and the maintainer-only items in [hackathon.md](hackathon.md).
 
 ## Private beta preparation · 22 December 2026
