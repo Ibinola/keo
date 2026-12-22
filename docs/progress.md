@@ -11,6 +11,14 @@ The registry confirms givewithkeo.com is registered with Spaceship. [Beta setup]
 - Physical iPhone (maintainer's report, 22 Dec): invitation code, new account with a Face ID passkey, draft saved, sign out, sign in, draft still there. Not reported: a cancelled passkey prompt, the paused wallet and test-funds messages, other devices.
 - Found: client rate keys rotated because the wrong proxy hop was read (see [hosting](hosting.md#risks-and-limits)); fixed by `KEO_PROXY_HOPS=2`, to be confirmed on the next deploy and before grants are enabled.
 
+## Wallet affordability check · 22 December 2026
+
+Local branch `wallet-affordability` (from `staging`), not pushed or deployed. See D64.
+
+- The wallet card checks the fee before offering setup and explains a high fee, an unreachable network or a pause. Live read-only reading: 34.48 test XLM against the 0.11 XLM cap, so setup is not offered today.
+- Works without a wallet: account, drafts, locking terms, inviting, joining as recipient or member, browsing. Needs one: accept, open, pay, send the payout, test USDC. Those screens now say so in place of a button that would fail, including when it is the organizer's wallet that is missing.
+- Offline and scripted-browser evidence only: no wallet was deployed, and no real iPhone was used. Other sponsored steps (accept, open, pay, payout) have no fee check before the passkey; their caps still apply.
+
 ## Approved redesign integrated locally · 22 December 2026
 
 Applied the approved redesign and covers to the main checkout. The isolated Test B build on port 3100 used the original interface with the D61 sponsorship fix. Stellar RPC confirmed the recipient’s first payout after closing. A, B1, B2 and C all passed. See [payout tests](payout-tests.md).

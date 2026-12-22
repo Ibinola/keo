@@ -90,6 +90,28 @@ export interface SubmitSpec {
 }
 
 /**
+ * The enforce-mode simulation every sponsored transaction passes: one operation, carrying exactly
+ * the expected authorization. Returns the unsigned transaction with its real total fee. Shared
+ * with the wallet affordability check, so both read the fee the same way.
+ */
+export async function simulateEnforced(
+  rpc: Pick<ChainRpc, 'simulate'>,
+  tx: Transaction,
+  auth: xdr.SorobanAuthorizationEntry[],
+): Promise<Transaction> {
+  const sim = await rpc.simulate(tx, 'enforce');
+  if (!sim.ok || !sim.assembled)
+    throw new KeoError('POLICY_REJECTED', `simulation failed: ${sim.ok ? 'no result' : sim.error}`);
+  const assembled = sim.assembled;
+  if (assembled.operations.length !== 1) throw new KeoError('POLICY_REJECTED', 'one operation');
+  const op = assembled.operations[0] as { auth?: xdr.SorobanAuthorizationEntry[] };
+  const got = (op.auth ?? []).map((a) => a.toXDR('base64')).join('|');
+  if (got !== auth.map((a) => a.toXDR('base64')).join('|'))
+    throw new KeoError('POLICY_REJECTED', 'authorization changed in simulation');
+  return assembled;
+}
+
+/**
  * Enforce-mode simulation, auth and fee checks, signing, persistence and the single first send.
  * The request must be `awaiting_authorization`. A refusal before signing cancels the request
  * (nothing was signed); everything after signing is resolved by reconciliation only.
@@ -105,18 +127,7 @@ export async function submit(deps: ChainDeps, spec: SubmitSpec): Promise<TxReque
       assertActive(deps, treasury ? 'grants' : 'sponsorship');
       const source = await deps.rpc.sourceAccount(spec.signer.publicKey());
       const tx = spec.build(source);
-      const sim = await deps.rpc.simulate(tx, 'enforce');
-      if (!sim.ok || !sim.assembled)
-        throw new KeoError(
-          'POLICY_REJECTED',
-          `simulation failed: ${sim.ok ? 'no result' : sim.error}`,
-        );
-      assembled = sim.assembled;
-      if (assembled.operations.length !== 1) throw new KeoError('POLICY_REJECTED', 'one operation');
-      const op = assembled.operations[0] as { auth?: xdr.SorobanAuthorizationEntry[] };
-      const got = (op.auth ?? []).map((a) => a.toXDR('base64')).join('|');
-      if (got !== spec.auth.map((a) => a.toXDR('base64')).join('|'))
-        throw new KeoError('POLICY_REJECTED', 'authorization changed in simulation');
+      assembled = await simulateEnforced(deps.rpc, tx, spec.auth);
       if (assembled.source !== spec.signer.publicKey())
         throw new KeoError('POLICY_REJECTED', 'source account');
       checkFee(spec.maxFee, assembled.fee);

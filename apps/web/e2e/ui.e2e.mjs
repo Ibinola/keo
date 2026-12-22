@@ -340,6 +340,7 @@ try {
     const view = () => ({
       ...base,
       open: true,
+      walletReady: script.walletReady ?? base.walletReady,
       verification: { ...base.verification, status: 'verified', checkedAt: now },
       reconciliation: {
         outcome: 'reconciled',
@@ -548,6 +549,230 @@ try {
     assert.equal(p.log.filter((b) => b.action === 'approve').length, 0);
     await p.context.close();
   });
+
+  // ---- Wallet setup. The affordability answers are scripted except where a step says otherwise.
+  const quote = (state, fee = null) => ({
+    state,
+    feeStroops: fee,
+    capStroops: '1100000',
+    checkedAt: new Date().toISOString(),
+  });
+  /** A phone-sized profile of an account without a wallet. `script.quote(n)` answers check n. */
+  const walletPage = async (script, { anchoring = true } = {}) => {
+    const context = await open('newcomer', {
+      viewport: { width: 375, height: 667 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    await page.clock.install();
+    if (!anchoring)
+      // Safari's position: no scroll anchoring, and the browser says so.
+      await page.addInitScript(() => {
+        const supports = globalThis.CSS.supports.bind(globalThis.CSS);
+        globalThis.CSS.supports = (...a) => (a[0] === 'overflow-anchor' ? false : supports(...a));
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.overflowAnchor = 'none';
+          document.body.style.overflowAnchor = 'none';
+        });
+      });
+    const seen = { quotes: 0, deploys: 0 };
+    await page.route('**/api/wallet/affordability', async (route) => {
+      seen.quotes++;
+      const a = script.quote(seen.quotes);
+      if (a === 'fail') return route.abort('internetdisconnected');
+      return route.fulfill({ json: a });
+    });
+    await page.route('**/api/wallet', async (route) => {
+      if (route.request().method() === 'GET') {
+        if (!script.wallet) return route.continue();
+        return route.fulfill({ json: script.wallet() });
+      }
+      seen.deploys++;
+      return script.deploy(route);
+    });
+    await page.goto('/profile');
+    /** Leaves for `ms`, then comes back to the tab. */
+    const comeBack = async (ms) => {
+      await page.clock.fastForward(ms);
+      await page.evaluate(() => document.dispatchEvent(new globalThis.Event('visibilitychange')));
+    };
+    const card = page.locator('[data-wallet-setup]');
+    const shows = (state) => page.locator(`[data-wallet-setup="${state}"]`).waitFor();
+    return { context, page, seen, comeBack, card, shows };
+  };
+  const setUp = 'Set up my test wallet';
+
+  await step('wallet: an unreachable network is said plainly (real server answer)', async () => {
+    const context = await open('newcomer', { viewport: { width: 375, height: 667 } });
+    const page = await context.newPage();
+    await page.goto('/profile');
+    await page.getByText('Keo cannot check the test network right now').waitFor();
+    assert.equal(await page.getByRole('button', { name: setUp }).count(), 0);
+    await context.close();
+  });
+
+  await step('wallet: too expensive says why, offers no setup and promises nothing', async () => {
+    const p = await walletPage({ quote: () => quote('too-expensive', '336856211') });
+    await p.shows('too-expensive');
+    const text = await p.card.innerText();
+    assert.match(text, /asks about 33\.686 test XLM/);
+    assert.match(text, /pays up to 0\.11/);
+    assert.match(text, /cannot notify you/);
+    assert.equal(await p.page.getByRole('button', { name: setUp }).count(), 0);
+    assert.equal(p.seen.deploys, 0);
+    // A second tap straight away is answered here, without another request.
+    await p.page.getByRole('button', { name: 'Check again' }).tap();
+    await p.page.getByText('Keo checked a moment ago').waitFor();
+    assert.equal(p.seen.quotes, 1);
+    await p.context.close();
+  });
+
+  await step('wallet: paused shows its own status and never reads the network', async () => {
+    const p = await walletPage({
+      quote: () => quote('affordable', '426370'),
+      wallet: () => ({ configured: false, paused: true, wallet: null, grant: null }),
+    });
+    await p.page.getByText('Wallet setup is paused').waitFor();
+    await p.comeBack(20 * 60_000);
+    assert.equal(p.seen.quotes, 0);
+    assert.equal(await p.page.getByRole('button', { name: setUp }).count(), 0);
+    await p.context.close();
+  });
+
+  await step(
+    'wallet: coming back checks again only after the cooldown, and sends nothing',
+    async () => {
+      const p = await walletPage({
+        quote: (n) =>
+          n === 1 ? quote('too-expensive', '336856211') : quote('affordable', '426370'),
+      });
+      await p.shows('too-expensive');
+      await p.comeBack(2 * 60_000);
+      await p.page.waitForTimeout(150);
+      assert.equal(p.seen.quotes, 1, 'too soon');
+      await p.comeBack(4 * 60_000);
+      await p.shows('affordable');
+      assert.equal(p.seen.quotes, 2);
+      assert.equal(p.seen.deploys, 0, 'an affordable answer never sets anything up by itself');
+      await p.context.close();
+    },
+  );
+
+  await step(
+    'wallet: an old answer is read again on tap, and a higher price stops the setup',
+    async () => {
+      const p = await walletPage({
+        quote: (n) =>
+          n === 1 ? quote('affordable', '426370') : quote('too-expensive', '336856211'),
+        deploy: (route) => route.abort(),
+      });
+      await p.shows('affordable');
+      await p.page.clock.fastForward(6 * 60_000);
+      await p.page.getByRole('button', { name: setUp }).tap();
+      await p.shows('too-expensive');
+      assert.equal(p.seen.quotes, 2);
+      assert.equal(p.seen.deploys, 0);
+      await p.context.close();
+    },
+  );
+
+  await step(
+    'wallet: repeated taps send one setup; a refusal is shown and not repeated',
+    async () => {
+      const p = await walletPage({
+        quote: (n) =>
+          n === 1 ? quote('affordable', '426370') : quote('too-expensive', '336856211'),
+        deploy: async (route) => {
+          await new Promise((r) => setTimeout(r, 200));
+          return route.fulfill({
+            status: 422,
+            json: { error: { code: 'POLICY_REJECTED', message: 'The fee is too high right now.' } },
+          });
+        },
+      });
+      await p.shows('affordable');
+      await p.page.getByRole('button', { name: setUp }).evaluate((b) => {
+        for (let i = 0; i < 5; i++) b.click();
+      });
+      await p.page.getByText('The fee is too high right now.').waitFor();
+      await p.shows('too-expensive');
+      await p.comeBack(10 * 60_000);
+      await p.page.waitForTimeout(150);
+      assert.equal(p.seen.deploys, 1);
+      await p.context.close();
+    },
+  );
+
+  await step('wallet: a lost connection during setup is not retried by itself', async () => {
+    const p = await walletPage({
+      quote: () => quote('affordable', '426370'),
+      deploy: (route) => route.abort('internetdisconnected'),
+    });
+    await p.shows('affordable');
+    await p.page.getByRole('button', { name: setUp }).tap();
+    await p.page.getByText('The connection dropped before Keo could confirm').waitFor();
+    await p.comeBack(10 * 60_000);
+    await p.page.evaluate(() => window.dispatchEvent(new globalThis.Event('online')));
+    await p.page.waitForTimeout(150);
+    assert.equal(p.seen.deploys, 1);
+    await p.context.close();
+  });
+
+  for (const anchoring of [true, false])
+    await step(
+      `wallet: a new answer keeps the reader's place on a phone (${anchoring ? 'browser anchoring' : 'without anchoring, as Safari'})`,
+      async () => {
+        const p = await walletPage(
+          {
+            quote: (n) =>
+              n === 2 ? quote('affordable', '426370') : quote('too-expensive', '336856211'),
+          },
+          { anchoring },
+        );
+        await p.shows('too-expensive');
+        // Looking at the card: the page must not move, and focus stays on the pressed button.
+        await p.card.scrollIntoViewIfNeeded();
+        const button = p.card.getByRole('button').first();
+        await button.focus();
+        const y = await p.page.evaluate(() => window.scrollY);
+        await p.comeBack(6 * 60_000);
+        await p.shows('affordable');
+        assert.equal(await p.page.evaluate(() => window.scrollY), y);
+        assert.equal(await button.evaluate((b) => b === document.activeElement), true);
+        // Reading below the card: what is on screen stays where it is while the card above grows.
+        await p.page.addStyleTag({ content: 'body { padding-bottom: 1200px }' });
+        const end = p.page.getByRole('button', { name: 'Sign out' }).first();
+        await end.evaluate((b) =>
+          window.scrollTo({
+            top: b.getBoundingClientRect().top + window.scrollY - 80,
+            behavior: 'instant',
+          }),
+        );
+        const above = await p.card.evaluate((c) => c.getBoundingClientRect().bottom <= 0);
+        assert.equal(above, true, 'the card is above the screen');
+        const height = await p.card.evaluate((c) => c.offsetHeight);
+        const top = await end.evaluate((b) => b.getBoundingClientRect().top);
+        await p.comeBack(6 * 60_000);
+        await p.shows('too-expensive');
+        await p.page.waitForTimeout(100);
+        assert.notEqual(await p.card.evaluate((c) => c.offsetHeight), height, 'the card grew');
+        const moved = (await end.evaluate((b) => b.getBoundingClientRect().top)) - top;
+        assert.ok(Math.abs(moved) <= 1, `moved ${moved}px`);
+        await p.context.close();
+      },
+    );
+
+  await step(
+    'a member without a wallet is told what is missing instead of a pay button',
+    async () => {
+      const p = await paymentPage({ walletReady: false });
+      await p.page.goto(`/c/${c.fixed.code}`);
+      await p.page.getByText('Paying needs your test wallet').waitFor();
+      assert.equal(await p.page.getByRole('button', { name: 'Review payment' }).count(), 0);
+      await p.context.close();
+    },
+  );
 } finally {
   await browser.close();
   await stop(server);

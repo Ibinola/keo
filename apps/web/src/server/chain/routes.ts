@@ -17,7 +17,9 @@ import {
 import { KeoError } from '@keo/shared';
 import { getDb } from '../db';
 import { clientKey, getAuthConfig } from '../auth/http';
-import { getChainDeps } from './deps';
+import { getEnv } from '../env';
+import { forgetAffordability, walletAffordability } from './affordability';
+import { getAffordabilityDeps, getChainDeps } from './deps';
 import { deployWallet, walletStatus, type WalletView } from './wallet';
 import { grantStatus, requestGrant, reconcileGrant, type GrantView } from './grants';
 import {
@@ -61,23 +63,29 @@ export const INVITE_TTL_SECONDS = 7 * 86_400;
 
 export interface WalletPayload {
   configured: boolean;
+  /** D57: new sponsored steps are switched off (said even where no sponsor is configured). */
+  paused: boolean;
   wallet: WalletView | null;
   grant: GrantView | null;
 }
 
 export async function walletPayload(accountId: string): Promise<WalletPayload> {
+  const paused = getEnv().KEO_SPONSORSHIP === 'off';
   let deps;
   try {
     deps = await getChainDeps();
   } catch (e) {
     if (e instanceof KeoError && e.code === 'CHAIN_NOT_CONFIGURED')
-      return { configured: false, wallet: null, grant: null };
+      return { configured: false, paused, wallet: null, grant: null };
     throw e;
   }
   const wallet = await walletStatus(deps, accountId);
   const grant = deps.config.treasury ? await grantStatus(deps, accountId) : null;
-  return { configured: true, wallet, grant };
+  return { configured: true, paused, wallet, grant };
 }
+
+export const affordabilityPayload = async (accountId: string) =>
+  walletAffordability(await getAffordabilityDeps(), accountId);
 
 export async function walletAction(req: NextRequest, accountId: string, action: unknown) {
   const deps = await getChainDeps();
@@ -86,7 +94,11 @@ export async function walletAction(req: NextRequest, accountId: string, action: 
     if (deps.config.treasury) await reconcileGrant(deps, accountId);
   } else if (action === 'deploy') {
     assertActive(deps, 'sponsorship');
-    await locked(deps, `wallet:${accountId}`, () => deployWallet(deps, accountId));
+    try {
+      await locked(deps, `wallet:${accountId}`, () => deployWallet(deps, accountId));
+    } finally {
+      forgetAffordability(accountId);
+    }
   } else if (action === 'grant') await requestGrant(deps, { accountId, clientKey: clientKey(req) });
   else throw new KeoError('REQUEST_REFUSED', 'action');
   return walletPayload(accountId);

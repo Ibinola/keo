@@ -21,6 +21,7 @@ import {
   createAttempt,
   createRequest,
   creditAttempts,
+  deployedWalletOf,
   getAccountWallet,
   getAttemptByRequest,
   getChainCollection,
@@ -645,6 +646,8 @@ export async function contributionState(
 
 export interface ContributionsView {
   configured: true;
+  /** This account has a verified wallet, which paying and sending the payout both need. */
+  walletReady: boolean;
   verification: VerificationView;
   reconciliation:
     | (Omit<ReconciliationRecord, 'onChainBalanceBase' | 'projectedBase'> & {
@@ -703,6 +706,7 @@ export async function contributionsView(
     reconciliation?.outcome === 'reconciled';
   return {
     configured: true,
+    walletReady: (await deployedWalletOf(deps.db, accountId)) !== null,
     verification,
     reconciliation: reconciliation && {
       ...reconciliation,

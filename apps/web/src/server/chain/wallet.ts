@@ -45,14 +45,22 @@ export interface WalletView {
   problem: string | null;
 }
 
-interface Material {
+export interface Material {
   wallet: AccountWallet;
   credentialId: Buffer;
   publicKey65: Buffer;
   address: string;
 }
 
-function material(w: AccountWallet | null, deps: ChainDeps): Material {
+/** What planning a deployment needs: no sponsor, no treasury and no envelope key. */
+export type DeployReader = Pick<ChainDeps, 'rpc' | 'now'> & {
+  config: Pick<ChainDeps['config'], 'constants'>;
+};
+
+export function material(
+  w: AccountWallet | null,
+  deps: { config: Pick<ChainDeps['config'], 'constants'> },
+): Material {
   if (!w || !w.credential) throw new KeoError('WALLET_REQUIRED', 'no passkey wallet');
   const credentialId = Buffer.from(w.credential.credentialId, 'base64url');
   const publicKey65 = coseToUncompressed(Buffer.from(w.credential.publicKeyHex, 'hex'));
@@ -185,6 +193,37 @@ async function hashOf(deps: ChainDeps, id: string | null) {
   return id ? (await getChainRequest(deps.db, id)).hash : null;
 }
 
+/** The network already has a contract at the wallet's address (an earlier attempt landed). */
+export class WalletExistsError extends KeoError {
+  constructor() {
+    super('CHAIN_UNAVAILABLE', 'wallet deployment simulation failed: already exists');
+  }
+}
+
+/**
+ * Builds and validates the one approved deployment for `source`: record-mode simulation, the E5
+ * policy check, then the kit's public, shared deployer key authorizes that exact entry. It never
+ * uses a Keo key, stores nothing and sends nothing.
+ */
+export async function planDeployment(deps: DeployReader, m: Material, source: Account) {
+  const c = deps.config.constants;
+  const fn = deployFunction(m.publicKey65, m.credentialId, c);
+  const build = (src: Account, auth: xdr.SorobanAuthorizationEntry[]) =>
+    new TransactionBuilder(src, { fee: BASE_FEE, networkPassphrase: c.network })
+      .addOperation(Operation.invokeHostFunction({ func: fn, auth }))
+      .setTimebounds(0, deps.now() + TX_TIMEOUT_SECONDS)
+      .build();
+  const rec = await deps.rpc.simulate(build(source, []), 'record');
+  if (!rec.ok) {
+    if (/exist/i.test(rec.error)) throw new WalletExistsError();
+    throw new KeoError('CHAIN_UNAVAILABLE', 'wallet deployment simulation failed');
+  }
+  const recorded = checkDeployAuth(fn, rec.auth, c);
+  const expiration = rec.latestLedger + SIGNATURE_LEDGERS;
+  const signed = await authorizeEntry(recorded, DEPLOYER, expiration, c.network);
+  return { build, signed, expiration };
+}
+
 /**
  * Deploys the account's wallet. Idempotent per attempt: an unfinished attempt is reconciled, never
  * duplicated; a provably failed or expired one allows the next attempt. If the contract already
@@ -202,31 +241,17 @@ export async function deployWallet(deps: ChainDeps, accountId: string): Promise<
     attempt = Number(/:(\d+)$/.exec(prev.idempotencyKey)?.[1] ?? 1) + 1;
   }
   await checkSponsorLimits(deps.db, accountId);
-  const fn = deployFunction(m.publicKey65, m.credentialId, deps.config.constants);
   const sponsor = deps.config.sponsor;
-  const build = (src: Account, auth: xdr.SorobanAuthorizationEntry[]) =>
-    new TransactionBuilder(src, { fee: BASE_FEE, networkPassphrase: deps.config.constants.network })
-      .addOperation(Operation.invokeHostFunction({ func: fn, auth }))
-      .setTimebounds(0, deps.now() + TX_TIMEOUT_SECONDS)
-      .build();
-  const rec = await deps.rpc.simulate(
-    build(await deps.rpc.sourceAccount(sponsor.publicKey()), []),
-    'record',
-  );
-  if (!rec.ok) {
+  const { build, signed, expiration } = await planDeployment(
+    deps,
+    m,
+    await deps.rpc.sourceAccount(sponsor.publicKey()),
+  ).catch(async (e: unknown) => {
     // A deployment that already happened simulates as "exists": verify it instead of failing.
-    if (/exist/i.test(rec.error) && m.wallet.deployRequestId)
+    if (e instanceof WalletExistsError && m.wallet.deployRequestId)
       await finishIfLive(deps, m, m.wallet.deployRequestId).catch(() => false);
-    throw new KeoError('CHAIN_UNAVAILABLE', 'wallet deployment simulation failed');
-  }
-  const recorded = checkDeployAuth(fn, rec.auth, deps.config.constants);
-  const expiration = rec.latestLedger + SIGNATURE_LEDGERS;
-  const signed = await authorizeEntry(
-    recorded,
-    DEPLOYER,
-    expiration,
-    deps.config.constants.network,
-  );
+    throw e;
+  });
   const { request } = await createRequest(deps.db, {
     actorUserId: accountId,
     idempotencyKey: `wallet.deploy:${m.wallet.id}:${attempt}`,

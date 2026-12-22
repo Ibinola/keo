@@ -606,6 +606,8 @@ export interface ChainProgress {
   deadlinePassed: boolean;
   state: string;
   isSelf: boolean;
+  /** Who already has a verified wallet: an acceptance names both, so both must exist first. */
+  wallets: { organizer: boolean; recipient: boolean };
   offer: { digest: string; expiresAtUnix: number; status: string } | null;
   acceptance: {
     status: string;
@@ -672,6 +674,11 @@ export async function chainProgress(
         : c.state,
     deadlinePassed: c.deadlineUnix <= deps.now(),
     isSelf: c.isSelf,
+    wallets: {
+      organizer: (await deployedWalletOf(deps.db, c.organizerId)) !== null,
+      recipient:
+        c.recipientId !== null && (await deployedWalletOf(deps.db, c.recipientId)) !== null,
+    },
     offer: o ? { digest: o.digest, expiresAtUnix: Number(o.expiresAt), status: o.status } : null,
     acceptance: acc
       ? {
