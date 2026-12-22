@@ -74,7 +74,26 @@ Verified means an automated test or a public transaction shows it. Phone results
 
 ## Test results
 
-RESULTS
+23 December, one Mac, on `4db61ba`. The commit after it adds one test and this text; `npm run check` and both unit test rows were run again with that test. Suites that use PostgreSQL ran on version 16. Nothing was signed or sent on Stellar.
+
+| Check                                                       | Runtime                    | Passed                 | Failed | Skipped                                            |
+| ----------------------------------------------------------- | -------------------------- | ---------------------- | ------ | -------------------------------------------------- |
+| `npm run check`                                             | Node 24.7                  | all                    | 0      |                                                    |
+| `npm run test:pg` (shared, database, web, scripts, replay)  | Node 24.7, PostgreSQL 16   | 396 (137, 221, 32, 6)  | 0      | 1: compares with `Keo.html`, not in the repository |
+| `npm test`, clean clone                                     | Node 22.13.0, PGlite       | 390 (134, 219, 31, 6)  | 0      | 7: six need PostgreSQL, one `Keo.html`             |
+| `npm run build`                                             | Node 24.7                  | yes                    |        |                                                    |
+| `npm run test:e2e`, on PGlite and on PostgreSQL             | Node 24.7, Chrome          | 19 and 19              | 0      | Live Testnet steps are off                         |
+| `npm run test:ui`                                           | Node 24.7, Chrome          | 37                     | 0      |                                                    |
+| `npm run test:demo`, clean clone                            | Node 22.13.0, Chrome       | 19                     | 0      |                                                    |
+| `npm run test:experiments`, `npm run test:deployment`       | Node 24.7                  | 42 and 19              | 0      |                                                    |
+| `npm run test:contracts`, format, clippy; `npm run test:e7` | Rust 1.100.1, CLI 30.0.1   | 28 and 21; 17          | 0      |                                                    |
+| `npm run verify:replay` (live)                              | Node 22.13.0               | 8 of 8                 | 0      |                                                    |
+| `npm run verify:deployment` (live)                          | Node 22.13.0               | 136, 2 allowed changes | 0      |                                                    |
+| `npm run db:reset`, `npm run db:seed`, clean clone          | Node 22.13.0, local PGlite | yes                    |        |                                                    |
+
+The judge path was also run from a clean clone with all outside network blocked: ready in 8 seconds, every page served, and Ctrl+C removed only its own database.
+
+**Not run:** CI on this branch (it starts with the pull request, and adds PostgreSQL 18 and Linux); a real phone; a real passkey; anything new on Testnet; the beta with this code. The browser suites use a virtual passkey.
 
 ## Judge access
 

@@ -8,6 +8,9 @@ import {
   getChainCollection,
   getChainRequest,
   inviteRecipient,
+  loadMigrations,
+  migrate,
+  openTestDatabase,
   respondToRecipientInvitation,
   tryAcquireLease,
   releaseLease,
@@ -159,6 +162,47 @@ test('a failed revocation can be tried again', async () => {
   )[0]!;
   assert.equal(status, 'revoked');
   assert.equal((await getChainRequest(w.db, linked)).status, 'confirmed');
+});
+
+test('collections already stuck under the old rule recover once migration 0011 is applied', async () => {
+  const db = await openTestDatabase();
+  await migrate(
+    db,
+    loadMigrations().filter((m) => m.name < '0011'),
+  );
+  const w = await world(db);
+  const { recipient, id, prep } = await invited(w);
+  // A failed acceptance could not be repeated.
+  w.chain.sendMode = 'fail_onchain';
+  await approveAs(w, recipient, await prep());
+  w.chain.sendMode = 'ok';
+  const again = await prep();
+  await assert.rejects(approveAs(w, recipient, again), /identity and evidence cannot change/);
+  assert.deepEqual(await migrate(db), ['0011_approval_retry.sql']);
+  await approveAs(w, recipient, again);
+  assert.equal((await getChainCollection(db, id)).state, 'accepted');
+  await db.close();
+
+  // A repeated revocation landed but was never recorded.
+  const old = await openTestDatabase();
+  await migrate(
+    old,
+    loadMigrations().filter((m) => m.name < '0011'),
+  );
+  const x = await world(old);
+  const s = await invited(x);
+  await approveAs(x, s.recipient, await s.prep());
+  x.chain.sendMode = 'fail_onchain';
+  await approveAs(x, s.recipient, await s.prep('factory.revoke'));
+  x.chain.sendMode = 'ok';
+  await assert.rejects(approveAs(x, s.recipient, await s.prep('factory.revoke')));
+  assert.equal((await getChainCollection(old, s.id)).state, 'revocation_pending');
+  const sent = x.chain.sent.length;
+  await migrate(old);
+  await reconcileCollection(x.deps, s.recipient.id, s.id);
+  assert.equal((await getChainCollection(old, s.id)).state, 'revoked');
+  assert.equal(x.chain.sent.length, sent, 'recovery sends nothing');
+  await old.close();
 });
 
 test('close to the deadline, a revoked recipient can be invited and accept again', async () => {
