@@ -13,6 +13,7 @@ Local branch `submission`, based on `wallet-affordability`. Not pushed. See D66.
 - Results for `7359628` on 22 Dec, one Mac (Node 24.7): `npm run check`, build, unit tests, PostgreSQL 15.14 (336 passed, none skipped), experiments 42, deployment 19, interface 32, account 18, judge journey 16. `verify:replay` 8 of 8 live; `verify:deployment` 136 verified, 0 failed.
 - Clean clone: `npm ci`, then the judge journey passed. A second copy started and served its pages with outbound network blocked and fake credentials planted, and deleted its database on exit. Not run: contract tests (contracts unchanged), CI, a real phone, Node 22.13.
 - After Codex's review of `b3d6a31`: each demo run creates its own database folder and removes only that one; the browser test stops the demo on every way out; the absent `Keo.html` comparison is reported as skipped; statements that wallets cannot be created were corrected.
+- Browser suites (branch `collection-lifecycle`): the account and interface suites now stop their own server, browser and database on every way out (`apps/web/e2e/suite-process.mjs`), never delete a name they did not create, and refuse a port in use. Not covered: `kill -9` of the suite itself; a PostgreSQL throwaway database also stays if the process is ended by `process.exit` or that server is unreachable.
 - Remaining: this work must reach `main` before the deadline (maintainer's decision), a run by a second person, a real-phone check, and the maintainer-only items in [hackathon.md](hackathon.md).
 
 ## Private beta preparation · 22 December 2026

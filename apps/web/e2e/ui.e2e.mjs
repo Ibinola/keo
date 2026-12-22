@@ -7,19 +7,19 @@
 // authenticator. They prove the interface's behaviour only, never a payment, Touch ID or a phone.
 //
 // Usage: npm run build && npm run test:ui   (needs Google Chrome; KEO_UI_PORT overrides port 3240)
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
-import { rmSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { Keypair } from '@stellar/stellar-sdk';
 import { chromium } from 'playwright-core';
+import { createDemoDatabase } from '../../../scripts/demo-db.mjs';
+import { portIsFree } from '../../../scripts/demo-env.mjs';
+import { BROWSER, startServer, withCleanup } from './suite-process.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const PORT = Number(process.env.KEO_UI_PORT ?? 3240);
 const BASE = `http://localhost:${PORT}`;
-const DB_DIR = `.local/ui-e2e-${process.pid}`;
 const WIDTHS = [320, 375, 390, 768, 1024, 1440];
 let failures = 0;
 let passes = 0;
@@ -35,35 +35,24 @@ async function step(name, fn) {
   }
 }
 
-const portFree = () =>
-  new Promise((r) => {
-    const s = createServer();
-    s.once('error', () => r(false));
-    s.listen(PORT, () => s.close(() => r(true)));
+function seed(dir) {
+  const out = execFileSync(process.execPath, ['--import', 'tsx', 'apps/web/test/ui-seed.ts', dir], {
+    cwd: ROOT,
+    env: { ...process.env, TSX_TSCONFIG_PATH: 'apps/web/test/tsconfig.json' },
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
   });
-
-function seed() {
-  const out = execFileSync(
-    process.execPath,
-    ['--import', 'tsx', 'apps/web/test/ui-seed.ts', DB_DIR],
-    {
-      cwd: ROOT,
-      env: { ...process.env, TSX_TSCONFIG_PATH: 'apps/web/test/tsconfig.json' },
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'inherit'],
-    },
-  );
   return JSON.parse(out.trim().split('\n').at(-1));
 }
 
-function startServer() {
-  return spawn(resolve(ROOT, 'node_modules', '.bin', 'next'), ['start', '-p', String(PORT)], {
+const startKeo = (dir) =>
+  startServer(resolve(ROOT, 'node_modules', '.bin', 'next'), ['start', '-p', String(PORT)], {
     cwd: resolve(ROOT, 'apps', 'web'),
     env: {
       ...process.env,
       NODE_ENV: 'production',
       KEO_APP_ENV: 'local',
-      KEO_PGLITE_DIR: DB_DIR,
+      KEO_PGLITE_DIR: dir,
       KEO_WEBAUTHN_ORIGINS: BASE,
       DATABASE_URL: '',
       KEO_INDEXER: 'off',
@@ -72,19 +61,7 @@ function startServer() {
       TEST_FUNDS_TREASURY_SECRET: Keypair.random().secret(),
       KEO_ENVELOPE_KEY: randomBytes(32).toString('base64'),
     },
-    stdio: 'ignore',
-    detached: true, // own process group, so stop() also ends next-server's child process
   });
-}
-
-async function stop(child) {
-  if (child.exitCode !== null) return;
-  const exited = new Promise((r) => child.once('exit', r));
-  process.kill(-child.pid, 'SIGTERM');
-  const timer = setTimeout(() => process.kill(-child.pid, 'SIGKILL'), 8_000);
-  await exited;
-  clearTimeout(timer);
-}
 
 /** Runs in the page: everything that is wrong with the current layout. */
 function inspect() {
@@ -160,23 +137,16 @@ function contrast() {
   return [...bad];
 }
 
-if (!(await portFree())) throw new Error(`port ${PORT} is in use; set KEO_UI_PORT`);
-const data = seed();
-const server = startServer();
-const browser = await chromium.launch({ channel: 'chrome' });
-
-try {
-  for (let i = 0; ; i++) {
-    if (
-      await fetch(`${BASE}/api/health`).then(
-        (r) => r.ok,
-        () => false,
-      )
-    )
-      break;
-    if (i > 80) throw new Error('server did not start');
-    await new Promise((r) => setTimeout(r, 250));
-  }
+if (!(await portIsFree(PORT))) throw new Error(`port ${PORT} is in use; set KEO_UI_PORT`);
+await withCleanup(async (own) => {
+  const db = createDemoDatabase(ROOT, PORT, undefined, 'ui-e2e');
+  own(db.remove, db.remove);
+  const data = seed(db.dir);
+  const server = startKeo(db.dir);
+  own(server.stop, server.kill);
+  const browser = await chromium.launch(BROWSER);
+  own(() => browser.close());
+  await server.ready(`${BASE}/api/health`);
 
   const open = async (who, options = {}) => {
     const context = await browser.newContext({
@@ -931,10 +901,6 @@ try {
       await p.context.close();
     },
   );
-} finally {
-  await browser.close();
-  await stop(server);
-  rmSync(resolve(ROOT, DB_DIR), { recursive: true, force: true });
-}
+});
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

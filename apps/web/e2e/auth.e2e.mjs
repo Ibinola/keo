@@ -3,23 +3,24 @@
 // automated evidence only; it is NOT real-device (Touch ID) evidence.
 //
 // Usage: npm run build && npm run test:e2e   (needs Google Chrome; starts its own server on
-// port 3200 (or KEO_E2E_PORT) with a throwaway database at .local/e2e, removed before and after the run).
+// port 3200 (or KEO_E2E_PORT) with its own new database in .local, removed after the run).
 //
 // Offline by default: the chain secrets are blanked, so every network step must fail closed.
 // KEO_E2E_TESTNET=1 (with FEE_SPONSOR_SECRET, KEO_ENVELOPE_KEY and, only with KEO_E2E_GRANT=refused
 // or confirmed, TEST_FUNDS_TREASURY_SECRET in the environment; otherwise the treasury is blanked) also runs the real Stellar Testnet journey:
 // wallets, invitation, acceptance, check code, revocation, activation and a self-collection.
-import { spawn } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { createDemoDatabase } from '../../../scripts/demo-db.mjs';
+import { portIsFree } from '../../../scripts/demo-env.mjs';
+import { BROWSER, startServer, withCleanup } from './suite-process.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const WEB = resolve(ROOT, 'apps', 'web');
 const PORT = Number(process.env.KEO_E2E_PORT ?? 3200); // override when 3200 is taken
 const BASE = `http://localhost:${PORT}`;
-const DB_DIR = '.local/e2e';
 // Optional: run the app server on PostgreSQL (the hosted engine, D55) instead of PGlite. A fresh
 // throwaway database is created on that server for this run and dropped afterwards.
 const PG_URL = process.env.KEO_E2E_DATABASE_URL ?? '';
@@ -34,14 +35,14 @@ async function pgAdmin(sql) {
     await c.end();
   }
 }
-const PG_DB = `keo_e2e_${Date.now().toString(36)}`;
+const PG_DB = `keo_e2e_${randomBytes(8).toString('hex')}`;
 const TESTNET = process.env.KEO_E2E_TESTNET === '1';
 const evidence = [];
 const results = [];
 let serverLog = '';
 
-function startServer() {
-  const child = spawn(
+function startKeo(dir) {
+  const server = startServer(
     resolve(ROOT, 'node_modules', '.bin', 'next'),
     ['start', '-p', String(PORT)],
     {
@@ -50,7 +51,7 @@ function startServer() {
         ...process.env,
         NODE_ENV: 'production',
         KEO_APP_ENV: 'local',
-        KEO_PGLITE_DIR: DB_DIR,
+        KEO_PGLITE_DIR: dir,
         KEO_WEBAUTHN_ORIGINS: BASE,
         DATABASE_URL: pgDatabaseUrl,
         KEO_DATABASE_TLS: pgDatabaseUrl ? 'off' : '',
@@ -63,55 +64,25 @@ function startServer() {
           : { FEE_SPONSOR_SECRET: '', TEST_FUNDS_TREASURY_SECRET: '', KEO_ENVELOPE_KEY: '' }),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
-      detached: true, // own process group, so stop() also ends next-server's child process
     },
   );
-  child.stdout.on('data', (d) => (serverLog += d));
-  child.stderr.on('data', (d) => (serverLog += d));
-  return child;
+  for (const s of [server.child.stdout, server.child.stderr]) s.on('data', (d) => (serverLog += d));
+  return server;
 }
 
-async function waitUp() {
-  for (let i = 0; i < 120; i++) {
-    try {
-      const r = await fetch(`${BASE}/api/health`);
-      if (r.ok) return;
-    } catch {
-      /* not yet */
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error('server did not start');
-}
-
-async function stop(child) {
-  if (child.exitCode !== null) return;
-  const exited = new Promise((r) => child.once('exit', () => r('exited')));
-  process.kill(-child.pid, 'SIGTERM');
-  // next start may keep serving open keep-alive connections after SIGTERM (seen on Linux CI).
-  // After 10 s the process group is killed: a restart after a hard stop must still keep the data.
-  const how = await Promise.race([
-    exited,
-    new Promise((r) => setTimeout(() => r('timeout'), 10_000)),
-  ]);
-  if (how === 'timeout') {
+/**
+ * Stops the server before a restart. `next start` may keep serving open keep-alive connections
+ * after SIGTERM (seen on Linux CI); it is then killed: a restart must still keep the data.
+ */
+async function stopForRestart(server) {
+  if ((await server.stop()) === 'killed')
     console.log('  (server did not stop within 10 s of SIGTERM; killed)');
-    process.kill(-child.pid, 'SIGKILL');
-    await exited;
-  }
-  // Wait until the port is free so a restart never talks to the old process.
-  for (let i = 0; i < 40; i++) {
-    try {
-      await fetch(`${BASE}/api/health`);
-    } catch {
-      // Port closed; give the old process time to release the embedded database (PGlite is
-      // single-process: two servers must never open the same directory at once).
-      await new Promise((r) => setTimeout(r, 2000));
-      return;
-    }
+  for (let i = 0; !(await portIsFree(PORT)); i++) {
+    if (i > 40) throw new Error('old server still answering');
     await new Promise((r) => setTimeout(r, 250));
   }
-  throw new Error('old server still answering');
+  // PGlite is single-process: two servers must never open the same directory at once.
+  await new Promise((r) => setTimeout(r, 2000));
 }
 
 async function step(name, fn) {
@@ -265,24 +236,33 @@ async function noOverflow(page, path) {
 }
 
 // ------------------------------------------------------------------ run
-rmSync(resolve(ROOT, DB_DIR), { recursive: true, force: true });
-if (PG_URL) {
-  await pgAdmin(`create database ${PG_DB}`);
-  const u = new URL(PG_URL);
-  u.pathname = `/${PG_DB}`;
-  pgDatabaseUrl = u.toString();
-  console.log('database: PostgreSQL (throwaway database for this run)');
-}
-try {
-  await fetch(`${BASE}/api/health`);
-  throw new Error(`port ${PORT} is already in use; stop that server first`);
-} catch (e) {
-  if (String(e?.message).startsWith('port')) throw e;
-}
-let server = startServer();
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
-try {
-  await waitUp();
+if (!(await portIsFree(PORT))) throw new Error(`port ${PORT} is already in use; set KEO_E2E_PORT`);
+await withCleanup(async (own) => {
+  const db = createDemoDatabase(ROOT, PORT, undefined, 'e2e');
+  own(db.remove, db.remove);
+  if (PG_URL) {
+    // `create database` fails on a name that exists, so only a database made here is ever dropped.
+    let made = false;
+    const creating = pgAdmin(`create database ${PG_DB}`).then(() => (made = true));
+    own(async () => {
+      await creating.catch(() => undefined);
+      if (made) await pgAdmin(`drop database if exists ${PG_DB} with (force)`);
+    });
+    await creating;
+    const u = new URL(PG_URL);
+    u.pathname = `/${PG_DB}`;
+    pgDatabaseUrl = u.toString();
+    console.log('database: PostgreSQL (throwaway database for this run)');
+  }
+  const start = () => {
+    const s = startKeo(db.dir);
+    own(s.stop, s.kill);
+    return s;
+  };
+  let server = start();
+  const browser = await chromium.launch({ ...BROWSER, headless: true });
+  own(() => browser.close());
+  await server.ready(`${BASE}/api/health`);
   const dorcas = await person(browser);
   const { page } = dorcas;
   let draftCollection = null;
@@ -489,9 +469,9 @@ try {
   );
 
   await step('the draft and session survive a server restart', async () => {
-    await stop(server);
-    server = startServer();
-    await waitUp();
+    await stopForRestart(server);
+    server = start();
+    await server.ready(`${BASE}/api/health`);
     await page.goto('/collections');
     await page.getByText('Choir travel fund').waitFor();
     await page.getByText("Nafiu's wedding").first().waitFor();
@@ -921,13 +901,7 @@ try {
     ])
       await noOverflow(page, path);
   });
-} finally {
-  await browser.close();
-  await stop(server);
-  rmSync(resolve(ROOT, DB_DIR), { recursive: true, force: true });
-  if (pgDatabaseUrl)
-    await pgAdmin(`drop database if exists ${PG_DB} with (force)`).catch(() => undefined);
-}
+});
 
 if (evidence.length) {
   console.log('\nTestnet evidence (public identifiers):');
