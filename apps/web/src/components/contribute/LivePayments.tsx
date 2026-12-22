@@ -238,11 +238,14 @@ export function LivePayments({
   type,
   title,
   recipientName = null,
+  checked = null,
 }: {
   collectionId: string;
   type: CollectionType;
   title: string;
   recipientName?: string | null;
+  /** The balance check the page was rendered with. Archiving checks too, outside this panel. */
+  checked?: string | null;
 }) {
   const [view, setViewState] = useState<View | { configured: false } | null>(null);
   const [error, setError] = useState<{ text: string; code: string | null } | null>(null);
@@ -258,7 +261,7 @@ export function LivePayments({
   const key = useRef<{ amount: string; key: string } | null>(null);
   const path = `/api/collections/${collectionId}/contributions`;
   const router = useRouter();
-  const seenReceipts = useRef<number | null>(null);
+  const seen = useRef<string | null>(null);
   // One lock for this panel and the release panel inside it: no two requests at once.
   const lockRef = useRef<ActionLock | null>(null);
   lockRef.current ??= createActionLock(setBusy);
@@ -329,13 +332,27 @@ export function LivePayments({
 
   const v = view && view.configured ? view : null;
   const shownAttempts = v ? visibleAttempts(v.attempts, prep?.requestId) : [];
-  // The totals above this panel are rendered by the server: refresh them when a receipt appears.
-  const receiptCount = v ? v.receipts.length + (v.release?.payouts.length ?? 0) : null;
+  // The status and totals above this panel are rendered by the server: refresh them when a receipt
+  // appears, or when a check changes what is known about the balance (late money, a failed check).
+  const known = v
+    ? [
+        v.receipts.length + (v.release?.payouts.length ?? 0),
+        v.verification.status,
+        v.reconciliation?.outcome,
+        v.reconciliation?.onChainBalanceBase,
+      ].join()
+    : null;
   useEffect(() => {
-    if (receiptCount === null) return;
-    if (seenReceipts.current !== null && receiptCount > seenReceipts.current) router.refresh();
-    seenReceipts.current = receiptCount;
-  }, [receiptCount, router]);
+    if (known === null) return;
+    if (seen.current !== null && known !== seen.current) router.refresh();
+    seen.current = known;
+  }, [known, router]);
+  const shownCheck = useRef(checked);
+  useEffect(() => {
+    if (shownCheck.current === checked) return;
+    shownCheck.current = checked;
+    void load();
+  }, [checked, load]);
   const pending = v?.attempts.some((a) => PENDING.includes(a.state)) ?? false;
   const releasePending =
     v?.release?.requests.some((q) => q.state === 'sent' || q.state === 'uncertain') ?? false;

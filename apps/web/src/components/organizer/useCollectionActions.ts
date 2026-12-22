@@ -47,6 +47,8 @@ export function useCollectionActions(collectionId: string): CollectionActions {
         toast(name === 'archive' ? 'Archived. You can find it in History.' : 'Restored.');
       }
     } catch (e) {
+      // That id can never make this copy, so the next try starts with a new one.
+      if (e instanceof ApiError && e.code === 'CONFLICT') draftId.current = null;
       setError(
         e instanceof ApiError
           ? e.message

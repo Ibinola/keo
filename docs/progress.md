@@ -2,6 +2,17 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## After Codex's audit of the lifecycle work · 22 December 2026
+
+Same branch, on top of `2a7bb0e`. Not pushed. See D68 and [late money and old balances](lifecycle.md#late-money-and-old-balances).
+
+- Tests on Node 22.13: Codex's fixture patch applied unchanged. The suite failed there before it and passes with it.
+- Duplicate: a copy and its audit entry are written together; retries, races, edited copies, unrelated ids and a failed audit write are tested on PGlite and PostgreSQL.
+- Late money: archiving an opened collection reads the network first and is refused without a confirmed balance. Old and failed checks are labelled. Nothing promises instant resurfacing.
+- No migration, contract, policy, sponsorship, release or indexer change.
+- Results on 22 Dec, one Mac: `npm run check` and build. On Node 24.7 and on 22.13.0: unit, script and replay tests 380 passed, 7 skipped (they need PostgreSQL or the absent `Keo.html`); PostgreSQL 15 386 passed, one replay test skipped. Account suite 19 on PGlite (22.13) and 19 on PostgreSQL (24.7), interface 36 (24.7), judge journey 19 (22.13), experiments 42 and deployment 19 (24.7).
+- Not run: contract tests (contracts unchanged), CI, a real phone, a real passkey, anything on Testnet.
+
 ## Collection lifecycle · 22 December 2026
 
 Local branch `collection-lifecycle`, based on `d20d94a`. Not pushed. See D67 and [lifecycle](lifecycle.md).

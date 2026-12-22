@@ -139,6 +139,21 @@ async function main() {
     archived: true,
   });
 
+  // Opened three days ago, closed since, and nobody paid (D68).
+  const today = w.chain.now;
+  const made = (today - 3 * 86_400) * 1000;
+  w.chain.now = made / 1000;
+  const over = await activeCollection(
+    w,
+    {
+      title: 'Farewell card for Coach Bello',
+      deadlineLocal: new Date(made + 2 * 86_400_000).toISOString().slice(0, 16),
+    },
+    made,
+  );
+  w.chain.now = today;
+  await checkCollection(w.deps, over.organizer.id, over.id);
+
   const out = {
     people: {
       organizer: await session(min.organizer),
@@ -149,6 +164,7 @@ async function main() {
       organizerNoWallet: await session(tunde),
       recipientNoWallet: await session(bola),
       waitingRecipient: await session(ngozi),
+      closedOrganizer: await session(over.organizer),
     },
     collections: {
       minimum: { id: min.id, code: await codeOf(min.id) },
@@ -160,6 +176,7 @@ async function main() {
       waiting: { id: waiting },
       uninvited: { id: uninvited },
       cancelled: { id: cancelled },
+      closed: { id: over.id },
     },
   };
   await db.close();

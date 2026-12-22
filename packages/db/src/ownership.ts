@@ -2,12 +2,14 @@
 // Every read and write takes the VERIFIED account id from the session; nothing here accepts a
 // role, member number or owner from the caller. Unknown and unauthorized look the same (NOT_FOUND).
 import {
+  BALANCE_CURRENT_SECONDS,
   KeoError,
   projectForRoles,
   resolveRoleSet,
   hasAnyRole,
   type AccountCollectionView,
   type Asset,
+  type BalanceCheck,
   type CollectionState,
   type CollectionType,
   type DisplayCurrency,
@@ -299,8 +301,13 @@ export interface AccountCollectionSummary {
   payouts: number;
   /** A step for this collection, or this account's own payment, was sent and is not settled. */
   pending: boolean;
-  /** The last check found that the records and the network balance do not agree. */
+  /**
+   * The last comparison found that the records and the network balance do not agree, or a check
+   * that could not finish saw a balance the index has not caught up with.
+   */
   unmatched: boolean;
+  /** How recently the balance was confirmed. Null for a collection that never opened. */
+  check: BalanceCheck | null;
   /** This account's own preference; nobody else sees it. */
   archived: boolean;
   /** The latest recipient invitation. Organizer only. */
@@ -323,6 +330,15 @@ export async function listAccountCollections(
             (select rr.outcome from reconciliation_runs rr
               where rr.collection_id = c.id and rr.outcome in ('reconciled','mismatch','history_gap')
               order by rr.checked_at desc, rr.id limit 1) as compared,
+            last.outcome as last_outcome,
+            (last.outcome = 'lag' and last.onchain_balance_base <> last.projected_balance_base
+              and coalesce((select k.covered_ledger from indexer_cursors k
+                             where k.network = 'testnet' and k.stream = 'pot:' || c.pot_address), 0)
+                  < last.balance_ledger) as uncounted,
+            good.at as confirmed_at,
+            good.at > now() - make_interval(secs => $3) as recent,
+            exists (select 1 from pot_verifications v where v.collection_id = c.id
+                     and v.status <> 'verified' and v.checked_at > good.at) as failed_since,
             (exists (select 1 from transaction_requests q
                       where q.collection_id = c.id and q.status in ('submitting','submitted','uncertain')
                         and (q.operation like 'factory.%' or q.operation = 'pot.release' or q.actor_user_id = $1))
@@ -341,6 +357,13 @@ export async function listAccountCollections(
        left join users r on r.id = c.recipient_id
        left join members m on m.collection_id = c.id and m.user_id = $1
        left join collection_archives ar on ar.collection_id = c.id and ar.user_id = $1
+       left join lateral (
+         select rr.outcome, rr.onchain_balance_base, rr.projected_balance_base, rr.balance_ledger
+           from reconciliation_runs rr where rr.collection_id = c.id and rr.outcome is not null
+          order by rr.checked_at desc, rr.id limit 1) last on true
+       left join lateral (
+         select max(rr.checked_at) as at from reconciliation_runs rr
+          where rr.collection_id = c.id and rr.outcome = 'reconciled') good on true
        cross join lateral (
          select coalesce(sum(case e.name when 'transfer' then e.amount else -e.amount end), 0) as held,
                 count(*) filter (where e.name = 'released' and e.amount > 0) as payouts
@@ -349,7 +372,7 @@ export async function listAccountCollections(
       where not c.is_synthetic and (c.organizer_id = $1 or c.recipient_id = $1 or m.user_id = $1)
         and ($2::uuid is null or c.id = $2)
       order by c.created_at desc`,
-    [accountId, onlyId],
+    [accountId, onlyId, BALANCE_CURRENT_SECONDS],
   );
   return rows.map((r) => ({
     id: r.id as string,
@@ -373,7 +396,19 @@ export async function listAccountCollections(
       ['acceptance_pending', 'revocation_pending', 'activation_pending'].includes(
         r.state as string,
       ),
-    unmatched: r.compared === 'mismatch' || r.compared === 'history_gap',
+    unmatched: r.compared === 'mismatch' || r.compared === 'history_gap' || r.uncounted === true,
+    check:
+      r.state !== 'active'
+        ? null
+        : {
+            state:
+              r.last_outcome !== 'reconciled' || r.failed_since === true
+                ? 'unconfirmed'
+                : r.recent === true
+                  ? 'current'
+                  : 'old',
+            at: r.confirmed_at ? new Date(r.confirmed_at as string).toISOString() : null,
+          },
     archived: r.archived_at !== null,
     invitation: (r.invitation as InvitationStatus | null) ?? null,
   }));

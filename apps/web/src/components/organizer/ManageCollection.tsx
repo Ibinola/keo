@@ -271,7 +271,8 @@ export function ManageCollection({
             {archived
               ? 'It is under Archived in your History. Restore it to list it with the rest.'
               : 'Put it under Archived in your History. Only your own list changes: the record, the payments and everyone else’s access stay the same.'}{' '}
-            If money arrives later, it shows in Active again by itself.
+            If money arrives later, it moves back to Active once Keo finds it, which can take a
+            while.
           </Choice>
         )}
       </ul>

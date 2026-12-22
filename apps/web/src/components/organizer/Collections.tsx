@@ -239,8 +239,7 @@ const EMPTY: Record<CollectionTab, { title: string; body: string }> = {
 const NOTE: Record<CollectionTab, string> = {
   active: 'Open collections, and any that still need something from you or have money to send.',
   drafts: 'Not finished. You can change anything.',
-  history:
-    'Closed, cancelled and archived. If money arrives late, the collection goes back to Active.',
+  history: 'Closed, cancelled and archived. Money that arrives late can take a while to show.',
 };
 
 function Cards({ list }: { list: CollectionSummary[] }) {

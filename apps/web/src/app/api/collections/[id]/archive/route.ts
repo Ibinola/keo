@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
-import { setArchived } from '@keo/db';
 import { KeoError } from '@keo/shared';
+import { putAway } from '../../../../../server/archive';
+import { getChainDeps } from '../../../../../server/chain/deps';
 import { getDb } from '../../../../../server/db';
 import {
   errorResponse,
@@ -20,7 +21,12 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     const { id } = await params;
     const { archived } = await readJson(req);
     if (typeof archived !== 'boolean') throw new KeoError('REQUEST_REFUSED', 'archived');
-    await setArchived(await getDb(), { collectionId: id, accountId: s.accountId, archived });
+    if (archived) await guardMutation(req, 'chain'); // may read the network
+    await putAway(await getDb(), getChainDeps, {
+      collectionId: id,
+      accountId: s.accountId,
+      archived,
+    });
     return ok({ archived });
   } catch (e) {
     return errorResponse(e);

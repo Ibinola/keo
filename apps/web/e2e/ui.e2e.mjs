@@ -307,6 +307,30 @@ await withCleanup(async (own) => {
     await context.close();
   });
 
+  await step(
+    'closed, and the network cannot be reached: said plainly, and not archived',
+    async () => {
+      const context = await open('closedOrganizer', { viewport: { width: 375, height: 812 } });
+      const page = await context.newPage();
+      await settle(page, `/collections/${data.collections.closed.id}`);
+      const flag = page.getByText('Balance not confirmed', { exact: true });
+      await page.getByText('The closing date has passed and nothing was collected.').waitFor();
+      assert.equal(await flag.count(), 0);
+      // The server has no network here (see STELLAR_RPC_URL): the check archiving needs cannot finish.
+      await page.getByRole('button', { name: 'Archive', exact: true }).click();
+      await page.getByText(/so this collection was not archived/).waitFor();
+      await flag.waitFor();
+      await page.getByText('The network could not be reached').first().waitFor(); // the panel agrees
+      await page.getByText(/money that arrived late may not show yet.*last confirmed on/).waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Restore', exact: true }).count(), 0);
+      await settle(page, '/collections?tab=history');
+      await page
+        .getByRole('link', { name: 'Farewell card for Coach Bello, Closed, Balance not confirmed' })
+        .waitFor();
+      await context.close();
+    },
+  );
+
   await step('late money is easy to find: in Active, labelled, for everyone in it', async () => {
     for (const who of ['flexOrganizer', 'member']) {
       const context = await open(who);

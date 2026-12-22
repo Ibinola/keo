@@ -157,6 +157,7 @@ export function AccountCollection({
               type={c.type}
               title={c.title}
               recipientName={c.recipientName}
+              checked={facts.check && `${facts.check.state} ${facts.check.at}`}
             />
             <Contributors c={c} />
             {steps}

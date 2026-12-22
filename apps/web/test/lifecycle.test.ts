@@ -7,6 +7,9 @@ import {
   accountCollectionSummary,
   cancelCollection,
   cancelRecipientInvitation,
+  createAccountDraft,
+  deleteAccountDraft,
+  getAccountDraft,
   getAccountCollection,
   getChainCollection,
   getChainRequest,
@@ -18,17 +21,27 @@ import {
   migrate,
   releaseRecipient,
   respondToRecipientInvitation,
+  saveAccountDraft,
   setArchived,
   type Db,
   type SqlClient,
 } from '@keo/db';
-import { canArchive, cancelCheck, shelfOf, type CollectionState, type Standing } from '@keo/shared';
+import {
+  canArchive,
+  cancelCheck,
+  KeoError,
+  shelfOf,
+  type CollectionState,
+  type Standing,
+} from '@keo/shared';
 import { summaryFromAccountCollection } from '../src/lib/collections';
 import { parseDraft, type Draft } from '../src/lib/draft';
+import { putAway } from '../src/server/archive';
 import { duplicateCollection } from '../src/server/duplicate';
 import { lockDraftForAccount } from '../src/server/lock';
 import { expireIfDue, prepareApproval, reconcileCollection } from '../src/server/chain/activation';
 import { checkCollection } from '../src/server/chain/contribute';
+import { indexOnce } from '../src/server/chain/worker';
 import { approveRelease, prepareRelease } from '../src/server/chain/release';
 import {
   WEBAUTHN,
@@ -233,6 +246,99 @@ test('changing your mind: duplicate a locked collection and receive the money yo
   assert.equal(await stateOf(w, mine.id), 'active');
   // A used draft id is refused instead of pointing at a locked collection.
   assert.equal(await code(() => duplicateCollection(w.db, at)), 'CONFLICT');
+});
+
+/** The account's drafts that are still editable, and the copies written in the audit history. */
+const copies = async (w: World, who: Person) => ({
+  drafts: (await listAccountDrafts(w.db, who.id))
+    .filter((d) => d.collectionId === null)
+    .map((d) => d.draftId),
+  audit: (
+    await w.db.query<{ source: string; draft: string }>(
+      `select subject_id as source, details->>'draftId' as draft from audit_log
+        where action = 'collection.duplicated' and actor_user_id = $1 order by id`,
+      [who.id],
+    )
+  ).map((r) => [r.source, r.draft]),
+});
+
+test('a repeated duplicate, at once or after editing, is one draft and one audit entry', async () => {
+  const { w, organizer, id } = await pair();
+  const at = { accountId: organizer.id, collectionId: id, draftId: 'samecopy1' };
+  const taps = await Promise.all(Array.from({ length: 6 }, () => duplicateCollection(w.db, at)));
+  assert.deepEqual(
+    taps,
+    taps.map(() => ({ draftId: 'samecopy1' })),
+  );
+  const once = { drafts: ['samecopy1'], audit: [[id, 'samecopy1']] };
+  assert.deepEqual(await copies(w, organizer), once);
+
+  // The answer was lost and the draft was edited meanwhile: the retry finds it, edits and all.
+  const [draft] = (await listAccountDrafts(w.db, organizer.id)).filter((d) => !d.collectionId);
+  const edited = { ...draft!.body, step: 3 };
+  await saveAccountDraft(w.db, organizer.id, 'samecopy1', edited, 1);
+  assert.deepEqual(await duplicateCollection(w.db, at), { draftId: 'samecopy1' });
+  assert.deepEqual(await copies(w, organizer), once);
+  const kept = await getAccountDraft(w.db, organizer.id, 'samecopy1');
+  assert.deepEqual([kept!.revision, kept!.body.step], [2, 3]);
+
+  // Another try with its own id is another copy, with its own entry.
+  await duplicateCollection(w.db, { ...at, draftId: 'nextcopy1' });
+  assert.deepEqual((await copies(w, organizer)).audit, [
+    [id, 'samecopy1'],
+    [id, 'nextcopy1'],
+  ]);
+});
+
+test('a draft id never opens a copy of something else', async () => {
+  const { w, organizer, id: a } = await pair();
+  const b = await lockCollection(w.db, organizer.id, { title: 'Another one' });
+  const copy = (collectionId: string, draftId: string, who = organizer) =>
+    duplicateCollection(w.db, { accountId: who.id, collectionId, draftId });
+  await copy(a, 'copyofa1');
+  const before = JSON.stringify(await getAccountDraft(w.db, organizer.id, 'copyofa1'));
+  assert.equal(await code(() => copy(b, 'copyofa1')), 'CONFLICT');
+  assert.equal(JSON.stringify(await getAccountDraft(w.db, organizer.id, 'copyofa1')), before);
+
+  // A draft typed by hand is not a copy either, even with the id of an entry in the history.
+  await createAccountDraft(w.db, organizer.id, 'typedone1', { step: 1 });
+  assert.equal(await code(() => copy(a, 'typedone1')), 'CONFLICT');
+  assert.deepEqual((await copies(w, organizer)).audit, [[a, 'copyofa1']]);
+
+  // Two collections racing for one id: one copy, and the other request is refused.
+  const race = await Promise.all([a, b].map((x) => code(() => copy(x, 'racedcopy'))));
+  assert.deepEqual([...race].sort(), ['CONFLICT', null].sort());
+  assert.equal((await copies(w, organizer)).audit.length, 2);
+
+  // A copy that was discarded does not come back with a late retry, nor under another source.
+  await deleteAccountDraft(w.db, organizer.id, 'copyofa1');
+  assert.equal(await code(() => copy(a, 'copyofa1')), 'CONFLICT');
+  assert.equal(await getAccountDraft(w.db, organizer.id, 'copyofa1'), null);
+  await copy(b, 'copyofa1');
+  assert.equal(await code(() => copy(a, 'copyofa1')), 'CONFLICT');
+
+  // Ids belong to one account: someone else can use the same one for their own.
+  const other = await w.person('Yusuf', false);
+  const theirs = await lockCollection(w.db, other.id, { title: 'Theirs' });
+  assert.deepEqual(await copy(theirs, 'racedcopy', other), { draftId: 'racedcopy' });
+  assert.equal(await code(() => copy(a, 'racedcopy', other)), 'NOT_FOUND');
+});
+
+test('if the audit entry cannot be written there is no copy, and a retry works', async () => {
+  const { w, organizer, id } = await pair();
+  await w.db.query(`create function test_refuse_audit() returns trigger language plpgsql as
+    $$ begin raise exception 'audit unavailable'; end $$`);
+  await w.db.query(`create trigger test_refuse_audit before insert on audit_log for each row
+    when (new.action = 'collection.duplicated') execute function test_refuse_audit()`);
+  const at = { accountId: organizer.id, collectionId: id, draftId: 'rolledback' };
+  await assert.rejects(duplicateCollection(w.db, at), /audit unavailable/);
+  assert.deepEqual(await copies(w, organizer), { drafts: [], audit: [] });
+  await w.db.query('drop trigger test_refuse_audit on audit_log');
+  assert.deepEqual(await duplicateCollection(w.db, at), { draftId: 'rolledback' });
+  assert.deepEqual(await copies(w, organizer), {
+    drafts: ['rolledback'],
+    audit: [[id, 'rolledback']],
+  });
 });
 
 test('declined and expired invitations: say so, then invite again, copy or cancel', async () => {
@@ -505,6 +611,160 @@ test('funded, paid out, closed and archived: money is never out of sight', async
   // One total per collection: a second list query agrees with the single one.
   const listed = (await listAccountCollections(w.db, ada.id)).find((c) => c.id === id)!;
   assert.deepEqual([listed.heldBase, listed.payouts, listed.invitation], [0n, 2, null]);
+});
+
+/** An opened collection that nobody paid, one minute after its closing date. */
+async function closedEmpty() {
+  const w = await world();
+  const { organizer, recipient, id, pot } = await activeCollection(w);
+  const { deadlineUnix } = await getChainCollection(w.db, id);
+  const after = new Date((deadlineUnix + 60) * 1000);
+  w.chain.now = deadlineUnix + 60;
+  const chain = async () => w.deps;
+  const see = async (who = organizer) => {
+    const s = await view(w, id, who, true);
+    return { tab: s.tab, tags: s.tags.map((t) => t.label), detail: s.status.detail };
+  };
+  const archive = (who = organizer, deps = chain) =>
+    code(() => putAway(w.db, deps, { collectionId: id, accountId: who.id, archived: true }, after));
+  /** Makes every earlier check look `minutes` older (the rows themselves cannot be edited). */
+  const age = async (minutes: number) => {
+    for (const t of ['reconciliation_runs', 'pot_verifications']) {
+      await w.db.query(`alter table ${t} disable trigger user`);
+      await w.db.query(`update ${t} set checked_at = checked_at - make_interval(mins => $1)`, [
+        minutes,
+      ]);
+      await w.db.query(`alter table ${t} enable trigger user`);
+    }
+  };
+  return { w, organizer, recipient, id, pot, after, see, archive, age };
+}
+
+test('late money the index has not seen yet stops archiving, and shows', async () => {
+  const { w, organizer, id, pot, see, archive } = await closedEmpty();
+  await checkCollection(w.deps, organizer.id, id);
+  assert.deepEqual(await see(), {
+    tab: 'history',
+    tags: [],
+    detail: 'The closing date has passed and nothing was collected.',
+  });
+  // Sent straight to the collection. Nothing has indexed it, so the records still say zero.
+  w.chain.externalPayment(pot, USDC);
+  assert.equal((await accountCollectionSummary(w.db, id, organizer.id)).heldBase, 0n);
+  const sent = w.chain.sent.length;
+  assert.equal(await archive(), 'ARCHIVE_REFUSED');
+  const now = await see();
+  assert.deepEqual([now.tab, now.tags], ['active', ['1.00 test USDC to send']]);
+  assert.equal((await accountCollectionSummary(w.db, id, organizer.id)).archived, false);
+  assert.equal(w.chain.sent.length, sent, 'a check signs and sends nothing');
+});
+
+test('archiving needs a balance confirmed just now, not an old or unfinished check', async () => {
+  const { w, organizer, id, after, see, archive, age } = await closedEmpty();
+  const direct = () =>
+    code(() =>
+      setArchived(w.db, { collectionId: id, accountId: organizer.id, archived: true }, after),
+    );
+  assert.equal(await direct(), 'BALANCE_UNCONFIRMED', 'never checked');
+  assert.deepEqual((await see()).tags, ['Balance not confirmed']);
+  await checkCollection(w.deps, organizer.id, id);
+  await age(2);
+  assert.equal(await direct(), 'BALANCE_UNCONFIRMED', 'two minutes ago is not now');
+
+  // The network, its events or this server's connection to it can be missing.
+  w.chain.down = true;
+  assert.equal(await archive(), 'BALANCE_UNCONFIRMED');
+  w.chain.down = false;
+  w.chain.advance(10); // ledgers the index has not read
+  w.chain.eventsDown = true;
+  assert.equal(await archive(), 'BALANCE_UNCONFIRMED');
+  w.chain.eventsDown = false;
+  const missing = () => Promise.reject(new KeoError('CHAIN_NOT_CONFIGURED'));
+  assert.equal(await archive(organizer, missing), 'BALANCE_UNCONFIRMED');
+  const seen = await see();
+  assert.deepEqual([seen.tab, seen.tags], ['history', ['Balance not confirmed']]);
+  assert.match(seen.detail, /could not confirm the balance.*last confirmed on .* WAT\.$/);
+
+  // Everything is back: it is confirmed and put away. Repeating that needs no network.
+  assert.equal(await archive(), null);
+  assert.deepEqual((await see()).tags, ['Archived']);
+  w.chain.down = true;
+  assert.equal(await archive(), null);
+});
+
+test('archived with the index behind: flagged as old, then found, and still payable', async () => {
+  const { w, organizer, recipient, id, pot, see, archive, age } = await closedEmpty();
+  assert.equal(await archive(), null);
+  w.chain.externalPayment(pot, 2n * USDC);
+
+  // Nothing has looked since. The list cannot know about it, and says how old its answer is.
+  await age(11);
+  let s = await see();
+  assert.deepEqual([s.tab, s.tags], ['history', ['Not checked recently', 'Archived']]);
+  assert.match(s.detail, /has not checked the balance recently.*last confirmed on .* WAT\.$/);
+  // The other person in it is told the same, archived or not.
+  assert.deepEqual((await see(recipient)).tags, ['Not checked recently']);
+
+  // The network does not answer at all: said plainly, never shown as confirmed.
+  w.chain.down = true;
+  await checkCollection(w.deps, organizer.id, id);
+  assert.deepEqual((await see()).tags, ['Balance not confirmed', 'Archived']);
+  w.chain.down = false;
+
+  // The balance can be read but not explained yet: money is there, so it is in Active already.
+  w.chain.eventsDown = true;
+  await checkCollection(w.deps, organizer.id, id);
+  for (const who of [organizer, recipient]) {
+    s = await see(who);
+    assert.equal(s.tab, 'active');
+    assert.ok(s.tags.includes('Balance being checked'), s.tags.join());
+    assert.match(s.detail, /do not agree yet/);
+  }
+  assert.equal(await archive(recipient), 'ARCHIVE_REFUSED');
+
+  // The indexer recovers by itself, before anyone opens the page: the exact amount replaces it.
+  w.chain.eventsDown = false;
+  w.chain.advance(10);
+  await indexOnce(w.deps);
+  s = await see();
+  assert.equal(s.tab, 'active');
+  assert.ok(s.tags.includes('2.00 test USDC to send'), s.tags.join());
+  assert.ok(!s.tags.includes('Balance being checked'), s.tags.join());
+
+  // Payout rights never depended on any of this. It still goes to the accepted recipient only.
+  await checkCollection(w.deps, recipient.id, id);
+  const r = await prepareRelease(w.deps, {
+    accountId: recipient.id,
+    collectionId: id,
+    idempotencyKey: 'late-after-archive-1',
+    rpId: 'localhost',
+  });
+  const done = await approveRelease(w.deps, {
+    accountId: recipient.id,
+    requestId: r.requestId,
+    response: sign(recipient, r.challenge),
+    webauthn: WEBAUTHN,
+  });
+  assert.equal(done.state, 'done');
+  assert.equal(w.chain.balances.get(pot), 0n);
+  await checkCollection(w.deps, organizer.id, id);
+  s = await see();
+  assert.deepEqual([s.tab, s.tags], ['history', ['Paid out', 'Archived']]);
+});
+
+test('a collection that never opened has no balance to check and archives offline', async () => {
+  const { w, organizer, id } = await pair();
+  await cancel(w, id, organizer);
+  assert.equal((await accountCollectionSummary(w.db, id, organizer.id)).check, null);
+  const calls = w.chain.eventCalls;
+  w.chain.down = true;
+  await putAway(w.db, async () => assert.fail('no network needed'), {
+    collectionId: id,
+    accountId: organizer.id,
+    archived: true,
+  });
+  assert.equal(w.chain.eventCalls, calls);
+  assert.equal((await view(w, id, organizer)).archived, true);
 });
 
 test('lifecycle, money and the personal archive are separate questions', () => {

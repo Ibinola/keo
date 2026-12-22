@@ -31,6 +31,7 @@ const COLLECTIONS = Object.fromEntries(
     'waiting',
     'uninvited',
     'cancelled',
+    'closed',
   ].map((k) => [k, {}]),
 );
 const SERVE = `require('node:http').createServer((q, r) => r.end('ok'))`;
@@ -100,7 +101,8 @@ async function setup(t, mode) {
     '@stellar/stellar-sdk',
     `export const Keypair = { random: () => ({ secret: () => 'none' }) };`,
   );
-  stub('tsx', '');
+  stub('tsx', 'import ' + JSON.stringify(import.meta.resolve('tsx')) + ';');
+  put('apps/web/test/tsconfig.json', '{}');
   stub('pg', `export { default } from ${JSON.stringify(import.meta.resolve('pg'))};`);
   put(
     'apps/web/test/ui-seed.ts',

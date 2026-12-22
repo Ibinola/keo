@@ -15,8 +15,9 @@ export function ClosingNote({ recipient, closed }: { recipient: string; closed: 
           in the collection can do that.
         </li>
         <li>
-          A transfer that arrives late cannot be turned away. It is added to the collection, shows
-          up under Active, and can be sent to {recipient} in the same way.
+          A transfer that arrives late cannot be turned away. Once Keo finds it, the collection is
+          listed under Active again, and the money can be sent to {recipient} in the same way. That
+          can take a while.
         </li>
         <li>
           A payout does not close a collection. Until the closing date, people can keep paying after

@@ -1,6 +1,6 @@
 # Collection lifecycle: cancel, duplicate, archive and closing
 
-How a collection moves, what each action may do and why (D67). The state machine itself is in [architecture.md](architecture.md#collection-lifecycle) and `packages/shared/src/lifecycle.ts`; it did not change.
+How a collection moves, what each action may do and why (D67, D68). The state machine itself is in [architecture.md](architecture.md#collection-lifecycle) and `packages/shared/src/lifecycle.ts`; it did not change.
 
 ## Three separate questions
 
@@ -20,16 +20,34 @@ The first is the main badge. The others are extra badges beside it. "Closed" is 
 - **Drafts:** not finished, still editable.
 - **History:** closed or cancelled with nothing unfinished. Archived ones have their own heading.
 
-Late money therefore brings a closed or archived collection back to Active by itself, for everyone in it. The rule is `shelfOf` in `packages/shared/src/standing.ts`.
+The rule is `shelfOf` in `packages/shared/src/standing.ts`. Late money moves a closed or archived collection back to Active, for everyone in it, **once Keo has found it**. That is not instant.
+
+## Late money and old balances
+
+Money can be sent straight to an opened collection at any time. Keo knows only after the indexer has read the network, or after someone's balance check. Until then the list cannot show it, so Keo says how far its answer can be trusted:
+
+| What Keo knows                                                              | What it shows                                                     |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Records and network agreed in the last ten minutes                          | Nothing extra                                                     |
+| Closed, and they agreed longer ago                                          | "Not checked recently", with the time of the last confirmed check |
+| The latest check could not finish, or a closed collection was never checked | "Balance not confirmed"                                           |
+| A check read a network balance that differs from what is counted            | "Balance being checked", in Active                                |
+
+- Opening a collection checks again when the last check is older than ten minutes (D60). The list itself reads stored facts only.
+- **Archiving an opened collection reads the network first.** It is refused if money is found, and also if the balance cannot be confirmed: network unreachable, events behind, or no connection configured. Restoring, and archiving a collection that never opened, need no check.
+- For up to ten minutes after a confirmed check, money that has just arrived may not be shown and nothing says so.
+- None of this affects who may send the money or to whom. The check signs and sends nothing.
 
 ## Actions
 
-| Action             | Who                      | When                                                    | What changes                                                                                            |
-| ------------------ | ------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Cancel invitation  | Organizer                | Invitation not accepted on the network yet              | The link stops working. The collection stays and can invite again.                                      |
-| Cancel collection  | Organizer                | Not opened, no live acceptance, no step being confirmed | Permanent (`abandoned`). Links stop working, unsigned approvals are withdrawn. Every record stays.      |
-| Duplicate and edit | Organizer                | Any locked collection                                   | A new draft with the typed details. Closing date, recipient and the final confirmation are asked again. |
-| Archive, restore   | Anyone in the collection | Closed or cancelled, with nothing unfinished            | Only that person's own list.                                                                            |
+| Action             | Who                      | When                                                                                           | What changes                                                                                            |
+| ------------------ | ------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Cancel invitation  | Organizer                | Invitation not accepted on the network yet                                                     | The link stops working. The collection stays and can invite again.                                      |
+| Cancel collection  | Organizer                | Not opened, no live acceptance, no step being confirmed                                        | Permanent (`abandoned`). Links stop working, unsigned approvals are withdrawn. Every record stays.      |
+| Duplicate and edit | Organizer                | Any locked collection                                                                          | A new draft with the typed details. Closing date, recipient and the final confirmation are asked again. |
+| Archive, restore   | Anyone in the collection | Closed or cancelled, with nothing unfinished; if it opened, a balance confirmed at that moment | Only that person's own list.                                                                            |
+
+The browser picks the new draft's id and repeats it when it retries. That id stands for one copy of one collection: the draft and its audit entry are written together or not at all, a retry returns the same draft with any edits, and the id of any other draft is refused.
 
 Cancelling takes the collection's row lock, the lock every submission takes before it sends. Either the step was recorded first, and cancelling is refused, or the cancellation was, and the step cannot be sent.
 

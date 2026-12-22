@@ -69,6 +69,8 @@ export const ERROR_CODES = {
     'This collection has already opened, so it can no longer be cancelled. It closes on its closing date.',
   ARCHIVE_REFUSED:
     'This collection still has something to finish, so it stays in Active. Nothing was changed.',
+  BALANCE_UNCONFIRMED:
+    'We could not confirm on the test network that no money is left here, so this collection was not archived. Nothing was changed. Try again in a few minutes.',
   NOTHING_TO_RELEASE:
     'There is no test USDC in this collection to send right now. Nothing was sent.',
 } as const;
@@ -86,6 +88,7 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   CANCEL_ACCEPTED: 409,
   CANCEL_OPEN: 409,
   ARCHIVE_REFUSED: 409,
+  BALANCE_UNCONFIRMED: 409,
   TERMS_LOCKED: 409,
   RECIPIENT_LOCKED: 409,
   INVITATION_EXPIRED: 410,

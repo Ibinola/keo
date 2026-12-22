@@ -3,7 +3,13 @@
 import { canArchive, cancelCheck, KeoError } from '@keo/shared/server';
 import { audit, one, type Db } from './util';
 import { getCollection, transitionCollection } from './collections';
-import { accountCollectionSummary, UUID_RE } from './ownership';
+import {
+  accountCollectionSummary,
+  createAccountDraft,
+  getAccountDraft,
+  UUID_RE,
+  type AccountDraftRow,
+} from './ownership';
 import { applyEvent } from './txrequests';
 
 /**
@@ -57,9 +63,14 @@ export async function cancelCollection(
   });
 }
 
+/** An opened collection is put away only on a balance confirmed this recently, in seconds. */
+const ARCHIVE_CHECK_SECONDS = 60;
+
 /**
  * Puts a finished collection away for this account only, or brings it back. Refused while anything
- * is unfinished; and if money arrives later, the collection shows again by itself (shelfOf).
+ * is unfinished. One that opened can still receive money, so its balance must have just been
+ * confirmed on the network too: "nothing indexed" is not the same as "nothing there". The caller
+ * runs that check first (server/archive.ts).
  */
 export async function setArchived(
   db: Db,
@@ -76,6 +87,16 @@ export async function setArchived(
   }
   if (!canArchive({ ...s, closed: now.getTime() >= s.deadlineUnix * 1000 }))
     throw new KeoError('ARCHIVE_REFUSED', s.state);
+  if (s.archived) return;
+  if (s.check) {
+    const confirmed = await db.query(
+      `select 1 from reconciliation_runs where collection_id = $1 and outcome = 'reconciled'
+          and checked_at > now() - make_interval(secs => $2)`,
+      [p.collectionId, ARCHIVE_CHECK_SECONDS],
+    );
+    if (s.check.state !== 'current' || confirmed.length === 0)
+      throw new KeoError('BALANCE_UNCONFIRMED', s.check.state);
+  }
   await db.query(
     `insert into collection_archives(user_id, collection_id) values ($1,$2) on conflict do nothing`,
     [p.accountId, p.collectionId],
@@ -96,15 +117,46 @@ export async function lockedDraftBody(
   ).body;
 }
 
-/** Records that a draft was started from an existing collection. The collection does not change. */
-export const noteDuplicated = (
+/**
+ * Stores a copy of one of the organizer's collections as a new draft, with its one audit entry, or
+ * neither. The browser chooses the draft id and repeats it when it retries, so the id stands for
+ * ONE copy of ONE collection: a repeat returns that draft as it is now, edits included. The id of
+ * any other draft, of a copy of another collection, of a copy that was locked since or of one that
+ * was discarded is refused, never opened as if it were this copy.
+ *
+ * What binds the two: both rows take their time from the transaction that wrote them, and that
+ * time never changes afterwards (`created_at` has no writer, `audit_log` is append-only).
+ */
+export async function createDraftCopy(
   db: Db,
   p: { collectionId: string; organizerId: string; draftId: string },
-): Promise<void> =>
-  audit(db, {
-    actorUserId: p.organizerId,
-    action: 'collection.duplicated',
-    subjectType: 'collection',
-    subjectId: p.collectionId,
-    details: { draftId: p.draftId },
+  body: Record<string, unknown>,
+): Promise<AccountDraftRow> {
+  return db.transaction(async (tx) => {
+    // The lock createAccountDraft takes too: two requests with one id run one after the other.
+    await tx.query('select id from users where id = $1 for update', [p.organizerId]);
+    const copied = await tx.query<{ here: boolean }>(
+      `select exists (select 1 from account_drafts d
+                       where d.owner_id = $1 and d.draft_id = $3 and d.created_at = a.at) as here
+         from audit_log a
+        where a.subject_type = 'collection' and a.subject_id = $2 and a.actor_user_id = $1
+          and a.action = 'collection.duplicated' and a.details->>'draftId' = $3`,
+      [p.organizerId, p.collectionId, p.draftId],
+    );
+    const existing = await getAccountDraft(tx, p.organizerId, p.draftId);
+    if (existing || copied.length > 0) {
+      if (!existing || existing.collectionId || !copied.some((c) => c.here))
+        throw new KeoError('CONFLICT', 'that draft id is already used');
+      return existing;
+    }
+    const draft = await createAccountDraft(tx, p.organizerId, p.draftId, body);
+    await audit(tx, {
+      actorUserId: p.organizerId,
+      action: 'collection.duplicated',
+      subjectType: 'collection',
+      subjectId: p.collectionId,
+      details: { draftId: p.draftId },
+    });
+    return draft;
   });
+}

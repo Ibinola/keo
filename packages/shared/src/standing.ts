@@ -31,6 +31,24 @@ export function cancelCheck(s: CollectionState): CancelCheck {
   }
 }
 
+/** How long a confirmed balance counts as current, in seconds. */
+export const BALANCE_CURRENT_SECONDS = 600;
+
+/**
+ * How far the recorded balance of an opened collection can be relied on. Money can be sent to it
+ * directly at any time, and Keo only knows once it has read the network.
+ */
+export interface BalanceCheck {
+  /**
+   * current: the network agreed with the records in the last few minutes.
+   * old: it agreed, but longer ago. Money may have arrived since.
+   * unconfirmed: never checked, or the latest check could not finish.
+   */
+  state: 'current' | 'old' | 'unconfirmed';
+  /** When the network last agreed with the records. */
+  at: string | null;
+}
+
 export interface Standing {
   state: CollectionState;
   /** The closing date has passed. */
@@ -41,8 +59,10 @@ export interface Standing {
   payouts: number;
   /** A step or payment was sent and its result is not known yet. */
   pending: boolean;
-  /** The records and the network balance do not agree yet. */
+  /** The records and the network balance do not agree yet, or it holds money not counted so far. */
   unmatched: boolean;
+  /** Absent when there is no network balance: a collection that never opened, or a simulated one. */
+  check?: BalanceCheck | null;
   /** This person's own preference. It changes nothing for anyone else. */
   archived: boolean;
 }
@@ -59,7 +79,8 @@ export const canArchive = (s: Standing): boolean => isInactive(s) && !isUnfinish
 
 /**
  * The tab a locked collection belongs in. Unfinished money keeps it in Active even when it is
- * closed, cancelled or archived, so late money brings an archived collection back by itself.
+ * closed, cancelled or archived. Late money moves it back only once Keo has found it, which can
+ * take a while, so an old or failed check is shown beside it (`check`).
  */
 export const shelfOf = (s: Standing): 'active' | 'history' =>
   isUnfinished(s) ? 'active' : s.archived || isInactive(s) ? 'history' : 'active';

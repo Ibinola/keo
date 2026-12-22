@@ -1,7 +1,7 @@
 // Collection summaries for the organizer screens: one shape for the synthetic examples and for
 // locally created drafts. Status words come from the shared lifecycle states; nothing here moves
 // money or invents balances. Seeds are labelled demonstration examples, not Dorcas's real data.
-import type { CollectionState, CollectionType, Standing } from '@keo/shared';
+import type { BalanceCheck, CollectionState, CollectionType, Standing } from '@keo/shared';
 import { canArchive, formatMinor, shelfOf } from '@keo/shared';
 import { DEMO_LINK_CODE, weddingDemo } from './demo';
 import { demoDayText } from './demo-dates';
@@ -188,6 +188,33 @@ export function statusView(
   }
 }
 
+const checkedTime = (iso: string): string =>
+  `${new Date(iso).toLocaleString('en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Africa/Lagos',
+  })} WAT`;
+
+/**
+ * Says when the balance shown may be out of date, instead of letting an old zero read as a fact.
+ * An open collection is checked again whenever someone opens it, so only a failed check is shown.
+ */
+function balanceNote(s: Standing): { tag: Tag; text: string } | null {
+  if (s.state !== 'active' || s.unmatched || !s.check || s.check.state === 'current') return null;
+  const { state, at } = s.check;
+  if (!s.closed && (state === 'old' || at === null)) return null;
+  const last = at === null ? '' : ` It was last confirmed on ${checkedTime(at)}.`;
+  return state === 'old'
+    ? {
+        tag: { label: 'Not checked recently', tone: 'neutral' },
+        text: `Keo has not checked the balance recently, so money that arrived late may not show yet.${last}`,
+      }
+    : {
+        tag: { label: 'Balance not confirmed', tone: 'warning' },
+        text: `Keo could not confirm the balance, so money that arrived late may not show yet.${last}`,
+      };
+}
+
 /** Money facts in words. A payout never closes a collection, and closing never empties one. */
 export function moneyTags(s: Standing): Tag[] {
   const tags: Tag[] = [];
@@ -198,14 +225,24 @@ export function moneyTags(s: Standing): Tag[] {
   }
   if (s.pending) tags.push({ label: 'Being confirmed', tone: 'warning' });
   if (s.unmatched) tags.push({ label: 'Balance being checked', tone: 'warning' });
+  const note = balanceNote(s);
+  if (note) tags.push(note.tag);
   return tags;
 }
 
-/** One sentence on the money in an open or closed collection, for the page and the card. */
+/** The money in an open or closed collection, for the page, with a word on an old balance. */
 export function moneyDetail(s: Standing, recipient: string): string | null {
+  const fact = moneyFact(s, recipient);
+  const note = balanceNote(s);
+  return fact && note ? `${fact} ${note.text}` : fact;
+}
+
+function moneyFact(s: Standing, recipient: string): string | null {
   if (s.state !== 'active') return null;
   const held = settle(s.heldBase);
   if (s.closed) {
+    if (s.unmatched && s.heldBase === 0n)
+      return 'The closing date has passed. The records and the network balance do not agree yet, so money may still be here.';
     if (s.heldBase > 0n)
       return s.payouts > 0
         ? `The closing date has passed. ${held} arrived after the last payout and can still be sent to ${recipient}.`
@@ -558,6 +595,7 @@ export interface AccountCollectionFacts {
   payouts: number;
   pending: boolean;
   unmatched: boolean;
+  check?: BalanceCheck | null;
   archived: boolean;
   /** Organizer only: the latest recipient invitation. */
   invitation: 'open' | 'used' | 'declined' | 'revoked' | 'expired' | null;
