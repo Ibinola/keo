@@ -18,7 +18,7 @@ import {
 import * as drafts from '../src/lib/draft-store';
 import { freezeTerms } from '../src/app/(app)/create/actions';
 import {
-  filterCollections,
+  inTab,
   rolesForDraft,
   seedSummaries,
   statusView,
@@ -158,21 +158,17 @@ test('13C: incomplete drafts say "Recipient not selected"; invitations read well
   assert.equal(summaryFromDraft(d).recipient, NO_RECIPIENT);
 });
 
-test('13C: one collection can be organized, contributed to and received, and is listed once under All', () => {
+test('13C: one collection can be organized, contributed to and received, and is listed once', () => {
   const seeds = seedSummaries();
   const wedding = seeds.find((s) => s.id === 'demo-wedding');
   assert.deepEqual(wedding?.roles, ['organizing', 'contributing']);
-  assert.ok(filterCollections(seeds, 'organizing').includes(wedding!));
-  assert.ok(filterCollections(seeds, 'contributing').includes(wedding!));
-  assert.ok(!filterCollections(seeds, 'receiving').includes(wedding!));
-  assert.equal(filterCollections(seeds, 'all').filter((s) => s.id === 'demo-wedding').length, 1);
+  assert.equal(inTab(seeds, 'active').filter((s) => s.id === 'demo-wedding').length, 1);
   const self = drafts.createDraft(input({ recipientKind: 'self', recipientName: '' }), 4);
   assert.deepEqual(rolesForDraft(self, true), ['organizing', 'contributing', 'receiving']);
   const s = summaryFromDraft(self, true);
-  const list = [s];
-  for (const f of ['all', 'organizing', 'contributing', 'receiving'] as const)
-    assert.equal(filterCollections(list, f).length, 1, f);
-  assert.equal(filterCollections(list, 'drafts').length, 1);
+  assert.deepEqual(s.roles, ['organizing', 'contributing', 'receiving']);
+  assert.equal(inTab([s], 'drafts').length, 1);
+  for (const tab of ['active', 'history'] as const) assert.equal(inTab([s], tab).length, 0, tab);
 });
 
 // ----------------------------------------------------------------------- recipient journey
@@ -195,8 +191,12 @@ test('recipient: accept, confirm, revoke, expire and decline follow the lifecycl
   assert.equal(declined.state, 'invitation_pending');
   d = drafts.saveDraft({ ...declined, declinedAt: undefined }, declined.revision); // re-invited
   assert.equal(
-    statusView(declined.state, { self: false, recipient: 'Bello', declined: true }).label,
-    'Declined',
+    statusView(declined.state, { self: false, recipient: 'Bello', setback: 'declined' }).label,
+    'Awaiting recipient',
+  );
+  assert.deepEqual(
+    summaryFromDraft(declined).tags.map((t) => t.label),
+    ['Declined'],
   );
   assert.throws(() => apply(declined, 'acceptance_confirmed'), KeoError);
   // accept: pending until the network confirms

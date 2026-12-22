@@ -52,10 +52,16 @@ test('a closed collection says so, and names the people involved', () => {
     roles: { organizer: false, recipient: false, memberNumber: '1' },
     organizerName: 'Dorcas',
     recipientName: 'Nafiu',
+    heldBase: 0n,
+    payouts: 0,
+    pending: false,
+    unmatched: false,
+    archived: false,
+    invitation: null,
   };
   assert.equal(accountStatus(facts, true).label, 'Closed');
-  const before = summaryFromAccountCollection(facts, 999_999);
-  const after = summaryFromAccountCollection(facts, 1_000_000);
+  const before = summaryFromAccountCollection(facts, false);
+  const after = summaryFromAccountCollection(facts, true);
   assert.deepEqual([before.closed, before.next.label], [false, 'View and contribute']);
   assert.deepEqual([after.closed, after.next.label], [true, 'See the result']);
   assert.deepEqual([after.organizer, after.recipient], ['Dorcas', 'Nafiu']);

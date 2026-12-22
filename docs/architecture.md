@@ -116,6 +116,8 @@ A session lets the server answer "which account is this?" and nothing more: it n
 
 ## Collection lifecycle
 
+Cancelling, duplicating, archiving and what closing means: [lifecycle.md](lifecycle.md).
+
 `draft → invited → accepted → active → (deadline passed) → released → (late funds) → released`. Draft to invited live in Postgres; `accepted` is the factory `accepted` event; `active` starts at the factory `created` event, and only a registered pot that matches the draft is ever shown. From `active`, balances, released totals and payout counts are read from chain and indexed events, not stored as editable fields. A draft may be abandoned; an active collection cannot be edited or deleted.
 
 ## Data model (minimum)

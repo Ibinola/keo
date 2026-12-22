@@ -240,49 +240,44 @@ button.k-create-progress__btn {
   }
 }
 
-/* Filters */
-.k-filters ul {
-  list-style: none;
-  margin: 0;
-  padding: 4px;
+/* Collections: three equal tabs, wide enough to tap on the narrowest phone */
+.k-shelves .k-tabs__tab {
+  flex: 1 1 0;
+}
+.k-ccard__tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
-}
-.k-filters__btn {
-  display: flex;
-  justify-content: center;
-  align-items: center;
   gap: var(--space-2);
-  width: 100%;
-  min-height: var(--target-min);
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  font: inherit;
-  white-space: nowrap;
-  font-weight: var(--weight-semibold);
-  color: var(--color-text);
-  cursor: pointer;
 }
-.k-filters__btn[aria-pressed='true'] {
-  background: var(--color-surface);
-  box-shadow: var(--shadow-1);
-  color: var(--color-text-link);
+/* The note on a draft made from an earlier collection */
+.k-create__copied {
+  margin-block: var(--space-4);
 }
-.k-filters__n {
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
+/* What can be done next with a collection: a name and one plain sentence for each */
+.k-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.k-choices > li {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border);
+}
+.k-choices > li:last-child {
+  padding-bottom: 0;
 }
 @media (min-width: 640px) {
-  .k-filters ul {
-    display: inline-flex;
-  }
-  .k-filters__btn {
+  .k-shelves .k-tabs__tab {
+    flex: 0 1 auto;
     padding: 0 var(--space-4);
+  }
+  .k-choices > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-5);
   }
 }
 

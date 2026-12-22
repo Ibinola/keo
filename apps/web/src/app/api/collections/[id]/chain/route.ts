@@ -22,7 +22,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 }
 
 /**
- * Explicit steps: invite / cancel-invite (organizer), prepare { operation } (the party who signs),
+ * Explicit steps: invite / cancel-invite / cancel-collection (organizer), prepare { operation } (the party who signs),
  * issue-code (recipient), confirm-code { code } (organizer).
  */
 export async function POST(req: NextRequest, { params }: Ctx) {

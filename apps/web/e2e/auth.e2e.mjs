@@ -356,7 +356,7 @@ await withCleanup(async (own) => {
       draft: draftBody('e2ewed02', 'Choir travel fund'),
     });
     assert.equal(r2.status, 201);
-    await page.goto('/collections');
+    await page.goto('/collections?tab=drafts');
     await page.getByText("Nafiu's wedding").first().waitFor();
     await page.getByText('Saved to your Keo account.').waitFor();
     // The account view never mixes in the demonstration examples.
@@ -374,7 +374,7 @@ await withCleanup(async (own) => {
       draftCollection = r.body.collectionId;
       const res = await page.goto(`/collections/${draftCollection}`);
       assert.equal(res.status(), 200, page.url());
-      await page.getByText('Terms locked').first().waitFor();
+      await page.getByText('Awaiting recipient').first().waitFor();
       if (!TESTNET) await page.getByText('Nothing has been sent').first().waitFor();
       const again = await call(page, '/api/drafts/e2ewed01/lock', 'POST', { expectedRevision: 1 });
       assert.equal(again.body.collectionId, draftCollection, 'idempotent');
@@ -446,7 +446,7 @@ await withCleanup(async (own) => {
       await page.getByRole('button', { name: 'Save draft' }).click();
       await page.waitForURL((u) => u.searchParams.has('draft'));
       await page.getByText('Saved to your Keo account', { exact: true }).waitFor();
-      await page.goto('/collections');
+      await page.goto('/collections?tab=drafts');
       await page.getByText('Ward thanksgiving').first().waitFor();
       const r = await call(page, '/api/drafts', 'POST', {
         draft: draftBody('e2ewed03', 'Youth retreat'),
@@ -464,7 +464,7 @@ await withCleanup(async (own) => {
       await page.getByRole('button', { name: 'Lock terms and save' }).click();
       await page.waitForURL((u) => /^\/collections\/[0-9a-f-]{36}$/.test(u.pathname));
       await page.getByRole('heading', { name: 'Youth retreat' }).waitFor();
-      await page.getByText('Terms locked').first().waitFor();
+      await page.getByText('Awaiting recipient').first().waitFor();
     },
   );
 
@@ -472,10 +472,63 @@ await withCleanup(async (own) => {
     await stopForRestart(server);
     server = start();
     await server.ready(`${BASE}/api/health`);
-    await page.goto('/collections');
+    await page.goto('/collections?tab=drafts');
     await page.getByText('Choir travel fund').waitFor();
+    await page.getByRole('tab', { name: /^Active/ }).click();
     await page.getByText("Nafiu's wedding").first().waitFor();
   });
+
+  await step(
+    'changing your mind: cancel the invitation, copy, receive it yourself, cancel the old one',
+    async () => {
+      const act = (id, path, body) => call(page, `/api/collections/${id}/${path}`, 'POST', body);
+      const r = await call(page, '/api/drafts', 'POST', {
+        draft: draftBody('e2ewed04', 'Thanksgiving dinner'),
+      });
+      assert.equal(r.status, 201);
+      const lock = await call(page, '/api/drafts/e2ewed04/lock', 'POST', { expectedRevision: 1 });
+      const old = lock.body.collectionId;
+      if (TESTNET) {
+        const invite = await act(old, 'chain', { action: 'invite' });
+        assert.equal(invite.status, 200);
+        assert.equal((await act(old, 'chain', { action: 'cancel-invite' })).status, 200);
+      }
+      await page.goto(`/collections/${old}`);
+      await page.getByRole('button', { name: 'Duplicate and edit' }).click();
+      await page.waitForURL((u) => u.searchParams.get('copied') === '1');
+      await page.getByText('This is a new copy').waitFor();
+      assert.equal(await page.locator('[name="title"]').inputValue(), 'Thanksgiving dinner');
+      const id = new URL(page.url()).searchParams.get('draft');
+      const all = (await call(page, '/api/drafts')).body.drafts;
+      const mine = all.find((d) => d.id === id);
+      assert.equal(mine.state, 'draft');
+      assert.deepEqual([mine.input.deadlineLocal, mine.input.recipientName], ['', '']);
+
+      // Cancel the original for good, with a confirmation, and find it in History.
+      await page.goto(`/collections/${old}`);
+      await page.getByRole('button', { name: 'Cancel collection' }).click();
+      await page.getByRole('button', { name: 'Keep it' }).click();
+      assert.equal(await page.getByText('Cancelled', { exact: true }).count(), 0);
+      await page.getByRole('button', { name: 'Cancel collection' }).click();
+      await page.getByRole('button', { name: 'Yes, cancel it' }).click();
+      await page.getByText('Cancelled', { exact: true }).waitFor();
+      const again = await act(old, 'chain', { action: 'cancel-collection' });
+      assert.deepEqual([again.status, again.body.cancelled], [200, false]);
+      const invite = await act(old, 'chain', { action: 'invite' });
+      assert.equal(invite.status, 409, JSON.stringify(invite.body));
+
+      // Put it away, reload, and bring it back.
+      await page.getByRole('button', { name: 'Archive', exact: true }).click();
+      await page.getByRole('button', { name: 'Restore', exact: true }).waitFor();
+      await page.goto('/collections?tab=history');
+      await page.getByRole('heading', { name: 'Archived' }).waitFor();
+      await page.getByRole('link', { name: /^Thanksgiving dinner, Cancelled/ }).click();
+      await page.getByRole('button', { name: 'Restore', exact: true }).click();
+      await page.getByRole('button', { name: 'Archive', exact: true }).waitFor();
+      const live = await act(draftCollection, 'archive', { archived: true });
+      assert.equal(live.status, 409, 'an unfinished collection cannot be put away');
+    },
+  );
 
   await step('sign out ends the session and clears account data from the screen', async () => {
     await page.goto('/profile');
@@ -495,6 +548,7 @@ await withCleanup(async (own) => {
     async () => {
       await signIn(dorcas, '/collections');
       assert.equal(new URL(page.url()).pathname, '/collections');
+      await page.getByRole('tab', { name: /^Drafts/ }).click();
       await page.getByText('Choir travel fund').waitFor();
       await page.goto('/home');
       await page.getByRole('heading', { name: /, Dorcas$/ }).waitFor();
@@ -547,8 +601,18 @@ await withCleanup(async (own) => {
       expectedRevision: 1,
     });
     assert.equal(lock.status, 404);
+    // Cancelling, copying and archiving someone else's collection look like it does not exist.
+    for (const [path, body] of [
+      ['chain', { action: 'cancel-collection' }],
+      ['chain', { action: 'cancel-invite' }],
+      ['duplicate', { draftId: 'stolencopy1' }],
+      ['archive', { archived: true }],
+    ]) {
+      const r = await call(yusuf.page, `/api/collections/${draftCollection}/${path}`, 'POST', body);
+      assert.equal(r.status, 404, `${path}: ${JSON.stringify(r.body)}`);
+    }
     await yusuf.context.close();
-    await page.goto('/collections');
+    await page.goto('/collections?tab=drafts');
     await page.getByText('Choir travel fund').waitFor();
     assert.equal(await page.getByText('Hijacked').count(), 0);
   });

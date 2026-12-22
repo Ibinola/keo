@@ -137,7 +137,7 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
           <ContributorList type={ctx.terms.type} acc={acc} />
         </div>
       )}
-      {(friend || (!part.closed && payouts.length === 0)) && (
+      {(friend || !part.closed) && (
         <DemoControls>
           {friend && (
             <Button
@@ -147,10 +147,10 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
                 change((p) => friendPays(ctx, p, newAttemptId(), new Date().toISOString()))
               }
             >
-              Let {friend} pay
+              Let {friend} {part.closed ? 'send money late' : 'pay'}
             </Button>
           )}
-          {!part.closed && payouts.length === 0 && (
+          {!part.closed && (
             <Button
               variant="outline"
               icon={CalendarClock}

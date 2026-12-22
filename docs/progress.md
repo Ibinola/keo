@@ -2,6 +2,20 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Collection lifecycle · 22 December 2026
+
+Local branch `collection-lifecycle`, based on `d20d94a`. Not pushed. See D67 and [lifecycle](lifecycle.md).
+
+- Collections has three tabs (Active, Drafts, History). Lifecycle, money and the personal archive are separate badges. Anything with money to send or a step being confirmed stays in Active.
+- New: cancel a collection before it opens, duplicate any locked one into a new draft, archive and restore. The same screens serve signed-in accounts and the simulated practice run.
+- After a cancelled, declined or expired invitation Keo explains what happened and offers Invite again, Duplicate and edit, and Cancel collection.
+- Found and fixed on the way: cancelling after the recipient had joined still said they had joined; an old tab did not catch up after a refusal; answering an invitation took its locks in the opposite order to cancelling.
+- Migration `0010_archives.sql` adds one table. It ran only on disposable test databases.
+- Results on 22 Dec, one Mac (Node 24.7): `npm run check`, build, unit tests, PostgreSQL 15 (379 passed, one replay test skipped), account suite 19 on PGlite and on PostgreSQL, interface 35, judge journey 19, experiments 42, deployment 19.
+- Not run: contract tests (contracts unchanged), CI, a real phone, a real passkey, anything on Testnet.
+- Not built: cancelling while a recipient's acceptance is live, and closing an open collection early. Reasons and a suggested approach are in [lifecycle](lifecycle.md#closing-early-not-built).
+- Known limit: an account can hold 50 drafts, and locked ones count, so copies use up the same allowance.
+
 ## Hackathon submission preparation · 22 December 2026
 
 Local branch `submission`, based on `wallet-affordability`. Not pushed. See D66.

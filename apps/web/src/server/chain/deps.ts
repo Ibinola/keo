@@ -19,21 +19,25 @@ export async function getChainDeps(): Promise<ChainDeps> {
   };
 }
 
+/** Whether this server can take network steps at all (reads the configuration only). */
+export function chainConfigured(): boolean {
+  try {
+    parseChainConfig(getEnv());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Everything a fee reading needs, and nothing that can sign or pay. */
 export async function getAffordabilityDeps(): Promise<AffordabilityDeps> {
   const env = getEnv();
-  let configured = true;
-  try {
-    parseChainConfig(env);
-  } catch {
-    configured = false;
-  }
   return {
     db: await getDb(),
     rpc: createRpc(env.STELLAR_RPC_URL ?? DEFAULT_RPC, CHAIN.network),
     config: { constants: CHAIN },
     now: () => Math.floor(Date.now() / 1000),
     sponsorship: env.KEO_SPONSORSHIP !== 'off',
-    configured,
+    configured: chainConfigured(),
   };
 }

@@ -79,6 +79,20 @@ export function RecipientInvite({ code }: { code: string }) {
       </Shell>
     );
   const current = draft.invitation?.round ?? 1;
+  if (draft.inviteCancelledAt && round <= current)
+    return (
+      <Shell>
+        <PracticeGuide id={draft.id} as="recipient" />
+        <StatePanel
+          kind="empty"
+          title="This invitation was cancelled"
+          headingLevel="h1"
+          action={<LinkButton href="/">Back to Keo</LinkButton>}
+        >
+          {ORGANIZER} cancelled it before it was accepted. There is nothing for you to do.
+        </StatePanel>
+      </Shell>
+    );
   if (round !== current)
     return (
       <Shell>
@@ -101,7 +115,7 @@ export function RecipientInvite({ code }: { code: string }) {
     busy.current = true;
     try {
       const cur = getDraft(draft.id);
-      if (!cur) throw new KeoError('INVALID_TRANSITION', 'gone');
+      if (!cur || cur.inviteCancelledAt) throw new KeoError('INVALID_TRANSITION', 'gone');
       let working = cur;
       for (const e of events) working = { ...working, state: apply(working, e) };
       saveDraft({ ...working, ...(patch ? patch(working) : {}) }, cur.revision);

@@ -5,14 +5,18 @@
 // button followed by a fresh passkey approval of the exact terms shown; nothing here is simulated.
 // A step that is pending or uncertain is shown as such, never as done.
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { startAuthentication } from '@simplewebauthn/browser';
 import type { CollectionType } from '@keo/shared';
 import { createActionLock, type ActionLock } from '../../lib/action-lock';
 import { api, ApiError } from '../../lib/api';
 import { formatDay, formatDeadline, settle } from '../../lib/draft';
+import type { RecipientSetback } from '../../lib/collections';
 import { approvalFailure, outcomeUnknown } from '../../lib/outcome';
 import { TYPE_COPY } from '../../lib/present';
+import { InvitationChoices } from '../organizer/ManageCollection';
+import { useCollectionActions } from '../organizer/useCollectionActions';
 import { Button, LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { TextField } from '../ui/Field';
@@ -501,14 +505,20 @@ const REQ_STATUS: Record<
 export function CollectionSteps({
   names,
   collectionId,
+  state,
   origin,
   roles,
 }: {
   names: ReviewNames;
   collectionId: string;
+  /** The state the page was rendered with: when it changes, the steps are loaded again. */
+  state: string;
   origin: string | null;
   roles: { organizer: boolean; recipient: boolean };
 }) {
+  const router = useRouter();
+  const actions = useCollectionActions(collectionId);
+  const [cancelledNow, setCancelledNow] = useState(false);
   const [p, setP] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
@@ -524,7 +534,7 @@ export function CollectionSteps({
   }, [collectionId]);
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, state]);
   const refreshAll = () => {
     // The server renders state and totals; a full reload keeps every view consistent.
     window.location.reload();
@@ -540,6 +550,7 @@ export function CollectionSteps({
       });
     } catch (e) {
       setError(message(e, 'That did not work.'));
+      router.refresh(); // this tab may be old: show where the collection stands now
       return null;
     } finally {
       setBusy(null);
@@ -587,11 +598,42 @@ export function CollectionSteps({
 
   const organizerInvite =
     roles.organizer && !self && ['invitation_pending', 'revoked', 'approval_expired'].includes(s);
-  const waitingForRecipient = inv?.status === 'used';
+  const waitingForRecipient = inv?.status === 'used' && s === 'invitation_pending';
+  // The last invitation ended without a recipient: explain it and offer every way on. A new link
+  // made in this tab takes its place.
+  const setback: RecipientSetback | null =
+    !organizerInvite || shareUrl
+      ? null
+      : s === 'revoked'
+        ? 'withdrawn'
+        : s === 'approval_expired' || inv?.status === 'expired'
+          ? 'expired'
+          : inv?.status === 'declined'
+            ? 'declined'
+            : inv?.status === 'revoked'
+              ? 'cancelled'
+              : null;
+  const invite = async () => {
+    const r = await post('invite', { action: 'invite' });
+    if (r && typeof r.token === 'string') {
+      setLink(r.token);
+      setCancelledNow(false);
+      router.refresh();
+    }
+  };
+  if (s === 'abandoned' && !p.requests?.length) return null;
 
   return (
     <Card className="k-stack">
-      <h2>{s === 'active' ? 'On the test network' : 'What happens next'}</h2>
+      {!setback && (
+        <h2>
+          {s === 'active'
+            ? 'On the test network'
+            : s === 'abandoned'
+              ? 'Steps already recorded'
+              : 'What happens next'}
+        </h2>
+      )}
 
       {pending && (
         <Notice tone="warning" title="Waiting for the test network">
@@ -628,7 +670,18 @@ export function CollectionSteps({
         </div>
       )}
 
-      {organizerInvite && (
+      {organizerInvite && setback && (
+        <InvitationChoices
+          reason={setback}
+          who={names.recipient ?? 'The person you invited'}
+          justNow={cancelledNow}
+          canInvite={!p.deadlinePassed}
+          inviting={busy === 'invite'}
+          onInvite={() => void invite()}
+          actions={actions}
+        />
+      )}
+      {organizerInvite && !setback && (
         <div className="k-stack">
           {!organizerWallet && (
             <WalletNeeded title="You can invite the recipient now">
@@ -636,27 +689,13 @@ export function CollectionSteps({
               it has to exist first.
             </WalletNeeded>
           )}
-          {s === 'revoked' && (
-            <Notice tone="neutral">
-              The recipient withdrew. Invite someone again to continue.
-            </Notice>
-          )}
-          {s === 'approval_expired' && (
-            <Notice tone="neutral">
-              The acceptance window passed. Invite the recipient again.
-            </Notice>
-          )}
-          {waitingForRecipient && s === 'invitation_pending' ? (
+          {waitingForRecipient ? (
             <p>The recipient has joined and now needs to accept with their passkey.</p>
           ) : inv?.status === 'open' && !shareUrl ? (
             <p>
               Invitation created. It works once and ends {formatDay(Date.parse(inv.expiresAt))}. If
               you lost the link, create a new one; the old one stops working.
             </p>
-          ) : inv?.status === 'declined' ? (
-            <Notice tone="neutral">
-              The person you invited declined. You can invite someone else.
-            </Notice>
           ) : null}
           {shareUrl && (
             <div className="k-stack">
@@ -675,32 +714,40 @@ export function CollectionSteps({
               </div>
             </div>
           )}
-          <div className="k-row">
-            <Button
-              variant={inv?.status === 'open' || waitingForRecipient ? 'secondary' : 'primary'}
-              loading={busy === 'invite'}
-              onClick={async () => {
-                const r = await post('invite', { action: 'invite' });
-                if (r && typeof r.token === 'string') setLink(r.token);
-              }}
-            >
-              {inv && inv.status !== 'revoked'
-                ? 'Create a new invitation link'
-                : 'Invite the recipient'}
-            </Button>
-            {s === 'invitation_pending' && (inv?.status === 'open' || waitingForRecipient) && (
+          {!p.deadlinePassed && (
+            <div className="k-row">
               <Button
-                variant="ghost"
-                loading={busy === 'cancel'}
-                onClick={async () => {
-                  setLink(null);
-                  await post('cancel', { action: 'cancel-invite' });
-                }}
+                variant={inv?.status === 'open' || waitingForRecipient ? 'secondary' : 'primary'}
+                loading={busy === 'invite'}
+                onClick={() => void invite()}
               >
-                Cancel invitation
+                {inv && inv.status !== 'revoked'
+                  ? 'Create a new invitation link'
+                  : 'Invite the recipient'}
               </Button>
-            )}
-          </div>
+              {s === 'invitation_pending' && (inv?.status === 'open' || waitingForRecipient) && (
+                <Button
+                  variant="ghost"
+                  loading={busy === 'cancel'}
+                  onClick={async () => {
+                    if (await post('cancel', { action: 'cancel-invite' })) {
+                      setLink(null);
+                      setCancelledNow(true);
+                      router.refresh();
+                    }
+                  }}
+                >
+                  Cancel invitation
+                </Button>
+              )}
+            </div>
+          )}
+          {(inv?.status === 'open' || waitingForRecipient) && (
+            <p className="k-small k-muted">
+              Cancelling the invitation only stops this link. The collection stays, and you can then
+              invite someone again, copy it or cancel it.
+            </p>
+          )}
         </div>
       )}
 
@@ -744,6 +791,13 @@ export function CollectionSteps({
             )}
           </div>
         )}
+
+      {self && s === 'revoked' && (
+        <p>
+          You took back your approval, so this collection cannot open. Duplicate it to change the
+          details or the recipient, or cancel it.
+        </p>
+      )}
 
       {roles.recipient && !self && s === 'accepted' && (
         <div className="k-stack">
@@ -795,7 +849,8 @@ export function CollectionSteps({
             !acc?.codeVerified &&
             (acc?.codeLocked ? (
               <Notice tone="danger" title="Check code locked">
-                Too many wrong codes. Invite the recipient again to start over.
+                Too many wrong codes. Ask the recipient to take back their acceptance, or wait until
+                it runs out. Then you can invite them again, copy the collection or cancel it.
               </Notice>
             ) : (
               <form
@@ -847,6 +902,23 @@ export function CollectionSteps({
                 onDone={refreshAll}
                 onRefused={() => void load()}
               />
+              {self && (
+                <>
+                  <p className="k-small k-muted">
+                    Changed your mind? Take back your approval first. Then you can cancel this
+                    collection or copy it into a new draft.
+                  </p>
+                  <ApprovalButton
+                    names={names}
+                    collectionId={collectionId}
+                    operation="revoke"
+                    label="Take back my approval"
+                    variant="outline"
+                    onDone={refreshAll}
+                    onRefused={() => void load()}
+                  />
+                </>
+              )}
             </>
           )}
         </div>

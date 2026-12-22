@@ -66,4 +66,4 @@ Prompt 19 (21 Dec): `npm run test:ui` repeats the overflow, heading, target size
 
 ## Organizer screens (Prompt 13C)
 
-Reuses existing components; additions in `styles/organizer.css`: four-step progress (`k-steps`), amount suggestion chips, collection cards (`k-ccard`, status badge plus one next action), filter control (`k-filters`), demonstration-controls panel (dashed amber, always labelled), WhatsApp preview. Actions sit at the end of the form, not in a sticky bar, so they never cover fields or the bottom navigation. Focus moves to the step heading on each step and to the first invalid field on error.
+Reuses existing components; additions in `styles/organizer.css`: four-step progress (`k-steps`), amount suggestion chips, collection cards (`k-ccard`, status badge plus one next action), three tabs with counts (`k-shelves`), choices with one sentence each (`k-choices`), demonstration-controls panel (dashed amber, always labelled), WhatsApp preview. Actions sit at the end of the form, not in a sticky bar, so they never cover fields or the bottom navigation. Focus moves to the step heading on each step and to the first invalid field on error.

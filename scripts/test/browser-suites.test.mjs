@@ -21,10 +21,17 @@ import { freePort } from '../demo-env.mjs';
 const REPO = resolve(import.meta.dirname, '../..');
 const SUITES = { auth: 'KEO_E2E_PORT', ui: 'KEO_UI_PORT' };
 const COLLECTIONS = Object.fromEntries(
-  ['minimum', 'fixed', 'flexible', 'locked', 'toInvite', 'accepting', 'waiting'].map((k) => [
-    k,
-    {},
-  ]),
+  [
+    'minimum',
+    'fixed',
+    'flexible',
+    'locked',
+    'toInvite',
+    'accepting',
+    'waiting',
+    'uninvited',
+    'cancelled',
+  ].map((k) => [k, {}]),
 );
 const SERVE = `require('node:http').createServer((q, r) => r.end('ok'))`;
 

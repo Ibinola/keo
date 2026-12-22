@@ -74,6 +74,7 @@ async function journey(demo) {
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     let shots = 0;
+    let changed = ''; // the collection whose organizer changed their mind
     const shot = async (name) => {
       for (const width of [320, 375]) {
         await page.setViewportSize({ width, height: 812 });
@@ -248,6 +249,79 @@ async function journey(demo) {
       ]);
       assert.deepEqual(left, [0, null]);
     });
+
+    await step('changing your mind: cancel the invitation, see the choices, copy it', async () => {
+      await button('Start from a filled-in example').click();
+      await page.waitForURL(/\/create\?draft=/);
+      await page.getByRole('checkbox').check();
+      await page.locator('form button[type="submit"]').click();
+      await page.waitForURL(/\/collections\//);
+      changed = new URL(page.url()).pathname;
+      const link = await guide.getByRole('link', { name: 'Switch to Amaka' }).getAttribute('href');
+      await button('Cancel invitation').click();
+      await page.getByRole('heading', { name: 'You cancelled the invitation' }).waitFor();
+      for (const name of ['Invite again', 'Duplicate and edit', 'Cancel collection'])
+        assert.equal(await button(name).count(), 1, name);
+      await shot('invitation-cancelled');
+      await page.goto(link);
+      await page.getByRole('heading', { name: 'This invitation was cancelled' }).waitFor();
+      await page.goto(changed);
+      await button('Duplicate and edit').click();
+      await page.waitForURL(/copied=1/);
+      await page.getByText('This is a new copy').waitFor();
+      await shot('copied');
+    });
+
+    await step('the copy opens with yourself as the recipient', async () => {
+      assert.match(await page.locator('[name="title"]').inputValue(), /60th birthday/);
+      assert.equal(await page.locator('[name="deadlineLocal"]').inputValue(), '', 'chosen again');
+      const soon = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
+      await page.locator('[name="deadlineLocal"]').fill(`${soon}T18:00`);
+      await button('Continue').click();
+      await page.waitForURL(/step=2/);
+      await button('Continue').click();
+      await page.waitForURL(/step=3/);
+      await page.getByText('Myself', { exact: true }).click();
+      await button('Continue').click();
+      await page.waitForURL(/step=4/);
+      await page.getByRole('checkbox').check();
+      await button('Review and accept as recipient').click();
+      await page.waitForURL(/\/collections\//);
+      await button('Simulate the network confirming').click();
+      await button('Open the collection').click();
+      await page.getByText('Active', { exact: true }).first().waitFor();
+      await shot('own-collection');
+    });
+
+    await step(
+      'the original is cancelled, archived and restored, and survives a reload',
+      async () => {
+        await page.goto('/collections');
+        await page.getByRole('link', { name: /60th birthday, Awaiting recipient, Inv/ }).waitFor();
+        await shot('active-tab');
+        await page.goto(changed);
+        await button('Cancel collection').click();
+        await shot('confirm-cancel');
+        await button('Yes, cancel it').click();
+        await page.getByText('Cancelled', { exact: true }).first().waitFor();
+        await shot('cancelled');
+        await button('Archive').click();
+        await button('Restore').waitFor();
+        await page.goto('/collections?tab=history');
+        const card = page.getByRole('link', { name: /60th birthday, Cancelled, Archived/ });
+        await card.waitFor();
+        await shot('history-tab');
+        await page.reload();
+        await card.click();
+        await button('Restore').click();
+        await page.goto('/collections?tab=history');
+        await page.getByRole('link', { name: /60th birthday, Cancelled$/ }).waitFor();
+        await page.getByRole('tab', { name: /^Drafts/ }).click();
+        await page.getByRole('heading', { name: 'No drafts' }).waitFor();
+        await shot('drafts-empty');
+        await page.goto('/start');
+      },
+    );
 
     await step('evidence: eight recorded steps, each with its own hash', async () => {
       await page.getByRole('link', { name: 'Explore the transactions' }).click();

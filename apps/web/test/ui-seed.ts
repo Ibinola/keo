@@ -8,6 +8,8 @@ import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { nativeToScVal } from '@stellar/stellar-sdk';
 import {
+  cancelCollection,
+  cancelRecipientInvitation,
   createSession,
   inviteRecipient,
   joinCollection,
@@ -15,6 +17,7 @@ import {
   openPglite,
   prepareLocalDatabase,
   respondToRecipientInvitation,
+  setArchived,
 } from '@keo/db';
 import { SESSION_TTL_MS, parseServerEnv } from '@keo/shared';
 import { checkCollection } from '../src/server/chain/contribute';
@@ -117,6 +120,25 @@ async function main() {
   const waiting = await bound(tunde, ngozi, 'Borehole repair');
   await join(flex.id, bola); // late money is inside, so any member may send it
 
+  // The lifecycle (D67): an invitation cancelled, and a collection cancelled and put away.
+  const uninvited = await lockCollection(db, min.organizer.id, { title: 'Choir robes' });
+  await inviteRecipient(db, {
+    collectionId: uninvited,
+    organizerId: min.organizer.id,
+    ttlSeconds: 3600,
+  });
+  await cancelRecipientInvitation(db, {
+    collectionId: uninvited,
+    organizerId: min.organizer.id,
+  });
+  const cancelled = await lockCollection(db, min.organizer.id, { title: 'Old notice board' });
+  await cancelCollection(db, { collectionId: cancelled, organizerId: min.organizer.id });
+  await setArchived(db, {
+    collectionId: cancelled,
+    accountId: min.organizer.id,
+    archived: true,
+  });
+
   const out = {
     people: {
       organizer: await session(min.organizer),
@@ -136,6 +158,8 @@ async function main() {
       toInvite: { id: toInvite },
       accepting: { id: accepting },
       waiting: { id: waiting },
+      uninvited: { id: uninvited },
+      cancelled: { id: cancelled },
     },
   };
   await db.close();

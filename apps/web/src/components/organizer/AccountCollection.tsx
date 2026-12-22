@@ -2,10 +2,11 @@
 // component: the data is already the server's role projection (projectForRoles). Network steps
 // live in CollectionSteps, payments and sending in LivePayments.
 import { CoverArt } from '../organizer/CoverArt';
-import type { AccountCollectionDetail } from '@keo/db';
+import type { AccountCollectionDetail, AccountCollectionSummary } from '@keo/db';
 import { ContributorList } from './ContributorList';
 import { DetailsLink } from './DetailsLink';
-import { accountStatus } from '../../lib/collections';
+import { summaryFromAccountCollection, accountSetback } from '../../lib/collections';
+import { AccountManage } from './AccountManage';
 import { TYPE_COPY } from '../../lib/present';
 import { LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
@@ -18,6 +19,7 @@ import {
   ReleaseRuleText,
   WhoLine,
 } from '../contribute/CollectionTerms';
+import { ClosingNote } from '../contribute/ClosingNote';
 import { ContributionLink } from '../contribute/ContributionLink';
 import { canShowContributionLink } from '../../lib/share';
 import { LivePayments } from '../contribute/LivePayments';
@@ -56,21 +58,30 @@ function Contributors({ c }: { c: AccountCollectionDetail }) {
 
 export function AccountCollection({
   c,
+  facts,
   origin,
   closed,
+  live,
 }: {
   c: AccountCollectionDetail;
+  /** The money, the invitation and this account's own archive, for the status and actions. */
+  facts: AccountCollectionSummary;
   origin: string | null;
   /** The closing date has passed (server clock). */
   closed: boolean;
+  /** This server is connected to the test network, so the network steps are shown. */
+  live: boolean;
 }) {
   const v = c.view;
   const active = c.state === 'active';
-  const status = accountStatus({ ...c, roles: v.roles }, closed);
+  const summary = summaryFromAccountCollection(facts, closed);
+  const { status } = summary;
+  const setback = v.roles.organizer && !c.selfCollection && accountSetback(facts) !== null;
   const steps = (v.roles.organizer || v.roles.recipient) && (
     <CollectionSteps
       names={{ organizer: c.organizerName, recipient: c.recipientName }}
       collectionId={c.id}
+      state={c.state}
       origin={origin}
       roles={{ organizer: v.roles.organizer, recipient: v.roles.recipient }}
     />
@@ -84,7 +95,16 @@ export function AccountCollection({
             <h1 className="k-detail__title">{c.title}</h1>
             <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
           </div>
-          <WhoLine c={c} />
+          {summary.tags.length > 0 && (
+            <div className="k-ccard__tags">
+              {summary.tags.map((t) => (
+                <StatusBadge key={t.label} tone={t.tone}>
+                  {t.label}
+                </StatusBadge>
+              ))}
+            </div>
+          )}
+          {(c.state !== 'abandoned' || !v.roles.organizer) && <WhoLine c={c} />}
           <p className="k-muted">{status.detail}</p>
         </div>
         {active && (
@@ -113,8 +133,14 @@ export function AccountCollection({
                   ...dateItems(c, closed),
                 ]}
               />
-              <ReleaseRuleText c={c} />
+              {c.state !== 'abandoned' && <ReleaseRuleText c={c} />}
             </details>
+            {c.state !== 'abandoned' && (active || !closed) && (
+              <ClosingNote
+                recipient={v.roles.recipient ? 'you' : (c.recipientName ?? 'the recipient')}
+                closed={closed}
+              />
+            )}
           </Card>
           {!closed &&
             canShowContributionLink({
@@ -137,12 +163,22 @@ export function AccountCollection({
           </div>
         )}
       </div>
-      {!active && closed && (
+      {!active && closed && c.state !== 'abandoned' && (
         <Notice tone="warning">
-          The closing date has passed, so this collection can no longer be opened. Create a new one
-          with a later date.
+          The closing date has passed, so this collection can no longer be opened.
+          {v.roles.organizer && ' Duplicate it to use the same details with a later date.'}
         </Notice>
       )}
+      <AccountManage
+        collectionId={c.id}
+        state={c.state}
+        self={c.selfCollection}
+        recipient={c.recipientName ?? 'The recipient'}
+        organizer={v.roles.organizer}
+        archived={summary.archived}
+        mayArchive={summary.mayArchive}
+        choicesShown={live && setback}
+      />
 
       <Disclosure summary="Proof of the locked terms">
         <SummaryList
@@ -157,7 +193,7 @@ export function AccountCollection({
       </Disclosure>
 
       <div className="k-row">
-        <LinkButton href="/collections" variant="ghost">
+        <LinkButton href={`/collections?tab=${summary.tab}`} variant="ghost">
           Back to collections
         </LinkButton>
       </div>

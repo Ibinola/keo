@@ -4,6 +4,7 @@
 import 'server-only';
 import type { NextRequest } from 'next/server';
 import {
+  cancelCollection,
   cancelRecipientInvitation,
   getAttemptByRequest,
   getChainRequest,
@@ -124,17 +125,31 @@ export async function collectionAction(
       const collection = await getChainCollection(db, collectionId);
       if (collection.organizerId !== accountId) throw new KeoError('NOT_FOUND');
       if (collection.state === 'accepted') await expireIfDue(await getChainDeps(), collectionId);
-      const r = await inviteRecipient(db, {
-        collectionId,
-        organizerId: accountId,
-        ttlSeconds: INVITE_TTL_SECONDS,
-      });
+      const r = await serialised(db, `collection:${collectionId}`, () =>
+        inviteRecipient(db, {
+          collectionId,
+          organizerId: accountId,
+          ttlSeconds: INVITE_TTL_SECONDS,
+        }),
+      );
       // The token is returned once, to the organizer, to share privately. Never logged.
       return { token: r.token, expiresAt: r.expiresAt.toISOString() };
     }
     case 'cancel-invite':
-      await cancelRecipientInvitation(db, { collectionId, organizerId: accountId });
+      await serialised(db, `collection:${collectionId}`, () =>
+        cancelRecipientInvitation(db, { collectionId, organizerId: accountId }),
+      );
       return { ok: true };
+    case 'cancel-collection': {
+      // Works without a network connection: nothing is sent. An acceptance that ran out is first
+      // recorded as such, so it does not hold the collection open.
+      const collection = await getChainCollection(db, collectionId);
+      if (collection.organizerId !== accountId) throw new KeoError('NOT_FOUND');
+      return serialised(db, `collection:${collectionId}`, async () => {
+        if (collection.state === 'accepted') await expireIfDue(await getChainDeps(), collectionId);
+        return cancelCollection(db, { collectionId, organizerId: accountId });
+      });
+    }
     case 'prepare': {
       const op = OPS[String(body.operation)];
       if (!op) throw new KeoError('REQUEST_REFUSED', 'operation');

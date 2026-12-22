@@ -25,7 +25,10 @@ export function PracticeStart() {
         start one.
       </p>
     );
-  const latest = [...(drafts ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+  // A cancelled or archived collection is finished with: there is nothing to continue.
+  const latest = (drafts ?? [])
+    .filter((d) => d.state !== 'abandoned' && !d.archivedAt)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   const example = () => {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos';
     const d = createDraft(exampleInput(zone, Date.now()), 4);
@@ -51,7 +54,7 @@ export function PracticeStart() {
       <Button variant="ghost" className="k-btn--quiet-on-brand" onClick={example}>
         Start from a filled-in example
       </Button>
-      {latest && (
+      {(drafts ?? []).length > 0 && (
         <div className="k-start__reset">
           <StartOver />
         </div>

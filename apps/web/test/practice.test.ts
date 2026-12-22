@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyInput, validateAll, type Draft, type DraftInput } from '../src/lib/draft';
 import { demoDay, demoDayText, DEMO_WEDDING_DAYS } from '../src/lib/demo-dates';
-import { seedSummaries } from '../src/lib/collections';
+import { seedSummaries, summaryFromDraft, withLiveProgress } from '../src/lib/collections';
 import {
   accountingFor,
   ctxForDraft,
@@ -165,5 +165,32 @@ test('open examples never show a closing date that has passed', () => {
   assert.ok(ctxForWedding().deadlineMs > Date.now());
   for (const s of seedSummaries())
     if (s.state === 'active')
-      assert.ok(Date.parse(s.closes) > Date.now(), `${s.title}: ${s.closes}`);
+      assert.equal(Date.parse(s.closes) > Date.now(), s.closed !== true, `${s.title}: ${s.closes}`);
+});
+
+test('simulated money decides the tab: closed with a balance, paid out, archived, late money', () => {
+  const d = draft('active', { deadlineLocal: '2027-01-05T18:00' });
+  const ctx = ctxForDraft(d)!;
+  const show = (part: Part, over: Partial<Draft> = {}) => {
+    const x = { ...d, ...over };
+    const s = withLiveProgress(summaryFromDraft(x), x, { v: 1, byCode: { [ctx.code]: part } });
+    return [s.status.label, s.tab, s.tags.map((t) => t.label), s.mayArchive];
+  };
+  const paid = friendPays(ctx, emptyPart(), 'one', iso);
+  assert.deepEqual(show(paid), ['Active', 'active', [], false]);
+  const held = show({ ...paid, closed: true });
+  assert.deepEqual([held[0], held[1], held[3]], ['Closed', 'active', false]);
+  assert.match(String((held[2] as string[])[0]), /to send$/);
+  const out = payOut(ctx, paid, 'organizer', 'p1', new Date(NOW));
+  assert.deepEqual(show(out), ['Active', 'active', ['Paid out'], false]);
+  const done = { ...out, closed: true };
+  assert.deepEqual(show(done), ['Closed', 'history', ['Paid out'], true]);
+  assert.deepEqual(show(done, { archivedAt: iso }), [
+    'Closed',
+    'history',
+    ['Paid out', 'Archived'],
+    false,
+  ]);
+  const late = show({ ...friendPays(ctx, out, 'late', iso), closed: true }, { archivedAt: iso });
+  assert.equal(late[1], 'active', 'late money brings an archived one back');
 });

@@ -178,6 +178,10 @@ await withCleanup(async (own) => {
     ['member', `/c/${c.fixed.code}`],
     ['member', `/c/${c.flexible.code}`],
     ['member', '/collections'],
+    ['organizer', '/collections?tab=history'],
+    ['newcomer', '/collections?tab=drafts'],
+    ['organizer', `/collections/${c.uninvited.id}`],
+    ['organizer', `/collections/${c.cancelled.id}`],
     ['member', '/activity'],
     ['member', '/profile'],
     ['organizer', `/collections/${c.minimum.id}`],
@@ -279,6 +283,81 @@ await withCleanup(async (own) => {
     await p2.getByText('Sent to Nafiu').waitFor();
     await mine.close();
   });
+
+  await step('collections: three tabs with counts, keyboard, address and no jumping', async () => {
+    const context = await open('organizer', { viewport: { width: 375, height: 812 } });
+    const page = await context.newPage();
+    await settle(page, '/collections');
+    const tabs = page.getByRole('tablist', { name: 'Your collections' }).getByRole('tab');
+    assert.deepEqual(await tabs.allInnerTexts(), ['Active 4', 'Drafts 0', 'History 1']);
+    const top = () => tabs.first().evaluate((e) => e.getBoundingClientRect().top + window.scrollY);
+    const start = await top();
+    await tabs.first().focus();
+    await page.keyboard.press('ArrowRight');
+    await page.getByRole('heading', { name: 'No drafts' }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('tab'), 'drafts');
+    assert.deepEqual([await top(), await page.evaluate(() => window.scrollY)], [start, 0]);
+    await page.keyboard.press('End');
+    await page.getByRole('heading', { name: 'Archived' }).waitFor();
+    assert.deepEqual([await top(), await page.evaluate(() => window.scrollY)], [start, 0]);
+    await page.reload();
+    await page.getByRole('link', { name: 'Old notice board, Cancelled, Archived' }).click();
+    await page.locator('main a[href="/collections?tab=history"]').click();
+    await page.getByRole('heading', { name: 'Archived' }).waitFor();
+    await context.close();
+  });
+
+  await step('late money is easy to find: in Active, labelled, for everyone in it', async () => {
+    for (const who of ['flexOrganizer', 'member']) {
+      const context = await open(who);
+      const page = await context.newPage();
+      await settle(page, '/collections');
+      const card = page.getByRole('link', { name: /^Support for Mama Ngozi, Active, Paid out/ });
+      assert.match(await card.getAttribute('aria-label'), /2\.00 test USDC to send/);
+      await context.close();
+    }
+  });
+
+  await step(
+    'a cancelled invitation explains itself; an old tab cannot undo a cancel',
+    async () => {
+      const context = await open('organizer', { viewport: { width: 375, height: 812 } });
+      const page = await context.newPage();
+      const old = await context.newPage();
+      const path = `/collections/${c.uninvited.id}`;
+      await settle(old, path);
+      await settle(page, path);
+      await page.getByRole('heading', { name: 'You cancelled the invitation' }).waitFor();
+      for (const name of ['Invite again', 'Duplicate and edit', 'Cancel collection'])
+        assert.equal(await page.getByRole('button', { name }).count(), 1, name);
+
+      // Invite again, then cancel only the invitation: the same choices return, with focus on them.
+      await page.getByRole('button', { name: 'Invite again' }).click();
+      await page.getByText('Private invitation link').waitFor();
+      await page.getByRole('button', { name: 'Cancel invitation' }).click();
+      const heading = page.getByRole('heading', { name: 'You cancelled the invitation' });
+      await heading.waitFor();
+      assert.ok(await heading.evaluate((e) => e === document.activeElement));
+
+      // Escape leaves the confirmation without cancelling, and focus returns to the button.
+      const ask = page.getByRole('button', { name: 'Cancel collection' });
+      await ask.click();
+      await page.getByRole('heading', { name: 'Cancel this collection for good?' }).waitFor();
+      await page.keyboard.press('Escape');
+      assert.ok(await ask.evaluate((e) => e === document.activeElement));
+      await ask.click();
+      // Two quick taps are one cancellation.
+      await page.getByRole('button', { name: 'Yes, cancel it' }).dblclick();
+      await page.getByText('Cancelled', { exact: true }).first().waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Invite again' }).count(), 0);
+
+      // The other tab still shows the old choices: the server refuses, and the page catches up.
+      await old.getByRole('button', { name: 'Invite again' }).click();
+      await old.getByText('Cancelled', { exact: true }).first().waitFor();
+      assert.equal(await old.getByText('Private invitation link').count(), 0);
+      await context.close();
+    },
+  );
 
   // ---- Payment panel. The answers below are scripted; the server is never asked to move money.
   const panel = `**/api/collections/${c.fixed.id}/contributions`;

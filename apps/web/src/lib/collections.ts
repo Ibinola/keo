@@ -1,8 +1,8 @@
 // Collection summaries for the organizer screens: one shape for the synthetic examples and for
 // locally created drafts. Status words come from the shared lifecycle states; nothing here moves
 // money or invents balances. Seeds are labelled demonstration examples, not Dorcas's real data.
-import type { CollectionState, CollectionType } from '@keo/shared';
-import { formatMinor } from '@keo/shared';
+import type { CollectionState, CollectionType, Standing } from '@keo/shared';
+import { canArchive, formatMinor, shelfOf } from '@keo/shared';
 import { DEMO_LINK_CODE, weddingDemo } from './demo';
 import { demoDayText } from './demo-dates';
 import {
@@ -17,6 +17,7 @@ import {
   type Draft,
 } from './draft';
 import {
+  accountingFor,
   ctxForDraft,
   ctxForWedding,
   liveProgress,
@@ -33,6 +34,11 @@ export interface StatusView {
   /** One plain sentence on what is happening. */
   detail: string;
 }
+
+/** A short extra fact beside the lifecycle status: money, the invitation, or this person's shelf. */
+export type Tag = Pick<StatusView, 'label' | 'tone'>;
+
+export type CollectionTab = 'active' | 'drafts' | 'history';
 
 export interface NextAction {
   label: string;
@@ -51,7 +57,13 @@ export interface CollectionSummary {
   type: CollectionType;
   typeLabel: string;
   state: CollectionState;
+  /** The lifecycle, kept apart from `tags` (money and invitation) and `tab` (where it is listed). */
   status: StatusView;
+  tags: Tag[];
+  tab: CollectionTab;
+  archived: boolean;
+  /** This person may put it away: nothing is unfinished and it is no longer running. */
+  mayArchive: boolean;
   closes: string;
   /** The closing date has passed. */
   closed?: boolean;
@@ -64,11 +76,59 @@ export interface CollectionSummary {
   updatedAt?: string;
 }
 
+/** What happened to the recipient's part, when it needs the organizer. */
+export type RecipientSetback = 'declined' | 'cancelled' | 'expired' | 'withdrawn';
+
+const SETBACK: Record<RecipientSetback, { tag: Tag; detail: (r: string) => string }> = {
+  declined: {
+    tag: { label: 'Declined', tone: 'danger' },
+    detail: (r) => `${r} declined. Nothing has opened and nothing was collected.`,
+  },
+  cancelled: {
+    tag: { label: 'Invitation cancelled', tone: 'neutral' },
+    detail: () => 'You cancelled the invitation. The collection is still here, not opened.',
+  },
+  expired: {
+    tag: { label: 'Invitation expired', tone: 'danger' },
+    detail: () => 'The invitation ran out before the collection opened.',
+  },
+  withdrawn: {
+    tag: { label: 'Approval withdrawn', tone: 'danger' },
+    detail: (r) => `${r} took back their approval before the collection opened.`,
+  },
+};
+
+/** The lifecycle in everyday words. One short label per stage, the same for every viewer. */
 export function statusView(
   state: CollectionState,
-  opts: { self: boolean; recipient: string; codeConfirmed?: boolean; declined?: boolean },
+  opts: {
+    self: boolean;
+    recipient: string;
+    codeConfirmed?: boolean;
+    setback?: RecipientSetback | null;
+    /** The closing date has passed. */
+    closed?: boolean;
+  },
 ): StatusView {
   const r = opts.recipient;
+  if (state === 'abandoned')
+    return {
+      label: 'Cancelled',
+      tone: 'neutral',
+      detail: 'This collection was cancelled before it opened. Nothing was collected.',
+    };
+  if (state === 'active')
+    return opts.closed
+      ? { label: 'Closed', tone: 'neutral', detail: 'The closing date has passed.' }
+      : { label: 'Active', tone: 'success', detail: 'Open for contributions.' };
+  if (opts.closed && state !== 'activation_pending')
+    return {
+      label: 'Closed',
+      tone: 'neutral',
+      detail:
+        'The closing date passed before this collection opened, so it can no longer open. Nothing was collected.',
+    };
+  const waiting = opts.self ? 'Awaiting activation' : 'Awaiting recipient';
   switch (state) {
     case 'draft':
       return {
@@ -77,60 +137,119 @@ export function statusView(
         detail: 'Not sent yet. You can still change anything.',
       };
     case 'invitation_pending':
-      if (opts.declined)
-        return {
-          label: 'Declined',
-          tone: 'danger',
-          detail: `${r} declined. Send a new invitation or cancel the collection.`,
-        };
       return {
-        label: 'Waiting for recipient',
+        label: waiting,
         tone: 'warning',
-        detail: `${r} has not accepted yet.`,
+        detail: opts.setback ? SETBACK[opts.setback].detail(r) : `${r} has not accepted yet.`,
       };
     case 'acceptance_pending':
       return {
-        label: 'Confirming acceptance',
+        label: waiting,
         tone: 'warning',
         detail: 'Waiting for the acceptance to be confirmed.',
       };
     case 'accepted':
-      return opts.self || opts.codeConfirmed
-        ? {
-            label: 'Ready to activate',
-            tone: 'info',
-            detail: 'Everything is agreed. Activate to open it.',
-          }
-        : {
-            label: 'Recipient accepted',
-            tone: 'info',
-            detail: `${r} accepted. Confirm the check code to continue.`,
-          };
+      return {
+        label: 'Awaiting activation',
+        tone: 'info',
+        detail:
+          opts.self || opts.codeConfirmed
+            ? 'Everything is agreed. Activate to open it.'
+            : `${r} accepted. Confirm the check code to continue.`,
+      };
     case 'approval_expired':
       return {
-        label: 'Approval expired',
-        tone: 'danger',
-        detail: 'The invitation ran out before the collection opened. Send a new one.',
+        label: waiting,
+        tone: 'warning',
+        detail: opts.self
+          ? 'Your approval ran out before the collection opened. You can approve it again.'
+          : SETBACK.expired.detail(r),
       };
     case 'revocation_pending':
       return {
-        label: 'Taking back approval',
+        label: 'Awaiting recipient',
         tone: 'warning',
-        detail: 'The approval stays valid until this is confirmed.',
+        detail: 'The approval stays valid until its withdrawal is confirmed.',
       };
     case 'revoked':
       return {
-        label: 'Approval withdrawn',
-        tone: 'danger',
-        detail: `${r} withdrew. Send a new invitation.`,
+        label: waiting,
+        tone: 'warning',
+        detail: opts.self
+          ? 'You took back your approval. You can cancel the collection or copy it into a new draft.'
+          : SETBACK.withdrawn.detail(r),
       };
     case 'activation_pending':
-      return { label: 'Opening', tone: 'warning', detail: 'Waiting for the collection to open.' };
-    case 'active':
-      return { label: 'Active', tone: 'success', detail: 'Open for contributions.' };
-    case 'abandoned':
-      return { label: 'Abandoned', tone: 'neutral', detail: 'This collection was cancelled.' };
+      return {
+        label: 'Awaiting activation',
+        tone: 'warning',
+        detail: 'Waiting for the collection to open.',
+      };
   }
+}
+
+/** Money facts in words. A payout never closes a collection, and closing never empties one. */
+export function moneyTags(s: Standing): Tag[] {
+  const tags: Tag[] = [];
+  if (s.state === 'active') {
+    if (s.payouts > 0) tags.push({ label: 'Paid out', tone: 'success' });
+    if (s.heldBase > 0n && (s.closed || s.payouts > 0))
+      tags.push({ label: `${settle(s.heldBase)} to send`, tone: 'warning' });
+  }
+  if (s.pending) tags.push({ label: 'Being confirmed', tone: 'warning' });
+  if (s.unmatched) tags.push({ label: 'Balance being checked', tone: 'warning' });
+  return tags;
+}
+
+/** One sentence on the money in an open or closed collection, for the page and the card. */
+export function moneyDetail(s: Standing, recipient: string): string | null {
+  if (s.state !== 'active') return null;
+  const held = settle(s.heldBase);
+  if (s.closed) {
+    if (s.heldBase > 0n)
+      return s.payouts > 0
+        ? `The closing date has passed. ${held} arrived after the last payout and can still be sent to ${recipient}.`
+        : `The closing date has passed. ${held} is still here and can be sent to ${recipient}.`;
+    return s.payouts > 0
+      ? `The closing date has passed and everything collected was sent to ${recipient}.`
+      : 'The closing date has passed and nothing was collected.';
+  }
+  if (s.payouts > 0)
+    return s.heldBase > 0n
+      ? `Still open. ${held} arrived after the last payout and can be sent to ${recipient}.`
+      : `Still open. Everything so far was sent to ${recipient}, and people can keep contributing.`;
+  return null;
+}
+
+/** Where a locked collection is listed and what is said beside its status. */
+function place(
+  s: Standing,
+  setback: RecipientSetback | null,
+): Pick<CollectionSummary, 'tags' | 'tab' | 'archived' | 'mayArchive'> {
+  const tag =
+    setback !== null
+      ? SETBACK[setback].tag
+      : s.state === 'approval_expired' && ({ label: 'Approval expired', tone: 'danger' } as const);
+  return {
+    tags: [
+      ...(tag && !s.closed ? [tag] : []),
+      ...moneyTags(s),
+      ...(s.archived ? [{ label: 'Archived', tone: 'neutral' } as const] : []),
+    ],
+    tab: shelfOf(s),
+    archived: s.archived,
+    mayArchive: !s.archived && canArchive(s),
+  };
+}
+
+/** The next step when the money decides it: someone can send it on, or it is over. */
+function moneyNext(s: Standing, href: string, mine: boolean): NextAction | null {
+  if (s.state !== 'active')
+    return s.closed ? { label: 'View collection', href, attention: false } : null;
+  if (s.pending || s.unmatched) return { label: 'See status', href, attention: s.pending };
+  if (s.heldBase > 0n && (s.closed || s.payouts > 0))
+    return { label: 'Send the money on', href, attention: mine };
+  return s.closed ? { label: 'See the result', href, attention: false } : null;
 }
 
 function nextFor(d: Draft, href: string): NextAction {
@@ -143,8 +262,8 @@ function nextFor(d: Draft, href: string): NextAction {
         attention: true,
       };
     case 'invitation_pending':
-      return d.declinedAt
-        ? { label: 'Send a new invitation', href, attention: true }
+      return d.declinedAt || d.inviteCancelledAt
+        ? { label: 'Choose what to do next', href, attention: true }
         : { label: 'Open invitation', href, attention: false };
     case 'acceptance_pending':
       return { label: 'See status', href, attention: false };
@@ -156,7 +275,7 @@ function nextFor(d: Draft, href: string): NextAction {
       };
     case 'approval_expired':
     case 'revoked':
-      return { label: 'Send a new invitation', href, attention: true };
+      return { label: 'Choose what to do next', href, attention: true };
     case 'active':
       return { label: 'Share and view', href, attention: false };
     default:
@@ -173,10 +292,33 @@ export function rolesForDraft(d: Draft, contributing: boolean): MyRole[] {
   ];
 }
 
+/** What ended the recipient's part of a simulated collection before it opened. */
+export const draftSetback = (d: Draft): RecipientSetback | null =>
+  d.state === 'approval_expired'
+    ? 'expired'
+    : d.state === 'revoked'
+      ? 'withdrawn'
+      : d.state !== 'invitation_pending'
+        ? null
+        : d.declinedAt
+          ? 'declined'
+          : d.inviteCancelledAt
+            ? 'cancelled'
+            : null;
+
+/** The money and the clock, for a collection simulated in this browser. */
+interface LocalMoney {
+  closed: boolean;
+  heldBase: bigint;
+  payouts: number;
+  pending: boolean;
+}
+
 export function summaryFromDraft(
   d: Draft,
   contributing = false,
   me: string = ORGANIZER,
+  money?: LocalMoney,
 ): CollectionSummary {
   const href = `/collections/${d.id}`;
   const recipient = recipientLabel(d.input, me);
@@ -184,6 +326,24 @@ export function summaryFromDraft(
   const deadlineMs = d.frozen
     ? d.frozen.deadlineUnix * 1000
     : parseLocalDeadline(d.input.deadlineLocal, d.input.timeZone);
+  const standing: Standing = {
+    state: d.state,
+    closed: d.frozen !== undefined && deadlineMs !== null && Date.now() >= deadlineMs,
+    heldBase: 0n,
+    payouts: 0,
+    pending: ['acceptance_pending', 'revocation_pending', 'activation_pending'].includes(d.state),
+    unmatched: false,
+    archived: d.archivedAt !== undefined,
+    ...money,
+  };
+  const { closed } = standing;
+  const status = statusView(d.state, {
+    self,
+    recipient,
+    codeConfirmed: d.codeConfirmed,
+    setback: draftSetback(d),
+    closed,
+  });
   const summary: CollectionSummary = {
     id: d.id,
     title: d.input.title.trim() || 'Untitled collection',
@@ -193,14 +353,12 @@ export function summaryFromDraft(
     type: d.input.type,
     typeLabel: TYPE_COPY[d.input.type].name,
     state: d.state,
-    status: statusView(d.state, {
-      self,
-      recipient,
-      codeConfirmed: d.codeConfirmed,
-      declined: Boolean(d.declinedAt),
-    }),
+    status: { ...status, detail: moneyDetail(standing, self ? 'you' : recipient) ?? status.detail },
+    ...place(standing, self ? null : draftSetback(d)),
+    ...(d.state === 'draft' ? { tab: 'drafts' as const, mayArchive: false } : {}),
     closes: deadlineMs === null ? 'Not set yet' : formatDay(deadlineMs, d.input.timeZone),
-    next: nextFor(d, href),
+    closed,
+    next: moneyNext(standing, href, true) ?? nextFor(d, href),
     href: d.state === 'draft' ? `/create?draft=${d.id}&step=${d.step}` : href,
     local: true,
     updatedAt: d.updatedAt,
@@ -227,17 +385,37 @@ export function seedSummaries(): CollectionSummary[] {
   const w = weddingDemo();
   const pub = w.roles.organizer;
   const seed = (
-    s: Omit<CollectionSummary, 'local' | 'next' | 'status' | 'typeLabel' | 'organizer'> & {
-      organizer?: string;
-      next: NextAction;
-    },
-  ): CollectionSummary => ({
-    organizer: 'Dorcas',
-    typeLabel: TYPE_COPY[s.type].name,
-    status: statusView(s.state, { self: false, recipient: s.recipient }),
-    local: false,
-    ...s,
-  });
+    s: Pick<
+      CollectionSummary,
+      'id' | 'title' | 'recipient' | 'roles' | 'type' | 'state' | 'closes' | 'next' | 'href'
+    > &
+      Partial<Pick<CollectionSummary, 'organizer' | 'progress' | 'closed'>> & { payouts?: number },
+  ): CollectionSummary => {
+    const { payouts = 0, ...rest } = s;
+    const standing: Standing = {
+      state: s.state,
+      closed: s.closed ?? false,
+      heldBase: 0n,
+      payouts,
+      pending: false,
+      unmatched: false,
+      archived: false,
+    };
+    const status = statusView(s.state, {
+      self: false,
+      recipient: s.recipient,
+      closed: standing.closed,
+    });
+    return {
+      organizer: 'Dorcas',
+      typeLabel: TYPE_COPY[s.type].name,
+      status: { ...status, detail: moneyDetail(standing, s.recipient) ?? status.detail },
+      ...place(standing, null),
+      mayArchive: false, // examples are read-only
+      local: false,
+      ...rest,
+    };
+  };
   return [
     seed({
       id: DEMO_LINK_CODE,
@@ -273,7 +451,7 @@ export function seedSummaries(): CollectionSummary[] {
       type: 'fixed',
       state: 'approval_expired',
       closes: demoDayText(20),
-      next: { label: 'Send a new invitation', href: '/collections/seed-naming', attention: true },
+      next: { label: 'View collection', href: '/collections/seed-naming', attention: true },
       href: '/collections/seed-naming',
     }),
     seed({
@@ -302,27 +480,31 @@ export function seedSummaries(): CollectionSummary[] {
       next: { label: 'View collection', href: '/collections/seed-graduation', attention: false },
       href: '/collections/seed-graduation',
     }),
+    seed({
+      id: 'seed-retirement',
+      title: "Mr Okafor's retirement gift",
+      recipient: 'Mr Okafor',
+      roles: ['organizing'],
+      type: 'fixed',
+      state: 'active',
+      closes: demoDayText(-12),
+      closed: true,
+      payouts: 1,
+      progress: { people: '16 of 16 contributed' },
+      next: { label: 'See the result', href: '/collections/seed-retirement', attention: false },
+      href: '/collections/seed-retirement',
+    }),
   ];
 }
 
 export const SEED_DETAIL_NOTE =
   'This is a made-up example to show how an organizer sees their collections. It is not connected to a real collection.';
 
-export type CollectionFilter = 'all' | 'organizing' | 'contributing' | 'receiving' | 'drafts';
+export const inTab = (list: CollectionSummary[], tab: CollectionTab): CollectionSummary[] =>
+  list.filter((c) => c.tab === tab);
 
-export function filterCollections(
-  list: CollectionSummary[],
-  f: CollectionFilter,
-): CollectionSummary[] {
-  switch (f) {
-    case 'all':
-      return list;
-    case 'drafts':
-      return list.filter((c) => c.state === 'draft');
-    default:
-      return list.filter((c) => c.roles.includes(f));
-  }
-}
+export const parseTab = (v: unknown): CollectionTab =>
+  v === 'drafts' || v === 'history' ? v : 'active';
 
 /** Orders by what needs the organizer first, then most recently changed local work, then the rest. */
 export function sortForAttention(list: CollectionSummary[]): CollectionSummary[] {
@@ -346,7 +528,18 @@ export function withLiveProgress(
   if (s.state !== 'active') return s;
   const ctx = draft ? ctxForDraft(draft) : s.id === DEMO_LINK_CODE ? ctxForWedding() : null;
   if (!ctx) return s;
-  return { ...s, progress: liveProgress(ctx, partOf(data, ctx.code)) };
+  const part = partOf(data, ctx.code);
+  const progress = liveProgress(ctx, part);
+  if (!draft) return { ...s, progress };
+  return {
+    ...summaryFromDraft(draft, s.roles.includes('contributing'), s.organizer, {
+      closed: part.closed === true || Date.now() >= ctx.deadlineMs,
+      heldBase: accountingFor(ctx, part).heldBase,
+      payouts: part.payouts?.length ?? 0,
+      pending: part.attempts.some((a) => a.status === 'pending' || a.status === 'uncertain'),
+    }),
+    progress,
+  };
 }
 
 // ------------------------------------------------------------------ account collections (Prompt 14)
@@ -361,54 +554,82 @@ export interface AccountCollectionFacts {
   roles: { organizer: boolean; recipient: boolean; memberNumber: string | null };
   organizerName: string;
   recipientName: string | null;
+  heldBase: bigint;
+  payouts: number;
+  pending: boolean;
+  unmatched: boolean;
+  archived: boolean;
+  /** Organizer only: the latest recipient invitation. */
+  invitation: 'open' | 'used' | 'declined' | 'revoked' | 'expired' | null;
 }
 
-type Statused = Pick<AccountCollectionFacts, 'state' | 'roles' | 'recipientName'>;
+/** What ended the recipient's part before the collection opened, from the server's facts. */
+export const accountSetback = (c: AccountCollectionFacts): RecipientSetback | null => {
+  if (c.state === 'approval_expired') return 'expired';
+  if (c.state === 'revoked') return 'withdrawn';
+  if (c.state !== 'invitation_pending' || c.recipientName !== null) return null;
+  switch (c.invitation) {
+    case 'declined':
+    case 'expired':
+      return c.invitation;
+    case 'revoked':
+      return 'cancelled';
+    default:
+      return null;
+  }
+};
 
 /** Status of a real collection record. `closed`: the closing date has passed. */
-export function accountStatus(c: Statused, closed: boolean): StatusView {
+export function accountStatus(c: AccountCollectionFacts, closed: boolean): StatusView {
   const self = c.roles.organizer && c.roles.recipient;
-  if (c.state === 'invitation_pending' || (self && c.state === 'draft'))
+  const recipient = self || c.roles.recipient ? 'you' : (c.recipientName ?? 'The recipient');
+  const setback = accountSetback(c);
+  const plain = statusView(c.state, { self, recipient, setback, closed });
+  const money = moneyDetail(
+    { ...c, closed },
+    c.roles.recipient ? 'you' : (c.recipientName ?? 'the recipient'),
+  );
+  if (money) return { ...plain, detail: money };
+  if (closed || c.state === 'active' || c.state === 'abandoned') return plain;
+  if (self && c.state === 'draft')
     return {
-      label: 'Terms locked',
+      label: 'Awaiting activation',
       tone: 'info',
-      detail: self
-        ? 'The terms are saved. Approve twice with your passkey to open the collection.'
-        : c.roles.recipient
-          ? 'Review the terms and accept with your passkey. The organizer can then open it.'
-          : c.recipientName
-            ? `${c.recipientName} has joined and still needs to accept with a passkey.`
-            : 'The terms are saved. Next, invite the person who will receive the money.',
+      detail: 'The terms are saved. Approve twice with your passkey to open the collection.',
     };
-  if (c.state === 'active' && closed)
+  if (c.state === 'invitation_pending' && !setback)
     return {
-      label: 'Closed',
-      tone: 'neutral',
-      detail:
-        'The closing date has passed. Money in the collection can still be sent to the recipient.',
+      ...plain,
+      detail: c.roles.recipient
+        ? 'Review the terms and accept with your passkey. The organizer can then open it.'
+        : c.recipientName
+          ? `${c.recipientName} has joined and still needs to accept with a passkey.`
+          : c.invitation === 'open'
+            ? 'The invitation is ready. Waiting for the person you share it with.'
+            : 'The terms are saved. Next, invite the person who will receive the money.',
     };
   if (c.roles.recipient && !self && c.state === 'accepted')
     return {
-      label: 'You accepted',
-      tone: 'success',
+      ...plain,
       detail:
         'You accepted the terms. The organizer opens the collection after checking your code.',
     };
   if (c.roles.recipient && !self && (c.state === 'revoked' || c.state === 'approval_expired'))
     return {
-      label: c.state === 'revoked' ? 'Acceptance withdrawn' : 'Approval expired',
-      tone: 'neutral',
-      detail: 'The organizer can send you a new invitation.',
+      ...plain,
+      detail:
+        c.state === 'revoked'
+          ? 'You took back your approval. The organizer can send you a new invitation.'
+          : 'Your approval ran out before it opened. The organizer can send you a new invitation.',
     };
   // This summary has no check-code status. The live panel shows the current step.
   if (c.roles.organizer && !self && c.state === 'accepted')
     return {
-      label: 'Recipient accepted',
-      tone: 'info',
+      ...plain,
       detail:
         'The recipient accepted the terms. You can open the collection once the code is confirmed.',
     };
-  return statusView(c.state, { self, recipient: c.recipientName ?? 'The recipient' });
+  return plain;
 }
 
 /** The one step this account can take now. Attention only when others are waiting for it. */
@@ -416,28 +637,32 @@ function accountNext(c: AccountCollectionFacts, href: string, closed: boolean): 
   const { organizer, recipient } = c.roles;
   const self = organizer && recipient;
   const step = (label: string, attention = true): NextAction => ({ label, href, attention });
+  const money = moneyNext({ ...c, closed }, href, organizer || recipient);
+  if (money) return money;
   if (c.state === 'active') {
-    if (closed) return step('See the result', false);
     if (organizer) return step('Share and view', false);
     return step(c.roles.memberNumber !== null ? 'View and contribute' : 'View collection', false);
   }
-  if (closed) return step('View collection', false);
   switch (c.state) {
     case 'draft':
       return self ? step('Approve and open') : step('View collection', false);
     case 'invitation_pending':
       if (recipient) return step('Review and accept');
-      return organizer && c.recipientName === null
-        ? step('Invite the recipient')
-        : step('View collection', false);
+      if (!organizer || c.recipientName !== null) return step('View collection', false);
+      if (accountSetback(c)) return step('Choose what to do next');
+      return c.invitation === 'open'
+        ? step('View invitation', false)
+        : step('Invite the recipient');
     case 'accepted':
       if (self) return step('Open the collection');
       return organizer ? step('Review next step') : step('View acceptance', false);
     case 'revoked':
     case 'approval_expired':
       return organizer
-        ? step(self ? 'Approve again' : 'Invite the recipient again')
+        ? step(self && c.state === 'approval_expired' ? 'Approve again' : 'Choose what to do next')
         : step('View collection', false);
+    case 'abandoned':
+      return step('View collection', false);
     default:
       return step('See status', false);
   }
@@ -446,10 +671,9 @@ function accountNext(c: AccountCollectionFacts, href: string, closed: boolean): 
 /** Summary card for an account-owned collection. Only facts the server authorised are used. */
 export function summaryFromAccountCollection(
   c: AccountCollectionFacts,
-  nowMs: number,
+  closed: boolean,
 ): CollectionSummary {
   const href = `/collections/${c.id}`;
-  const closed = nowMs >= c.deadlineUnix * 1000;
   const roles: MyRole[] = [];
   if (c.roles.organizer) roles.push('organizing');
   if (c.roles.memberNumber !== null) roles.push('contributing');
@@ -464,6 +688,7 @@ export function summaryFromAccountCollection(
     typeLabel: TYPE_COPY[c.type].name,
     state: c.state,
     status: accountStatus(c, closed),
+    ...place({ ...c, closed }, c.roles.organizer && c.roles.recipient ? null : accountSetback(c)),
     closes: formatDay(c.deadlineUnix * 1000, 'Africa/Lagos'),
     closed,
     next: accountNext(c, href, closed),

@@ -148,8 +148,14 @@ export function guideFor(draft: Draft | null, part: Part): Guide {
   switch (draft.state) {
     case 'invitation_pending':
       return draft.declinedAt
-        ? { done: 1, who: 'organizer', text: `${Name} declined. Send a new invitation.` }
-        : { done: 1, who: 'recipient', text: `Now be ${name}: read the terms and accept.` };
+        ? { done: 1, who: 'organizer', text: `${Name} declined. Choose what to do next.` }
+        : draft.inviteCancelledAt
+          ? {
+              done: 1,
+              who: 'organizer',
+              text: 'You cancelled the invitation. Invite again, copy the collection or cancel it.',
+            }
+          : { done: 1, who: 'recipient', text: `Now be ${name}: read the terms and accept.` };
     case 'acceptance_pending':
       return {
         done: 1,
@@ -168,7 +174,11 @@ export function guideFor(draft: Draft | null, part: Part): Guide {
     case 'active':
       break;
     case 'abandoned':
-      return { done: 1, who: 'organizer', text: 'This collection was cancelled. Start over.' };
+      return {
+        done: 1,
+        who: 'organizer',
+        text: 'This collection was cancelled. Duplicate it to go on.',
+      };
     default:
       return { done: 1, who: 'organizer', text: 'Check the collection page for the next step.' };
   }

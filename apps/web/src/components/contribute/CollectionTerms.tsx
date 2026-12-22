@@ -25,7 +25,9 @@ export function WhoLine({ c }: { c: AccountCollectionDetail }) {
         ? 'The money goes to you.'
         : c.recipientName
           ? `The money goes to ${c.recipientName}.`
-          : 'Nobody has joined as the recipient yet.'}
+          : c.state === 'abandoned'
+            ? 'Nobody was set to receive the money.'
+            : 'Nobody has joined as the recipient yet.'}
     </p>
   );
 }
