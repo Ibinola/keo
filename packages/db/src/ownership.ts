@@ -346,6 +346,7 @@ async function rolesFor(db: Db, collectionId: string, accountId: string | null):
 }
 
 export interface AccountCollectionDetail {
+  cover?: string;
   id: string;
   title: string;
   state: CollectionState;
@@ -372,13 +373,15 @@ async function detail(db: Db, id: string, roles: RoleSet): Promise<AccountCollec
   const c = await getCollection(db, id);
   const facts = one(
     await db.query<{
+      cover: string | null;
       public_code: string | null;
       organizer_name: string;
       recipient_name: string | null;
     }>(
-      `select c.public_code, o.display_name as organizer_name, r.display_name as recipient_name
+      `select c.public_code, o.display_name as organizer_name, r.display_name as recipient_name, d.body->'input'->>'cover' as cover
          from collections c join users o on o.id = c.organizer_id
          left join users r on r.id = c.recipient_id
+         left join account_drafts d on d.collection_id=c.id and d.owner_id=c.organizer_id
         where c.id = $1`,
       [id],
     ),
@@ -389,6 +392,7 @@ async function detail(db: Db, id: string, roles: RoleSet): Promise<AccountCollec
     state: c.state,
     type: c.type,
     publicCode: facts.public_code,
+    ...(facts.cover ? { cover: facts.cover } : {}),
     deadlineUnix: c.deadlineUnix,
     termsHash: c.termsHash,
     organizerName: facts.organizer_name,

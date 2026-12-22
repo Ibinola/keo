@@ -5,15 +5,15 @@
 import { useRef, useState } from 'react';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { api, ApiError } from '../../lib/api';
-import type { ActionLock } from '../../lib/action-lock';
+import { busyText, type ActionLock } from '../../lib/action-lock';
 import { settle } from '../../lib/draft';
 import { approvalFailure } from '../../lib/outcome';
 import type { Tone } from '../../lib/present';
 import { Button } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
-import { FocusHeading } from '../ui/FocusHeading';
+import { ReviewSheet } from './ReviewSheet';
 import { Disclosure } from '../ui/Keo';
-import { shortId, TxLink } from '../ui/Proof';
+import { ReviewWallet, TxLink } from '../ui/Proof';
 
 const usdc = (base: string) => settle(BigInt(base));
 const when = (iso: string | null) =>
@@ -96,6 +96,7 @@ export function ReleasePanel({
   unsure,
   onSent,
   onReviewed,
+  onReviewChange,
 }: {
   path: string;
   /** The recipient account from the latest pot check, when known. */
@@ -108,6 +109,7 @@ export function ReleasePanel({
   onSent: (unknownRequestId: string | null) => void;
   /** A fresh review replaced the unanswered one. */
   onReviewed: () => void;
+  onReviewChange?: (open: boolean) => void;
   /** The payments panel's shared lock: one request at a time across both panels. */
   busy: string | null;
   run: ActionLock['run'];
@@ -142,6 +144,7 @@ export function ReleasePanel({
     })) as Prepared | null;
     if (p) {
       setPrep(p);
+      onReviewChange?.(true);
       onReviewed();
     } else key.current = null;
   };
@@ -165,6 +168,7 @@ export function ReleasePanel({
           body: { action: 'release-approve', requestId: prep.requestId, response },
         });
         setPrep(null);
+        onReviewChange?.(false);
         key.current = null;
         onSent(null);
         await onView(v);
@@ -174,11 +178,13 @@ export function ReleasePanel({
           // No answer after the approval left: keep the key so a new review resumes this request.
           onSent(prep.requestId);
           setPrep(null);
+          onReviewChange?.(false);
           return;
         }
         setError(f.text);
         if (f.kind === 'refused') {
           setPrep(null);
+          onReviewChange?.(false);
           key.current = null;
         }
         await onView(null);
@@ -189,6 +195,7 @@ export function ReleasePanel({
     if (!prep) return;
     const v = await post('release-cancel', { action: 'release-cancel', requestId: prep.requestId });
     setPrep(null);
+    onReviewChange?.(false);
     key.current = null;
     await onView(v);
   };
@@ -197,24 +204,20 @@ export function ReleasePanel({
 
   const sent = r.payouts.reduce((a, p) => a + BigInt(p.amountBase), 0n);
   const canTry = r.decision?.allowed === true && !pending && !r.othersInFlight && !unsure;
+  const history = r.requests
+    .filter((q, i) => q.state !== 'not_sent' || i === 0)
+    .filter((q) => q.state !== 'awaiting_approval' || q.requestId === prep?.requestId)
+    .slice(0, 3);
   const who = recipientName ?? 'the recipient who accepted this collection';
   return (
     <Card className="k-stack">
       <h2>Send to the recipient</h2>
-      <p>
-        Everything in the collection goes to {who}. Nobody can choose another account, and the
-        recipient can never change.
-      </p>
+      <p>Only {who} can receive this money. The recipient is fixed.</p>
       <SummaryList
         items={[
           {
-            term: 'Who receives it',
-            detail: (
-              <>
-                {recipientName ?? 'The recipient who accepted this collection'}
-                {recipient && <span className="k-summary__sub">account {shortId(recipient)}</span>}
-              </>
-            ),
+            term: 'Recipient',
+            detail: recipient ? <ReviewWallet name={recipientName} address={recipient} /> : who,
           },
           ...(r.balanceBase !== null
             ? [
@@ -230,12 +233,26 @@ export function ReleasePanel({
               : []),
         ]}
       />
+      {canTry && !prep && (
+        <Button
+          block
+          className="k-quick-send"
+          onClick={review}
+          loading={busy === 'release-review'}
+          loadingLabel="Preparing"
+          disabled={blocked('release-review')}
+        >
+          Review sending
+          {r.balanceBase !== null && (
+            <span className="k-quick-amount"> · {usdc(r.balanceBase)}</span>
+          )}
+        </Button>
+      )}
+
       {r.decision ? (
         <p className="k-small">{WHY[r.decision.reason]}</p>
       ) : (
-        <p className="k-small k-muted">
-          Use &ldquo;Check now&rdquo; above to see what can be sent.
-        </p>
+        <p className="k-small k-muted">The available balance will appear after verification.</p>
       )}
 
       <p className="k-small k-muted">
@@ -244,8 +261,8 @@ export function ReleasePanel({
       </p>
       {r.othersInFlight && (
         <Notice tone="info">
-          Someone in this collection is sending the money right now. Use &ldquo;Check now&rdquo; in
-          a moment to see the result.
+          Someone in this collection is sending the money right now. Refresh the collection in a
+          moment to see the result.
         </Notice>
       )}
 
@@ -279,26 +296,19 @@ export function ReleasePanel({
           }
         >
           {unsure.checked
-            ? 'Keo is still waiting for this approval, so nothing has been sent so far. If it arrives late, Keo still sends it only once.'
+            ? 'Keo has no record of approval yet. Review the same payout to try again. If the original approval arrives late, Keo sends the payout only once.'
             : 'The money may already be on its way to the recipient. Do not start again. Keo checks what happened as soon as you are back online.'}
         </Notice>
       )}
 
-      {canTry && !prep && (
-        <Button
-          block
-          onClick={review}
-          loading={busy === 'release-review'}
-          loadingLabel="Preparing"
-          disabled={blocked('release-review')}
-        >
-          Review sending
-        </Button>
-      )}
-
       {prep && (
-        <div className="k-approve k-stack">
-          <FocusHeading>Check before you approve</FocusHeading>
+        <ReviewSheet cancel={cancel} busy={busy !== null}>
+          {busy && <p role="status">{busyText(busy)}</p>}
+          {error && (
+            <Notice tone="danger" live>
+              {error}
+            </Notice>
+          )}
           <SummaryList
             items={[
               {
@@ -313,12 +323,7 @@ export function ReleasePanel({
               },
               {
                 term: 'To',
-                detail: (
-                  <>
-                    {recipientName ?? 'The recipient'}
-                    <span className="k-summary__sub">account {shortId(prep.review.recipient)}</span>
-                  </>
-                ),
+                detail: <ReviewWallet name={recipientName} address={prep.review.recipient} />,
               },
               { term: 'Why you can', detail: WHY[prep.review.reason] },
               { term: 'Fees', detail: 'Paid by Keo on the test network' },
@@ -358,28 +363,25 @@ export function ReleasePanel({
               Cancel
             </Button>
           </div>
-        </div>
+        </ReviewSheet>
       )}
 
-      {error && (
+      {!prep && error && (
         <Notice tone="danger" live>
           {error}
         </Notice>
       )}
 
-      {r.requests.length > 0 && (
+      {history.length > 0 && (
         <ul className="k-stack k-plain-list" aria-label="Your sending requests">
-          {r.requests
-            .filter((q, i) => q.state !== 'not_sent' || i === 0)
-            .slice(0, 3)
-            .map((q) => (
-              <li key={q.requestId} className="k-row k-between">
-                <span>
-                  {usdc(q.amountBase)} <span className="k-small k-muted">reviewed</span>
-                </span>
-                <StatusBadge tone={REQUEST[q.state].tone}>{REQUEST[q.state].label}</StatusBadge>
-              </li>
-            ))}
+          {history.map((q) => (
+            <li key={q.requestId} className="k-row k-between">
+              <span>
+                {usdc(q.amountBase)} <span className="k-small k-muted">reviewed</span>
+              </span>
+              <StatusBadge tone={REQUEST[q.state].tone}>{REQUEST[q.state].label}</StatusBadge>
+            </li>
+          ))}
         </ul>
       )}
       {pending && (

@@ -172,15 +172,23 @@ export function PageHeader({
   description,
   eyebrow,
   actions,
+  mark,
 }: {
   title: string;
   description?: ReactNode;
   eyebrow?: ReactNode;
   actions?: ReactNode;
+  /** Decorative icon tile beside the title. Marks sit beside text, so they are hidden from AT. */
+  mark?: ReactNode;
 }) {
   return (
     <div className="k-page-header">
       <div className="k-page-header__text">
+        {mark && (
+          <span className="k-page-header__mark" aria-hidden="true">
+            {mark}
+          </span>
+        )}
         {eyebrow && <div className="k-page-header__eyebrow">{eyebrow}</div>}
         <h1>{title}</h1>
         {description && <p className="k-page-header__desc">{description}</p>}

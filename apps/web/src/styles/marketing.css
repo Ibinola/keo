@@ -958,3 +958,63 @@
 .k-origin strong {
   color: var(--color-accent);
 }
+
+/* ---------- Warm redesign: sunlit hero, bunting motif, spacious desktop ---------- */
+/* Sunlit backdrop behind the hero copy. Pure gradient: no image or external resource. */
+.k-hero {
+  background:
+    radial-gradient(circle at 88% 12%, rgb(255 187 67 / 0.22), transparent 42%),
+    radial-gradient(circle at 4% 96%, rgb(95 191 152 / 0.18), transparent 46%);
+}
+/* Bunting: a hanging string with alternating coral and sun pennants, drawn with gradients only. */
+.k-bunting {
+  height: 14px;
+  background:
+    linear-gradient(var(--palette-palm-ink), var(--palette-palm-ink)) 0 0 / 100% 2px no-repeat,
+    radial-gradient(circle at 50% 0, var(--palette-coral) 0 6px, transparent 7px) 0 2px / 34px 14px
+      repeat-x,
+    radial-gradient(circle at 50% 0, var(--palette-sun) 0 6px, transparent 7px) 17px 2px / 34px 14px
+      repeat-x;
+  opacity: 0.9;
+}
+.k-origin {
+  position: relative;
+  overflow: hidden;
+}
+.k-origin::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 14px;
+  background:
+    linear-gradient(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.35)) 0 0 / 100% 2px no-repeat,
+    radial-gradient(circle at 50% 0, var(--palette-sun) 0 6px, transparent 7px) 0 2px / 34px 14px
+      repeat-x,
+    radial-gradient(circle at 50% 0, var(--palette-coral) 0 6px, transparent 7px) 17px 2px / 34px
+      14px repeat-x;
+  pointer-events: none;
+}
+/* Desktop: more air around the homepage sections and CTA. */
+@media (min-width: 900px) {
+  .k-mk-section,
+  .k-mk-cta {
+    padding-block: 6rem;
+  }
+}
+/* Card hover lift for the homepage facts and use-case tiles. Motion is skipped when reduced. */
+@media (prefers-reduced-motion: no-preference) {
+  .k-mk-fact,
+  .k-uses__item {
+    transition: transform var(--duration-base) var(--ease-standard);
+  }
+  .k-mk-fact:hover {
+    transform: translateY(-2px);
+  }
+}
+.k-mk-fact:hover {
+  border-color: var(--palette-mint-200);
+}
+.k-mk-cta__link:focus-visible,
+.k-btn--on-brand:focus-visible {
+  outline-color: var(--palette-sun);
+}

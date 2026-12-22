@@ -29,6 +29,8 @@ import {
   type CollectionType,
   type DisplayCurrency,
 } from '@keo/shared';
+import { CoverPicker } from './CoverPicker';
+import { CoverArt } from './CoverArt';
 import { freezeTerms } from '../../app/(app)/create/actions';
 import {
   AMOUNT_SUGGESTIONS,
@@ -421,6 +423,10 @@ function Flow({
         else onContinue();
       }}
     >
+      <p className="k-create__eyebrow k-small">
+        <span className="k-create__eyebrow-dot" aria-hidden="true" />
+        Step {step} of {STEPS.length}
+      </p>
       <Progress
         step={step}
         reached={reachedRef.current}
@@ -679,6 +685,7 @@ function StepDetails({ input, errors, update }: StepProps) {
           ...OCCASIONS.map((o) => ({ value: o, label: o })),
         ]}
       />
+      <CoverPicker input={input} update={update} />
       <TextField
         label="How many people do you expect to contribute?"
         name="expectedMembers"
@@ -1078,15 +1085,11 @@ function StepReview({
   const self = input.recipientKind === 'self';
   const recipient = recipientLabel(input, organizerName);
   const members = expectedMembersOf(input);
-  const Section = ({
-    n,
-    title,
-    items,
-  }: {
-    n: StepNumber;
-    title: string;
-    items: { term: string; detail: ReactNode; emphasis?: boolean }[];
-  }) => (
+  const section = (
+    title: string,
+    items: { term: string; detail: ReactNode; emphasis?: boolean }[],
+    n: StepNumber,
+  ) => (
     <Card className="k-stack k-review">
       <div className="k-row k-between">
         <h3 className="k-review__title">{title}</h3>
@@ -1105,10 +1108,10 @@ function StepReview({
   );
   return (
     <div className="k-stack">
-      <Section
-        n={1}
-        title="Collection"
-        items={[
+      <CoverArt data={input} />
+      {section(
+        'Collection',
+        [
           { term: 'Title', detail: input.title.trim() },
           ...(input.description.trim()
             ? [{ term: 'Description', detail: input.description.trim() }]
@@ -1120,12 +1123,12 @@ function StepReview({
             term: 'Closes',
             detail: deadline === null ? '' : formatDeadline(deadline, input.timeZone),
           },
-        ]}
-      />
-      <Section
-        n={2}
-        title="Contributions"
-        items={[
+        ],
+        1,
+      )}
+      {section(
+        'Contributions',
+        [
           { term: 'Type', detail: TYPE_COPY[input.type].name },
           ...(eco?.enteredMinor != null && eco.amountBase != null
             ? [
@@ -1153,12 +1156,12 @@ function StepReview({
             term: 'Rate used',
             detail: `${rateText(input.currency)}. ${DEMO_RATE_LABEL}`,
           },
-        ]}
-      />
-      <Section
-        n={3}
-        title="Recipient"
-        items={[
+        ],
+        2,
+      )}
+      {section(
+        'Recipient',
+        [
           { term: 'Money goes to', detail: recipient },
           {
             term: 'Before it opens',
@@ -1166,8 +1169,9 @@ function StepReview({
               ? 'You accept as recipient, then open the collection'
               : `${recipient} accepts a private invitation`,
           },
-        ]}
-      />
+        ],
+        3,
+      )}
 
       <Notice tone="warning" title="What gets locked, and when">
         {self

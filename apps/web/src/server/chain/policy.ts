@@ -343,8 +343,14 @@ export function checkSignedEntry(
     no('expected a smart-account signature map');
 }
 
+class FeeLimitError extends KeoError {
+  override readonly userMessage =
+    'The test network fee is higher than Keo can cover right now. Nothing was sent. Please try again later.';
+}
+
 export function checkFee(maxFee: number, totalFee: string | number): void {
-  if (!(Number(totalFee) <= maxFee)) no(`fee ${totalFee} above the cap ${maxFee}`);
+  if (!(Number(totalFee) <= maxFee))
+    throw new FeeLimitError('POLICY_REJECTED', `fee ${totalFee} above the cap ${maxFee}`);
 }
 
 // ---------------------------------------------------------------- wallet deployment (E5 policy)

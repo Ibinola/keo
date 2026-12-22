@@ -210,3 +210,81 @@ test('release panel disables its actions while another panel action runs', async
   assert.doesNotMatch(idle, /disabled=""/);
   assert.match(idle, /2\.00 test USDC/);
 });
+
+test('wallet labels keep the full explorer destination with or without a display name', async () => {
+  const { ReviewWallet } = await import('../src/components/ui/Proof');
+  const address = 'C' + 'A'.repeat(55);
+  const named = html(<ReviewWallet name="Ada & Co" address={address} />);
+  assert.match(named, /Ada &amp; Co/);
+  for (const markup of [named, html(<ReviewWallet name={null} address={address} />)]) {
+    assert.ok(markup.includes('/testnet/contract/' + address));
+    assert.match(markup, /CAAAAA…AAAAAA/);
+  }
+});
+
+test('only a current review asks for approval and uncertain attempts stay visible', () => {
+  const rows = [
+    { state: 'awaiting_approval', requestId: 'old' },
+    { state: 'awaiting_approval', requestId: 'open' },
+    { state: 'uncertain', requestId: 'sent' },
+  ] as const;
+  assert.deepEqual(visibleAttempts([...rows]), [rows[2]]);
+  assert.deepEqual(visibleAttempts([...rows], 'open'), [rows[1], rows[2]]);
+});
+
+test('recipient sees the deadline rule and no stale approval prompt', async () => {
+  const { ReleasePanel } = await import('../src/components/contribute/ReleasePanel');
+  const render = (passed: boolean) =>
+    html(
+      <ReleasePanel
+        path="/x"
+        recipientName="Ada"
+        recipient={'C' + 'A'.repeat(55)}
+        release={{
+          role: 'other',
+          deadlineUnix: 1000,
+          deadlinePassed: passed,
+          payouts: [],
+          balanceBase: '10000000',
+          decision: passed
+            ? { allowed: true, reason: 'after-deadline' }
+            : { allowed: false, reason: 'organizer-only-before-deadline' },
+          requests: [
+            {
+              state: 'awaiting_approval',
+              requestId: 'old',
+              amountBase: '10000000',
+              txHash: null,
+              createdAt: '2026-12-21',
+            },
+          ],
+        }}
+        unsure={null}
+        onSent={() => {}}
+        onReviewed={() => {}}
+        onView={() => {}}
+        busy={null}
+        run={async () => ({ ran: false, heldBy: 'check' })}
+      />,
+    );
+  assert.match(render(false), /only the organizer/);
+  assert.doesNotMatch(render(false), /Review sending|Waiting for your approval/);
+  assert.match(render(true), /Review sending/);
+  assert.match(render(true), /Ada.*CAAAAA…AAAAAA/s);
+});
+
+import { needsVerification } from '../src/lib/automatic-check';
+test('only a verified, reconciled collection with a current payout decision skips automatic verification', () => {
+  const ok = {
+    verification: { status: 'verified' },
+    reconciliation: { outcome: 'reconciled' },
+    release: { decision: { allowed: false } },
+  };
+  assert.equal(needsVerification(ok), false);
+  for (const status of ['unchecked', 'stale', 'mismatch', 'unavailable'])
+    assert.equal(needsVerification({ ...ok, verification: { status } }), true);
+  for (const outcome of ['history_gap', 'lag', 'unavailable', 'mismatch'])
+    assert.equal(needsVerification({ ...ok, reconciliation: { outcome } }), true);
+  assert.equal(needsVerification({ ...ok, release: { decision: null } }), true);
+  assert.equal(needsVerification({ ...ok, reconciliation: null }), true);
+});

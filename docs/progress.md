@@ -2,6 +2,26 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Private beta preparation · 22 December 2026
+
+The registry confirms givewithkeo.com is registered with Spaceship. [Beta setup](beta.md) targets a separate Render service. Local hosted checks covered invitation gating and PostgreSQL readiness. Live deployment, DNS and real-device passkey testing on the beta host remain pending.
+
+## Approved redesign integrated locally · 22 December 2026
+
+Applied the approved redesign and covers to the main checkout. The isolated Test B build on port 3100 used the original interface with the D61 sponsorship fix. Stellar RPC confirmed the recipient’s first payout after closing. A, B1, B2 and C all passed. See [payout tests](payout-tests.md).
+
+## Collection covers · 22 December 2026
+
+Step 1 suggests one of eight covers using the occasion then title. A manual choice persists until reset. Photos are center-cropped on device into a bounded JPEG for the existing draft size limit. The locked draft supplies only its cover to the account and contribution link headers. The cover is visible to link holders and stays outside the Stellar terms. Local preview uses browser drafts. Test B remains separate.
+
+## Isolated design preview · 22 December 2026
+
+Claude Code contributed the shared styles, gathering artwork, home, navigation and supporting screens. Collection pages use responsive summaries and native review dialogs. See D60 for automatic verification. The local role previews use sample data and simulated check responses. No live testnet approval was exercised in this redesign. Keep Test B on its existing server until the new build has been tested separately.
+
+## Payout tests · 22 December 2026
+
+[Tests A, B1 and C](payout-tests.md) passed on the isolated testnet build. B2 awaits the deadline. The latest UI groups names with wallet links, adds a shortcut to payment and payout controls, and limits approval prompts to the open review.
+
 ## Phase
 
 Gate 1 approved 16 Dec 2026. M1 contracts (K07, contract part of K14, on-chain part of K25) are implemented, tested and **deployed on Stellar Testnet** (Prompt 09B, [deployment.md](deployment.md)); Prompt 10 assurance review passed (K07 Verified, [assurance.md](assurance.md)). **Prompt 11 (16 Dec): real-passkey `factory.accept` and `factory.create` passed on Testnet** through the restricted sponsor (D35), so the K25 passkey authorization is technically proven. **Prompt 12 (16 Dec): application foundation built** (`packages/shared`, `packages/db`, `apps/web` shell; [foundation.md](foundation.md)). **Prompt 12A (16 Dec): foundation corrections and Terms V2** (D39, D40). **Prompt 13A (16 Dec): brand identity, design system and navigation shells** (D42, [design-system.md](design-system.md)); awaiting visual approval. **Prompt 14 (17 Dec): passkey accounts, sessions, account-owned drafts and server-side authorization at localhost** (D46, D47); no smart wallet, sponsor endpoint or indexer yet, so nothing on-chain happens from the app. Repository: <https://github.com/Ibinola/keo> (public, `main`).

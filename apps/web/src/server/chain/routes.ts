@@ -273,6 +273,10 @@ export async function contributionAction(
   const mine = <T>(fn: () => Promise<T>) =>
     locked(deps, `contribution:${collectionId}:${accountId}`, fn);
   switch (body.action) {
+    // Automatic reads may update verification and accounting, never recover or submit a transaction.
+    case 'verify':
+      await checkCollection(deps, accountId, collectionId);
+      return fullView(deps, accountId, collectionId);
     case 'check':
       await checkCollection(deps, accountId, collectionId);
       // Also settles any participant's unfinished release by its hash (never re-signs), so a

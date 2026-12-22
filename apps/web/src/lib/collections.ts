@@ -390,13 +390,22 @@ export function accountStatus(c: Statused, closed: boolean): StatusView {
     return {
       label: 'You accepted',
       tone: 'success',
-      detail: 'Read your check code to the organizer. They can then open the collection.',
+      detail:
+        'You accepted the terms. The organizer opens the collection after checking your code.',
     };
   if (c.roles.recipient && !self && (c.state === 'revoked' || c.state === 'approval_expired'))
     return {
       label: c.state === 'revoked' ? 'Acceptance withdrawn' : 'Approval expired',
       tone: 'neutral',
       detail: 'The organizer can send you a new invitation.',
+    };
+  // This summary has no check-code status. The live panel shows the current step.
+  if (c.roles.organizer && !self && c.state === 'accepted')
+    return {
+      label: 'Recipient accepted',
+      tone: 'info',
+      detail:
+        'The recipient accepted the terms. You can open the collection once the code is confirmed.',
     };
   return statusView(c.state, { self, recipient: c.recipientName ?? 'The recipient' });
 }
@@ -422,7 +431,7 @@ function accountNext(c: AccountCollectionFacts, href: string, closed: boolean): 
         : step('View collection', false);
     case 'accepted':
       if (self) return step('Open the collection');
-      return organizer ? step('Confirm and open') : step('See your check code', false);
+      return organizer ? step('Review next step') : step('View acceptance', false);
     case 'revoked':
     case 'approval_expired':
       return organizer

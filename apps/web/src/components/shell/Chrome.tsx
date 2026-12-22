@@ -10,7 +10,6 @@ const REPOSITORY_URL = 'https://github.com/Ibinola/keo';
 import { TestnetBanner } from '../ui/Keo';
 import { AppShell } from './AppShell';
 import { PublicHeader } from './PublicHeader';
-import { ROLE_VIEWER } from '../../lib/viewers';
 import { useAccount } from '../../lib/account';
 
 /** Public layout: header, page, honest footer. */
@@ -54,10 +53,7 @@ export function PublicChrome({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * App layout. Signed in: the server-verified account. Signed out: the labelled demonstration
- * organizer (Dorcas), whose data lives only in this browser.
- */
+/** Only a verified account supplies an avatar outside the demo. */
 export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const account = useAccount();
@@ -65,7 +61,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
     <AppShell
       pathname={pathname}
       banner={<TestnetBanner />}
-      viewer={account ? { name: account.displayName, role: 'Account' } : ROLE_VIEWER.organizer}
+      viewer={account ? { name: account.displayName, role: 'Account' } : null}
       signedIn={account !== null}
     >
       {children}

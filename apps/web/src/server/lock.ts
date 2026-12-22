@@ -3,6 +3,7 @@
 // action does, and Terms V2 is derived from database rows by @keo/db freezeTerms. The private
 // blinding value stays in the database. Off-chain only: nothing is sent, signed or deployed, the
 // recipient is not bound (a self-collection binds the organizer), and the collection is NOT active.
+import { chosenCover } from '../lib/covers';
 import { randomBytes } from 'node:crypto';
 import { demoRate, KeoError, randomHex32, WEDDING_CAPTURED_AT } from '@keo/shared/server';
 import {
@@ -82,6 +83,7 @@ export async function lockDraftForAccount(
     selfCollection: self,
     lockedBody: (termsHash, collectionId): Draft & { collectionId: string } => ({
       ...d,
+      input: { ...d.input, cover: chosenCover(d.input) },
       state: self ? 'draft' : 'invitation_pending',
       step: 4,
       collectionId,

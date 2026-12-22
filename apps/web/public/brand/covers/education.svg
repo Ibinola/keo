@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 155" style="background:#d6f4de" aria-label="An open book sprouting a new plant beneath a graduation cap">
+<circle cx="280" cy="60" r="44" fill="#ffb64b"/>
+<path fill="#96d9ac" d="M0 88Q80 35 197 95T380 66V155H0"/>
+<path fill="#238461" d="M0 98Q86 68 165 110T380 75V155H0"/>
+<defs><g fill="#10543d" id="palm"><path d="M41 129Q54 85 35 45Q65 76 55 130M35 45Q-1 37 0 70Q9 54 35 45Q7 66 28 91Q24 64 35 45Q58 53 74 76Q75 47 35 45Q61 31 84 45Q63 18 35 45Q36 17 2 10Q29 31 35 45"/></g></defs>
+<use href="#palm"/><use href="#palm" transform="translate(378 34) scale(-.73 .73)"/>
+<path d="M0 132Q160 109 380 127V155H0" fill="#10543d"/>
+<g stroke="#103d32" stroke-width="2.5" stroke-linejoin="round">
+<path fill="#ff7462" d="M100 116Q190 138 280 116V126Q190 148 100 126Z"/>
+<path fill="#fff9e6" d="M186 120Q150 104 110 114V64Q150 56 186 72Z"/>
+<path fill="#fff9e6" d="M194 120Q230 104 270 114V64Q230 56 194 72Z"/>
+<path fill="none" stroke-width="2" d="M120 84Q145 78 176 88M204 88Q235 78 260 84M120 98Q145 92 176 102M204 102Q235 92 260 98"/>
+<path fill="none" stroke-width="3" d="M190 72Q188 52 190 34"/>
+<path fill="#238461" d="M190 52Q172 46 164 30Q184 30 190 52Z"/>
+<path fill="#137158" d="M190 42Q206 36 214 18Q218 36 190 42Z"/>
+<polygon fill="#103d32" points="70,44 100,32 130,44 100,56"/>
+<path fill="#238461" d="M86 50V64Q100 72 114 64V50Z"/>
+<path fill="none" stroke="#ffb64b" stroke-width="2.5" d="M130 44V62"/>
+<circle cx="130" cy="64" r="3" fill="#ffb64b" stroke="none"/>
+<g transform="translate(296 40) rotate(22)">
+<rect width="12" height="64" fill="#ffbf39"/>
+<rect width="12" height="10" fill="#ff7462"/>
+<polygon points="0,64 12,64 6,80" fill="#fff9e6"/>
+</g>
+</g>
+<path stroke="#fff8cf" stroke-linecap="round" stroke-width="3" fill="none" d="M24 52h10M34 66h18M254 124h30M70 130h22"/>
+</svg>

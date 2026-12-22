@@ -69,7 +69,9 @@ const FIVE_YEARS_MS = 5 * 365 * 86_400_000;
 export const MIN_LEAD_MS = 60 * 60_000; // the closing time must be at least an hour away
 export const INVITATION_DAYS = 7; // organizer-side invitation validity (offer maximum is 30 days)
 
+import { validCover } from './covers';
 export interface DraftInput {
+  cover?: string | undefined;
   title: string;
   description: string;
   occasion: Occasion | '';
@@ -528,6 +530,7 @@ export function parseDraft(raw: unknown): Draft | null {
     i === null
   )
     return null;
+  if (i.cover !== undefined && !validCover(i.cover)) return null;
   const base = emptyInput();
   for (const k of Object.keys(base) as (keyof DraftInput)[]) {
     if (typeof base[k] !== typeof i[k]) return null;

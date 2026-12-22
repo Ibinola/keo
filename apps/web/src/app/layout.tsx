@@ -10,6 +10,7 @@ import '../styles/layout.css';
 import '../styles/preview.css';
 import '../styles/marketing.css';
 import '../styles/organizer.css';
+import '../styles/collection-flow.css';
 
 export const metadata: Metadata = {
   title: { default: 'Keo: giving together', template: '%s · Keo' },

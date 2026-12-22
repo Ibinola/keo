@@ -4,6 +4,7 @@
 // activation and sharing. Every state change goes through the shared lifecycle table (apply ->
 // transition). The "Demonstration controls" stand in for the recipient's device and the network;
 // the real recipient screens (13D), authentication and chain calls are not built.
+import { CoverArt } from '../organizer/CoverArt';
 import { useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -177,6 +178,7 @@ function Detail({ draft }: { draft: Draft }) {
           ← All collections
         </Link>
       </p>
+      <CoverArt data={draft.input} />
       <div className="k-row k-between">
         <h1 className="k-detail__title">{summary.title}</h1>
         <StatusBadge tone={summary.status.tone}>{summary.status.label}</StatusBadge>

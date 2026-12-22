@@ -17,6 +17,7 @@ import {
   type CollectionFilter,
   type CollectionSummary,
 } from '../../lib/collections';
+import { GatheringArt } from '../brand/GatheringArt';
 import { LinkButton } from '../ui/Button';
 import { StatusBadge } from '../ui/Display';
 import { DemoLabel } from '../ui/Keo';
@@ -57,7 +58,7 @@ function useAll(
 
 export function CollectionCard({ c }: { c: CollectionSummary }) {
   return (
-    <li className="k-ccard">
+    <li className="k-ccard" data-role={c.roles[0]}>
       <Link href={c.href} className="k-ccard__main" aria-label={`${c.title}, ${c.status.label}`}>
         <span className="k-ccard__top">
           <span className="k-ccard__title">{c.title}</span>
@@ -115,27 +116,27 @@ export function OrganizerHome({
   const recent = all.filter((c) => !attentionIds.has(c.id)).slice(0, 4);
   return (
     <div className="k-stack k-home-org" style={{ ['--gap' as string]: 'var(--space-6)' }}>
-      <header className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
-        <div className="k-row k-between">
+      <header className="k-home-hero">
+        <div className="k-home-hero__copy">
+          {!account && <DemoLabel>Demo user · made-up examples</DemoLabel>}
           <h1>
             {hello}, {account ? account.name : ORGANIZER}
           </h1>
-          {!account && <DemoLabel>Demo user · made-up examples</DemoLabel>}
+          <p className="k-home-hero__lead">
+            {all.length === 0
+              ? 'Start a collection and invite the person who will receive the money.'
+              : attention.length > 0
+                ? `${attention.length === 1 ? 'One collection needs' : `${attention.length} collections need`} your attention.`
+                : 'Everything is up to date.'}
+          </p>
+          {all.length > 0 && (
+            <LinkButton href="/create" icon={CirclePlus} className="k-home-org__create">
+              Create a collection
+            </LinkButton>
+          )}
         </div>
-        <p className="k-muted">
-          {all.length === 0
-            ? 'Start a collection and invite the person who will receive the money.'
-            : attention.length > 0
-              ? `${attention.length === 1 ? 'One collection needs' : `${attention.length} collections need`} your attention.`
-              : 'Everything is up to date.'}
-        </p>
+        <GatheringArt className="k-home-hero__art" />
       </header>
-
-      {all.length > 0 && (
-        <LinkButton href="/create" icon={CirclePlus} className="k-home-org__create">
-          Create a collection
-        </LinkButton>
-      )}
 
       {all.length === 0 ? (
         <StatePanel

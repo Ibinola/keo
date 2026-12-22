@@ -1,7 +1,9 @@
 // A real collection RECORD as the signed-in account is allowed to see it (Prompt 14). Server
 // component: the data is already the server's role projection (projectForRoles). Network steps
 // live in CollectionSteps, payments and sending in LivePayments.
+import { CoverArt } from '../organizer/CoverArt';
 import type { AccountCollectionDetail } from '@keo/db';
+import { DetailsLink } from './DetailsLink';
 import { settle } from '../../lib/draft';
 import { accountStatus } from '../../lib/collections';
 import { memberStatusView, TYPE_COPY } from '../../lib/present';
@@ -89,36 +91,52 @@ export function AccountCollection({
   const status = accountStatus({ ...c, roles: v.roles }, closed);
   const steps = (v.roles.organizer || v.roles.recipient) && (
     <CollectionSteps
+      names={{ organizer: c.organizerName, recipient: c.recipientName }}
       collectionId={c.id}
       origin={origin}
       roles={{ organizer: v.roles.organizer, recipient: v.roles.recipient }}
     />
   );
   return (
-    <div className={`k-stack ${active ? 'k-detail-wide' : 'k-detail'}`}>
+    <div className={`k-stack ${active ? 'k-detail-wide k-gather' : 'k-detail'}`}>
       <header className="k-stack k-tight">
-        <div className="k-row k-between">
-          <h1 className="k-detail__title">{c.title}</h1>
-          <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+        <CoverArt data={c} />
+        <div className="k-stack k-tight">
+          <div className="k-row k-between">
+            <h1 className="k-detail__title">{c.title}</h1>
+            <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+          </div>
+          <WhoLine c={c} />
+          <p className="k-muted">{status.detail}</p>
         </div>
-        <WhoLine c={c} />
-        <p className="k-muted">{status.detail}</p>
+        {active && (
+          <nav className="k-jumps" aria-label="Collection sections">
+            <a href="#overview">Overview</a>
+            <a className="k-tap" href="#collection-actions">
+              {v.roles.memberNumber !== null ? 'Payments & payout' : 'View payout'}
+            </a>
+            <DetailsLink />
+          </nav>
+        )}
       </header>
 
       <div className={active ? 'k-split' : 'k-stack'}>
         {!active && steps}
-        <div className="k-stack">
+        <div className="k-stack k-facts" id="overview">
           <Card className="k-stack">
             {active && <CollectionProgress c={c} />}
-            <SummaryList
-              items={[
-                { term: 'You are', detail: rolesLabel(v.roles) },
-                { term: 'Type', detail: TYPE_COPY[c.type].name },
-                { term: 'Asked of each person', detail: askFor(c).headline },
-                ...dateItems(c, closed),
-              ]}
-            />
-            <ReleaseRuleText c={c} />
+            <details id="terms" className="k-terms" open={!active}>
+              <summary>Collection details</summary>
+              <SummaryList
+                items={[
+                  { term: 'You are', detail: rolesLabel(v.roles) },
+                  { term: 'Type', detail: TYPE_COPY[c.type].name },
+                  { term: 'Asked of each person', detail: askFor(c).headline },
+                  ...dateItems(c, closed),
+                ]}
+              />
+              <ReleaseRuleText c={c} />
+            </details>
           </Card>
           {!closed &&
             canShowContributionLink({
@@ -128,8 +146,9 @@ export function AccountCollection({
             }) && <ContributionLink code={c.publicCode as string} title={c.title} />}
         </div>
         {active && (
-          <div className="k-stack">
+          <div className="k-stack" id="collection-actions" tabIndex={-1}>
             <LivePayments
+              key={c.id}
               collectionId={c.id}
               type={c.type}
               title={c.title}

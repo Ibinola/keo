@@ -184,7 +184,10 @@ test('wallet: deployed from the stored passkey, verified on-chain, idempotent, e
 
   // Fee above the D18/E5 cap: refused before signing, nothing sent.
   w.chain.fees.deploy = 2_000_000;
-  assert.equal(await code(() => deployWallet(w.deps, ada.id)), 'POLICY_REJECTED');
+  await assert.rejects(deployWallet(w.deps, ada.id), {
+    code: 'POLICY_REJECTED',
+    userMessage: /test network fee is higher.*Nothing was sent/,
+  });
   assert.equal(w.chain.sent.length, 0);
   w.chain.fees.deploy = 400_000;
 

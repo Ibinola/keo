@@ -80,7 +80,7 @@ export const FAQ: readonly FaqItem[] = [
     home: true,
     q: 'Can I contribute from another country?',
     a: [
-      'Yes, that is part of the point. Everyone contributes to the same collection, and each person can view amounts in naira, pounds, dollars or euros. Those local figures are estimates at an example rate; the exact amount is always shown alongside.',
+      'People can join the same online collection from different countries. Each person sees the agreed test USDC amount, with optional local currency estimates. Those estimates are not bank transfers, cash-outs or live exchange rates.',
     ],
   },
   {

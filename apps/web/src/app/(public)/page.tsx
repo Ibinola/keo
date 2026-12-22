@@ -117,13 +117,12 @@ export default function Home() {
         <div className="k-container k-mk-split">
           <SectionHead
             id="fx-title"
-            title="Lagos and London, looking at the same collection."
+            title="Your group can see one shared collection, wherever they are."
             lead={
               <>
-                Benard in Lagos sees {data.minimum.estimates.NGN}. Assad in London sees{' '}
-                {data.minimum.estimates.GBP}. Both are the same {data.minimum.exact}. Local amounts
-                are estimates at a fixed example rate, not live exchange rates, and Keo does not pay
-                out naira.
+                People contributing from Nigeria or abroad see the same collection total and agreed
+                contribution. Keo collects test USDC. Naira and other currency figures are optional
+                examples at fixed rates, not local bank or cash payments.
               </>
             }
           />

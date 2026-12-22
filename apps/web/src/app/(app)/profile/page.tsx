@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { UserRound } from 'lucide-react';
 import { listCredentials } from '@keo/db';
 import { PageHeader } from '../../../components/shell/AppShell';
 import { Card, SummaryList } from '../../../components/ui/Display';
@@ -28,7 +29,12 @@ export default async function Page() {
   const passkeys = await listCredentials(db, s.accountId);
   return (
     <>
-      <PageHeader title="Profile" description="Your name, passkeys, test wallet and sign-in." />
+      <PageHeader
+        title="Profile"
+        eyebrow="Your Keo account"
+        mark={<UserRound size={22} strokeWidth={2.2} />}
+        description="Your name, passkeys, test wallet and sign-in."
+      />
       <div className="k-stack k-detail" style={{ ['--gap' as string]: 'var(--space-5)' }}>
         <Card className="k-stack">
           <h2 className="k-card-title">Your name</h2>

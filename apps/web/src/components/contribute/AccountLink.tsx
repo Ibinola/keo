@@ -1,5 +1,6 @@
 // Contribution link for a real collection record (Prompt 14). Server component; data is the
 // server's projection for this viewer (public totals, or the account's combined roles).
+import { CoverArt } from '../organizer/CoverArt';
 import Link from 'next/link';
 import type { AccountCollectionDetail } from '@keo/db';
 import { LinkButton } from '../ui/Button';
@@ -39,6 +40,7 @@ export function AccountLink({
   return (
     <>
       <header className="k-stack k-tight">
+        <CoverArt data={c} />
         <h1>{c.title}</h1>
         <WhoLine c={c} />
         {v.roles.organizer && (

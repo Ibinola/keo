@@ -216,6 +216,8 @@ async function checkNow(page, T = 150_000) {
   };
   await page.route('**/api/collections/*/contributions', handler);
   try {
+    if (!(await page.getByRole('button', { name: 'Check now' }).isVisible()))
+      await page.getByText('Verification details').click();
     await page.getByRole('button', { name: 'Check now' }).first().click();
     const panel = page.locator('[data-panel-state]').first();
     await page.locator('[data-panel-state="busy"]').first().waitFor({ timeout: T });
@@ -471,6 +473,14 @@ try {
       });
       assert.equal(r.status, 201);
       await page.goto('/create?draft=e2ewed03&step=4');
+      const reviewCards = page.locator('.k-create .k-review');
+      const firstCard = reviewCards.first();
+      const cardIdentity = await firstCard.evaluate((el) => el);
+      await page.locator('[name="acknowledged"]').check();
+      assert.equal(await firstCard.evaluate((el) => el), cardIdentity);
+      await page.locator('[name="acknowledged"]').uncheck();
+      assert.equal(await firstCard.evaluate((el) => el), cardIdentity);
+      await page.locator('[name="acknowledged"]').check();
       await page.getByRole('button', { name: 'Lock terms and save' }).click();
       await page.waitForURL((u) => /^\/collections\/[0-9a-f-]{36}$/.test(u.pathname));
       await page.getByRole('heading', { name: 'Youth retreat' }).waitFor();
@@ -771,8 +781,8 @@ try {
       const card = org.page.locator('section, div').filter({
         has: org.page.getByRole('heading', { name: 'Send to the recipient' }),
       });
-      // Before any check the panel shows no amount and offers no sending.
-      await org.page.getByText('Use “Check now” above to see what can be sent.').waitFor();
+      // Opening the page verifies the collection without asking the organizer to click.
+      await org.page.getByText('In the collection now').waitFor({ timeout: T });
       assert.equal(await org.page.getByRole('button', { name: 'Review sending' }).count(), 0);
       await checkNow(org.page);
       await org.page.getByText('In the collection now').waitFor({ timeout: T });

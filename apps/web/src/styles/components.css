@@ -51,6 +51,13 @@
 .k-btn--primary:active {
   --btn-bg: var(--color-brand-pressed);
 }
+/* Warm lift under the main action: a soft shadow, no movement. */
+.k-btn--primary {
+  box-shadow: 0 6px 16px rgb(16 84 61 / 0.18);
+}
+.k-btn--primary:active {
+  box-shadow: none;
+}
 .k-btn--secondary {
   --btn-bg: var(--color-surface-brand-soft);
   --btn-fg: var(--palette-forest);

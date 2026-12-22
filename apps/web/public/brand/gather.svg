@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 380 155" style="background:#d6f4de" aria-label="A gathering beneath the palms">
+<circle cx="280" cy="60" r="44" fill="#ffb64b"/>
+<path fill="#96d9ac" d="M0 88Q80 35 197 95T380 66V155H0"/>
+<path fill="#238461" d="M0 98Q86 68 165 110T380 75V155H0"/>
+<g fill="#10543d" id="palm"><path d="M41 129Q54 85 35 45Q65 76 55 130M35 45Q-1 37 0 70Q9 54 35 45Q7 66 28 91Q24 64 35 45Q58 53 74 76Q75 47 35 45Q61 31 84 45Q63 18 35 45Q36 17 2 10Q29 31 35 45"/></g><use href="#palm" transform="translate(378 34) scale(-.73 .73)"/>
+<path d="M0 132Q160 109 380 127V155H0" fill="#10543d"/>
+<path d="M54 -4Q188 59 351 -7" fill="none" stroke="#104a37" stroke-width="2"/>
+<path d="M79 7l18 6-14 15M186 24h19l-9 18M294 12l19-5-5 21" fill="#ff7462"/><path d="M114 17l18 3-13 18M223 23l18-2-6 19" fill="#ffb726"/><path d="M150 22l18 2-12 17M259 19l18-3-6 20" fill="#137158"/>
+<g stroke="#103d32" stroke-width="2.5" stroke-linejoin="round"><path fill="#ffbf39" d="M113 155q-2-51 37-52l23 10 28 42"/><path fill="#ff9069" d="M205 155q-3-46 33-53 36 2 41 53"/><path fill="#84422e" d="M127 87a18 18 0 1 0 36 0 18 18 0 1 0-36 0M222 85a18 18 0 1 0 36 0 18 18 0 1 0-36 0"/><path fill="#103d32" d="M126 95q-15-28 12-30a14 14 0 1 1 23 6q-16 16-35 24M223 81q-6-18 13-18 25-2 22 32l-9-14z"/><path fill="#84422e" d="M161 115l22-18-3-20q4-8 9 4 7-13 9 0l-3 21-23 29zM226 113l-21-16 2-16q-1-11-9-3l-4 22 21 30z"/><path fill="#ffe090" d="M153 55q-10-19 3-21 10-2 14 9 7-11 15-5 9 10-18 22z" transform="translate(23 4)"/><path stroke="#fff1cd" stroke-width="5" d="M127 147l14-21 14 21M236 132l31 15M235 119l24 12" fill="none"/></g></svg>

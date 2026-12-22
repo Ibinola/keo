@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Receipt } from 'lucide-react';
 import { listAccountActivity } from '@keo/db';
 import { PageHeader } from '../../../components/shell/AppShell';
 import { LinkButton } from '../../../components/ui/Button';
@@ -22,6 +23,8 @@ export default async function Page() {
     <>
       <PageHeader
         title="Activity"
+        eyebrow="Payments and sends"
+        mark={<Receipt size={22} strokeWidth={2.2} />}
         description="Your payments, and money sent to recipients in your collections."
       />
       {!s ? (

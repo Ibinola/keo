@@ -26,3 +26,13 @@ export function TxLink({ hash, label = 'View transaction' }: { hash: string; lab
 export function ContractLink({ id }: { id: string }) {
   return <ProofLink href={`${EXPLORER}/contract/${id}`}>{shortId(id)}</ProofLink>;
 }
+
+/** Display names come from Keo. Keep the network address visible even with a name. */
+export function ReviewWallet({ name, address }: { name?: string | null; address: string }) {
+  return (
+    <span style={{ overflowWrap: 'anywhere' }}>
+      {name && <bdi style={{ display: 'block' }}>{name}</bdi>}
+      <ContractLink id={address} />
+    </span>
+  );
+}

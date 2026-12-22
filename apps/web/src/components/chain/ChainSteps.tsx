@@ -18,7 +18,7 @@ import { TextField } from '../ui/Field';
 import { FocusHeading } from '../ui/FocusHeading';
 import { CopyField, ShareButton } from '../ui/Interactive';
 import { Disclosure } from '../ui/Keo';
-import { ContractLink, TxLink } from '../ui/Proof';
+import { ContractLink, TxLink, ReviewWallet } from '../ui/Proof';
 import { LoadingCard, StatePanel } from '../ui/States';
 
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
@@ -254,7 +254,9 @@ const OP_COPY = {
   },
 } as const;
 
-function TermsReview({ p }: { p: Prepared }) {
+type ReviewNames = { organizer: string; recipient: string | null };
+
+function TermsReview({ p, names }: { p: Prepared; names: ReviewNames }) {
   const t = p.terms;
   const type = TYPE_COPY[t.type as CollectionType]?.name ?? t.type;
   return (
@@ -266,8 +268,14 @@ function TermsReview({ p }: { p: Prepared }) {
           amountRow(t.type, t.amountBase),
           { term: 'Goal (information only)', detail: goalText(t.goalBase) },
           { term: 'Closes', detail: closesAt(t.deadlineUnix) },
-          { term: 'Pays out only to', detail: <ContractLink id={t.recipient} /> },
-          { term: 'Organizer', detail: <ContractLink id={t.organizer} /> },
+          {
+            term: 'Recipient',
+            detail: <ReviewWallet name={names.recipient} address={t.recipient} />,
+          },
+          {
+            term: 'Organizer',
+            detail: <ReviewWallet name={names.organizer} address={t.organizer} />,
+          },
           {
             term: 'This approval can be used until',
             detail: formatDay(p.expiresAtUnix * 1000),
@@ -290,6 +298,7 @@ function TermsReview({ p }: { p: Prepared }) {
 
 /** Prepare → review → fresh passkey approval → submit. Cancel abandons the unsigned request. */
 function ApprovalButton({
+  names,
   collectionId,
   operation,
   label,
@@ -297,6 +306,7 @@ function ApprovalButton({
   onDone,
   onRefused,
 }: {
+  names: ReviewNames;
   collectionId: string;
   operation: 'accept' | 'revoke' | 'create';
   label: string;
@@ -377,7 +387,7 @@ function ApprovalButton({
         <div className="k-approve k-stack">
           <FocusHeading>{copy.title}</FocusHeading>
           <p>{copy.lead}</p>
-          <TermsReview p={prep} />
+          <TermsReview p={prep} names={names} />
           <p className="k-muted">
             Your passkey approves exactly this. Keo pays the network fee. Signing in alone never
             approves anything.
@@ -466,10 +476,12 @@ const REQ_STATUS: Record<
 };
 
 export function CollectionSteps({
+  names,
   collectionId,
   origin,
   roles,
 }: {
+  names: ReviewNames;
   collectionId: string;
   origin: string | null;
   roles: { organizer: boolean; recipient: boolean };
@@ -676,6 +688,7 @@ export function CollectionSteps({
                 : 'Review the locked terms and accept with your passkey to become the recipient.'}
             </p>
             <ApprovalButton
+              names={names}
               collectionId={collectionId}
               operation="accept"
               label="Review and accept"
@@ -718,6 +731,7 @@ export function CollectionSteps({
             <Notice tone="success">The organizer confirmed your check code.</Notice>
           )}
           <ApprovalButton
+            names={names}
             collectionId={collectionId}
             operation="revoke"
             label="Withdraw my acceptance"
@@ -779,6 +793,7 @@ export function CollectionSteps({
                   : 'Everything is confirmed. Open the collection with your passkey.'}
               </p>
               <ApprovalButton
+                names={names}
                 collectionId={collectionId}
                 operation="create"
                 label="Review and open"

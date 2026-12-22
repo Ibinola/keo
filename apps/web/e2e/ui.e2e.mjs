@@ -368,10 +368,13 @@ try {
         state.loads++;
         if (script.load?.(state.loads) === 'fail') return route.abort('internetdisconnected');
         base ??= await (await route.fetch()).json();
-        return route.fulfill({ json: view() });
+        const snapshot = view();
+        if (script.stale && state.loads === 1) snapshot.reconciliation = null;
+        return route.fulfill({ json: snapshot });
       }
       const body = request.postDataJSON();
       log.push(body);
+      if (body.action === 'verify') return route.fulfill({ json: view() });
       if (body.action === 'prepare') {
         state.attempts = [attempt('awaiting_approval')];
         return route.fulfill({
@@ -406,6 +409,87 @@ try {
     await page.getByRole('heading', { name: 'Check before you approve' }).waitFor();
     await page.getByRole('button', { name: 'Approve with passkey' }).click();
   };
+
+  for (const width of [375, 1440]) {
+    await step(
+      `sign-in art stays anchored through FAQ and passkey cancellation at ${width}px`,
+      async () => {
+        const context = await open(null, { viewport: { width, height: 900 } });
+        try {
+          const page = await context.newPage();
+          await page.addInitScript(() => {
+            globalThis.navigator.credentials.get = async () => {
+              throw new globalThis.DOMException('Cancelled', 'NotAllowedError');
+            };
+          });
+          await settle(page, '/sign-in');
+          const top = () =>
+            page
+              .locator('.k-auth__art')
+              .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+          const start = await top();
+          const faq = page.locator('.k-auth summary').first();
+          await faq.click();
+          assert.equal(await top(), start);
+          await faq.click();
+          await page.locator('button[type=submit]').click();
+          await page.getByText('Sign-in was cancelled or timed out').waitFor();
+          assert.equal(await top(), start);
+        } finally {
+          await context.close();
+        }
+      },
+    );
+  }
+
+  await step('cover follows suggestions, respects manual selection and saves a photo', async () => {
+    const context = await open('organizer', { viewport: { width: 375, height: 812 } });
+    try {
+      const page = await context.newPage();
+      await settle(page, '/create');
+      const title = page.locator('[name=title]');
+      await title.fill('Nafiu’s wedding');
+      const note = page.locator('.k-cover-note');
+      assert.match(await note.innerText(), /Wedding/i);
+      await page.locator('[name=occasion]').selectOption({ label: 'Birthday' });
+      assert.match(await note.innerText(), /Birthday/);
+      await page.locator('.k-cover-grid button').filter({ hasText: 'Community' }).click();
+      await title.fill('University reunion');
+      assert.match(await note.innerText(), /Community/);
+      await page.getByText('Use suggestion').click();
+      await page.locator('[name=occasion]').selectOption('');
+      assert.match(await note.innerText(), /Reunion/);
+      await page.locator('input[type=file]').setInputFiles({
+        name: 'cover.png',
+        mimeType: 'image/png',
+        buffer: await page.screenshot(),
+      });
+      const photo = page.getByText('Your photo', { exact: true });
+      await photo.waitFor();
+      await page.getByRole('button', { name: 'Save draft' }).click();
+      await page.waitForURL(/draft=/);
+      await page.reload();
+      await photo.waitFor();
+      await page.getByText('Use suggestion').click();
+      assert.match(await note.innerText(), /Reunion/);
+    } finally {
+      await context.close();
+    }
+  });
+
+  await step(
+    'a stale collection triggers verification once without a payment or payout',
+    async () => {
+      const p = await paymentPage({ stale: true });
+      try {
+        await p.page.goto(`/c/${c.fixed.code}`);
+        await p.page.getByRole('button', { name: 'Review payment' }).waitFor();
+        assert.deepEqual(p.log, [{ action: 'verify' }]);
+      } finally {
+        await p.context.close();
+      }
+    },
+  );
 
   await step('a panel that cannot load says so and recovers with Try again', async () => {
     const p = await paymentPage({ load: (n) => (n === 1 ? 'fail' : 'ok') });

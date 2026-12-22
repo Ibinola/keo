@@ -102,7 +102,9 @@ test('the server keeps only unsent draft fields and refuses lifecycle claims fro
 
 test('locking re-derives terms on the server, creates one owned collection, and is idempotent', async () => {
   const { db, dorcas, yusuf } = await setup();
-  await createAccountDraft(db, dorcas, 'wed123', { ...draft('wed123') });
+  await createAccountDraft(db, dorcas, 'wed123', {
+    ...draft('wed123', { input: { ...input(), cover: 'community' } }),
+  });
   // Someone else's draft id: nothing.
   assert.equal(await code(() => lockDraftForAccount(db, yusuf, 'wed123', 1, NOW)), 'NOT_FOUND');
   const r = await lockDraftForAccount(db, dorcas, 'wed123', 1, NOW);
@@ -113,6 +115,7 @@ test('locking re-derives terms on the server, creates one owned collection, and 
   const c = await getAccountCollection(db, r.collectionId, dorcas);
   assert.equal(c.state, 'invitation_pending');
   assert.equal(c.title, "Nafiu's wedding");
+  assert.equal(c.cover, 'community');
   const terms = (await getVerifiedTerms(db, r.collectionId)) as unknown as Record<string, unknown>;
   assert.equal(terms.amount_base, '12500000', '₦2,000 at the demo rate is 1.25 test USDC');
   assert.equal(await code(() => getAccountCollection(db, r.collectionId, yusuf)), 'NOT_FOUND');

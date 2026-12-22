@@ -122,6 +122,13 @@
   --palette-red-100: #fbe9e7;
   --palette-blue: #1f5f8b;
   --palette-blue-100: #e6f0f7;
+  /* Expressive warm accents for illustration and celebratory moments. Decorative only: never the
+     sole carrier of meaning and never used for body text on light surfaces. */
+  --palette-sun: #ffbb43;
+  --palette-sun-100: #fff1cd;
+  --palette-coral: #ff7462;
+  --palette-palm: #238461;
+  --palette-palm-ink: #10543d;
 
   /* 2. Semantic colour */
   --color-bg: var(--palette-ivory);

@@ -44,6 +44,11 @@ export const RELEASE_OPERATION = 'pot.release';
  */
 export const RELEASE_MAX_FEE = 2_000_000;
 
+// D61. Testnet storage rent can spike. Bound the extra sponsorship to the
+// verified recipient claiming the first payout after closing, never a late sweep.
+// The enforce simulation and normal sponsor limits still apply before signing.
+export const FIRST_RECIPIENT_MAX_FEE = 8_000_000;
+
 const no = (detail: string): never => {
   throw new KeoError('POLICY_REJECTED', detail);
 };
@@ -404,7 +409,14 @@ async function approveLocked(
     await submit(deps, {
       requestId: r.id,
       signer: deps.config.sponsor,
-      maxFee: RELEASE_MAX_FEE,
+      maxFee:
+        g.decision.allowed &&
+        g.decision.reason === 'after-deadline' &&
+        g.positivePayouts === 0 &&
+        g.collection.recipientId === p.accountId &&
+        g.caller === g.recipient
+          ? FIRST_RECIPIENT_MAX_FEE
+          : RELEASE_MAX_FEE,
       auth: [signed],
       build: (src) => buildTx(deps, src, call, [signed]),
     });

@@ -1,3 +1,4 @@
+import { betaAccess } from './server/beta';
 // Host canonicalisation for the hosted deployment (D58): every page and API request on another
 // host is redirected to (or, for writes, refused in favour of) the configured canonical origin.
 // Locally there are no host rules. Runs in the Node.js runtime (Next.js 16 proxy).
@@ -26,7 +27,7 @@ export function proxy(req: NextRequest) {
   });
   if (d.kind === 'redirect') return NextResponse.redirect(d.location, 308);
   if (d.kind === 'refuse') return new NextResponse('Misdirected request', { status: 421 });
-  return NextResponse.next();
+  return betaAccess(req, policy.canonical);
 }
 
 export const config = {
