@@ -226,14 +226,14 @@ test(
   },
 );
 
-test('the private beta Blueprint sponsors fees without grants, and holds no secret values', () => {
+test('the private beta Blueprint enables Testnet grants and sponsorship, and holds no secret values', () => {
   const yaml = readFileSync(new URL('../../../render.staging.yaml', import.meta.url), 'utf8');
   const entry = (key: string) =>
     new RegExp(`- key: ${key}\\n\\s+(value|sync): (.+)`).exec(yaml)?.slice(1).join('=') ?? null;
   assert.equal(entry('KEO_SPONSORSHIP'), "value='on'");
-  assert.equal(entry('KEO_GRANTS'), "value='off'");
+  assert.equal(entry('KEO_GRANTS'), "value='on'");
   assert.equal(entry('STELLAR_NETWORK'), 'value=testnet');
   for (const key of ['FEE_SPONSOR_SECRET', 'KEO_ENVELOPE_KEY', 'KEO_BETA_INVITES'])
     assert.equal(entry(key), 'sync=false', key);
-  assert.equal(entry('TEST_FUNDS_TREASURY_SECRET'), null);
+  assert.equal(entry('TEST_FUNDS_TREASURY_SECRET'), 'sync=false');
 });
