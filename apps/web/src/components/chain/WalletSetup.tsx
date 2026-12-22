@@ -72,7 +72,7 @@ export function WalletSetup({
   /** Sets the wallet up (already inside the panel's lock). False when it did not happen. */
   onDeploy: () => Promise<boolean>;
   /** The wallet moved on elsewhere (another tab or device): reload the card. */
-  onNotNeeded: () => Promise<void>;
+  onNotNeeded: () => Promise<unknown>;
 }) {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -162,7 +162,7 @@ export function WalletSetup({
           <Button
             variant={ready ? 'primary' : 'secondary'}
             loading={state === null || busy === 'quote' || busy === 'deploy'}
-            loadingLabel={busy === 'deploy' ? 'Setting up' : 'Checking'}
+            loadingLabel={busy === 'deploy' ? 'Setting up your wallet…' : 'Checking'}
             disabled={busy !== null && busy !== 'quote' && busy !== 'deploy'}
             onClick={ready ? () => void setUp() : again}
           >

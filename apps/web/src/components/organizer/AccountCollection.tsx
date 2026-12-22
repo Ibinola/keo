@@ -151,6 +151,11 @@ export function AccountCollection({
         </div>
         {active && (
           <div className="k-stack" id="collection-actions" tabIndex={-1}>
+            {!closed && v.roles.organizer && v.roles.memberNumber === null && c.publicCode && (
+              <LinkButton href={`/c/${c.publicCode}`} variant="secondary" block>
+                Contribute to this collection
+              </LinkButton>
+            )}
             <LivePayments
               key={c.id}
               collectionId={c.id}

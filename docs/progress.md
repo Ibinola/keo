@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Beta usability · 22 December 2026
+
+Organizer contribution shortcut, payout guidance, wallet progress and balance, per-tab collection currency and approval recovery. Payment rules and contracts unchanged.
+
 ## After Codex's audit of the lifecycle work · 22 December 2026
 
 Same branch, on top of `2a7bb0e`. Not pushed. See D68 and [late money and old balances](lifecycle.md#late-money-and-old-balances).
@@ -50,7 +54,8 @@ The registry confirms givewithkeo.com is registered with Spaceship. [Beta setup]
 - First wallet on the beta, 22 Dec 20:49 WAT, from a real iPhone (maintainer's report). Checked on Testnet: [d3626ee3](https://stellar.expert/explorer/testnet/tx/d3626ee3b51a32f0ffdfa825da5c720e312d5694e7cef1d1daa0ab2cc22c815c) succeeded in ledger 6,389,068, was paid by the beta sponsor, cost 463,446 stroops (0.046 XLM) and created a contract running the approved account code. The network cannot show which device was used. Not done there yet: accept, open, pay, payout.
 - Checked over HTTPS: readiness, certificate, HSTS, redirect from the Render host, invitation accepted, wrong code and uninvited requests refused.
 - Physical iPhone (maintainer's report, 22 Dec): invitation code, new account with a Face ID passkey, draft saved, sign out, sign in, draft still there. Not reported: a cancelled passkey prompt, the paused wallet and test-funds messages, other devices.
-- Found: client rate keys rotated because the wrong proxy hop was read (see [hosting](hosting.md#risks-and-limits)); fixed by `KEO_PROXY_HOPS=2`, to be confirmed on the next deploy and before grants are enabled.
+- Found: client rate keys rotated because the wrong proxy hop was read (see [hosting](hosting.md#risks-and-limits)); fixed by `KEO_PROXY_HOPS=2`. Confirmed on the live beta (`9cf8b60`): 12 of 12 requests, with and without forged address headers, gave one key.
+- The same iPhone account and draft were still there after that redeploy (maintainer's report).
 
 ## Wallet affordability check · 22 December 2026
 

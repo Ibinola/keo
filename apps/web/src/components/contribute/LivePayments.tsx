@@ -253,6 +253,15 @@ export function LivePayments({
   const [note, setNote] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<DisplayCurrency>('NGN');
+  const currencyKey = `keo:currency:${collectionId}`;
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(currencyKey);
+      setCurrency(saved && isDisplayCurrency(saved) ? saved : 'NGN');
+    } catch {
+      /* Private browsing may limit storage. */
+    }
+  }, [currencyKey]);
   const [prep, setPrep] = useState<Prepared | null>(null);
   const [unsure, setUnsure] = useState<Unsure | null>(null);
   const [lastSentAt, setLastSentAt] = useState<number | null>(null);
@@ -669,7 +678,7 @@ export function LivePayments({
               tone="warning"
               live
               title={
-                paymentUnsure.checked ? 'Your approval did not arrive' : 'We lost the connection'
+                paymentUnsure.checked ? 'Your approval did not arrive' : 'Checking payment status'
               }
               action={
                 <div className="k-row">
@@ -852,7 +861,16 @@ export function LivePayments({
                 label="Show estimates in"
                 hint={`${DEMO_RATE_LABEL}. You always pay in test USDC.`}
                 value={currency}
-                onChange={(e) => isDisplayCurrency(e.target.value) && setCurrency(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (!isDisplayCurrency(next)) return;
+                  setCurrency(next);
+                  try {
+                    sessionStorage.setItem(currencyKey, next);
+                  } catch {
+                    /* Keep the in-memory selection. */
+                  }
+                }}
                 options={DISPLAY_CURRENCIES.map((c) => ({ value: c, label: CURRENCY_NAME[c] }))}
               />
             </Disclosure>

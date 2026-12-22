@@ -55,11 +55,20 @@ interface GrantView {
   txHash: string | null;
 }
 interface WalletPayload {
+  balanceBase: string | null;
   configured: boolean;
   paused: boolean;
   wallet: WalletView | null;
   grant: GrantView | null;
 }
+
+/** Said while a step runs. The fee check ('quote') has its own words in WalletSetup. */
+const BUSY_TEXT: Record<string, string | undefined> = {
+  deploy: 'Setting up your wallet on Stellar Testnet. You only need to tap once.',
+  grant: 'Waiting for confirmation. Your grant is a one-time transfer.',
+  refresh: 'Updating your balance…',
+  reconcile: 'Checking the original transaction…',
+};
 
 export function WalletPanel() {
   const [data, setData] = useState<WalletPayload | null>(null);
@@ -71,7 +80,9 @@ export function WalletPanel() {
   const lock = lockRef.current;
   const load = useCallback(async () => {
     try {
-      setData(await api<WalletPayload>('/api/wallet'));
+      const snapshot = await api<WalletPayload>('/api/wallet');
+      setData(snapshot);
+      return snapshot;
     } catch (e) {
       setError(message(e, 'Your wallet could not be loaded.'));
     }
@@ -91,8 +102,13 @@ export function WalletPanel() {
           ? 'The connection dropped before Keo could confirm the result. Check again in a moment. Keo never sets up a second wallet or sends test USDC twice.'
           : message(e, 'That did not work. Nothing was charged to you.'),
       );
-      await load();
-      return false;
+      // The answer was lost but the step itself went through: show the result, not the error.
+      const latest = await load();
+      const done =
+        (action === 'deploy' && latest?.wallet?.status === 'deployed') ||
+        (action === 'grant' && latest?.grant?.status === 'confirmed');
+      if (done) setError(null);
+      return done;
     }
   };
   const act = (action: 'grant' | 'reconcile') => lock.run(action, () => post(action));
@@ -143,6 +159,11 @@ export function WalletPanel() {
         <SummaryList
           items={[
             { term: 'Status', detail: <StatusBadge tone="success">Ready</StatusBadge> },
+            {
+              term: 'Available balance',
+              detail:
+                data.balanceBase == null ? 'Balance unavailable' : settle(BigInt(data.balanceBase)),
+            },
             { term: 'Address', detail: <ContractLink id={w.address!} /> },
             ...(w.txHash ? [{ term: 'Created in', detail: <TxLink hash={w.txHash} /> }] : []),
           ]}
@@ -188,6 +209,29 @@ export function WalletPanel() {
           )}
         </>
       )}
+      {busy && BUSY_TEXT[busy] && (
+        <p role="status" className="k-small k-muted">
+          {BUSY_TEXT[busy]}
+        </p>
+      )}
+      {deployed && (
+        <div className="k-row">
+          <Button
+            size="sm"
+            variant="ghost"
+            loading={busy === 'refresh'}
+            disabled={!!busy}
+            onClick={() =>
+              void lock.run('refresh', async () => {
+                setError(null);
+                await load();
+              })
+            }
+          >
+            Refresh balance
+          </Button>
+        </div>
+      )}
       {deployed && data.grant && (
         <div className="k-stack">
           <h3 className="k-card-title">Test USDC</h3>
@@ -206,6 +250,8 @@ export function WalletPanel() {
               <div className="k-row">
                 <Button
                   variant="secondary"
+                  disabled={!!busy}
+                  loadingLabel="Sending test USDC…"
                   loading={busy === 'grant'}
                   onClick={() => void act('grant')}
                 >
@@ -330,7 +376,7 @@ function ApprovalButton({
   label,
   variant = 'primary',
   onDone,
-  onRefused,
+  onRefresh,
 }: {
   names: ReviewNames;
   collectionId: string;
@@ -338,8 +384,8 @@ function ApprovalButton({
   label: string;
   variant?: 'primary' | 'secondary' | 'outline' | 'destructive';
   onDone: () => void;
-  /** Keo refused the approval: refresh the steps but keep the explanation on screen. */
-  onRefused: () => void;
+  /** After refusal or a lost response, refresh the steps but keep the explanation on screen. */
+  onRefresh: () => void;
 }) {
   const [prep, setPrep] = useState<Prepared | null>(null);
   const [busy, setBusy] = useState(false);
@@ -388,12 +434,12 @@ function ApprovalButton({
       const f = approvalFailure(e, {
         refused: 'The approval did not go through.',
         unknown:
-          'Your approval may already have been received. Do not approve again until you have checked. Keo never processes the same approval twice.',
+          'The connection dropped before confirmation. Your approval may have succeeded. Check the original transaction before trying again.',
       });
       setError({ text: f.text, code: codeOf(e), unknown: f.kind === 'unknown' });
       // Cancelled or throttled requests never reached the approval: keep the review open to retry.
       if (f.kind === 'refused' || f.kind === 'unknown') setPrep(null);
-      if (f.kind === 'refused') onRefused();
+      if (f.kind === 'refused' || f.kind === 'unknown') onRefresh();
     } finally {
       setBusy(false);
     }
@@ -443,11 +489,11 @@ function ApprovalButton({
         <Notice
           tone={error.unknown ? 'warning' : 'danger'}
           live
-          title={error.unknown ? 'We lost the connection' : undefined}
+          title={error.unknown ? 'Checking approval status' : undefined}
           action={
             error.unknown ? (
               <Button variant="secondary" onClick={onDone}>
-                Check what happened
+                Check approval status
               </Button>
             ) : undefined
           }
@@ -786,7 +832,7 @@ export function CollectionSteps({
                 operation="accept"
                 label="Review and accept"
                 onDone={refreshAll}
-                onRefused={() => void load()}
+                onRefresh={() => void load()}
               />
             )}
           </div>
@@ -838,7 +884,7 @@ export function CollectionSteps({
             label="Withdraw my acceptance"
             variant="outline"
             onDone={refreshAll}
-            onRefused={() => void load()}
+            onRefresh={() => void load()}
           />
         </div>
       )}
@@ -900,7 +946,7 @@ export function CollectionSteps({
                 operation="create"
                 label="Review and open"
                 onDone={refreshAll}
-                onRefused={() => void load()}
+                onRefresh={() => void load()}
               />
               {self && (
                 <>
@@ -915,7 +961,7 @@ export function CollectionSteps({
                     label="Take back my approval"
                     variant="outline"
                     onDone={refreshAll}
-                    onRefused={() => void load()}
+                    onRefresh={() => void load()}
                   />
                 </>
               )}
