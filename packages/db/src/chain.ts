@@ -554,6 +554,15 @@ export async function createOffer(db: Db, o: Omit<OfferRow, 'id' | 'status'>): P
   );
 }
 
+/** When each offer ever made for a collection ends (an offer differs from the others only by this). */
+export async function offerExpiries(db: Db, collectionId: string): Promise<Set<bigint>> {
+  const rows = await db.query<{ at: string }>(
+    'select expires_at_unix::text as at from collection_offers where collection_id = $1',
+    [collectionId],
+  );
+  return new Set(rows.map((r) => BigInt(r.at)));
+}
+
 export async function setOfferStatus(
   db: Db,
   id: string,

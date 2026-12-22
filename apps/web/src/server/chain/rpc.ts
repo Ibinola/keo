@@ -111,8 +111,15 @@ async function twice<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
-export function createRpc(url: string, network: string): ChainRpc {
-  const server = new rpc.Server(url, { allowHttp: false });
+/**
+ * Bound on one RPC request. The SDK sets none, so a silent server could otherwise hold the
+ * sponsor's lease (and every sponsored step behind it) for minutes. A send that times out is
+ * recorded as unknown and resolved by its hash, like any other lost answer.
+ */
+export const RPC_TIMEOUT_MS = 15_000;
+
+export function createRpc(url: string, network: string, timeout = RPC_TIMEOUT_MS): ChainRpc {
+  const server = new rpc.Server(url, { allowHttp: false, timeout });
   const raw: ChainRpc = {
     async latestLedger() {
       // getTransaction of an unknown hash reports the latest ledger and its close time together.

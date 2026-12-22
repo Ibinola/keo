@@ -40,7 +40,8 @@ export const forgetAffordability = (accountId: string): void => void answers.del
 
 const unsent = () => new Account(StrKey.encodeEd25519PublicKey(Buffer.alloc(32)), '0');
 
-async function withTimeout<T>(ms: number, p: Promise<T>): Promise<T> {
+/** `p`, or a rejection once `ms` have passed. */
+export async function withTimeout<T>(ms: number, p: Promise<T>): Promise<T> {
   let t: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
@@ -68,9 +69,10 @@ export async function walletAffordability(
   const w = await getAccountWallet(deps.db, accountId);
   if (!w?.credential || w.status === 'deployed') return say('not-needed');
   if (w.deployRequestId) {
-    // An attempt that may still land is reconciled from the wallet card, never priced again.
+    // An attempt that may still land is reconciled from the wallet card, never priced again. One
+    // that stopped before it was signed cannot land: setting up again ends it and starts over.
     const r = await getChainRequest(deps.db, w.deployRequestId);
-    if (r.status === 'confirmed' || !(TERMINAL as readonly string[]).includes(r.status))
+    if (r.status === 'confirmed' || (r.hash && !(TERMINAL as readonly string[]).includes(r.status)))
       return say('not-needed');
   }
   if (!deps.sponsorship) return say('paused');

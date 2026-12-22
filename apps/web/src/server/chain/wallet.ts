@@ -34,7 +34,7 @@ import {
   signersOfRule,
   walletAddress,
 } from './policy';
-import { checkSponsorLimits, recover, submit, type ChainDeps } from './sponsor';
+import { cancelUnsigned, checkSponsorLimits, recover, submit, type ChainDeps } from './sponsor';
 
 export interface WalletView {
   status: 'pending' | 'deploying' | 'deployed' | 'uncertain' | 'failed' | 'no-passkey';
@@ -239,6 +239,8 @@ export async function deployWallet(deps: ChainDeps, accountId: string): Promise<
   if (m.wallet.status === 'deployed') return walletStatus(deps, accountId, true);
   let attempt = 1;
   if (m.wallet.deployRequestId) {
+    // An attempt that stopped before it was signed sent nothing: end it and start the next one.
+    await cancelUnsigned(deps.db, m.wallet.deployRequestId);
     const prev = await getChainRequest(deps.db, m.wallet.deployRequestId);
     if (!(TERMINAL as readonly string[]).includes(prev.status) || prev.status === 'confirmed')
       return walletStatus(deps, accountId, true);
@@ -263,13 +265,14 @@ export async function deployWallet(deps: ChainDeps, accountId: string): Promise<
     network: 'testnet',
     intent: JSON.stringify({ address: m.address, credential: m.wallet.credential!.rowId }),
   });
+  // Linked before anything else, so an attempt that stops here is found (and ended) next time.
+  await setWalletDeployRequest(deps.db, m.wallet.id, request.id);
   if (request.status === 'prepared') {
     await setPrepared(deps.db, request.id, {
       entry: signed.toXDR('base64'),
       expirationLedger: expiration,
       signer: sponsor.publicKey(),
     });
-    await setWalletDeployRequest(deps.db, m.wallet.id, request.id);
     await submit(deps, {
       requestId: request.id,
       signer: sponsor,

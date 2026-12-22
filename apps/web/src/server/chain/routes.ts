@@ -19,7 +19,7 @@ import { KeoError } from '@keo/shared';
 import { getDb } from '../db';
 import { clientKey, getAuthConfig } from '../auth/http';
 import { getEnv } from '../env';
-import { forgetAffordability, walletAffordability } from './affordability';
+import { forgetAffordability, walletAffordability, withTimeout } from './affordability';
 import { getAffordabilityDeps, getChainDeps } from './deps';
 import { deployWallet, walletStatus, type WalletView } from './wallet';
 import { tokenBalance, grantStatus, requestGrant, reconcileGrant, type GrantView } from './grants';
@@ -71,6 +71,9 @@ export interface WalletPayload {
   grant: GrantView | null;
 }
 
+/** The balance shown on the wallet card is a convenience: past this it is left out, not waited for. */
+export const BALANCE_WAIT_MS = 5_000;
+
 export async function walletPayload(accountId: string): Promise<WalletPayload> {
   const paused = getEnv().KEO_SPONSORSHIP === 'off';
   let deps;
@@ -83,10 +86,10 @@ export async function walletPayload(accountId: string): Promise<WalletPayload> {
   }
   const wallet = await walletStatus(deps, accountId);
   const grant = deps.config.treasury ? await grantStatus(deps, accountId) : null;
-  // A failed balance read must not turn a successful setup or grant into a failed action.
+  // A failed or slow balance read must not turn a successful setup or grant into a failed action.
   const balanceBase =
     wallet.status === 'deployed' && wallet.address
-      ? await tokenBalance(deps, wallet.address)
+      ? await withTimeout(BALANCE_WAIT_MS, tokenBalance(deps, wallet.address))
           .then((n) => n.toString())
           .catch(() => null)
       : null;
