@@ -1247,6 +1247,12 @@
   border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
+/* Where it is not in a stack with room of its own. */
+.k-practice + .k-create,
+.k-practice + .k-create__copied,
+.k-practice + .k-eyebrow {
+  margin-top: var(--space-5);
+}
 .k-practice__stages {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

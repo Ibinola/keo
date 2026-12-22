@@ -6,6 +6,10 @@ One person sets up a collection. The recipient accepts it before anyone pays. Ev
 
 **Who it is for:** Nigerian friends and family groups collecting for weddings, birthdays and burials, including members abroad. Later: alumni, religious, town and estate groups.
 
+## The problem
+
+When a group collects for a wedding or a burial, the money usually lands in one person's bank account and the list of who paid is kept by hand in a chat. Everyone has to trust that person, chasing is public, and members abroad are awkward to include. Keo removes the two jobs that cause trouble: holding the money and keeping the list.
+
 ## How to run
 
 You need Node.js 22.13 or later and npm. No account, key, environment file, Docker or database is needed.
@@ -34,17 +38,18 @@ npm run verify:replay       # the eight recorded transactions
 
 Everything in the app carries one of these labels. Simulated steps never show a transaction hash, and the recorded transactions were not made by your practice run.
 
-| Part                                      | Label               | Detail                                                                                                                                      |
-| ----------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Practice runs and example collections     | Simulated           | You play every person and the payments are made up. Kept in your browser. No transaction exists, so no hash is shown.                       |
-| Naira, pound, dollar and euro figures     | Simulated           | Estimates at fixed example rates. Keo moves test USDC only.                                                                                 |
-| Passkey accounts and saved drafts         | Works in this demo  | Working code. An account you create is stored in this copy’s own database.                                                                  |
-| Factory and collection contracts          | Live on Testnet     | Deployed on Stellar Testnet. Read their current state with npm run verify:deployment.                                                       |
-| Acceptance, opening, payment and payout   | Recorded on Testnet | Run with passkey wallets in earlier local builds. Check all eight again with npm run verify:replay. Your practice run does not create them. |
-| Matching a payment to a member            | Recorded on Testnet | The member number is in the recorded transfer events. npm run demo turns off the indexer that reads them.                                   |
-| WhatsApp progress summary                 | Not built           | The text generator is written and tested, but no screen uses it yet. Invitations can be shared.                                             |
-| Bank transfers, naira payouts and Mainnet | Not built           | Not built. Everything uses test money with no value.                                                                                        |
-| Recovering a lost passkey                 | Not built           | Not built. Losing the passkey means losing that test account.                                                                               |
+| Part                                      | Label               | Detail                                                                                                                                         |
+| ----------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Practice runs and example collections     | Simulated           | You play every person and the payments are made up. Kept in your browser. No transaction exists, so no hash is shown.                          |
+| Naira, pound, dollar and euro figures     | Simulated           | Estimates at fixed example rates. Keo moves test USDC only.                                                                                    |
+| Passkey accounts and saved drafts         | Works in this demo  | Working code. An account you create is stored in this copy’s own database.                                                                     |
+| Factory and collection contracts          | Live on Testnet     | Deployed on Stellar Testnet. Read their current state with npm run verify:deployment.                                                          |
+| Acceptance, opening, payment and payout   | Recorded on Testnet | Run with passkey wallets in earlier local builds. Check all eight again with npm run verify:replay. Your practice run does not create them.    |
+| A whole collection on the hosted beta     | Recorded on Testnet | Accepted, opened, paid by two members and paid out twice on 22 December. The six transactions are in the README. The beta needs an invitation. |
+| Matching a payment to a member            | Recorded on Testnet | The member number is in the recorded transfer events. npm run demo turns off the indexer that reads them.                                      |
+| WhatsApp progress summary                 | Not built           | The text generator is written and tested, but no screen uses it yet. Invitations can be shared.                                                |
+| Bank transfers, naira payouts and Mainnet | Not built           | Not built. Everything uses test money with no value.                                                                                           |
+| Recovering a lost passkey                 | Not built           | Not built. Losing the passkey means losing that test account.                                                                                  |
 
 **Known limitations**
 
@@ -53,7 +58,7 @@ Everything in the app carries one of these labels. Simulated steps never show a 
 - Accepting proves that a wallet agreed to the terms, not who holds it.
 - Payments on Stellar are public. Keo keeps names off the network but does not promise anonymity.
 - Test networks are reset from time to time. After the next Testnet reset, the explorer links stop working; only the saved copy can then be checked (`npm run verify:replay -- --offline`), which cannot prove that the network once included it.
-- The hosted beta at `https://beta.givewithkeo.com` needs an invitation. It can create wallets, but does not hand out test USDC yet, and a full collection has not been run on it. Please use `npm run demo`.
+- The hosted beta at <https://beta.givewithkeo.com> needs an invitation and has little test USDC to give out. Please use `npm run demo`.
 - The contracts have had an internal review only, not a professional audit ([assurance](docs/assurance.md)).
 
 ## Evidence on Stellar Testnet
@@ -75,7 +80,18 @@ Everything in the app carries one of these labels. Simulated steps never show a 
 | Money arrives after an earlier payout                             | [`CBKMQIDT…DN6P`](https://stellar.expert/explorer/testnet/contract/CBKMQIDTNP5XB2QAHEDDNV5OKUADT6Z2V3BSXSDHVCQN7TJ7FUH7DN6P) | [`9cc0ece1…8826`](https://stellar.expert/explorer/testnet/tx/9cc0ece1932e93c747f8f9920f0c541e1955e37db79234ec7fd3a0b852cd8826) | 6373406 |
 | A contributor triggers the payout; it still goes to the recipient | [`CBKMQIDT…DN6P`](https://stellar.expert/explorer/testnet/contract/CBKMQIDTNP5XB2QAHEDDNV5OKUADT6Z2V3BSXSDHVCQN7TJ7FUH7DN6P) | [`f8ca467f…872c`](https://stellar.expert/explorer/testnet/tx/f8ca467f448f586d23686d7a7127492fa60b5ae006c75862fe0d1802ed44872c) | 6373472 |
 
-They were made with passkey wallets in local builds of Keo, 20 to 22 December 2026. Test notes: [docs/payout-tests.md](docs/payout-tests.md). Saved records and how they are checked: [evidence/replay](evidence/replay/README.md). Deployment, build and earlier transactions: [docs/deployment.md](docs/deployment.md).
+**One whole collection on the hosted beta, 22 December.** Three accounts, two of them paying 3.125 test USDC each ([collection contract](https://stellar.expert/explorer/testnet/contract/CAAQVVNSFY7IEBFFFDI7QOGJVGTMI6CP4UDAPKVRM7P4W5W4OGF4S57B), created by the same factory). The organizer was also the recipient here; collections for someone else are in the table above.
+
+| What happened                                                   | Transaction                                                                                                                    | Ledger  |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| Recipient accepts                                               | [`816e857c…1b43`](https://stellar.expert/explorer/testnet/tx/816e857c76f00dac9a4bdd18341b9d9f6e80fb144255e86143935c3f21ee1b43) | 6390854 |
+| Collection opens                                                | [`74dd06dd…19ef`](https://stellar.expert/explorer/testnet/tx/74dd06dd853ffd936516d978c42157ea58f8821fc0291f8299079192f73e19ef) | 6390868 |
+| Member 1 pays                                                   | [`a47d3a72…a9da`](https://stellar.expert/explorer/testnet/tx/a47d3a723b00139498aaa68bd997240db3f9738895df45591c0cbea97025a9da) | 6390935 |
+| First payout, sent by the organizer                             | [`c5d716ed…778a`](https://stellar.expert/explorer/testnet/tx/c5d716ed42afb525e358b792d324a5cd499731bc0b5818139f845f52f45c778a) | 6390985 |
+| Member 2 pays                                                   | [`a91d11c4…b556`](https://stellar.expert/explorer/testnet/tx/a91d11c42bf05965d658a74ccd9b9b0a0776fb7405593f1a891100ab99cfb556) | 6391084 |
+| Second payout, sent by member 2; it still goes to the recipient | [`3f530e3f…1b27`](https://stellar.expert/explorer/testnet/tx/3f530e3fe42e959b7cc49b32f09398f0966a310f8dbd91f190f646094b0f1b27) | 6391093 |
+
+The eight in the first table were made with passkey wallets in local builds of Keo, 20 to 22 December 2026. Test notes: [docs/payout-tests.md](docs/payout-tests.md). Saved records and how they are checked: [evidence/replay](evidence/replay/README.md). Deployment, build and earlier transactions: [docs/deployment.md](docs/deployment.md).
 
 ## How it works
 
@@ -108,7 +124,7 @@ scripts/        Demo command, repository checks
 docs/           Architecture, decisions, requirements, deployment, progress
 ```
 
-More: [architecture](docs/architecture.md), [decisions](docs/decisions.md), [requirements and status](docs/requirements.md), [progress](docs/progress.md).
+Where the project stands and what is left: [submission review](docs/submission-review.md). More: [architecture](docs/architecture.md), [decisions](docs/decisions.md), [requirements and status](docs/requirements.md), [progress](docs/progress.md).
 
 ## Development
 

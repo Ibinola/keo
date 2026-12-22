@@ -37,6 +37,12 @@ export const REALITY: readonly RealityRow[] = [
       'Run with passkey wallets in earlier local builds. Check all eight again with npm run verify:replay. Your practice run does not create them.',
   },
   {
+    what: 'A whole collection on the hosted beta',
+    source: 'recorded',
+    detail:
+      'Accepted, opened, paid by two members and paid out twice on 22 December. The six transactions are in the README. The beta needs an invitation.',
+  },
+  {
     what: 'Matching a payment to a member',
     source: 'recorded',
     detail:

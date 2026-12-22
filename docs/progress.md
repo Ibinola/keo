@@ -2,6 +2,16 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Current state · 23 December 2026
+
+- **Branch:** `submission-integration`, local, not pushed. It holds all work: `staging`, `wallet-affordability`, `submission` and `collection-lifecycle`. `staging` is the live beta (`7fd354a`); `main` is older than both.
+- **Next task:** Codex reviews this branch. Findings, tests, what works, judge access, remaining work and the release steps are in the [submission review](submission-review.md).
+- **Beta:** sponsorship and grants are on. A whole collection ran there on 22 December ([test D](payout-tests.md#d--whole-collection-on-the-hosted-beta)). The treasury was last reported at 25 test USDC with a 20 USDC floor: one more grant.
+- **Known on the live beta until this branch is deployed:** a recipient whose acceptance or revocation failed once cannot repeat it (D69).
+- **Dates (WAT):** freeze 27 December; proposed submission 29 December 12:00; internal limit 18:00; official deadline 21:00.
+
+The sections below are a log. Each describes its own day.
+
 ## Beta usability · 22 December 2026
 
 Organizer contribution shortcut, payout guidance, wallet progress and balance, per-tab collection currency and approval recovery. Payment rules and contracts unchanged.
@@ -50,8 +60,8 @@ Local branch `submission`, based on `wallet-affordability`. Not pushed. See D66.
 The registry confirms givewithkeo.com is registered with Spaceship. [Beta setup](beta.md) targets a separate Render service. Local hosted checks covered invitation gating and PostgreSQL readiness.
 
 - Live since 22 Dec at `https://beta.givewithkeo.com` (Render `keo-beta-web` and `keo-beta-db`, Frankfurt, branch `staging`, first deploy `e05a262` after CI passed; DNS is one `beta` CNAME). It started with grants and sponsorship off and no signing keys.
-- Sponsorship on since the evening of 22 Dec ([PR 1](https://github.com/Ibinola/keo/pull/1) merged into `staging`); grants still off ([PR 3](https://github.com/Ibinola/keo/pull/3) open).
-- First wallet on the beta, 22 Dec 20:49 WAT, from a real iPhone (maintainer's report). Checked on Testnet: [d3626ee3](https://stellar.expert/explorer/testnet/tx/d3626ee3b51a32f0ffdfa825da5c720e312d5694e7cef1d1daa0ab2cc22c815c) succeeded in ledger 6,389,068, was paid by the beta sponsor, cost 463,446 stroops (0.046 XLM) and created a contract running the approved account code. The network cannot show which device was used. Not done there yet: accept, open, pay, payout.
+- Sponsorship on since the evening of 22 Dec ([PR 1](https://github.com/Ibinola/keo/pull/1) merged into `staging`); grants on later that evening ([PR 3](https://github.com/Ibinola/keo/pull/3)).
+- First wallet on the beta, 22 Dec 20:49 WAT, from a real iPhone (maintainer's report). Checked on Testnet: [d3626ee3](https://stellar.expert/explorer/testnet/tx/d3626ee3b51a32f0ffdfa825da5c720e312d5694e7cef1d1daa0ab2cc22c815c) succeeded in ledger 6,389,068, was paid by the beta sponsor, cost 463,446 stroops (0.046 XLM) and created a contract running the approved account code. The network cannot show which device was used. Accept, open, pay and payout followed that night.
 - Checked over HTTPS: readiness, certificate, HSTS, redirect from the Render host, invitation accepted, wrong code and uninvited requests refused.
 - Physical iPhone (maintainer's report, 22 Dec): invitation code, new account with a Face ID passkey, draft saved, sign out, sign in, draft still there. Not reported: a cancelled passkey prompt, the paused wallet and test-funds messages, other devices.
 - Found: client rate keys rotated because the wrong proxy hop was read (see [hosting](hosting.md#risks-and-limits)); fixed by `KEO_PROXY_HOPS=2`. Confirmed on the live beta (`9cf8b60`): 12 of 12 requests, with and without forged address headers, gave one key.

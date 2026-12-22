@@ -19,7 +19,7 @@ Use [the staging Blueprint](../render.staging.yaml) on the staging branch. This 
 
 ## Sponsorship only
 
-Prepared, not active. Merging the change deploys it at once: Render applies Blueprint file changes without waiting for CI. Grants stay off, no treasury key is set, and every fee cap and daily limit is unchanged.
+Done on 22 December; grants followed the same evening with their own treasury. Both switches are on in the staging Blueprint. The steps stay here for a new environment. Render applies Blueprint file changes at once, without waiting for CI.
 
 **Gate.** Do not activate while a new wallet is quoted above the 0.11 XLM cap; every wallet setup would be refused. See [network fees](network-fees.md#check-before-activation).
 
