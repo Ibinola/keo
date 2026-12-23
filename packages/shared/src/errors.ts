@@ -18,6 +18,8 @@ export const ERROR_CODES = {
   RECIPIENT_LOCKED: 'The recipient cannot be changed once the collection is active.',
   INVITATION_EXPIRED: 'This invitation has expired. Ask the organizer for a new one.',
   INVITATION_INVALID: 'This invitation link is not valid.',
+  DEADLINE_PASSED:
+    'The closing date has passed, so this collection can no longer open. Nothing was sent or signed.',
   FORBIDDEN: 'You do not have access to that.',
   NOT_FOUND: 'We could not find that.',
   CONFLICT: 'That conflicts with something that already exists.',
@@ -92,6 +94,7 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   TERMS_LOCKED: 409,
   RECIPIENT_LOCKED: 409,
   INVITATION_EXPIRED: 410,
+  DEADLINE_PASSED: 409,
   CURSOR_CONFLICT: 409,
   GRANT_REFUSED: 409,
   CONFIG_INVALID: 500,

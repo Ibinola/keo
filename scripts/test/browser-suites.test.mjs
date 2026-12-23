@@ -33,6 +33,7 @@ const COLLECTIONS = Object.fromEntries(
     'cancelled',
     'closed',
     'progress',
+    'crowd',
   ].map((k) => [k, {}]),
 );
 const SERVE = `require('node:http').createServer((q, r) => r.end('ok'))`;

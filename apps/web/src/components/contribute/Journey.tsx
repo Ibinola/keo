@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { KeoLogo } from '../brand/Logo';
 import { ArrowLeft, ArrowRight, Check, LogIn, RotateCcw, ShieldCheck } from 'lucide-react';
 import {
+  contributedText,
   CURRENCY_SYMBOL,
   formatMinor,
   KeoError,
@@ -161,16 +162,13 @@ export function Progress({
           ) : (
             <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
               <p className="k-small k-num">
-                <strong>
-                  {acc.contributorCount} of {t.expectedMembers}
-                </strong>{' '}
-                people contributed
+                <strong>{contributedText(acc.contributorCount, t.expectedMembers)}</strong>
               </p>
               <ProgressBar
                 bps={acc.participationBps}
                 tone="accent"
                 label="People who contributed"
-                valueText={`${acc.contributorCount} of ${t.expectedMembers} people`}
+                valueText={contributedText(acc.contributorCount, t.expectedMembers)}
               />
             </div>
           )}

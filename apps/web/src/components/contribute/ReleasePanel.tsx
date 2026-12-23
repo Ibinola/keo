@@ -71,12 +71,22 @@ const WHY: Record<Reason, string> = {
   'nothing-to-release': 'There is nothing in the collection to send right now.',
 };
 
+/** The same reasons, said to the recipient (F12). */
+const WHY_YOU: Partial<Record<Reason, string>> = {
+  'after-deadline':
+    'The closing date has passed. Anyone can now send the balance, and only you can receive it.',
+  'late-funds':
+    'After the first payout, anyone can send later contributions. Only you can receive them.',
+};
+const whyText = (reason: Reason, youReceive: boolean) =>
+  (youReceive ? WHY_YOU[reason] : undefined) ?? WHY[reason];
+
 const REQUEST: Record<ReleaseViewData['requests'][number]['state'], { tone: Tone; label: string }> =
   {
     awaiting_approval: { tone: 'info', label: 'Waiting for your approval' },
     sent: { tone: 'info', label: 'Sent, waiting for the network' },
     uncertain: { tone: 'warning', label: 'Checking whether it went through' },
-    done: { tone: 'success', label: 'Sent to the recipient' },
+    done: { tone: 'success', label: 'Went through' },
     failed: { tone: 'danger', label: 'Did not go through' },
     not_sent: { tone: 'neutral', label: 'Not sent' },
   };
@@ -87,6 +97,22 @@ const newKey = () => {
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 };
 
+/**
+ * This person's sending requests that still say something. One that became a confirmed payout is
+ * already listed below with its time and receipt; showing it twice read as two payouts (F02).
+ */
+export function openRequests(
+  r: Pick<ReleaseViewData, 'payouts' | 'requests'>,
+  reviewId?: string,
+): ReleaseViewData['requests'] {
+  const paidOut = new Set(r.payouts.map((p) => p.txHash));
+  return r.requests
+    .filter((q, i) => q.state !== 'not_sent' || i === 0)
+    .filter((q) => q.state !== 'awaiting_approval' || q.requestId === reviewId)
+    .filter((q) => !(q.state === 'done' && q.txHash !== null && paidOut.has(q.txHash)))
+    .slice(0, 3);
+}
+
 export function ReleasePanel({
   path,
   release,
@@ -95,6 +121,7 @@ export function ReleasePanel({
   run,
   recipient,
   recipientName,
+  youReceive = false,
   unsure,
   onSent,
   onReviewed,
@@ -107,6 +134,8 @@ export function ReleasePanel({
   /** The recipient account from the latest pot check, when known. */
   recipient?: string | null;
   recipientName?: string | null;
+  /** The signed-in person is the recipient, so the words speak to them (F12). */
+  youReceive?: boolean;
   release: ReleaseViewData;
   /** An approval of this panel whose answer never came back (held by the payments panel). */
   unsure: { checked: boolean } | null;
@@ -209,20 +238,28 @@ export function ReleasePanel({
 
   const sent = r.payouts.reduce((a, p) => a + BigInt(p.amountBase), 0n);
   const canTry = r.decision?.allowed === true && !pending && !r.othersInFlight && !unsure;
-  const history = r.requests
-    .filter((q, i) => q.state !== 'not_sent' || i === 0)
-    .filter((q) => q.state !== 'awaiting_approval' || q.requestId === prep?.requestId)
-    .slice(0, 3);
-  const who = recipientName ?? 'the recipient who accepted this collection';
+  const history = openRequests(r, prep?.requestId);
+  const who = youReceive ? 'you' : (recipientName ?? 'the recipient who accepted this collection');
+  const walletName = youReceive ? 'You' : recipientName;
+  const sentTitle = youReceive ? 'Sent to you' : 'Sent to the recipient';
   return (
     <Card className="k-stack">
-      <h2>Send to the recipient</h2>
-      <p>Only {who} can receive this money. The recipient is fixed.</p>
+      <h2>{youReceive ? 'Send to your wallet' : 'Send to the recipient'}</h2>
+      <p>
+        Only {who} can receive this money.{' '}
+        {youReceive ? 'That cannot change.' : 'The recipient is fixed.'}
+      </p>
       <SummaryList
         items={[
           {
             term: 'Recipient',
-            detail: recipient ? <ReviewWallet name={recipientName} address={recipient} /> : who,
+            detail: recipient ? (
+              <ReviewWallet name={walletName} address={recipient} />
+            ) : youReceive ? (
+              'You'
+            ) : (
+              who
+            ),
           },
           ...(r.balanceBase !== null
             ? [
@@ -230,11 +267,19 @@ export function ReleasePanel({
                   term: 'Received in total',
                   detail: usdc((BigInt(r.balanceBase) + sent).toString()),
                 },
-                { term: 'Already sent to the recipient', detail: usdc(sent.toString()) },
+                {
+                  term: youReceive ? 'Already sent to you' : 'Already sent to the recipient',
+                  detail: usdc(sent.toString()),
+                },
                 { term: 'In the collection now', detail: usdc(r.balanceBase), emphasis: true },
               ]
             : sent > 0n
-              ? [{ term: 'Already sent to the recipient', detail: usdc(sent.toString()) }]
+              ? [
+                  {
+                    term: youReceive ? 'Already sent to you' : 'Already sent to the recipient',
+                    detail: usdc(sent.toString()),
+                  },
+                ]
               : []),
         ]}
       />
@@ -261,14 +306,14 @@ export function ReleasePanel({
       )}
 
       {r.decision ? (
-        <p className="k-small">{WHY[r.decision.reason]}</p>
+        <p className="k-small">{whyText(r.decision.reason, youReceive)}</p>
       ) : (
         <p className="k-small k-muted">The available balance will appear after verification.</p>
       )}
 
       <p className="k-small k-muted">
-        Money that arrives later stays in the collection until someone sends it to the same
-        recipient.
+        Money that arrives later stays in the collection until someone sends it to{' '}
+        {youReceive ? 'you' : 'the same recipient'}.
       </p>
       {r.othersInFlight && (
         <Notice tone="info">
@@ -334,9 +379,13 @@ export function ReleasePanel({
               },
               {
                 term: 'To',
-                detail: <ReviewWallet name={recipientName} address={prep.review.recipient} />,
+                detail: <ReviewWallet name={walletName} address={prep.review.recipient} />,
               },
-              { term: 'Why you can', detail: WHY[prep.review.reason] },
+              {
+                term: 'Why you can',
+                detail: whyText(prep.review.reason, youReceive),
+                stacked: true,
+              },
               { term: 'Fees', detail: 'Paid by Keo on the test network' },
             ]}
           />
@@ -388,7 +437,8 @@ export function ReleasePanel({
           {history.map((q) => (
             <li key={q.requestId} className="k-row k-between">
               <span>
-                {usdc(q.amountBase)} <span className="k-small k-muted">reviewed</span>
+                {usdc(q.amountBase)}{' '}
+                <span className="k-small k-muted">reviewed {when(q.createdAt)}</span>
               </span>
               <StatusBadge tone={REQUEST[q.state].tone}>{REQUEST[q.state].label}</StatusBadge>
             </li>
@@ -409,9 +459,9 @@ export function ReleasePanel({
 
       {r.payouts.length > 0 && (
         <div className="k-stack">
-          <h3>Sent to the recipient</h3>
+          <h3>{sentTitle}</h3>
           <ul className="k-plain-list k-divided">
-            {r.payouts.map((p) => {
+            {r.payouts.map((p, i) => {
               // The receipt is the confirmed on-chain amount; a request of yours with the same
               // hash keeps the amount you reviewed, shown only when the two differ.
               const reviewed = r.requests.find((q) => q.txHash === p.txHash)?.amountBase;
@@ -420,7 +470,7 @@ export function ReleasePanel({
                   <div className="k-row k-between">
                     <span>
                       <strong>{usdc(p.amountBase)}</strong>{' '}
-                      <span className="k-small k-muted">confirmed sent</span>
+                      <span className="k-small k-muted">payout {r.payouts.length - i}</span>
                     </span>
                     <span className="k-small k-muted">{when(p.closedAt)}</span>
                   </div>

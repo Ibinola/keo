@@ -2,6 +2,7 @@
 // receives, how much, how far along it is and when it closes. Server-safe; every figure is the
 // server's projection for this viewer, so a visitor sees totals only.
 import type { AccountCollectionDetail } from '@keo/db';
+import { contributedText, countOfExpected } from '@keo/shared';
 import { estimateIn, formatDeadline, settle } from '../../lib/draft';
 import { releaseRule } from '../../lib/present';
 import { ProgressBar } from '../ui/Display';
@@ -86,14 +87,14 @@ export function CollectionProgress({ c }: { c: AccountCollectionDetail }) {
             <div className="k-row k-between">
               <span className="k-progress-summary__label">People who contributed</span>
               <span className="k-progress-summary__value k-num">
-                {a.contributorCount} of {c.expectedMembers}
+                {countOfExpected(a.contributorCount, c.expectedMembers)}
               </span>
             </div>
             <ProgressBar
               bps={bps(a.contributorCount)}
               tone="accent"
               label="People who contributed"
-              valueText={`${a.contributorCount} of ${c.expectedMembers} people`}
+              valueText={contributedText(a.contributorCount, c.expectedMembers)}
             />
           </div>
         ))}

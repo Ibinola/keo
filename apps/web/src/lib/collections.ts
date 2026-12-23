@@ -2,7 +2,7 @@
 // locally created drafts. Status words come from the shared lifecycle states; nothing here moves
 // money or invents balances. Seeds are labelled demonstration examples, not Dorcas's real data.
 import type { BalanceCheck, CollectionState, CollectionType, Standing } from '@keo/shared';
-import { canArchive, formatMinor, shelfOf } from '@keo/shared';
+import { canArchive, contributedText, formatMinor, shelfOf } from '@keo/shared';
 import { DEMO_LINK_CODE, weddingDemo } from './demo';
 import { demoDayText } from './demo-dates';
 import {
@@ -464,7 +464,7 @@ export function seedSummaries(): CollectionSummary[] {
       closes: w.closes,
       progress: {
         collected: `${pub.collectedEstimates.NGN} · ${pub.collected}`,
-        people: `${w.contributors} of ${w.expected} contributed`,
+        people: contributedText(w.contributors, w.expected),
       },
       next: { label: 'View collection', href: `/collections/${DEMO_LINK_CODE}`, attention: false },
       href: `/collections/${DEMO_LINK_CODE}`,

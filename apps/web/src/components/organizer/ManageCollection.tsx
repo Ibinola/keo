@@ -110,7 +110,9 @@ function CancelChoice({ actions }: { actions: CollectionActions }) {
         </>
       }
     >
-      Stop here for good. It moves to History and can never open. Only possible before it opens.
+      Stop here for good, for everyone. It moves to History and can never open. Only the organizer
+      can do this, and only before it opens. Cancelling an invitation is different: that only stops
+      the link.
     </Choice>
   );
 }
@@ -215,7 +217,7 @@ function whyNotCancel(state: CollectionState, self: boolean, recipient: string):
     case 'pending':
       return 'A step is still being confirmed. You can cancel once its result is known, if the collection has not opened.';
     case 'open':
-      return 'An open collection cannot be cancelled or closed early. It closes by itself on its closing date.';
+      return 'An open collection cannot be cancelled or closed early. It closes by itself on its closing date. After that, once no money is left in it, each person in it can archive it for themselves.';
     default:
       return null;
   }
@@ -255,7 +257,7 @@ export function ManageCollection({
         {offer && cancelCheck(state) === 'ok' && <CancelChoice actions={actions} />}
         {(archived || mayArchive) && (
           <Choice
-            title={archived ? 'You archived this collection' : 'Archive'}
+            title={archived ? 'You archived this collection' : 'Archive for yourself'}
             button={
               <Button
                 variant="outline"
@@ -269,8 +271,8 @@ export function ManageCollection({
             }
           >
             {archived
-              ? 'It is under Archived in your History. Restore it to list it with the rest.'
-              : 'Put it under Archived in your History. Only your own list changes: the record, the payments and everyone else’s access stay the same.'}{' '}
+              ? 'It is under Archived in your History. Restore moves it back among the rest of your History. It does not reopen the collection or undo a cancellation.'
+              : 'Tidy it away under Archived in your History. This does not cancel or delete anything, and nobody else’s list changes. Anyone in a closed or cancelled collection can do this for themselves, once no money is left in it, and restore it at any time.'}{' '}
             If money arrives later, it moves back to Active once Keo finds it, which can take a
             while.
           </Choice>

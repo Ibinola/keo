@@ -22,6 +22,20 @@ export interface SummaryInput {
 }
 
 const MAX_NAMES = 20;
+
+/**
+ * A count against the number the organizer expected. The expected number is a guess, never a limit,
+ * so more people than expected is said in words: "3 of 2" reads as a mistake (F01).
+ */
+export const countOfExpected = (n: number, expected: number): string =>
+  n > expected ? `${n}, ${n - expected} more than expected` : `${n} of ${expected}`;
+
+/** The same as one phrase: "2 of 4 contributed", "3 contributed, 1 more than expected". */
+export const contributedText = (n: number, expected: number): string =>
+  n > expected
+    ? `${n} contributed, ${n - expected} more than expected`
+    : `${n} of ${expected} contributed`;
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
@@ -45,10 +59,13 @@ export function whatsappSummary(i: SummaryInput): string {
   const a = i.accounting;
   const money = (base: bigint) =>
     `${groupDigits(formatDecimal(base, i.asset.decimals, 2))} ${assetLabel(i.asset)}`;
+  const over = a.contributorCount - a.expectedMembers;
   const people = [
     a.collectedBase === 0n
       ? `${i.closed ? 'Nobody contributed.' : 'No contributions yet.'} ${plural(a.expectedMembers, 'member', 'members')} expected.`
-      : `${plural(a.contributorCount, 'member has', 'members have')} contributed${i.closed ? '' : ' so far'}, out of ${a.expectedMembers} expected.`,
+      : `${plural(a.contributorCount, 'member has', 'members have')} contributed${i.closed ? '' : ' so far'}, ${
+          over > 0 ? `${over} more than expected` : `out of ${a.expectedMembers} expected`
+        }.`,
   ];
   if (a.meetingRuleCount !== null && a.collectedBase > 0n)
     people.push(
@@ -80,7 +97,7 @@ export function whatsappSummary(i: SummaryInput): string {
       i.rate.currency,
     );
     figures.push(
-      `Total collected: ${money(a.collectedBase)} (about ${est}, an estimate${i.rate.source === 'demo' ? ' at a demo rate' : ''}).`,
+      `Total collected: ${money(a.collectedBase)} (about ${est}${i.rate.source === 'demo' ? ' at a demo rate' : ', an estimate'}).`,
     );
     if (a.releasedBase > 0n)
       figures.push(

@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { ToastProvider } from '../components/ui/Interactive';
 import { AccountProvider } from '../lib/account';
+import { CONFIGURED_ORIGIN } from '../lib/share';
+import { SHARE_CARD } from '../lib/share-card';
 import { getCurrentSession } from '../server/auth/http';
 import '../styles/tokens.css';
 import '../styles/base.css';
@@ -17,6 +19,23 @@ export const metadata: Metadata = {
   description:
     'Collect contributions, track payments and send the money to the right person. Test version on the Stellar test network.',
   applicationName: 'Keo',
+  ...(CONFIGURED_ORIGIN ? { metadataBase: new URL(CONFIGURED_ORIGIN) } : {}),
+  // One generic card for every page. No page address here: a contribution link is a private code.
+  openGraph: {
+    type: 'website',
+    siteName: 'Keo',
+    title: SHARE_CARD.title,
+    description: SHARE_CARD.description,
+    images: [
+      {
+        url: SHARE_CARD.image,
+        width: SHARE_CARD.width,
+        height: SHARE_CARD.height,
+        alt: SHARE_CARD.alt,
+      },
+    ],
+  },
+  twitter: { card: 'summary_large_image' },
 };
 
 export const viewport: Viewport = {

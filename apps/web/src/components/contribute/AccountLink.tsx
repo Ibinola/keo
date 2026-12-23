@@ -83,6 +83,12 @@ export function AccountLink({
                   You organize this collection. Contributing is your choice; it is never required.
                 </p>
               )}
+              {v.roles.recipient && !v.roles.organizer && (
+                <p className="k-muted">
+                  You receive this collection. You can also contribute if you want to; what you pay
+                  is sent back to you with the rest.
+                </p>
+              )}
               <JoinButton code={code} />
             </Card>
           )}
@@ -94,6 +100,7 @@ export function AccountLink({
             type={c.type}
             title={c.title}
             recipientName={c.recipientName}
+            youReceive={v.roles.recipient}
           />
           {terms}
         </>
@@ -103,7 +110,9 @@ export function AccountLink({
         <Card className="k-stack">
           <h2>When the money is sent</h2>
           <ReleaseRuleText c={c} />
-          <LockedTerms recipient={c.recipientName ?? 'the recipient'} />
+          <LockedTerms
+            recipient={v.roles.recipient ? 'you' : (c.recipientName ?? 'the recipient')}
+          />
           {joined && (
             <p className="k-small k-muted">
               Payments credited to member {v.roles.memberNumber} count towards your total. A member

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {
   CIRCLE_TESTNET_USDC,
   computeAccounting,
+  contributedText,
+  countOfExpected,
   demoRate,
   sep11,
   whatsappSummary,
@@ -81,11 +83,38 @@ test('fixed: repeat payments count once per person, a part payment is counted, n
 1 member has paid part.
 Joined and still to pay: Benard, Halima.
 
-Total collected: 2.50 test USDC (about ₦4,000, an estimate at a demo rate).
+Total collected: 2.50 test USDC (about ₦4,000 at a demo rate).
 Already sent to Nafiu: 2.00 test USDC.
 ${FOOT}`,
   );
   assert.ok(!text.includes('0.50') && !text.includes('1.50'), 'no individual amount');
+});
+
+test('more people than expected is said in words, never as "3 of 2" (F01)', () => {
+  const all: [string, bigint][] = [
+    ['1', 2n * U],
+    ['2', 2n * U],
+    ['3', 2n * U],
+  ];
+  const line = (expected: number) =>
+    summary('fixed', all, {}, { expected }).split('\n').slice(1, 3);
+  assert.deepEqual(line(4), [
+    '3 members have contributed so far, out of 4 expected.',
+    '3 members have paid in full.',
+  ]);
+  assert.equal(line(3)[0], '3 members have contributed so far, out of 3 expected.');
+  assert.deepEqual(line(2), [
+    '3 members have contributed so far, 1 more than expected.',
+    '3 members have paid in full.',
+  ]);
+  assert.deepEqual(
+    [countOfExpected(1, 2), countOfExpected(2, 2), countOfExpected(3, 2)],
+    ['1 of 2', '2 of 2', '3, 1 more than expected'],
+  );
+  assert.deepEqual(
+    [contributedText(1, 2), contributedText(2, 2), contributedText(3, 2)],
+    ['1 of 2 contributed', '2 of 2 contributed', '3 contributed, 1 more than expected'],
+  );
 });
 
 test('minimum: counts and totals, no names, no individual amount', () => {
@@ -103,7 +132,7 @@ test('minimum: counts and totals, no names, no individual amount', () => {
 2 members have contributed so far, out of 4 expected.
 1 member has reached the minimum.
 
-Total collected: 3.25 test USDC (about ₦5,200, an estimate at a demo rate).
+Total collected: 3.25 test USDC (about ₦5,200 at a demo rate).
 Goal: 10.00 test USDC (a target, not a requirement).
 ${FOOT}`,
   );
@@ -118,7 +147,7 @@ test('flexible: counts and totals only', () => {
     `*Aso ebi*
 2 members have contributed so far, out of 4 expected.
 
-Total collected: 3.0000001 test USDC (about ₦4,800, an estimate at a demo rate).
+Total collected: 3.0000001 test USDC (about ₦4,800 at a demo rate).
 ${FOOT}`,
   );
 });

@@ -409,6 +409,10 @@ export function estimateIn(base: bigint, currency: DisplayCurrency): string {
   return formatMinor(minor, currency);
 }
 
+/** "About ₦800 at the demo rate", beside an exact test USDC amount (F09). Never a quote. */
+export const demoEstimate = (base: bigint, currency: DisplayCurrency = 'NGN'): string =>
+  `About ${estimateIn(base, currency)} at the demo rate`;
+
 /**
  * Switching entry currency before the terms lock: keep the same economic value (converted at the
  * labelled demo rate, rounded to the new currency's minor unit) or clear and re-enter. The text

@@ -347,7 +347,7 @@ export async function listAccountCollections(
                             and q.status = 'confirmed')) as pending,
             case when c.organizer_id = $1 then (
               select case when i.declined_at is not null then 'declined' when i.consumed_at is not null and c.recipient_id is not null then 'used'
-                          when i.consumed_at is not null or i.revoked_at is not null then 'revoked' when i.expires_at <= now() then 'expired'
+                          when i.consumed_at is not null or i.revoked_at is not null then 'revoked' when least(i.expires_at, c.deadline_at) <= now() then 'expired'
                           else 'open' end
                 from invitations i where i.collection_id = c.id and i.kind = 'recipient'
                order by i.created_at desc limit 1) end as invitation
@@ -610,6 +610,8 @@ export interface AccountActivityRow {
   collectionId: string;
   title: string;
   recipientName: string | null;
+  /** A payout whose fixed recipient is this account: money it received. */
+  received: boolean;
   amountBase: bigint;
   txHash: string;
   closedAt: string | null;
@@ -627,7 +629,7 @@ export async function listAccountActivity(
 ): Promise<AccountActivityRow[]> {
   const rows = await db.query<Raw>(
     `select e.event_id, e.name, c.id, c.title, r.display_name as recipient_name,
-            e.amount::text as amount, e.tx_hash, e.closed_at
+            (e.name = 'released' and c.recipient_id = $1) as received, e.amount::text as amount, e.tx_hash, e.closed_at
        from collections c
        join chain_events e on e.collection_id = c.id and not e.is_synthetic
        join assets t on t.id = c.asset_id and t.contract_id = e.token_contract_id
@@ -647,6 +649,7 @@ export async function listAccountActivity(
     collectionId: r.id as string,
     title: r.title as string,
     recipientName: (r.recipient_name as string | null) ?? null,
+    received: r.received === true,
     amountBase: BigInt(r.amount as string),
     txHash: r.tx_hash as string,
     closedAt:

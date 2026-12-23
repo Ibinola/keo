@@ -159,16 +159,17 @@ export async function activeCollection(w: World, over: Partial<DraftInput> = {},
   const organizer = await w.person('Dorcas');
   const recipient = await w.person('Nafiu');
   const id = await lockCollection(w.db, organizer.id, over, now);
-  const inv = await inviteRecipient(w.db, {
-    collectionId: id,
-    organizerId: organizer.id,
-    ttlSeconds: 3600,
-  });
-  await respondToRecipientInvitation(w.db, {
-    token: inv.token,
-    accountId: recipient.id,
-    decision: 'bind',
-  });
+  const at = now === undefined ? new Date() : new Date(now);
+  const inv = await inviteRecipient(
+    w.db,
+    { collectionId: id, organizerId: organizer.id, ttlSeconds: 3600 },
+    at,
+  );
+  await respondToRecipientInvitation(
+    w.db,
+    { token: inv.token, accountId: recipient.id, decision: 'bind' },
+    at,
+  );
   const prep = (who: Person, operation: PreparedApproval['operation']) =>
     prepareApproval(w.deps, { accountId: who.id, collectionId: id, operation, rpId: 'localhost' });
   await approveAs(w, recipient, await prep(recipient, 'factory.accept'));

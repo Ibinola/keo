@@ -429,6 +429,11 @@ test('activity: own payments and payouts of my collections only, never another m
     ['payment', 20_000_000n],
   ]);
   assert.deepEqual(await seen(w.nafiu), [['payout', 30_000_000n]]);
+  // Only the fixed recipient is told they received it; everyone else sees who it went to (F08).
+  const received = async (id: string) =>
+    (await listAccountActivity(db, id)).filter((r) => r.received).map((r) => r.kind);
+  assert.deepEqual(await received(w.nafiu), ['payout']);
+  assert.deepEqual([await received(w.dorcas), await received(yusuf)], [[], []]);
   assert.deepEqual(await seen(stranger), []);
   assert.equal((await listAccountActivity(db, w.dorcas, 1)).length, 1);
 });

@@ -1,6 +1,6 @@
 'use client';
-// Organizer only: a progress message for the group, apart from the contribution link. What is shown
-// is exactly what is copied or handed to WhatsApp. Keo itself sends nothing.
+// Organizer only: a progress message for the group, apart from the contribution link. The words shown
+// are exactly the words copied or handed to WhatsApp. Keo itself sends nothing.
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, Copy, MessageCircle } from 'lucide-react';
 import type { ProgressShare } from '../../lib/progress';
@@ -8,6 +8,22 @@ import { whatsappLink } from '../../lib/share';
 import { Button, buttonClass } from '../ui/Button';
 import { Card, Notice } from '../ui/Display';
 import { writeClipboard } from '../ui/Interactive';
+
+/**
+ * WhatsApp turns *title* into bold. The preview shows it the way the group will see it; the text that
+ * is copied or handed over keeps the asterisks (F04). Only the first line, the title, carries them.
+ */
+export function PreviewText({ text }: { text: string }) {
+  const m = /^\*([^*\n]+)\*/.exec(text);
+  return m ? (
+    <>
+      <strong>{m[1]}</strong>
+      {text.slice(m[0].length)}
+    </>
+  ) : (
+    text
+  );
+}
 
 export function ShareProgress({
   progress,
@@ -63,7 +79,7 @@ export function ShareProgress({
                 Message preview
               </h3>
               <pre className="k-wa" role="region" aria-labelledby={`${id}-t`}>
-                {progress.text}
+                <PreviewText text={progress.text} />
               </pre>
               <div className="k-row">
                 <a

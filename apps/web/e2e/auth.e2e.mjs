@@ -432,7 +432,7 @@ await withCleanup(async (own) => {
     assert.equal((await yusuf.page.goto(`/collections/${draftCollection}`)).status(), 404);
     await amina.page.goto(`/invite#${again.body.token}`);
     await amina.page.getByRole('button', { name: 'Decline' }).click();
-    await amina.page.waitForURL((u) => u.pathname === '/collections');
+    await amina.page.getByRole('heading', { name: 'You declined this invitation' }).waitFor();
     assert.equal((await amina.page.goto(`/collections/${draftCollection}`)).status(), 404);
     await yusuf.context.close();
     await amina.context.close();

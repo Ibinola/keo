@@ -126,6 +126,26 @@ async function main() {
   pay(progress.pot, 2n, 1n * USDC);
   await checkCollection(w.deps, progress.organizer.id, progress.id);
 
+  // Three people paid where two were expected, and the recipient has not joined (F01, F12).
+  const crowd = await activeCollection(w, {
+    title: 'Office farewell lunch',
+    type: 'fixed',
+    amount: '5000',
+    expectedMembers: '2',
+  });
+  for (const [i, name] of ['Tayo', 'Efe', 'Musa'].entries()) {
+    await join(crowd.id, await w.person(name, false));
+    pay(crowd.pot, BigInt(i + 1), (25n * USDC) / 8n);
+  }
+  await checkCollection(w.deps, crowd.organizer.id, crowd.id);
+  // An invitation nobody has answered (F09, F10, F17).
+  const open = await lockCollection(db, crowd.organizer.id, { title: 'Choir uniforms' });
+  const { token: openInvite } = await inviteRecipient(db, {
+    collectionId: open,
+    organizerId: crowd.organizer.id,
+    ttlSeconds: 7 * 86_400,
+  });
+
   // Terms locked, recipient not invited yet.
   const locked = await lockCollection(db, min.organizer.id, { title: 'Baba Segun at 70' });
 
@@ -195,6 +215,8 @@ async function main() {
       closedOrganizer: await session(over.organizer),
       progressOrganizer: await session(progress.organizer),
       progressRecipient: await session(progress.recipient),
+      crowdOrganizer: await session(crowd.organizer),
+      crowdRecipient: await session(crowd.recipient),
     },
     collections: {
       minimum: { id: min.id, code: await codeOf(min.id) },
@@ -208,7 +230,9 @@ async function main() {
       cancelled: { id: cancelled },
       closed: { id: over.id },
       progress: { id: progress.id, code: await codeOf(progress.id) },
+      crowd: { id: crowd.id, code: await codeOf(crowd.id) },
     },
+    invitation: openInvite,
   };
   await db.close();
   console.log(JSON.stringify(out));

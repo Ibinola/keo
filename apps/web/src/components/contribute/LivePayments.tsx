@@ -268,12 +268,15 @@ export function LivePayments({
   type,
   title,
   recipientName = null,
+  youReceive = false,
   checked = null,
 }: {
   collectionId: string;
   type: CollectionType;
   title: string;
   recipientName?: string | null;
+  /** The signed-in person is the recipient, so the words speak to them (F12). */
+  youReceive?: boolean;
   /** The balance check the page was rendered with. Archiving checks too, outside this panel. */
   checked?: string | null;
 }) {
@@ -819,7 +822,12 @@ export function LivePayments({
                   { term: 'Credited to', detail: `You, member ${prep.review.memberNumber}` },
                   {
                     term: 'Recipient',
-                    detail: <ReviewWallet name={recipientName} address={prep.review.recipient} />,
+                    detail: (
+                      <ReviewWallet
+                        name={youReceive ? 'You' : recipientName}
+                        address={prep.review.recipient}
+                      />
+                    ),
                   },
                   { term: 'Fees', detail: 'Paid by Keo on the test network' },
                 ]}
@@ -923,6 +931,7 @@ export function LivePayments({
           busy={busy}
           run={lock.run}
           recipientName={recipientName}
+          youReceive={youReceive}
           recipient={
             typeof v.verification.proof?.recipient === 'string'
               ? v.verification.proof.recipient

@@ -9,7 +9,7 @@ import { settle } from '../src/lib/draft';
 import { progressShare } from '../src/lib/progress';
 import { whatsappLink } from '../src/lib/share';
 import { CollectionProgress } from '../src/components/contribute/CollectionTerms';
-import { ShareProgress } from '../src/components/organizer/ShareProgress';
+import { PreviewText, ShareProgress } from '../src/components/organizer/ShareProgress';
 import { checkCollection } from '../src/server/chain/contribute';
 import { activeCollection, code, lockCollection, world, type Person, type World } from './world';
 
@@ -52,7 +52,7 @@ for (const type of ['fixed', 'minimum', 'flexible'] as const)
     const page = html(<CollectionProgress c={c} />);
     assert.ok(page.includes(settle(a.collectedBase)) && text.includes(settle(a.collectedBase)));
     const estimate = /About (₦[\d,.]+) at a demo rate/.exec(page)![1]!;
-    assert.ok(text.includes(`(about ${estimate}, an estimate at a demo rate)`), text);
+    assert.ok(text.includes(`(about ${estimate} at a demo rate)`), text);
     assert.match(text, /^2 members have contributed so far, out of 20 expected\.$/m);
     if (type !== 'flexible') assert.match(text, /^1 member has (paid in full|reached the min)/m);
 
@@ -120,7 +120,7 @@ test('unchecked, mismatched or moving figures are not offered; old ones say so',
   await w.db.close();
 });
 
-test('the preview is the exact text WhatsApp gets, and nothing is offered before the tap', () => {
+test('the preview has the exact words WhatsApp gets, and nothing is offered before the tap', () => {
   const text = '*Ada & Bola* 100% #1 + ₦5\nTotal: 1,000.00 🎉';
   const url = new URL(whatsappLink(text));
   assert.equal(url.origin + url.pathname, 'https://wa.me/');
@@ -131,6 +131,11 @@ test('the preview is the exact text WhatsApp gets, and nothing is offered before
   assert.match(shut, /aria-expanded="false"[^>]*>.*Share progress/);
   assert.ok(!shut.includes('wa.me') && !shut.includes('1,000.00'));
   const open = html(<ShareProgress progress={progress} defaultOpen />);
-  assert.ok(open.includes(text.replace('&', '&amp;')));
+  // The title is shown bold, as WhatsApp will show it; the text handed over keeps its asterisks (F04).
+  assert.ok(
+    open.includes('<strong>Ada &amp; Bola</strong> 100% #1 + ₦5\nTotal: 1,000.00 🎉</pre>'),
+  );
+  assert.ok(open.includes(`href="${whatsappLink(text)}"`));
+  assert.equal(html(<PreviewText text="No title here *at all*" />), 'No title here *at all*');
   assert.match(open, /target="_blank" rel="noopener noreferrer"/);
 });

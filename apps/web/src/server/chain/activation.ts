@@ -240,6 +240,9 @@ export async function prepareApproval(
   await expireIfDue(deps, p.collectionId);
   const c = await getChainCollection(deps.db, p.collectionId);
   roleFor(op, c, p.accountId);
+  // Taking an acceptance back stays possible; accepting or opening does not (F10).
+  if (op !== 'factory.revoke' && c.deadlineUnix <= deps.now())
+    throw new KeoError('DEADLINE_PASSED');
   const offer =
     op === 'factory.accept' ? await currentOffer(deps, c) : await liveOffer(deps.db, c.id);
   if (!offer) throw new KeoError('INVALID_TRANSITION', 'no live offer');
