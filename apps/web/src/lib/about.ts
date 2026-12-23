@@ -1,6 +1,6 @@
 // What is real in this version, in one list. The "About this demo" page shows it and the README
 // table repeats it; a test keeps the two in step.
-export type Source = 'simulated' | 'recorded' | 'live' | 'local' | 'missing';
+export type Source = 'simulated' | 'recorded' | 'live' | 'local' | 'built' | 'missing';
 
 export interface RealityRow {
   what: string;
@@ -50,9 +50,9 @@ export const REALITY: readonly RealityRow[] = [
   },
   {
     what: 'WhatsApp progress summary',
-    source: 'missing',
+    source: 'built',
     detail:
-      'The text generator is written and tested, but no screen uses it yet. Invitations can be shared.',
+      'On the page of an open collection, for its organizer. Keo prepares the text; you send it yourself. npm run demo cannot open a real collection, so it does not appear there.',
   },
   {
     what: 'Bank transfers, naira payouts and Mainnet',

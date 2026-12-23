@@ -188,7 +188,7 @@ export function statusView(
   }
 }
 
-const checkedTime = (iso: string): string =>
+export const lagosTime = (iso: string): string =>
   `${new Date(iso).toLocaleString('en-GB', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -203,7 +203,7 @@ function balanceNote(s: Standing): { tag: Tag; text: string } | null {
   if (s.state !== 'active' || s.unmatched || !s.check || s.check.state === 'current') return null;
   const { state, at } = s.check;
   if (!s.closed && (state === 'old' || at === null)) return null;
-  const last = at === null ? '' : ` It was last confirmed on ${checkedTime(at)}.`;
+  const last = at === null ? '' : ` It was last confirmed on ${lagosTime(at)}.`;
   return state === 'old'
     ? {
         tag: { label: 'Not checked recently', tone: 'neutral' },

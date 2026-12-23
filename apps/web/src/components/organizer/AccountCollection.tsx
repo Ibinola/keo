@@ -22,6 +22,8 @@ import {
 import { ClosingNote } from '../contribute/ClosingNote';
 import { ContributionLink } from '../contribute/ContributionLink';
 import { canShowContributionLink } from '../../lib/share';
+import { progressShare } from '../../lib/progress';
+import { ShareProgress } from './ShareProgress';
 import { LivePayments } from '../contribute/LivePayments';
 
 export function rolesLabel(r: AccountCollectionDetail['view']['roles']): string {
@@ -76,6 +78,7 @@ export function AccountCollection({
   const active = c.state === 'active';
   const summary = summaryFromAccountCollection(facts, closed);
   const { status } = summary;
+  const progress = progressShare(c, facts, closed);
   const setback = v.roles.organizer && !c.selfCollection && accountSetback(facts) !== null;
   const steps = (v.roles.organizer || v.roles.recipient) && (
     <CollectionSteps
@@ -148,6 +151,7 @@ export function AccountCollection({
               publicCode: c.publicCode,
               organizer: v.roles.organizer,
             }) && <ContributionLink code={c.publicCode as string} title={c.title} />}
+          {progress && <ShareProgress progress={progress} />}
         </div>
         {active && (
           <div className="k-stack" id="collection-actions" tabIndex={-1}>

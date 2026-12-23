@@ -50,3 +50,7 @@ export const canShowContributionLink = (c: {
   publicCode: string | null;
   organizer: boolean;
 }): boolean => c.state === 'active' && c.organizer && c.publicCode !== null;
+
+/** WhatsApp's own link: it opens a chat picker with the text filled in. The person presses send. */
+export const whatsappLink = (text: string): string =>
+  `https://wa.me/?text=${encodeURIComponent(text)}`;

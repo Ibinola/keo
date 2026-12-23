@@ -188,6 +188,7 @@ await withCleanup(async (own) => {
     ['organizer', `/collections/${c.locked.id}`],
     ['recipient', `/collections/${c.minimum.id}`],
     ['flexOrganizer', `/collections/${c.flexible.id}`],
+    ['progressOrganizer', `/collections/${c.progress.id}`],
     ['organizer', '/create'],
     ['organizerNoWallet', `/collections/${c.toInvite.id}`],
     ['recipientNoWallet', `/collections/${c.accepting.id}`],
@@ -380,6 +381,123 @@ await withCleanup(async (own) => {
       await old.getByText('Cancelled', { exact: true }).first().waitFor();
       assert.equal(await old.getByText('Private invitation link').count(), 0);
       await context.close();
+    },
+  );
+
+  // ---- Share progress (K16). WhatsApp is a stand-in page: nothing leaves this machine.
+  const progressPage = async (who, id, init) => {
+    const context = await open(who, { viewport: { width: 375, height: 812 } });
+    if (init) await context.addInitScript(init);
+    const opened = [];
+    await context.route('https://wa.me/**', (route) => {
+      opened.push(route.request().url());
+      return route.fulfill({ contentType: 'text/html', body: 'stand-in' });
+    });
+    const page = await context.newPage();
+    await settle(page, `/collections/${id}`);
+    const ask = page.getByRole('button', { name: 'Share progress' });
+    return {
+      context,
+      page,
+      ask,
+      opened,
+      preview: page.getByRole('region', { name: 'Message preview' }),
+    };
+  };
+
+  await step('share progress: matches the page, and WhatsApp opens only on a tap', async () => {
+    const p = await progressPage('progressOrganizer', c.progress.id);
+    assert.equal(await p.preview.count(), 0);
+    await p.ask.click();
+    const text = await p.preview.innerText();
+    const card = await p.page.locator('#overview .k-total').innerText();
+    assert.match(card, /4\.125 test USDC/);
+    assert.match(text, /Total collected: 4\.125 test USDC \(about ₦6,600, /);
+    assert.match(card, /3\.125 test USDC already sent to Nafiu/);
+    assert.match(text, /Already sent to Nafiu: 3\.125 test USDC\./);
+    assert.match(text, /2 members have contributed so far, out of 4 expected\./);
+    assert.match(text, /1 member has paid in full\.\n1 member has paid part\./);
+    assert.match(text, /still to pay: Benard, Halima\./);
+    assert.ok(!text.includes(c.progress.code) && !text.includes('http'), text);
+    for (const width of WIDTHS) {
+      await p.page.setViewportSize({ width, height: 812 });
+      assert.deepEqual(await p.page.evaluate(inspect), [], `at ${width}`);
+    }
+    assert.deepEqual(await p.page.evaluate(contrast), []);
+    assert.deepEqual(p.opened, []);
+    await p.page.setViewportSize({ width: 375, height: 812 });
+    if (process.env.KEO_UI_SHOTS) {
+      await p.preview.scrollIntoViewIfNeeded();
+      await p.page.screenshot({ path: `${process.env.KEO_UI_SHOTS}/progress-375.png` });
+    }
+    const [chat] = await Promise.all([
+      p.context.waitForEvent('page'),
+      p.page.getByRole('link', { name: 'Open WhatsApp' }).click(),
+    ]);
+    await chat.waitForLoadState();
+    assert.equal(p.opened.length, 1);
+    assert.equal(new URL(p.opened[0]).searchParams.get('text'), text);
+    await p.context.close();
+  });
+
+  await step(
+    'share progress: copy gives the same text; if blocked, it can be selected',
+    async () => {
+      const ok = await progressPage('progressOrganizer', c.progress.id, () => {
+        Object.defineProperty(window.navigator, 'clipboard', {
+          value: { writeText: async (t) => void (window.copied = t) },
+        });
+      });
+      await ok.ask.click();
+      await ok.page.getByRole('button', { name: 'Copy text' }).click();
+      await ok.page.getByText('Copied. Paste it into WhatsApp or any chat.').waitFor();
+      assert.equal(await ok.page.evaluate(() => window.copied), await ok.preview.innerText());
+      await ok.context.close();
+
+      const no = await progressPage('progressOrganizer', c.progress.id, () => {
+        Object.defineProperty(window.navigator, 'clipboard', {
+          value: { writeText: () => Promise.reject(new Error('blocked')) },
+        });
+        document.execCommand = () => false;
+      });
+      await no.ask.focus();
+      await no.page.keyboard.press('Enter');
+      await no.page.getByRole('button', { name: 'Copy text' }).press('Enter');
+      const field = no.page.getByRole('textbox', { name: /Select this text and copy it/ });
+      await field.waitFor();
+      assert.equal(await field.inputValue(), await no.preview.innerText());
+      assert.ok(
+        await field.evaluate(
+          (e) =>
+            e === document.activeElement &&
+            e.selectionStart === 0 &&
+            e.selectionEnd === e.value.length,
+        ),
+      );
+      assert.deepEqual(await no.page.evaluate(inspect), []);
+      assert.deepEqual([...ok.opened, ...no.opened], []);
+      await no.context.close();
+    },
+  );
+
+  await step(
+    'share progress: a lone gift stays private, and only the organizer has it',
+    async () => {
+      const p = await progressPage('flexOrganizer', c.flexible.id);
+      await p.ask.click();
+      const text = await p.preview.innerText();
+      assert.match(text, /The total is not shown while only one member has contributed/);
+      assert.ok(!/123|₦|Ada/.test(text), text);
+      await p.context.close();
+      for (const [who, id] of [
+        ['member', c.flexible.id],
+        ['progressRecipient', c.progress.id],
+      ]) {
+        const q = await progressPage(who, id);
+        await q.page.getByRole('heading', { level: 1 }).waitFor();
+        assert.equal(await q.ask.count(), 0, who);
+        await q.context.close();
+      }
     },
   );
 

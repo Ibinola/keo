@@ -6,6 +6,7 @@ import {
   Radio,
   ScrollText,
   CircleSlash,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import type { Source } from '../../lib/about';
@@ -15,6 +16,7 @@ const LABEL: Record<Source, { text: string; icon: LucideIcon }> = {
   recorded: { text: 'Recorded on Testnet', icon: ScrollText },
   live: { text: 'Live on Testnet', icon: Radio },
   local: { text: 'Works in this demo', icon: Laptop },
+  built: { text: 'Built, not in this demo', icon: Wrench },
   missing: { text: 'Not built', icon: CircleSlash },
 };
 

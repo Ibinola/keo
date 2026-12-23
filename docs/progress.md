@@ -6,6 +6,7 @@ Handoff for a fresh session. Update after each meaningful task. Evidence and det
 
 - **Branch:** `submission-integration`, local, not pushed. It holds all work: `staging`, `wallet-affordability`, `submission` and `collection-lifecycle`. `staging` is the live beta (`7fd354a`); `main` is older than both.
 - **Next task:** Codex reviews this branch. Findings, tests, what works, judge access, remaining work and the release steps are in the [submission review](submission-review.md).
+- **Branch `feat/whatsapp-progress`:** local, from `b52526c`. Adds the organizer's progress message (K16, D70). Not reviewed, merged or tried with WhatsApp itself.
 - **Beta:** sponsorship and grants are on. A whole collection ran there on 22 December ([test D](payout-tests.md#d--whole-collection-on-the-hosted-beta)). The treasury was last reported at 25 test USDC with a 20 USDC floor: one more grant.
 - **Known on the live beta until this branch is deployed:** a recipient whose acceptance or revocation failed once cannot repeat it (D69).
 - **Dates (WAT):** freeze 27 December; proposed submission 29 December 12:00; internal limit 18:00; official deadline 21:00.

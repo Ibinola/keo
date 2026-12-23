@@ -71,12 +71,16 @@ test('Minimum summary has no individual amounts or names; figures equal the dash
     title: "Nafiu's Wedding",
     accounting: a,
     asset: CIRCLE_TESTNET_USDC,
-    deadline: 1_800_000_000,
     rate: WEDDING_RATE,
+    recipientName: 'Nafiu',
+    closes: '15 Jun 2027, 18:00 WAT',
+    closed: false,
+    checked: '23 Dec 2026, 14:05 WAT',
+    stale: false,
   });
   assert.match(text, /19 members have contributed so far, out of 20/);
   assert.match(text, /18 members have reached the minimum/);
-  assert.match(text, /33\.75 test USDC \(about ₦54,000, an estimate\)/);
+  assert.match(text, /33\.75 test USDC \(about ₦54,000, an estimate at a demo rate\)/);
   for (const m of WEDDING_MEMBERS) assert.ok(!text.includes(m.name), `${m.name} leaked`);
   assert.ok(!/1\.25|0\.625|₦2,000|₦1,000/.test(text));
 });

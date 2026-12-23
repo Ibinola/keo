@@ -98,6 +98,34 @@ async function main() {
   pay(flex.pot, 1n, 2n * USDC);
   await checkCollection(w.deps, ada.id, flex.id);
 
+  // Fixed, for the progress message: one paid in full in two goes, one in part, one not yet, and a
+  // payout in between. Only this collection has more than one contributor.
+  const progress = await activeCollection(w, {
+    title: 'Aso ebi for Nafiu & Zainab',
+    type: 'fixed',
+    amount: '5000',
+    expectedMembers: '4',
+  });
+  for (const name of ['Yusuf', 'Benard', 'Halima'])
+    await join(progress.id, await w.person(name, false));
+  pay(progress.pot, 1n, 2n * USDC);
+  pay(progress.pot, 1n, (9n * USDC) / 8n);
+  await checkCollection(w.deps, progress.organizer.id, progress.id);
+  const part = await prepareRelease(w.deps, {
+    accountId: progress.organizer.id,
+    collectionId: progress.id,
+    idempotencyKey: randomBytes(16).toString('hex'),
+    rpId: 'localhost',
+  });
+  await approveRelease(w.deps, {
+    accountId: progress.organizer.id,
+    requestId: part.requestId,
+    response: sign(progress.organizer, part.challenge),
+    webauthn: WEBAUTHN,
+  });
+  pay(progress.pot, 2n, 1n * USDC);
+  await checkCollection(w.deps, progress.organizer.id, progress.id);
+
   // Terms locked, recipient not invited yet.
   const locked = await lockCollection(db, min.organizer.id, { title: 'Baba Segun at 70' });
 
@@ -165,6 +193,8 @@ async function main() {
       recipientNoWallet: await session(bola),
       waitingRecipient: await session(ngozi),
       closedOrganizer: await session(over.organizer),
+      progressOrganizer: await session(progress.organizer),
+      progressRecipient: await session(progress.recipient),
     },
     collections: {
       minimum: { id: min.id, code: await codeOf(min.id) },
@@ -177,6 +207,7 @@ async function main() {
       uninvited: { id: uninvited },
       cancelled: { id: cancelled },
       closed: { id: over.id },
+      progress: { id: progress.id, code: await codeOf(progress.id) },
     },
   };
   await db.close();
