@@ -37,7 +37,7 @@ export const ERROR_CODES = {
   AUTH_FAILED: 'We could not confirm that passkey. Please try again.',
   AUTH_EXPIRED: 'That attempt took too long or was already used. Please start again.',
   CREDENTIAL_EXISTS: 'This passkey already belongs to a Keo account. Sign in with it instead.',
-  RATE_LIMITED: 'Too many attempts. Please wait a minute and try again.',
+  RATE_LIMITED: 'Too many attempts. Please wait before trying again.',
   REQUEST_REFUSED: 'This request was refused. Reload the page and try again.',
   CHAIN_NOT_CONFIGURED:
     'Stellar test network actions are not set up on this server. Nothing was sent or signed.',
@@ -119,6 +119,10 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   NOTHING_TO_RELEASE: 409,
 };
 
+export interface ErrorBody {
+  error: { code: ErrorCode; message: string; limit?: RateLimit; retryAfterSeconds?: number };
+}
+
 export class KeoError extends Error {
   readonly code: ErrorCode;
   readonly userMessage: string;
@@ -135,18 +139,56 @@ export class KeoError extends Error {
     this.detail = detail;
   }
 
-  toJSON() {
+  toJSON(): ErrorBody {
     return { error: { code: this.code, message: this.userMessage } };
+  }
+}
+
+/**
+ * short: requests from one connection within a minute. account and everyone: network steps Keo
+ * paid for in the last 24 hours, for one person and in total (D35).
+ */
+export type RateLimit = 'short' | 'account' | 'everyone';
+
+/** A refusal that says which limit was reached and when it next opens. Nothing was carried out. */
+export class RateLimitError extends KeoError {
+  override readonly userMessage: string;
+
+  constructor(
+    readonly limit: RateLimit,
+    /** When the next request can pass, as far as stored facts show. */
+    readonly retryAt: Date,
+    max: number,
+  ) {
+    super('RATE_LIMITED', `${limit} limit of ${max}`);
+    this.userMessage = {
+      short: 'Too many requests in a short time, so Keo did not carry this one out.',
+      account: `Keo pays the network fee for up to ${max} steps per person in 24 hours, such as paying, accepting or sending, and you have used yours. Nothing was sent. Signing in again does not change this.`,
+      everyone: `Keo pays the network fee for up to ${max} steps in 24 hours across everyone, and they are all used. Nothing was sent.`,
+    }[limit];
+  }
+
+  /** Whole seconds from now, never less than one. A length of time, so a wrong clock on the phone does no harm. */
+  get retryAfterSeconds(): number {
+    return Math.max(1, Math.ceil((this.retryAt.getTime() - Date.now()) / 1000));
+  }
+
+  override toJSON() {
+    return {
+      error: {
+        code: this.code,
+        message: this.userMessage,
+        limit: this.limit,
+        retryAfterSeconds: this.retryAfterSeconds,
+      },
+    };
   }
 }
 
 export const isKeoError = (e: unknown): e is KeoError => e instanceof KeoError;
 
 /** Safe response body for any thrown value: unknown errors collapse to INTERNAL. */
-export function toErrorBody(e: unknown): {
-  status: number;
-  body: { error: { code: ErrorCode; message: string } };
-} {
+export function toErrorBody(e: unknown): { status: number; body: ErrorBody } {
   const err = isKeoError(e) ? e : new KeoError('INTERNAL');
   return { status: err.status, body: err.toJSON() };
 }

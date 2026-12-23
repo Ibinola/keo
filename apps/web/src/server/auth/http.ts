@@ -147,6 +147,8 @@ export function errorResponse(e: unknown): NextResponse {
     // Refusals carry a developer detail (never user input or secrets); log it so they are diagnosable.
     console.warn('[keo] request refused:', e.code, e.detail.slice(0, 200));
   const res = NextResponse.json(body, { status });
+  if (body.error.retryAfterSeconds)
+    res.headers.set('retry-after', String(body.error.retryAfterSeconds));
   res.headers.set('cache-control', 'no-store');
   return res;
 }

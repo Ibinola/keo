@@ -254,6 +254,7 @@ export async function prepareApproval(
   if (!wallet?.credential || wallet.status !== 'deployed') throw new KeoError('WALLET_REQUIRED');
   const signerAddress = op === 'factory.create' ? offer.organizer : offer.recipient;
   if (wallet.address !== signerAddress) throw new KeoError('FORBIDDEN', 'wrong wallet');
+  await checkSponsorLimits(deps.db, p.accountId); // before a passkey is asked for in vain
   const terms = await getVerifiedTerms(deps.db, c.id);
 
   // Reuse an unexpired request that is still waiting for this approval.

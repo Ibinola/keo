@@ -88,20 +88,23 @@ export async function findRequests(
   return Promise.all(rows.map((r) => getChainRequest(db, r.id)));
 }
 
-/** Requests the sponsor or treasury signed in the last `hours` (durable rate limits). */
-export async function countSigned(
+/**
+ * Durable rolling limit on signed requests: null while fewer than `limit` were signed in the last
+ * `hours`, otherwise when the next one can pass. That is when the `limit`-th newest leaves the
+ * window, because then only `limit - 1` are left in it.
+ */
+export async function signedLimitClearsAt(
   db: Db,
-  q: { actorId?: string; operations: string[]; hours: number },
-): Promise<number> {
-  const r = one(
-    await db.query<{ n: string }>(
-      `select count(*)::text as n from transaction_requests
-        where signed_at is not null and signed_at > now() - make_interval(hours => $1)
-          and operation = any($2) and ($3::uuid is null or actor_user_id = $3)`,
-      [q.hours, q.operations, q.actorId ?? null],
-    ),
+  q: { actorId?: string; operations: readonly string[]; hours: number; limit: number },
+): Promise<Date | null> {
+  const r = await db.query<{ clears: string | Date }>(
+    `select signed_at + make_interval(hours => $1) as clears from transaction_requests
+      where signed_at is not null and signed_at > now() - make_interval(hours => $1)
+        and operation = any($2) and ($3::uuid is null or actor_user_id = $3)
+      order by signed_at desc offset $4 limit 1`,
+    [q.hours, [...q.operations], q.actorId ?? null, q.limit - 1],
   );
-  return Number(r.n);
+  return r[0] ? new Date(r[0].clears) : null;
 }
 
 // ---------------------------------------------------------------- wallets

@@ -179,4 +179,14 @@ export async function activeCollection(w: World, over: Partial<DraftInput> = {},
   return { organizer, recipient, id, pot: c.potAddress! };
 }
 
+/** `n` signed sponsored steps of an account, the newest `age` seconds old, one minute apart. */
+export async function fillSigned(db: Db, actorId: string, n: number, age: number, tag: string) {
+  for (let i = 0; i < n; i++)
+    await db.query(
+      `insert into transaction_requests(idempotency_key, actor_user_id, operation, network, intent, intent_hash, signed_at)
+       values ($1,$2,'factory.accept','testnet','{"x":1}',$3, now() - make_interval(secs => $4))`,
+      [`fill-${tag}:${i}`, actorId, 'f'.repeat(64), age + i * 60],
+    );
+}
+
 export { sign };

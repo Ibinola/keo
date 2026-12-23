@@ -10,14 +10,14 @@ import { TransactionBuilder, type Keypair, type Transaction, type xdr } from '@s
 import {
   applyEvent,
   withLease,
-  countSigned,
   getRequest,
   getRequestForSubmission,
   markResend,
   reconcileRequest,
+  signedLimitClearsAt,
   type Db,
 } from '@keo/db';
-import { KeoError, type TxRequest } from '@keo/shared';
+import { KeoError, RateLimitError, type TxRequest } from '@keo/shared';
 import type { ChainConfig } from './config';
 import { openEnvelope, sealEnvelope } from './envelope';
 import { TX_TIMEOUT_SECONDS, checkFee } from './policy';
@@ -45,11 +45,18 @@ export const SPONSORED_OPS = [
   'pot.release',
 ];
 
+/**
+ * Refuses a new sponsored step past either limit, naming the one that opens last. Checked before a
+ * passkey is asked for, again on approval, and once more under the signer's lease (`submit`), where
+ * no other request can be signed between the count and the signature.
+ */
 export async function checkSponsorLimits(db: Db, actorId: string): Promise<void> {
-  const mine = await countSigned(db, { actorId, operations: SPONSORED_OPS, hours: 24 });
-  if (mine >= SPONSOR_LIMITS.perActorPerDay) throw new KeoError('RATE_LIMITED');
-  const all = await countSigned(db, { operations: SPONSORED_OPS, hours: 24 });
-  if (all >= SPONSOR_LIMITS.perDay) throw new KeoError('RATE_LIMITED');
+  const { perActorPerDay, perDay } = SPONSOR_LIMITS;
+  const q = { operations: SPONSORED_OPS, hours: 24 };
+  const mine = await signedLimitClearsAt(db, { ...q, actorId, limit: perActorPerDay });
+  const all = await signedLimitClearsAt(db, { ...q, limit: perDay });
+  if (mine && (!all || mine >= all)) throw new RateLimitError('account', mine, perActorPerDay);
+  if (all) throw new RateLimitError('everyone', all, perDay);
 }
 
 // ---------------------------------------------------------------- coordination
@@ -156,6 +163,8 @@ function signAndSend(deps: ChainDeps, spec: SubmitSpec): Promise<TxRequest> {
       // Fencing: the sequence was read under this lease; if it lapsed (a stalled process), another
       // holder may have used the same sequence, so stop before signing anything.
       if (!(await lease.stillHeld())) throw new KeoError('TRANSACTION_UNCERTAIN', 'lease lost');
+      // Two approvals that both passed the earlier check are counted here one after the other.
+      if (!treasury) await checkSponsorLimits(deps.db, current.actor);
       assembled.sign(spec.signer);
       // Persisted (sealed) before anything is sent; a crash after this is recovered by hash.
       await applyEvent(deps.db, spec.requestId, {

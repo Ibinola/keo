@@ -271,6 +271,7 @@ async function prepareLocked(
 ): Promise<PreparedRelease> {
   const g = await guard(deps, p.accountId, p.collectionId);
   if (!g.decision.allowed) throw new KeoError('RELEASE_NOT_ALLOWED'); // narrowed by guard
+  await checkSponsorLimits(deps.db, p.accountId); // before a passkey is asked for in vain
 
   const used = (
     await deps.db.query<{ id: string }>(

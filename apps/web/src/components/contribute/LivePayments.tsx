@@ -159,7 +159,37 @@ const RECONCILE: Record<NonNullable<View['reconciliation']>['outcome'], string> 
     'The balance on the network differs from the payments Keo has counted. Payments are paused while this is looked at.',
   unavailable: 'The balance could not be read just now. Payments are paused.',
   history_gap:
-    'Some early payment history is no longer available from the network. Totals may be incomplete, so payments are paused.',
+    'The network no longer holds some of this collection’s payment history, so its totals may be incomplete. Payments and payouts from Keo are paused. Checking again will not bring it back. The money itself is safe in the collection. Please report this to the Keo team.',
+};
+
+/** What a finished check says. A check that did not pass never reads as a success (F13). */
+export function checkResult(v: {
+  verification: Pick<View['verification'], 'status'>;
+  reconciliation: Pick<NonNullable<View['reconciliation']>, 'outcome'> | null;
+}): string {
+  const status = v.verification.status;
+  if (status === 'mismatch')
+    return 'Checked, and there is a problem: the account does not match the agreed terms.';
+  if (status !== 'verified') return 'The check could not be completed. Payments stay paused.';
+  switch (v.reconciliation?.outcome) {
+    case 'reconciled':
+      return 'Checked. The collection matches the network.';
+    case 'mismatch':
+      return 'Checked, and there is a problem: the balance does not match. Payments stay paused.';
+    case 'history_gap':
+      return 'Checked, and there is a problem: some payment history is missing. Payments stay paused.';
+    case 'lag':
+      return 'Not confirmed yet: Keo is still reading the latest payments. Try again in a few seconds.';
+    default:
+      return 'The check could not be completed. Payments stay paused.';
+  }
+}
+
+const NEEDS_CHECK_TITLE: Partial<Record<NonNullable<View['reconciliation']>['outcome'], string>> = {
+  history_gap: 'Some payment history is missing',
+  mismatch: 'The balance does not match',
+  lag: 'Keo is still catching up',
+  unavailable: 'The balance could not be read',
 };
 
 const PAYMENT: Record<PaymentState, { tone: Tone; label: string }> = {
@@ -495,7 +525,7 @@ export function LivePayments({
     if (r) {
       setPrep(r);
       setUnsure(null);
-    }
+    } else if (!unsure) key.current = null;
     await load();
   };
 
@@ -533,7 +563,11 @@ export function LivePayments({
           return;
         }
         setError({ text: f.text, code: e instanceof ApiError ? e.code : null });
-        if (f.kind === 'refused') setPrep(null);
+        if (f.kind === 'refused') {
+          // Keo said no and nothing was signed: the next review is a new request, not this one.
+          setPrep(null);
+          key.current = null;
+        }
       }
       await load();
     });
@@ -556,8 +590,7 @@ export function LivePayments({
     const r = (await act('check', { action: needsCheck ? 'verify' : 'check' })) as View | null;
     if (r) {
       setView(r);
-      const ok = r.verification.status === 'verified' && r.reconciliation?.outcome === 'reconciled';
-      setNote(ok ? 'Checked. The collection matches the network.' : 'Check finished.');
+      setNote(checkResult(r));
       // The button that was pressed may be gone now: continue from the result, not the page top.
       statusRef.current?.focus();
     } else await load();
@@ -625,7 +658,10 @@ export function LivePayments({
                 ? 'This collection does not match its terms'
                 : v.verification.status === 'unavailable'
                   ? 'The network could not be reached'
-                  : 'This collection needs a fresh check'
+                  : (v.verification.status === 'verified' &&
+                      v.reconciliation &&
+                      NEEDS_CHECK_TITLE[v.reconciliation.outcome]) ||
+                    'This collection needs a fresh check'
           }
           action={checkButton}
         >
