@@ -766,7 +766,7 @@ export async function checkCollection(
   deps: ChainDeps,
   accountId: string,
   collectionId: string,
-): Promise<void> {
+): Promise<boolean> {
   const c = await getChainCollection(deps.db, collectionId).catch(() => {
     throw new KeoError('NOT_FOUND');
   });
@@ -778,7 +778,8 @@ export async function checkCollection(
     if (e instanceof KeoError && e.code === 'POT_UNVERIFIED') return null;
     throw e;
   });
-  if (!v) return; // recorded as mismatch or unavailable; views show it
+  if (!v) return false; // recorded as mismatch or unavailable; views show it
   await ensurePotStream(deps, v.pot, v.createdLedger);
-  await reconcilePot(deps, c.id, v.pot);
+  const result = await reconcilePot(deps, c.id, v.pot);
+  return result.outcome === 'reconciled';
 }

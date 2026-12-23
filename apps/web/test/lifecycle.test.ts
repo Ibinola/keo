@@ -659,6 +659,16 @@ test('late money the index has not seen yet stops archiving, and shows', async (
   assert.equal(w.chain.sent.length, sent, 'a check signs and sends nothing');
 });
 
+test('a recent zero cannot replace a failed archive check after late funds arrive', async () => {
+  const { w, organizer, id, pot, archive } = await closedEmpty();
+  await checkCollection(w.deps, organizer.id, id);
+  w.chain.externalPayment(pot, USDC);
+  const missing = () => Promise.reject(new KeoError('CHAIN_NOT_CONFIGURED'));
+  assert.equal(await archive(organizer, missing), 'BALANCE_UNCONFIRMED');
+  assert.equal((await accountCollectionSummary(w.db, id, organizer.id)).archived, false);
+  assert.equal(await archive(), 'ARCHIVE_REFUSED');
+});
+
 test('archiving needs a balance confirmed just now, not an old or unfinished check', async () => {
   const { w, organizer, id, after, see, archive, age } = await closedEmpty();
   const direct = () =>
