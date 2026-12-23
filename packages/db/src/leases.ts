@@ -179,8 +179,8 @@ export function withLease<T>(
 }
 
 /**
- * Durable fixed-window counter: refuses with RATE_LIMITED (saying when the window ends) once `limit` hits are reached in the
- * current window. Atomic across processes. Old windows are pruned now and then.
+ * Durable fixed-window counter: refuses with RATE_LIMITED, saying when the window ends, once `limit`
+ * hits are reached in the current window. Atomic across processes. Old windows are pruned now and then.
  */
 export async function takeRate(db: Db, key: string, limit: number, windowMs: number) {
   const rows = await db.query<{ hits: unknown; ends: string | Date }>(

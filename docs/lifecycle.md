@@ -59,6 +59,7 @@ Cancelling takes the collection's row lock, the lock every submission takes befo
 - Nothing is sent or returned automatically. Money stays in the collection until someone sends it, and it can only go to the recipient. After the closing date anyone in the collection can do that (D04).
 - A direct transfer cannot be refused by Keo or the contract. It is found by the indexer (D51), counted, and can be sent to the recipient in the same way.
 - A collection that never opened before its closing date can no longer open. It can be duplicated with a later date.
+- A recipient invitation ends at the closing date at the latest, even if its seven days run longer. Accepting or opening after it is refused; the recipient can still take an acceptance back (D71).
 
 ## Closing early: not built
 
@@ -68,6 +69,8 @@ There is no manual early close. It looks like a small switch and is not:
 - The contract decides who may send the money from that date. If Keo said "closed" early, the contract would still let only the organizer send the first payout. The screen and the contract would disagree about rights.
 - Keo cannot stop transfers. An "early closed" collection would keep receiving money.
 - Payments being confirmed at that moment would still arrive and must still count.
+
+What is recommended and what the founder has to decide: [beta feedback, F15](beta-feedback.md#f15-stopping-payments-early).
 
 **Suggested first step: "Pause new payments", in Keo only.** The organizer pauses and resumes; everyone in the collection sees who did it and when. The server refuses new guided payments while paused, and payments already sent finish and count. The collection keeps its Active status, closing date and payout rights, and the page says that direct transfers can still arrive. It needs one additive table, an audit entry, the check at both payment preparation and approval, and tests for a payment in flight. No contract change.
 
