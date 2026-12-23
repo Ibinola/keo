@@ -17,10 +17,11 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
-import { formatMinor, KeoError } from '@keo/shared';
+import { cancelCheck, formatMinor, KeoError } from '@keo/shared';
 import {
   apply,
   computeEconomics,
+  copyInput,
   demoCheckCode,
   formatDeadline,
   inviteCode,
@@ -33,21 +34,26 @@ import {
   settle,
   type Draft,
 } from '../../lib/draft';
-import { discardDraft, getDraft, saveDraft, useDraft } from '../../lib/draft-store';
-import { summaryFromDraft } from '../../lib/collections';
+import { createDraft, discardDraft, getDraft, saveDraft, useDraft } from '../../lib/draft-store';
+import { draftSetback, summaryFromDraft, withLiveProgress } from '../../lib/collections';
 import { buildShareUrl, isDeviceLocal, sharePath } from '../../lib/share';
 import { TYPE_COPY } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
-import { CopyField, ShareButton } from '../ui/Interactive';
+import { CopyField, ShareButton, useToast } from '../ui/Interactive';
 import { LockedTerms } from '../ui/Keo';
 import { DemoControls } from '../ui/DemoControls';
 import { LoadingCard, StatePanel } from '../ui/States';
 import { TextField } from '../ui/Field';
+import { InvitationChoices, ManageCollection, type CollectionActions } from './ManageCollection';
+import { copiedDraftHref } from './useCollectionActions';
 import { useOrigin } from './useOrigin';
 import { accountingFor, ctxForDraft, partOf } from '../../lib/participation';
 import { useParticipation } from '../../lib/participation-store';
+import { ClosingNote } from '../contribute/ClosingNote';
 import { OrganizerContributeCard } from '../contribute/Organizer';
+import { PracticeGuide } from '../practice/PracticeGuide';
+import { PracticeMoney } from '../practice/PracticeMoney';
 
 export function CollectionDetail({ id }: { id: string }) {
   const draft = useDraft(id);
@@ -69,6 +75,9 @@ export function CollectionDetail({ id }: { id: string }) {
 
 function Detail({ draft }: { draft: Draft }) {
   const router = useRouter();
+  const toast = useToast();
+  const data = useParticipation();
+  const [cancelledNow, setCancelledNow] = useState(false);
   const origin = useOrigin();
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -78,7 +87,9 @@ function Detail({ draft }: { draft: Draft }) {
   const self = isSelf(draft);
   const recipient = recipientLabel(draft.input);
   const { who: firstName, Who: FirstName } = recipientWho(draft.input);
-  const summary = summaryFromDraft(draft);
+  const plain = summaryFromDraft(draft);
+  const summary = data === undefined ? plain : withLiveProgress(plain, draft, data);
+  const setback = self ? null : draftSetback(draft);
 
   /** Runs one lifecycle step from the latest stored copy. A repeated tap becomes a harmless no-op. */
   const act = (events: Parameters<typeof apply>[1][], patch?: (d: Draft) => Partial<Draft>) => {
@@ -122,7 +133,42 @@ function Detail({ draft }: { draft: Draft }) {
     declinedAt: undefined,
     acceptedAt: undefined,
     revokedAt: undefined,
+    inviteCancelledAt: undefined,
   });
+
+  const inviteAgain = () => {
+    setCancelledNow(false);
+    act(draft.state === 'invitation_pending' ? [] : ['send_invitation'], resend);
+  };
+
+  /** The same choices a signed-in organizer has, kept in this browser (nothing reaches a server). */
+  const actions: CollectionActions = {
+    busy: null,
+    error: null,
+    run: (name) => {
+      if (name === 'duplicate') {
+        try {
+          router.push(copiedDraftHref(createDraft(copyInput(draft.input), 1).id));
+        } catch {
+          setNotice('There are too many drafts in this browser. Discard one first.');
+        }
+        return;
+      }
+      if (name === 'cancel') {
+        const cur = getDraft(draft.id);
+        if (!cur || cancelCheck(cur.state) !== 'ok') {
+          setNotice('This collection can no longer be cancelled. The page shows where it stands.');
+          return;
+        }
+        act(['abandon'], () => ({ archivedAt: undefined }));
+        toast('Collection cancelled. You can find it in History.');
+        return;
+      }
+      if (name === 'archive' && !summary.mayArchive) return;
+      act([], () => ({ archivedAt: name === 'archive' ? new Date().toISOString() : undefined }));
+      toast(name === 'archive' ? 'Archived. You can find it in History.' : 'Restored.');
+    },
+  };
 
   const eco = (() => {
     try {
@@ -174,7 +220,7 @@ function Detail({ draft }: { draft: Draft }) {
   const header = (
     <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
       <p>
-        <Link href="/collections" className="k-small">
+        <Link href={`/collections?tab=${summary.tab}`} className="k-small">
           ← All collections
         </Link>
       </p>
@@ -183,6 +229,15 @@ function Detail({ draft }: { draft: Draft }) {
         <h1 className="k-detail__title">{summary.title}</h1>
         <StatusBadge tone={summary.status.tone}>{summary.status.label}</StatusBadge>
       </div>
+      {summary.tags.length > 0 && (
+        <div className="k-ccard__tags">
+          {summary.tags.map((t) => (
+            <StatusBadge key={t.label} tone={t.tone}>
+              {t.label}
+            </StatusBadge>
+          ))}
+        </div>
+      )}
       <p className="k-muted">{summary.status.detail}</p>
     </div>
   );
@@ -235,20 +290,30 @@ function Detail({ draft }: { draft: Draft }) {
         )}
       </Card>
     );
-  } else if (draft.state === 'invitation_pending') {
-    body = draft.declinedAt ? (
+  } else if (setback) {
+    const over = deadlineMs !== null && deadlineMs <= Date.now();
+    body = (
       <Card className="k-stack">
-        <h2 className="k-card-title">{FirstName} declined</h2>
-        <p>
-          The collection has not opened and nothing was collected. You can send a new invitation,
-          perhaps after talking to {firstName}, or cancel the collection.
-        </p>
-        <div className="k-row">
-          <Button onClick={() => act([], (d) => resend(d))}>Send a new invitation</Button>
-        </div>
-        <CancelRow onCancel={() => act(['abandon'])} />
+        <InvitationChoices
+          reason={setback}
+          who={FirstName}
+          justNow={cancelledNow}
+          canInvite={!over}
+          inviting={false}
+          onInvite={inviteAgain}
+          actions={actions}
+        />
       </Card>
-    ) : (
+    );
+  } else if (draft.state === 'revoked' || draft.state === 'approval_expired') {
+    body = (
+      <Notice tone="neutral" title="You took back your approval">
+        This collection cannot open. Duplicate it below to change the details or the recipient, or
+        cancel it.
+      </Notice>
+    );
+  } else if (draft.state === 'invitation_pending') {
+    body = (
       <InvitationPanel draft={draft} firstName={firstName} FirstName={FirstName} origin={origin}>
         <DemoControls>
           <LinkButton
@@ -262,7 +327,27 @@ function Detail({ draft }: { draft: Draft }) {
             Simulate the invitation expiring
           </Button>
         </DemoControls>
-        <CancelRow onCancel={() => act(['abandon'])} />
+        <div>
+          <Button
+            variant="ghost"
+            icon={XCircle}
+            onClick={() => {
+              setCancelledNow(true);
+              act([], (d) => {
+                // The recipient may have answered in another tab since this page was drawn.
+                if (d.state !== 'invitation_pending')
+                  throw new KeoError('INVALID_TRANSITION', d.state);
+                return { inviteCancelledAt: new Date().toISOString() };
+              });
+            }}
+          >
+            Cancel invitation
+          </Button>
+          <p className="k-small k-muted">
+            This only stops the link. The collection stays, and you can then invite someone again,
+            copy it or cancel it.
+          </p>
+        </div>
       </InvitationPanel>
     );
   } else if (draft.state === 'acceptance_pending') {
@@ -304,6 +389,22 @@ function Detail({ draft }: { draft: Draft }) {
           }
           expired={deadlineMs !== null && deadlineMs <= Date.now()}
         />
+        <p className="k-small k-muted">
+          Changed your mind? Take back your approval first. Then you can cancel this collection or
+          copy it into a new draft.
+        </p>
+        <div>
+          <Button
+            variant="outline"
+            onClick={() =>
+              act(['submit_revocation', 'revocation_confirmed'], () => ({
+                revokedAt: new Date().toISOString(),
+              }))
+            }
+          >
+            Take back my approval
+          </Button>
+        </div>
       </Card>
     ) : (
       <Card className="k-stack">
@@ -375,56 +476,21 @@ function Detail({ draft }: { draft: Draft }) {
             Simulate the approval expiring
           </Button>
         </DemoControls>
-        <CancelRow onCancel={() => act(['abandon'])} />
-      </Card>
-    );
-  } else if (draft.state === 'approval_expired' || draft.state === 'revoked') {
-    body = (
-      <Card className="k-stack">
-        <h2 className="k-card-title">
-          {draft.state === 'revoked' ? 'The approval was withdrawn' : 'The invitation ran out'}
-        </h2>
-        <p>
-          The terms below are still locked and nothing has opened. To go on, send {recipient} a new
-          invitation with a fresh {INVITATION_DAYS}-day window. The old one stops working.
-        </p>
-        <div className="k-row">
-          <Button
-            onClick={() =>
-              act(['send_invitation'], (d) => ({
-                invitation: {
-                  sentAt: new Date().toISOString(),
-                  expiresAt: new Date(
-                    Math.min(
-                      Date.now() + INVITATION_DAYS * 86_400_000,
-                      (d.frozen?.deadlineUnix ?? Infinity) * 1000,
-                    ),
-                  ).toISOString(),
-                  round: (d.invitation?.round ?? 0) + 1,
-                },
-                codeConfirmed: false,
-              }))
-            }
-          >
-            Send a new invitation
-          </Button>
-          <Button variant="ghost" icon={XCircle} onClick={() => act(['abandon'])}>
-            Cancel this collection
-          </Button>
-        </div>
       </Card>
     );
   } else if (draft.state === 'active') {
     body = (
       <>
-        <SharePanel draft={draft} origin={origin} />
+        <ActiveMoney draft={draft} />
+        {summary.closed ? null : <SharePanel draft={draft} origin={origin} />}
         <OrganizerContributeCard id={draft.id} />
       </>
     );
   } else if (draft.state === 'abandoned') {
     body = (
       <Notice tone="neutral" title="This collection was cancelled">
-        Nothing was collected and nobody was asked to pay. Start a new collection any time.
+        It never opened, so nothing was collected and nobody was asked to pay. The invitation no
+        longer works. The record stays here in your History.
       </Notice>
     );
   } else {
@@ -437,6 +503,7 @@ function Detail({ draft }: { draft: Draft }) {
 
   return (
     <div className="k-stack k-detail">
+      <PracticeGuide id={draft.id} as="organizer" />
       {header}
       {notice && (
         <Notice tone="warning" live>
@@ -446,7 +513,25 @@ function Detail({ draft }: { draft: Draft }) {
       {body}
       {draft.state !== 'active' && terms}
       {draft.state !== 'draft' && draft.state !== 'abandoned' && (
-        <LockedTerms recipient={recipient} />
+        <ClosingNote recipient={self ? 'you' : recipient} closed={summary.closed ?? false} />
+      )}
+      {draft.state !== 'draft' && (
+        <ManageCollection
+          state={draft.state}
+          self={self}
+          recipient={FirstName}
+          organizer
+          archived={summary.archived}
+          mayArchive={summary.mayArchive}
+          choicesShown={setback !== null}
+          actions={actions}
+        />
+      )}
+      {draft.state !== 'draft' && draft.state !== 'abandoned' && !setback && (
+        <LockedTerms
+          recipient={recipient}
+          accepted={draft.state === 'accepted' || draft.state === 'active'}
+        />
       )}
       <p className="k-small k-muted">
         <FlaskConical aria-hidden size={14} style={{ verticalAlign: '-2px' }} /> This is a
@@ -457,43 +542,17 @@ function Detail({ draft }: { draft: Draft }) {
   );
 }
 
-function CancelRow({ onCancel }: { onCancel: () => void }) {
-  const [ask, setAsk] = useState(false);
-  return (
-    <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
-      {!ask ? (
-        <div>
-          <Button variant="ghost" size="sm" icon={XCircle} onClick={() => setAsk(true)}>
-            Cancel this collection
-          </Button>
-        </div>
-      ) : (
-        <Notice
-          tone="warning"
-          live
-          title="Cancel this collection?"
-          action={
-            <div className="k-row">
-              <Button variant="destructive" size="sm" onClick={onCancel}>
-                Cancel collection
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setAsk(false)}>
-                Keep it
-              </Button>
-            </div>
-          }
-        >
-          The invitation stops working. You would need to start a new collection.
-        </Notice>
-      )}
-    </div>
-  );
+function ActiveMoney({ draft }: { draft: Draft }) {
+  const data = useParticipation();
+  const ctx = ctxForDraft(draft);
+  if (!ctx || data === undefined) return null;
+  return <PracticeMoney ctx={ctx} part={partOf(data, ctx.code)} as="organizer" />;
 }
 
 function ActivateRow({ onActivate, expired }: { onActivate: () => void; expired: boolean }) {
   return expired ? (
     <Notice tone="danger" live title="The closing date has passed">
-      A collection cannot open after its closing time. Start a new collection with a later date.
+      A collection cannot open after its closing time. Duplicate it to choose a later date.
     </Notice>
   ) : (
     <div className="k-row">

@@ -9,6 +9,7 @@ import {
   DEMO,
   isActive,
   PUBLIC_NAV,
+  REVIEW_NAV,
   SIGN_IN,
 } from '../src/lib/navigation';
 
@@ -24,7 +25,7 @@ function hasPage(path: string): boolean {
 }
 
 test('every navigation destination is a real route (no dead links)', () => {
-  for (const item of [...PUBLIC_NAV, SIGN_IN, DEMO, CREATE, ...APP_NAV])
+  for (const item of [...PUBLIC_NAV, ...REVIEW_NAV, SIGN_IN, DEMO, CREATE, ...APP_NAV])
     assert.ok(hasPage(item.href), `${item.href} has no page`);
   assert.ok(hasPage('/'));
   assert.ok(existsSync(join(app, '(link)/c/[code]/page.tsx')), 'contribution link route');
@@ -64,7 +65,7 @@ test('public navigation: How it works and FAQ, with the demo as the primary acti
     PUBLIC_NAV.map((i) => i.href),
     ['/how-it-works', '/faq'],
   );
-  assert.equal(DEMO.href, '/demo');
+  assert.equal(DEMO.href, '/start');
   assert.equal(DEMO.label, 'Try the demo');
   for (const p of ['/', '/how-it-works', '/faq', '/demo']) assert.ok(hasPage(p), p);
   assert.ok(!existsSync(join(app, 'design/logos')), 'unselected logo concepts removed');

@@ -117,7 +117,12 @@ export const input = (over: Partial<DraftInput> = {}): DraftInput => ({
 });
 
 let drafts = 0;
-export async function lockCollection(db: Db, owner: string, over: Partial<DraftInput> = {}) {
+export async function lockCollection(
+  db: Db,
+  owner: string,
+  over: Partial<DraftInput> = {},
+  now?: number,
+) {
   drafts += 1;
   const id = `draft${String(drafts).padStart(4, '0')}`;
   const d: Draft = {
@@ -131,7 +136,7 @@ export async function lockCollection(db: Db, owner: string, over: Partial<DraftI
     input: input(over),
   };
   await createAccountDraft(db, owner, id, d as unknown as Record<string, unknown>);
-  const r = await lockDraftForAccount(db, owner, id, 1);
+  const r = await lockDraftForAccount(db, owner, id, 1, now);
   assert.ok(r.ok, JSON.stringify(r));
   return r.ok ? r.collectionId : '';
 }
@@ -149,10 +154,11 @@ export async function approveAs(w: World, p: Person, prep: PreparedApproval) {
 }
 
 /** An organizer and recipient with wallets, and an ACTIVE collection on the fake factory. */
-export async function activeCollection(w: World, over: Partial<DraftInput> = {}) {
+/** `now` (ms): when it was made, for one that has closed since. The chain's clock must match. */
+export async function activeCollection(w: World, over: Partial<DraftInput> = {}, now?: number) {
   const organizer = await w.person('Dorcas');
   const recipient = await w.person('Nafiu');
-  const id = await lockCollection(w.db, organizer.id, over);
+  const id = await lockCollection(w.db, organizer.id, over, now);
   const inv = await inviteRecipient(w.db, {
     collectionId: id,
     organizerId: organizer.id,

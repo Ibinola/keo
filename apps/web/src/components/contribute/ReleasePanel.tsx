@@ -14,6 +14,7 @@ import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { ReviewSheet } from './ReviewSheet';
 import { Disclosure } from '../ui/Keo';
 import { ReviewWallet, TxLink } from '../ui/Proof';
+import { WalletNeeded } from '../chain/WalletSetup';
 
 const usdc = (base: string) => settle(BigInt(base));
 const when = (iso: string | null) =>
@@ -98,8 +99,11 @@ export function ReleasePanel({
   onSent,
   onReviewed,
   onReviewChange,
+  walletReady = true,
 }: {
   path: string;
+  /** This account has a wallet: the network needs one to call the collection. */
+  walletReady?: boolean;
   /** The recipient account from the latest pot check, when known. */
   recipient?: string | null;
   recipientName?: string | null;
@@ -234,7 +238,13 @@ export function ReleasePanel({
               : []),
         ]}
       />
-      {canTry && !prep && (
+      {canTry && !walletReady && (
+        <WalletNeeded title="Sending needs your test wallet">
+          The network accepts this only from a wallet that already exists. The money stays safely in
+          the collection until someone sends it.
+        </WalletNeeded>
+      )}
+      {canTry && walletReady && !prep && (
         <Button
           block
           className="k-quick-send"

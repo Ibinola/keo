@@ -1,6 +1,6 @@
 # Stellar Hacks: Full Orbit
 
-Rules were last updated 9 Dec 2026 and re-read on 21 Dec 2026 (Prompts 18 and 19, Rules and Details opened in the browser; previous checks 20, 19 and 17 Dec); Rules and the Details submission requirements were reachable and unchanged in substance. Official rules always take precedence over this page. Re-verify at each gate.
+Rules were last updated 9 Dec 2026. Rules and Details were last read in the browser on 23 Dec 2026, unchanged. Official rules always take precedence over this page. Re-verify at each gate.
 
 ## Official links
 
@@ -68,33 +68,41 @@ Other:
 Each claim needs evidence a judge can reproduce. Experiment evidence (E1 to E7) is not product evidence.
 
 - [x] Factory and pot contract IDs and deployment hashes ([deployment.md](deployment.md); read-only check `npm run verify:deployment`, 16 Dec).
-- [ ] Hashes for a payment, a top-up, a direct transfer, a failed early release and a release.
-- [ ] Payments matched to members (indexer test and event samples).
-- [ ] Recipient-only payout (contract tests, failed-call log, release hash).
-- [ ] Passkey sign-up and sponsored fees (fee payer visible on the transaction).
-- [ ] Three contribution types (E2E test names, short recording).
-- [ ] CI run and test counts.
+- [x] Hashes for payments, a later payment and payouts ([README](../README.md#evidence-on-stellar-testnet)); direct transfer and refused early release in [deployment.md](deployment.md).
+- [x] Payments matched to members (indexer tests; member numbers in the recorded events).
+- [x] Recipient-only payout (contract tests, refused early release, release hashes).
+- [x] Passkey sign-up and sponsored fees (fee payer visible on each transaction).
+- [ ] Three contribution types: tests for all, public payments for Fixed and Minimum only.
+- [ ] CI run on the final commit. Local counts: [submission review](submission-review.md#test-results).
 
 ## Submission checklist
 
 - [ ] DoraHacks registration, one account.
-- [ ] Public repository, MIT licence, third-party licences checked.
-- [ ] README with a "What is real" table.
-- [ ] `.env.example` without values; secret scan clean.
-- [ ] README "How to run": setup steps, environment variable names, the one demo command.
-- [ ] AI-assistance disclosure in the README and the submission text.
-- [ ] One documented demo command that works from a fresh clone on Node 22.13.
-- [ ] Hosted testnet link working.
+- [ ] Public repository with this work on `main`; MIT licence; third-party licences checked.
+- [x] README with a "What is real" table.
+- [x] `.env.example` without values; secret scan clean on 23 Dec (repeat on the final commit).
+- [x] README "How to run": setup steps, environment variable names, the one demo command.
+- [ ] AI-assistance disclosure in the README (done) and the submission text.
+- [x] One documented demo command that works from a fresh clone on Node 22.13.
+- [ ] Hosted testnet link: works, but needs an invitation. Judge access is undecided.
 - [ ] Fresh-clone run by a second person.
 - [ ] Test results (CI link).
-- [ ] Known limitations listed.
+- [x] Known limitations listed (README).
 - [ ] Market-validation notes, or a statement of how many conversations took place.
 - [ ] Optional two-minute demo video.
 - [ ] Submitted before 18:00 WAT on 29 Dec, then the page checked.
 
+## Open blockers (23 Dec 2026)
+
+1. **Judged branch.** `main` lacks the redesign, beta, demo and lifecycle work, and the repository is judged as it stands at the deadline. Procedure: [submission review](submission-review.md#release-procedure-proposed-nothing-done).
+2. **Maintainer only.** DoraHacks registration, eligibility, solo or team, market conversations, a clean-clone run by a second person, submission text.
+3. **Judges cannot run the real flow alone.** `npm run demo` is simulated by design; the beta needs an invitation and its treasury can fund one more person. See [judge access](submission-review.md#judge-access).
+4. **Testnet prices can rise again.** Keo then refuses instead of overpaying ([network fees](network-fees.md)).
+
 ## Demo requirements
 
-- Judge journey: sign up with a passkey, get test funds, open the seeded wedding collection or create one and accept it as the recipient, contribute under the Minimum rule, see the list update within 30 seconds, copy the summary (no amounts), watch a stranger's early release fail, release as the organizer, open the receipt on the explorer.
+- What `npm run demo` delivers (D66): a simulated run in which one person plays organizer, recipient and contributor, plus the recorded transactions.
+- Original target, not met: sign up with a passkey, get test funds, open the seeded wedding collection or create one and accept it as the recipient, contribute under the Minimum rule, see the list update within 30 seconds, copy the summary (no amounts), watch a stranger's early release fail, release as the organizer, open the receipt on the explorer.
 - Each judge session is isolated (D10 in [decisions.md](decisions.md)).
 - Seed fixtures: the table below.
 
@@ -142,6 +150,8 @@ Gate 1 passed on 16 Dec: architecture confirmed ([architecture.md](architecture.
 **Scope-cut triggers.** M1 not accepted by 19 Dec: drop every conditional item and K22. Passkey acceptance unproven on 20 Dec: stop and ask the maintainer; no weaker fallback without approval (D23). Matching not working by 22 Dec: freeze UI scope to the Minimum type end to end, then add Fixed and Flexible. Treasury not funded by 22 Dec: hosted grants and the canonical run use the labelled `KEOTEST` asset, disclosed. Hosting not live by 26 Dec: submit the fresh-clone path plus a recorded video, disclosed. Gate 2 failed: only fixes until submission.
 
 ## Test funding (operational E6, due 22 Dec)
+
+Historical plan. The beta has its own treasury now; its state is in [progress.md](progress.md).
 
 Treasury on 16 Dec: 18.2975 USDC, below the 20 USDC floor (D19), so grants are refused today. Proposed need with D26: 20 floor + 33.75 for one canonical Circle USDC wedding run (returned to the treasury after release) + about 12 grants of 5 USDC = about 114 USDC, so about 96 more, or roughly five faucet requests (20 USDC each, one per address every 2 hours, behind reCAPTCHA). Only the maintainer can make them. Seeded members are funded separately from grants (Assad pays 6.25 USDC, more than one grant). No faucet request has been made for this plan.
 

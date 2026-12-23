@@ -5,6 +5,7 @@ export * from './currency';
 export * from './accounting';
 export * from './release';
 export * from './lifecycle';
+export * from './standing';
 export * from './receiving';
 export * from './transactions';
 export * from './grants';

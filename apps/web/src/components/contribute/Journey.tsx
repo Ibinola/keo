@@ -61,6 +61,7 @@ import { writeClipboard } from '../ui/Interactive';
 import { ContributionProgress, Disclosure, LockedTerms } from '../ui/Keo';
 import { EstimatedAmount } from '../ui/Money';
 import { LoadingCard, Spinner, StatePanel } from '../ui/States';
+import { PracticeMoney } from '../practice/PracticeMoney';
 
 const CURRENCIES: DisplayCurrency[] = ['NGN', 'GBP', 'USD', 'EUR'];
 
@@ -308,7 +309,7 @@ export function Landing({ code }: { code: string }) {
             <p className="k-muted">There is no minimum. Give what feels right.</p>
           )}
         </div>
-        {deadlinePassed(ctx, Date.now()) && (
+        {(part.closed || deadlinePassed(ctx, Date.now())) && (
           <Notice tone="warning">
             The closing date has passed. Late contributions still reach {ctx.recipient}, but they
             may be sent after the first payout.
@@ -319,6 +320,7 @@ export function Landing({ code }: { code: string }) {
           {cta}
         </LinkButton>
       </Card>
+      {number && ctx.kind === 'local' && <PracticeMoney ctx={ctx} part={part} as="contributor" />}
       {number && (
         <History ctx={ctx} part={part} number={number} receiptBase={`/c/${code}/receipt`} />
       )}

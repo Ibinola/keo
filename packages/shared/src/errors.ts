@@ -50,7 +50,7 @@ export const ERROR_CODES = {
   APPROVAL_EXPIRED: 'That approval expired before it was used. Nothing was sent. Start again.',
   CHECK_CODE_INVALID: 'That check code does not match. Ask the recipient to read it to you again.',
   CHECK_CODE_LOCKED:
-    'Too many wrong check codes. Cancel this invitation and invite the recipient again.',
+    'Too many wrong check codes. The recipient has to take back their acceptance before you can invite them again.',
   POT_UNVERIFIED:
     'We could not confirm this collection on the Stellar test network just now, so payments are paused. Nothing was sent.',
   NOT_RECONCILED:
@@ -63,6 +63,14 @@ export const ERROR_CODES = {
     'Before the closing date, only the organizer can send the money to the recipient. Nothing was sent.',
   PAUSED:
     'Keo has paused this test network action for now. Nothing was sent or signed. Please try again later.',
+  CANCEL_ACCEPTED:
+    'The recipient’s approval is still valid on the test network, so this collection cannot be cancelled yet. It has to be withdrawn first, or run out by itself.',
+  CANCEL_OPEN:
+    'This collection has already opened, so it can no longer be cancelled. It closes on its closing date.',
+  ARCHIVE_REFUSED:
+    'This collection still has something to finish, so it stays in Active. Nothing was changed.',
+  BALANCE_UNCONFIRMED:
+    'We could not confirm on the test network that no money is left here, so this collection was not archived. Nothing was changed. Try again in a few minutes.',
   NOTHING_TO_RELEASE:
     'There is no test USDC in this collection to send right now. Nothing was sent.',
 } as const;
@@ -77,6 +85,10 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   TRANSACTION_UNCERTAIN: 409,
   TRANSACTION_STATE: 409,
   INVALID_TRANSITION: 409,
+  CANCEL_ACCEPTED: 409,
+  CANCEL_OPEN: 409,
+  ARCHIVE_REFUSED: 409,
+  BALANCE_UNCONFIRMED: 409,
   TERMS_LOCKED: 409,
   RECIPIENT_LOCKED: 409,
   INVITATION_EXPIRED: 410,

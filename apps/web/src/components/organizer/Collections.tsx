@@ -10,16 +10,17 @@ import { hasJoined } from '../../lib/participation';
 import { useParticipation } from '../../lib/participation-store';
 import { useDrafts } from '../../lib/draft-store';
 import {
-  filterCollections,
+  inTab,
   sortForAttention,
   summaryFromDraft,
   withLiveProgress,
-  type CollectionFilter,
   type CollectionSummary,
+  type CollectionTab,
 } from '../../lib/collections';
 import { GatheringArt } from '../brand/GatheringArt';
 import { LinkButton } from '../ui/Button';
 import { StatusBadge } from '../ui/Display';
+import { Tabs } from '../ui/Interactive';
 import { DemoLabel } from '../ui/Keo';
 import { LoadingCard, StatePanel } from '../ui/States';
 
@@ -59,11 +60,24 @@ function useAll(
 export function CollectionCard({ c }: { c: CollectionSummary }) {
   return (
     <li className="k-ccard" data-role={c.roles[0]}>
-      <Link href={c.href} className="k-ccard__main" aria-label={`${c.title}, ${c.status.label}`}>
+      <Link
+        href={c.href}
+        className="k-ccard__main"
+        aria-label={[c.title, c.status.label, ...c.tags.map((t) => t.label)].join(', ')}
+      >
         <span className="k-ccard__top">
           <span className="k-ccard__title">{c.title}</span>
           <StatusBadge tone={c.status.tone}>{c.status.label}</StatusBadge>
         </span>
+        {c.tags.length > 0 && (
+          <span className="k-ccard__tags">
+            {c.tags.map((t) => (
+              <StatusBadge key={t.label} tone={t.tone}>
+                {t.label}
+              </StatusBadge>
+            ))}
+          </span>
+        )}
         <span className="k-ccard__meta k-small k-muted">
           {c.roles.includes('organizing')
             ? c.recipient === NO_RECIPIENT
@@ -113,12 +127,12 @@ export function OrganizerHome({
   if (all === undefined) return <LoadingCard label="Opening your home" />;
   const attention = sortForAttention(all).filter((c) => c.next.attention);
   const attentionIds = new Set(attention.map((c) => c.id));
-  const recent = all.filter((c) => !attentionIds.has(c.id)).slice(0, 4);
+  const recent = all.filter((c) => c.tab !== 'history' && !attentionIds.has(c.id)).slice(0, 4);
   return (
     <div className="k-stack k-home-org" style={{ ['--gap' as string]: 'var(--space-6)' }}>
       <header className="k-home-hero">
         <div className="k-home-hero__copy">
-          {!account && <DemoLabel>Demo user · made-up examples</DemoLabel>}
+          {!account && <DemoLabel>Simulated · made-up examples</DemoLabel>}
           <h1>
             {hello}, {account ? account.name : ORGANIZER}
           </h1>
@@ -207,92 +221,113 @@ export function OrganizerHome({
   );
 }
 
-const FILTERS: { id: CollectionFilter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'organizing', label: 'Organizing' },
-  { id: 'contributing', label: 'Contributing' },
-  { id: 'receiving', label: 'Receiving' },
-  { id: 'drafts', label: 'Drafts' },
-];
-
-const EMPTY_COPY: Record<CollectionFilter, { title: string; body: string }> = {
-  all: { title: 'No collections yet', body: 'Create one, or open a link someone shared with you.' },
-  organizing: {
-    title: 'You are not organizing anything yet',
-    body: 'Collections you start will appear here.',
-  },
-  contributing: {
-    title: 'Nothing to contribute to yet',
-    body: 'When you join a collection from a link, it will appear here.',
-  },
-  receiving: {
-    title: 'Nothing is being collected for you',
-    body: 'When someone invites you to receive money, it will appear here.',
+const EMPTY: Record<CollectionTab, { title: string; body: string }> = {
+  active: {
+    title: 'Nothing active right now',
+    body: 'Collections that are open, or waiting for someone, appear here. Create one, or open a link someone shared with you.',
   },
   drafts: {
     title: 'No drafts',
-    body: 'A collection you start but do not finish is saved here.',
+    body: 'A collection you start but do not finish is saved here, so you can come back to it.',
+  },
+  history: {
+    title: 'No history yet',
+    body: 'Collections that closed, were cancelled or that you archived are kept here.',
   },
 };
+
+const NOTE: Record<CollectionTab, string> = {
+  active: 'Open collections, and any that still need something from you or have money to send.',
+  drafts: 'Not finished. You can change anything.',
+  history: 'Closed, cancelled and archived. Money that arrives late can take a while to show.',
+};
+
+function Cards({ list }: { list: CollectionSummary[] }) {
+  return (
+    <ul className="k-clist">
+      {list.map((c) => (
+        <CollectionCard key={c.id} c={c} />
+      ))}
+    </ul>
+  );
+}
+
+function Shelf({ tab, list }: { tab: CollectionTab; list: CollectionSummary[] }) {
+  if (list.length === 0)
+    return (
+      <StatePanel
+        kind="empty"
+        title={EMPTY[tab].title}
+        headingLevel="h2"
+        action={
+          tab === 'history' ? undefined : (
+            <LinkButton href="/create" icon={Plus}>
+              Create a collection
+            </LinkButton>
+          )
+        }
+      >
+        {EMPTY[tab].body}
+      </StatePanel>
+    );
+  const archived = list.filter((c) => c.archived);
+  const rest = tab === 'history' ? list.filter((c) => !c.archived) : sortForAttention(list);
+  return (
+    <div className="k-stack">
+      <p className="k-small k-muted">{NOTE[tab]}</p>
+      {rest.length > 0 && <Cards list={rest} />}
+      {tab === 'history' && archived.length > 0 && (
+        <section className="k-stack" aria-labelledby="archived-title">
+          <h2 id="archived-title" className="k-section-title">
+            Archived
+          </h2>
+          <Cards list={archived} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+const TABS: { id: CollectionTab; label: string }[] = [
+  { id: 'active', label: 'Active' },
+  { id: 'drafts', label: 'Drafts' },
+  { id: 'history', label: 'History' },
+];
 
 export function CollectionsList({
   seeds,
   hideSeeds,
   account,
+  tab = 'active',
 }: {
   seeds: CollectionSummary[];
   hideSeeds: boolean;
   account?: AccountListing;
+  tab?: CollectionTab;
 }) {
   const all = useAll(seeds, hideSeeds, account);
-  const [filter, setFilter] = useState<CollectionFilter>('all');
   if (all === undefined) return <LoadingCard label="Opening your collections" />;
-  const list = filterCollections(all, filter);
-  const count = (f: CollectionFilter) => filterCollections(all, f).length;
   return (
-    <div className="k-stack">
-      <nav aria-label="Filter collections" className="k-filters">
-        <ul>
-          {FILTERS.map((f) => (
-            <li key={f.id}>
-              <button
-                type="button"
-                className="k-filters__btn"
-                aria-pressed={filter === f.id}
-                onClick={() => setFilter(f.id)}
-              >
-                {f.label}
-                <span className="k-filters__n k-num">{count(f.id)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <p className="k-sr-only" aria-live="polite">
-        {list.length} {list.length === 1 ? 'collection' : 'collections'} shown
-      </p>
-      {list.length === 0 ? (
-        <StatePanel
-          kind="empty"
-          title={EMPTY_COPY[filter].title}
-          headingLevel="h2"
-          action={
-            filter === 'organizing' || filter === 'drafts' || filter === 'all' ? (
-              <LinkButton href="/create" icon={Plus}>
-                Create a collection
-              </LinkButton>
-            ) : undefined
-          }
-        >
-          {EMPTY_COPY[filter].body}
-        </StatePanel>
-      ) : (
-        <ul className="k-clist">
-          {list.map((c) => (
-            <CollectionCard key={c.id} c={c} />
-          ))}
-        </ul>
+    <div className="k-stack k-shelves">
+      {!account && !hideSeeds && (
+        <div>
+          <DemoLabel>Simulated · made-up examples</DemoLabel>
+        </div>
       )}
+      <Tabs
+        label="Your collections"
+        initial={tab}
+        // The address follows the tab, so a reload, a shared link or Back returns to it.
+        onSelect={(id) => {
+          const url = new URL(window.location.href);
+          url.searchParams.set('tab', id);
+          window.history.replaceState(null, '', url);
+        }}
+        tabs={TABS.map((t) => {
+          const list = inTab(all, t.id);
+          return { ...t, count: list.length, content: <Shelf tab={t.id} list={list} /> };
+        })}
+      />
       {account ? (
         <p className="k-xs k-muted">Saved to your Keo account.</p>
       ) : (

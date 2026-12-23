@@ -12,6 +12,7 @@
     "packages/*"
   ],
   "scripts": {
+    "demo": "node scripts/demo.mjs",
     "dev": "npm run dev -w @keo/web",
     "build": "npm run build -w @keo/web",
     "start": "npm run start -w @keo/web",
@@ -21,7 +22,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "check:docs": "node scripts/check-docs.mjs",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run check:docs",
-    "test": "node --import tsx --test \"packages/*/test/*.test.ts\" && npm run test:web",
+    "test": "node --import tsx --test \"packages/*/test/*.test.ts\" && npm run test:web && npm run test:scripts && npm run test:replay",
     "test:web": "TSX_TSCONFIG_PATH=apps/web/test/tsconfig.json node --import tsx --test \"apps/web/test/*.test.ts\" \"apps/web/test/*.test.tsx\"",
     "db:migrate": "npm run migrate -w @keo/db",
     "db:reset": "npm run reset -w @keo/db",
@@ -36,6 +37,10 @@
     "verify:deployment": "npm --prefix contracts/testnet ci --no-audit --no-fund --silent && node contracts/testnet/verify.mjs",
     "test:e2e": "node apps/web/e2e/auth.e2e.mjs",
     "test:ui": "node apps/web/e2e/ui.e2e.mjs",
+    "test:scripts": "node --test \"scripts/test/*.test.mjs\"",
+    "test:replay": "node --test evidence/replay/evidence.test.cjs",
+    "verify:replay": "node scripts/verify-replay.mjs",
+    "test:demo": "node apps/web/e2e/demo.e2e.mjs",
     "db:migrate:hosted": "tsx packages/db/scripts/migrate-hosted.ts",
     "test:pg": "node scripts/pg-test-cleanup.mjs && npm test && node scripts/pg-test-cleanup.mjs",
     "start:hosted": "npm run start -w @keo/web -- -H 0.0.0.0"
@@ -49,5 +54,8 @@
     "tsx": "4.23.16",
     "typescript": "5.9.3",
     "typescript-eslint": "8.76.0"
+  },
+  "overrides": {
+    "axios": "1.23.0"
   }
 }

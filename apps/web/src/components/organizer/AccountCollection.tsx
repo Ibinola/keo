@@ -2,11 +2,12 @@
 // component: the data is already the server's role projection (projectForRoles). Network steps
 // live in CollectionSteps, payments and sending in LivePayments.
 import { CoverArt } from '../organizer/CoverArt';
-import type { AccountCollectionDetail } from '@keo/db';
+import type { AccountCollectionDetail, AccountCollectionSummary } from '@keo/db';
+import { ContributorList } from './ContributorList';
 import { DetailsLink } from './DetailsLink';
-import { settle } from '../../lib/draft';
-import { accountStatus } from '../../lib/collections';
-import { memberStatusView, TYPE_COPY } from '../../lib/present';
+import { summaryFromAccountCollection, accountSetback } from '../../lib/collections';
+import { AccountManage } from './AccountManage';
+import { TYPE_COPY } from '../../lib/present';
 import { LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { Disclosure } from '../ui/Keo';
@@ -18,8 +19,11 @@ import {
   ReleaseRuleText,
   WhoLine,
 } from '../contribute/CollectionTerms';
+import { ClosingNote } from '../contribute/ClosingNote';
 import { ContributionLink } from '../contribute/ContributionLink';
 import { canShowContributionLink } from '../../lib/share';
+import { progressShare } from '../../lib/progress';
+import { ShareProgress } from './ShareProgress';
 import { LivePayments } from '../contribute/LivePayments';
 
 export function rolesLabel(r: AccountCollectionDetail['view']['roles']): string {
@@ -45,29 +49,7 @@ function Contributors({ c }: { c: AccountCollectionDetail }) {
       {acc.members.length === 0 ? (
         <p className="k-muted">Nobody has joined yet. Share the contribution link to start.</p>
       ) : (
-        <ul className="k-plain-list k-divided">
-          {acc.members.map((m) => {
-            const status = memberStatusView(c.type, m.status);
-            return (
-              <li key={m.memberNumber} className="k-person">
-                <span className="k-person__who">
-                  <strong>{m.name}</strong>
-                  <span className="k-small k-muted">Member {m.memberNumber}</span>
-                </span>
-                <span className="k-person__money k-num">
-                  <strong>{settle(m.paidBase)}</strong>
-                  {m.outstandingBase !== null && m.outstandingBase > 0n && (
-                    <span className="k-small k-muted">{settle(m.outstandingBase)} left</span>
-                  )}
-                  {m.overpaidBase > 0n && (
-                    <span className="k-small k-muted">{settle(m.overpaidBase)} extra</span>
-                  )}
-                </span>
-                <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-              </li>
-            );
-          })}
-        </ul>
+        <ContributorList type={c.type} acc={acc} />
       )}
       <p className="k-small k-muted">
         Only you see individual amounts. Names are what people chose; Keo does not verify identity.
@@ -78,21 +60,31 @@ function Contributors({ c }: { c: AccountCollectionDetail }) {
 
 export function AccountCollection({
   c,
+  facts,
   origin,
   closed,
+  live,
 }: {
   c: AccountCollectionDetail;
+  /** The money, the invitation and this account's own archive, for the status and actions. */
+  facts: AccountCollectionSummary;
   origin: string | null;
   /** The closing date has passed (server clock). */
   closed: boolean;
+  /** This server is connected to the test network, so the network steps are shown. */
+  live: boolean;
 }) {
   const v = c.view;
   const active = c.state === 'active';
-  const status = accountStatus({ ...c, roles: v.roles }, closed);
+  const summary = summaryFromAccountCollection(facts, closed);
+  const { status } = summary;
+  const progress = progressShare(c, facts, closed);
+  const setback = v.roles.organizer && !c.selfCollection && accountSetback(facts) !== null;
   const steps = (v.roles.organizer || v.roles.recipient) && (
     <CollectionSteps
       names={{ organizer: c.organizerName, recipient: c.recipientName }}
       collectionId={c.id}
+      state={c.state}
       origin={origin}
       roles={{ organizer: v.roles.organizer, recipient: v.roles.recipient }}
     />
@@ -106,7 +98,16 @@ export function AccountCollection({
             <h1 className="k-detail__title">{c.title}</h1>
             <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
           </div>
-          <WhoLine c={c} />
+          {summary.tags.length > 0 && (
+            <div className="k-ccard__tags">
+              {summary.tags.map((t) => (
+                <StatusBadge key={t.label} tone={t.tone}>
+                  {t.label}
+                </StatusBadge>
+              ))}
+            </div>
+          )}
+          {(c.state !== 'abandoned' || !v.roles.organizer) && <WhoLine c={c} />}
           <p className="k-muted">{status.detail}</p>
         </div>
         {active && (
@@ -135,8 +136,14 @@ export function AccountCollection({
                   ...dateItems(c, closed),
                 ]}
               />
-              <ReleaseRuleText c={c} />
+              {c.state !== 'abandoned' && <ReleaseRuleText c={c} />}
             </details>
+            {c.state !== 'abandoned' && (active || !closed) && (
+              <ClosingNote
+                recipient={v.roles.recipient ? 'you' : (c.recipientName ?? 'the recipient')}
+                closed={closed}
+              />
+            )}
           </Card>
           {!closed &&
             canShowContributionLink({
@@ -144,6 +151,7 @@ export function AccountCollection({
               publicCode: c.publicCode,
               organizer: v.roles.organizer,
             }) && <ContributionLink code={c.publicCode as string} title={c.title} />}
+          {progress && <ShareProgress progress={progress} />}
         </div>
         {active && (
           <div className="k-stack" id="collection-actions" tabIndex={-1}>
@@ -158,18 +166,29 @@ export function AccountCollection({
               type={c.type}
               title={c.title}
               recipientName={c.recipientName}
+              checked={facts.check && `${facts.check.state} ${facts.check.at}`}
             />
             <Contributors c={c} />
             {steps}
           </div>
         )}
       </div>
-      {!active && closed && (
+      {!active && closed && c.state !== 'abandoned' && (
         <Notice tone="warning">
-          The closing date has passed, so this collection can no longer be opened. Create a new one
-          with a later date.
+          The closing date has passed, so this collection can no longer be opened.
+          {v.roles.organizer && ' Duplicate it to use the same details with a later date.'}
         </Notice>
       )}
+      <AccountManage
+        collectionId={c.id}
+        state={c.state}
+        self={c.selfCollection}
+        recipient={c.recipientName ?? 'The recipient'}
+        organizer={v.roles.organizer}
+        archived={summary.archived}
+        mayArchive={summary.mayArchive}
+        choicesShown={live && setback}
+      />
 
       <Disclosure summary="Proof of the locked terms">
         <SummaryList
@@ -184,7 +203,7 @@ export function AccountCollection({
       </Disclosure>
 
       <div className="k-row">
-        <LinkButton href="/collections" variant="ghost">
+        <LinkButton href={`/collections?tab=${summary.tab}`} variant="ghost">
           Back to collections
         </LinkButton>
       </div>

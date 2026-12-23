@@ -90,11 +90,52 @@ export interface SubmitSpec {
 }
 
 /**
+ * The enforce-mode simulation every sponsored transaction passes: one operation, carrying exactly
+ * the expected authorization. Returns the unsigned transaction with its real total fee. Shared
+ * with the wallet affordability check, so both read the fee the same way.
+ */
+export async function simulateEnforced(
+  rpc: Pick<ChainRpc, 'simulate'>,
+  tx: Transaction,
+  auth: xdr.SorobanAuthorizationEntry[],
+): Promise<Transaction> {
+  const sim = await rpc.simulate(tx, 'enforce');
+  if (!sim.ok || !sim.assembled)
+    throw new KeoError('POLICY_REJECTED', `simulation failed: ${sim.ok ? 'no result' : sim.error}`);
+  const assembled = sim.assembled;
+  if (assembled.operations.length !== 1) throw new KeoError('POLICY_REJECTED', 'one operation');
+  const op = assembled.operations[0] as { auth?: xdr.SorobanAuthorizationEntry[] };
+  const got = (op.auth ?? []).map((a) => a.toXDR('base64')).join('|');
+  if (got !== auth.map((a) => a.toXDR('base64')).join('|'))
+    throw new KeoError('POLICY_REJECTED', 'authorization changed in simulation');
+  return assembled;
+}
+
+/**
  * Enforce-mode simulation, auth and fee checks, signing, persistence and the single first send.
  * The request must be `awaiting_authorization`. A refusal before signing cancels the request
  * (nothing was signed); everything after signing is resolved by reconciliation only.
  */
 export async function submit(deps: ChainDeps, spec: SubmitSpec): Promise<TxRequest> {
+  try {
+    return await signAndSend(deps, spec);
+  } catch (e) {
+    // Also covers a signer lease that never came free: an unsigned request must not stay open, or
+    // whatever waits for it (a collection, a wallet) waits forever. Refused once anything is signed.
+    await cancelUnsigned(deps.db, spec.requestId);
+    throw e;
+  }
+}
+
+/** Ends a request nothing was signed for. True when it did; a signed or final request is untouched. */
+export async function cancelUnsigned(db: Db, requestId: string): Promise<boolean> {
+  return applyEvent(db, requestId, { type: 'cancel' }).then(
+    () => true,
+    () => false,
+  );
+}
+
+function signAndSend(deps: ChainDeps, spec: SubmitSpec): Promise<TxRequest> {
   return serialised(deps.db, `signer:${spec.signer.publicKey()}`, async (lease) => {
     const current = await getRequest(deps.db, spec.requestId);
     if (current.status !== 'awaiting_authorization')
@@ -105,18 +146,7 @@ export async function submit(deps: ChainDeps, spec: SubmitSpec): Promise<TxReque
       assertActive(deps, treasury ? 'grants' : 'sponsorship');
       const source = await deps.rpc.sourceAccount(spec.signer.publicKey());
       const tx = spec.build(source);
-      const sim = await deps.rpc.simulate(tx, 'enforce');
-      if (!sim.ok || !sim.assembled)
-        throw new KeoError(
-          'POLICY_REJECTED',
-          `simulation failed: ${sim.ok ? 'no result' : sim.error}`,
-        );
-      assembled = sim.assembled;
-      if (assembled.operations.length !== 1) throw new KeoError('POLICY_REJECTED', 'one operation');
-      const op = assembled.operations[0] as { auth?: xdr.SorobanAuthorizationEntry[] };
-      const got = (op.auth ?? []).map((a) => a.toXDR('base64')).join('|');
-      if (got !== spec.auth.map((a) => a.toXDR('base64')).join('|'))
-        throw new KeoError('POLICY_REJECTED', 'authorization changed in simulation');
+      assembled = await simulateEnforced(deps.rpc, tx, spec.auth);
       if (assembled.source !== spec.signer.publicKey())
         throw new KeoError('POLICY_REJECTED', 'source account');
       checkFee(spec.maxFee, assembled.fee);
@@ -136,8 +166,7 @@ export async function submit(deps: ChainDeps, spec: SubmitSpec): Promise<TxReque
         at: deps.now(),
       });
     } catch (e) {
-      // Nothing signed was stored: the request ends here and a new approval is needed.
-      await applyEvent(deps.db, spec.requestId, { type: 'cancel' }).catch(() => undefined);
+      // Nothing signed was stored: `submit` ends the request and a new approval is needed.
       if (e instanceof KeoError) throw e;
       throw new KeoError('CHAIN_UNAVAILABLE', msg(e));
     }

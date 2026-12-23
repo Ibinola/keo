@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { getAccountCollection } from '@keo/db';
+import { accountCollectionSummary, getAccountCollection } from '@keo/db';
 import { isKeoError } from '@keo/shared';
 import { AccountCollection } from '../../../../components/organizer/AccountCollection';
 import { getCurrentSession } from '../../../../server/auth/http';
+import { chainConfigured } from '../../../../server/chain/deps';
 import { getDb } from '../../../../server/db';
 import { WeddingOrganizer } from '../../../../components/contribute/Organizer';
 import { CollectionDetail } from '../../../../components/organizer/CollectionDetail';
@@ -21,10 +22,16 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     const s = await getCurrentSession();
     if (!s) redirect(`/sign-in?next=${encodeURIComponent(`/collections/${id}`)}`);
     try {
-      const c = await getAccountCollection(await getDb(), id, s.accountId);
+      const db = await getDb();
+      const [c, facts] = await Promise.all([
+        getAccountCollection(db, id, s.accountId),
+        accountCollectionSummary(db, id, s.accountId),
+      ]);
       return (
         <AccountCollection
           c={c}
+          facts={facts}
+          live={chainConfigured()}
           origin={process.env.NEXT_PUBLIC_APP_ORIGIN || null}
           closed={Date.now() >= c.deadlineUnix * 1000}
         />
@@ -41,7 +48,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!seed) return <CollectionDetail id={id} />;
   return (
     <div className="k-stack k-detail">
-      <DemoLabel>Example · made-up data</DemoLabel>
+      <DemoLabel>Simulated · made-up data</DemoLabel>
       <div className="k-row k-between">
         <h1 className="k-detail__title">{seed.title}</h1>
         <StatusBadge tone={seed.status.tone}>{seed.status.label}</StatusBadge>

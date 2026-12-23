@@ -4,6 +4,7 @@
 import 'server-only';
 import type { NextRequest } from 'next/server';
 import {
+  cancelCollection,
   cancelRecipientInvitation,
   getAttemptByRequest,
   getChainRequest,
@@ -17,7 +18,9 @@ import {
 import { KeoError } from '@keo/shared';
 import { getDb } from '../db';
 import { clientKey, getAuthConfig } from '../auth/http';
-import { getChainDeps } from './deps';
+import { getEnv } from '../env';
+import { forgetAffordability, walletAffordability, withTimeout } from './affordability';
+import { getAffordabilityDeps, getChainDeps } from './deps';
 import { deployWallet, walletStatus, type WalletView } from './wallet';
 import { tokenBalance, grantStatus, requestGrant, reconcileGrant, type GrantView } from './grants';
 import {
@@ -62,30 +65,39 @@ export const INVITE_TTL_SECONDS = 7 * 86_400;
 export interface WalletPayload {
   balanceBase: string | null;
   configured: boolean;
+  /** D57: new sponsored steps are switched off (said even where no sponsor is configured). */
+  paused: boolean;
   wallet: WalletView | null;
   grant: GrantView | null;
 }
 
+/** The balance shown on the wallet card is a convenience: past this it is left out, not waited for. */
+export const BALANCE_WAIT_MS = 5_000;
+
 export async function walletPayload(accountId: string): Promise<WalletPayload> {
+  const paused = getEnv().KEO_SPONSORSHIP === 'off';
   let deps;
   try {
     deps = await getChainDeps();
   } catch (e) {
     if (e instanceof KeoError && e.code === 'CHAIN_NOT_CONFIGURED')
-      return { configured: false, balanceBase: null, wallet: null, grant: null };
+      return { configured: false, paused, balanceBase: null, wallet: null, grant: null };
     throw e;
   }
   const wallet = await walletStatus(deps, accountId);
   const grant = deps.config.treasury ? await grantStatus(deps, accountId) : null;
-  // A failed balance read must not turn a successful setup or grant into a failed action.
+  // A failed or slow balance read must not turn a successful setup or grant into a failed action.
   const balanceBase =
     wallet.status === 'deployed' && wallet.address
-      ? await tokenBalance(deps, wallet.address)
+      ? await withTimeout(BALANCE_WAIT_MS, tokenBalance(deps, wallet.address))
           .then((n) => n.toString())
           .catch(() => null)
       : null;
-  return { configured: true, wallet, grant, balanceBase };
+  return { configured: true, paused, wallet, grant, balanceBase };
 }
+
+export const affordabilityPayload = async (accountId: string) =>
+  walletAffordability(await getAffordabilityDeps(), accountId);
 
 export async function walletAction(req: NextRequest, accountId: string, action: unknown) {
   const deps = await getChainDeps();
@@ -94,7 +106,11 @@ export async function walletAction(req: NextRequest, accountId: string, action: 
     if (deps.config.treasury) await reconcileGrant(deps, accountId);
   } else if (action === 'deploy') {
     assertActive(deps, 'sponsorship');
-    await locked(deps, `wallet:${accountId}`, () => deployWallet(deps, accountId));
+    try {
+      await locked(deps, `wallet:${accountId}`, () => deployWallet(deps, accountId));
+    } finally {
+      forgetAffordability(accountId);
+    }
   } else if (action === 'grant') await requestGrant(deps, { accountId, clientKey: clientKey(req) });
   else throw new KeoError('REQUEST_REFUSED', 'action');
   return walletPayload(accountId);
@@ -120,17 +136,31 @@ export async function collectionAction(
       const collection = await getChainCollection(db, collectionId);
       if (collection.organizerId !== accountId) throw new KeoError('NOT_FOUND');
       if (collection.state === 'accepted') await expireIfDue(await getChainDeps(), collectionId);
-      const r = await inviteRecipient(db, {
-        collectionId,
-        organizerId: accountId,
-        ttlSeconds: INVITE_TTL_SECONDS,
-      });
+      const r = await serialised(db, `collection:${collectionId}`, () =>
+        inviteRecipient(db, {
+          collectionId,
+          organizerId: accountId,
+          ttlSeconds: INVITE_TTL_SECONDS,
+        }),
+      );
       // The token is returned once, to the organizer, to share privately. Never logged.
       return { token: r.token, expiresAt: r.expiresAt.toISOString() };
     }
     case 'cancel-invite':
-      await cancelRecipientInvitation(db, { collectionId, organizerId: accountId });
+      await serialised(db, `collection:${collectionId}`, () =>
+        cancelRecipientInvitation(db, { collectionId, organizerId: accountId }),
+      );
       return { ok: true };
+    case 'cancel-collection': {
+      // Works without a network connection: nothing is sent. An acceptance that ran out is first
+      // recorded as such, so it does not hold the collection open.
+      const collection = await getChainCollection(db, collectionId);
+      if (collection.organizerId !== accountId) throw new KeoError('NOT_FOUND');
+      return serialised(db, `collection:${collectionId}`, async () => {
+        if (collection.state === 'accepted') await expireIfDue(await getChainDeps(), collectionId);
+        return cancelCollection(db, { collectionId, organizerId: accountId });
+      });
+    }
     case 'prepare': {
       const op = OPS[String(body.operation)];
       if (!op) throw new KeoError('REQUEST_REFUSED', 'operation');

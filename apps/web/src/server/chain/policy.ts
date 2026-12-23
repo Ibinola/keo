@@ -348,8 +348,12 @@ class FeeLimitError extends KeoError {
     'The test network fee is higher than Keo can cover right now. Nothing was sent. Please try again later.';
 }
 
+/** The one fee rule: the cap itself is allowed, one stroop more is not, and anything unreadable is not. */
+export const withinFeeCap = (maxFee: number, totalFee: string | number): boolean =>
+  String(totalFee).trim() !== '' && Number(totalFee) >= 0 && Number(totalFee) <= maxFee;
+
 export function checkFee(maxFee: number, totalFee: string | number): void {
-  if (!(Number(totalFee) <= maxFee))
+  if (!withinFeeCap(maxFee, totalFee))
     throw new FeeLimitError('POLICY_REJECTED', `fee ${totalFee} above the cap ${maxFee}`);
 }
 

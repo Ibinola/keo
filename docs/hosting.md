@@ -1,6 +1,6 @@
 # Hosting (Prompt 18)
 
-Status, 21 Dec 2026: **implementation ready, not deployed.** No Render resource exists and no DNS record has been changed. The domain `givewithkeo.com` was not registered on 21 Dec 2026 (the .com registry answered "No match" at 21:18 UTC). The maintainer plans to buy it through Spaceship and activate the paid Render resources around 25 Dec 2026. Nothing on this page is live until the [activation checklist](#activation-checklist-25-dec) is done and its checks pass.
+Status, 22 Dec 2026: **the public site is not deployed.** The domain `givewithkeo.com` is registered, and a separate invitation-only beta runs at `beta.givewithkeo.com` with sponsorship on and grants off ([beta.md](beta.md)). The production service described here does not exist yet. Nothing on this page is live until the [activation checklist](#activation-checklist-25-dec) is done and its checks pass.
 
 Decisions: D55 (Render and PostgreSQL, superseding the Supabase part of D26), D56 (durable coordination), D57 (operational switches), D58 (canonical origin and runtime). See [decisions.md](decisions.md).
 
@@ -67,7 +67,7 @@ Do these in order. Stop at the first failure and use [Rollback](#rollback-and-re
 1. Create a Render account, Hobby workspace, and connect GitHub with access to `Ibinola/keo` only.
 2. New, Blueprint, pick `Ibinola/keo`, branch `main`. Render reads [render.yaml](../render.yaml) and lists `keo-web` (Frankfurt, `0.5c-512mb`) and `keo-db` (Frankfurt, `0.1c-256mb`, PostgreSQL 18, 1 GB). Check both plans and regions before applying.
 3. Enter `FEE_SPONSOR_SECRET`, `TEST_FUNDS_TREASURY_SECRET` and `KEO_ENVELOPE_KEY` when prompted. Apply. Render creates the database first, then builds, runs `npm run db:migrate:hosted` and starts the service.
-4. Wait for the deploy to show Live. The pre-deploy log must say `applied: 0001_core.sql, …, 0009_coordination.sql`.
+4. Wait for the deploy to show Live. The pre-deploy log must say `applied: 0001_core.sql, …, 0010_archives.sql`.
 
 At this point the app answers only on `https://keo-web.onrender.com` (or the name Render assigned) and redirects every page to `https://givewithkeo.com`, which is not yet connected. That is expected.
 
@@ -129,8 +129,8 @@ Passkeys made on `localhost` do not work on `givewithkeo.com` (a passkey belongs
 
 ## Risks and limits
 
-- Not deployed. Every hosted claim above is from local tests against PostgreSQL 16 and 18 (CI), a hosted-mode production build on this machine, and Render's documentation, not from Render itself.
+- The apex service (`render.yaml`) is not deployed. Its claims come from local tests against PostgreSQL 16 and 18 (CI), a hosted-mode production build and Render's documentation. The private beta runs the same code on Render ([beta.md](beta.md)).
 - Render does not document the `X-Forwarded-For` shape. On the beta service (22 Dec) the rightmost entry was a rotating Cloudflare address, so with `KEO_PROXY_HOPS=1` one visitor was spread over many keys and visitors could share one: limits were looser, not only stricter. The beta Blueprint uses `2`. `render.yaml` still has `1`; change it once the beta check gives one steady key with and without a forged header.
 - One instance. Render's Basic database has no high availability; a database outage makes the app answer 503 on readiness and refuse writes.
-- The domain was unregistered on 21 Dec; until it is bought and verified, the public URL does not exist.
+- `givewithkeo.com` is registered; only the `beta` host points to Keo. The apex address does not.
 - Hosted grants depend on a funded hosted treasury (faucet, maintainer only).

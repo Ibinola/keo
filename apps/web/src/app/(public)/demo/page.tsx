@@ -21,7 +21,7 @@ export default async function Demo({ searchParams }: { searchParams: Promise<{ a
     <div className="k-container k-demo">
       <div className="k-demo__intro">
         <div className="k-row" style={{ ['--gap' as string]: 'var(--space-2)' }}>
-          <DemoLabel>Demo · made-up data</DemoLabel>
+          <DemoLabel>Simulated · made-up data</DemoLabel>
         </div>
         <h1 className="k-demo__title">Explore Nafiu&apos;s wedding</h1>
         <p className="k-muted">

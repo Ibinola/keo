@@ -292,8 +292,17 @@ export async function recordPotVerification(
     proof: Record<string, unknown>;
   },
 ): Promise<void> {
-  await db.query(
-    'insert into pot_verifications(collection_id, status, ledger, reason, proof) values ($1,$2,$3,$4,$5)',
+  // The indexer retries an unverified pot every few seconds. The table is append-only, so a repeat
+  // of the latest failure is recorded once per 10 minutes, not once per pass.
+  const added = await db.query(
+    `insert into pot_verifications(collection_id, status, ledger, reason, proof)
+     select $1::uuid, $2::text, $3::bigint, $4::text, $5::jsonb
+      where $2::text = 'verified' or not exists (
+        select 1 from (select status, reason, checked_at from pot_verifications
+                        where collection_id = $1::uuid order by checked_at desc limit 1) v
+         where v.status = $2::text and v.reason = $4::text
+           and v.checked_at > now() - interval '10 minutes')
+     returning 1`,
     [
       p.collectionId,
       p.status,
@@ -302,7 +311,7 @@ export async function recordPotVerification(
       JSON.stringify(p.proof),
     ],
   );
-  if (p.status === 'mismatch')
+  if (p.status === 'mismatch' && added.length > 0)
     await audit(db, {
       action: 'pot.verification_mismatch',
       subjectType: 'collection',

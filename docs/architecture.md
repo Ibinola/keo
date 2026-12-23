@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **confirmed at gate 1 (16 Dec 2026)** for the hackathon MVP. The factory and pot contracts (K07) are implemented, tested locally and deployed on Stellar Testnet ([deployment.md](deployment.md)); nothing else is built yet. "Validated" means a feasibility experiment passed within its tested boundary ([experiments.md](experiments.md)); it does not mean the product requirement is done ([requirements.md](requirements.md)). Decisions: D15 to D27 in [decisions.md](decisions.md).
+Status: **confirmed at gate 1 (16 Dec 2026)** for the hackathon MVP. The factory and pot contracts (K07) are implemented, tested locally and deployed on Stellar Testnet ([deployment.md](deployment.md)); the app, passkey wallets, fee sponsor, indexer and database were built on top of them afterwards ([progress.md](progress.md)). Status columns below record the state at gate 1. "Validated" means a feasibility experiment passed within its tested boundary ([experiments.md](experiments.md)); it does not mean the product requirement is done ([requirements.md](requirements.md)). Decisions: D15 to D27 in [decisions.md](decisions.md).
 
 ## Components and trust boundaries
 
@@ -105,16 +105,18 @@ The primary path is passkey on-chain authorization of a root call, the shape pro
 
 Four separate things, never inferred from one another:
 
-| Layer                           | What proves it                                                                 | Where it lives                                                 | Status                                   |
-| ------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------- | ---------------------------------------- |
-| WebAuthn authentication         | A verified passkey assertion for this RP ID and origin, with user verification | `passkey_credentials` (public key, counter), `auth_challenges` | Built (localhost)                        |
-| Keo account identity            | An opaque account id with a random user handle; a session cookie points to it  | `users`, `auth_sessions` (hash of the token only)              | Built                                    |
-| Stellar smart-account ownership | The passkey is a signer on the account's smart wallet (E4)                     | `wallets` (`pending`, no address, until deployed)              | Not built: sponsor milestone (Prompt 15) |
-| Per-transaction authorization   | A fresh passkey signature over that transaction's auth entry                   | Never stored; asked for at the moment of each on-chain action  | Not built                                |
+| Layer                           | What proves it                                                                 | Where it lives                                                 | Status            |
+| ------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------- | ----------------- |
+| WebAuthn authentication         | A verified passkey assertion for this RP ID and origin, with user verification | `passkey_credentials` (public key, counter), `auth_challenges` | Built (localhost) |
+| Keo account identity            | An opaque account id with a random user handle; a session cookie points to it  | `users`, `auth_sessions` (hash of the token only)              | Built             |
+| Stellar smart-account ownership | The passkey is a signer on the account's smart wallet (E4)                     | `wallets` (`pending`, no address, until deployed)              | Built (Testnet)   |
+| Per-transaction authorization   | A fresh passkey signature over that transaction's auth entry                   | Never stored; asked for at the moment of each on-chain action  | Built (Testnet)   |
 
 A session lets the server answer "which account is this?" and nothing more: it never approves a payment, a collection, a recipient acceptance or a payout. Every account-owned route reads the session on the server and derives the caller's roles (organizer, recipient, member number) from the collection rows; ids in a URL or body only select a record and are checked against those roles. Browser storage holds no session token or account data; the session cookie is HttpOnly.
 
 ## Collection lifecycle
+
+Cancelling, duplicating, archiving and what closing means: [lifecycle.md](lifecycle.md).
 
 `draft → invited → accepted → active → (deadline passed) → released → (late funds) → released`. Draft to invited live in Postgres; `accepted` is the factory `accepted` event; `active` starts at the factory `created` event, and only a registered pot that matches the draft is ever shown. From `active`, balances, released totals and payout counts are read from chain and indexed events, not stored as editable fields. A draft may be abandoned; an active collection cannot be edited or deleted.
 
@@ -157,6 +159,6 @@ Settlement amounts are exact integers in the token's confirmed decimals (7). Loc
 ## Judge experience (O3, K04, K19, D10, D26)
 
 - **Hosted (D26, approved 16 Dec):** live HTTPS link and passkey sign-up. "Create your own" uses Circle testnet USDC from a grant, with a second browser as recipient. The isolated pre-seeded wedding sessions (D10) are prepared in a pool in a hosted, labelled `KEOTEST` asset, because each wedding seed needs 33.75 units. One canonical wedding run in Circle USDC is recorded as evidence. Web app and indexer run as one long-lived Node service; the host is chosen at the hosting milestone.
-- **Fresh clone:** `npm ci && npm run demo`, Node 22.13, no Docker, no maintainer credentials. The script creates Friendbot-funded sponsor, issuer and seed accounts, issues `KEOTEST`, builds and deploys the factory with that session's allowlist, seeds the wedding scenario, starts the web app and indexer on localhost with a local PGlite database, and prints the factory, pot and transaction IDs.
+- **Fresh clone (D66):** `npm ci && npm run demo`, Node 22.13, no Docker, no credentials, no network. It starts the production app on loopback with its own database and no keys. Judges run a simulated collection by hand and can inspect recorded transactions. The original plan, a script that funds its own Testnet accounts and issues `KEOTEST`, was not built.
 - Each journey funds judges in the asset its pots settle in: "create your own" grants Circle testnet USDC; a seeded session is funded in that session's `KEOTEST`. Pots ignore other assets, so a mismatched grant would be stranded.
 - Every contract ID and hash in the README comes from our own runs (O7).

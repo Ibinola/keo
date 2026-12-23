@@ -21,6 +21,7 @@ import {
   createAttempt,
   createRequest,
   creditAttempts,
+  deployedWalletOf,
   getAccountWallet,
   getAttemptByRequest,
   getChainCollection,
@@ -60,6 +61,7 @@ import {
   withCreds,
 } from './policy';
 import { reconcilePot } from './reconcile';
+import { refuseCertainOverrun } from './fee-floor';
 import { checkSponsorLimits, recover, submit, type ChainDeps } from './sponsor';
 import { verificationView, verifyCollectionPot, type VerificationView } from './verify';
 
@@ -388,6 +390,7 @@ export async function prepareContribution(
   );
   if (!rec.ok) throw new KeoError('POLICY_REJECTED', `simulation: ${rec.error}`);
   const { entry, expiration } = checkTransferAuth(call, g.payer, rec.auth, rec.latestLedger);
+  await refuseCertainOverrun(deps, { call, wallet: g.payer, maxFee: CONTRIBUTION_MAX_FEE });
 
   const destination = memberAddress(g.pot, g.memberNumber);
   const { request, created } = await createRequest(deps.db, {
@@ -645,6 +648,8 @@ export async function contributionState(
 
 export interface ContributionsView {
   configured: true;
+  /** This account has a verified wallet, which paying and sending the payout both need. */
+  walletReady: boolean;
   verification: VerificationView;
   reconciliation:
     | (Omit<ReconciliationRecord, 'onChainBalanceBase' | 'projectedBase'> & {
@@ -703,6 +708,7 @@ export async function contributionsView(
     reconciliation?.outcome === 'reconciled';
   return {
     configured: true,
+    walletReady: (await deployedWalletOf(deps.db, accountId)) !== null,
     verification,
     reconciliation: reconciliation && {
       ...reconciliation,
@@ -760,7 +766,7 @@ export async function checkCollection(
   deps: ChainDeps,
   accountId: string,
   collectionId: string,
-): Promise<void> {
+): Promise<boolean> {
   const c = await getChainCollection(deps.db, collectionId).catch(() => {
     throw new KeoError('NOT_FOUND');
   });
@@ -772,7 +778,8 @@ export async function checkCollection(
     if (e instanceof KeoError && e.code === 'POT_UNVERIFIED') return null;
     throw e;
   });
-  if (!v) return; // recorded as mismatch or unavailable; views show it
+  if (!v) return false; // recorded as mismatch or unavailable; views show it
   await ensurePotStream(deps, v.pot, v.createdLedger);
-  await reconcilePot(deps, c.id, v.pot);
+  const result = await reconcilePot(deps, c.id, v.pot);
+  return result.outcome === 'reconciled';
 }

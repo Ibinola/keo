@@ -6,6 +6,7 @@ import { AccountLink } from '../../../../components/contribute/AccountLink';
 import { getCurrentSession } from '../../../../server/auth/http';
 import { getDb } from '../../../../server/db';
 import { Landing } from '../../../../components/contribute/Journey';
+import { PracticeGuideFor } from '../../../../components/practice/PracticeGuide';
 import { CODE_RE, LinkShell } from '../../../../components/shell/LinkShell';
 
 export const metadata: Metadata = { title: 'Collection', robots: { index: false } };
@@ -36,6 +37,7 @@ export default async function ContributionLink({ params }: { params: Promise<{ c
   if (!CODE_RE.test(code)) notFound();
   return (
     <LinkShell>
+      <PracticeGuideFor code={code} />
       <Landing code={code} />
     </LinkShell>
   );

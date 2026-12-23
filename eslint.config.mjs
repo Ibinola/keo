@@ -10,6 +10,7 @@ export default tseslint.config(
       'contracts/**',
       'experiments/**',
       'scripts/**',
+      'evidence/**',
       '.tools/**',
       'apps/web/next-env.d.ts',
     ],

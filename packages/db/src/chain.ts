@@ -288,6 +288,12 @@ export async function cancelRecipientInvitation(
       `update collection_offers set status = 'abandoned', updated_at = now() where collection_id = $1 and status = 'open'`,
       [c.id],
     );
+    await audit(tx, {
+      actorUserId: p.organizerId,
+      action: 'invitation.cancelled',
+      subjectType: 'collection',
+      subjectId: c.id,
+    });
   });
 }
 
@@ -358,9 +364,19 @@ export async function respondToRecipientInvitation(
     }
   })();
   return db.transaction(async (tx) => {
+    const of = (
+      await tx.query<{ collection_id: string }>(
+        `select collection_id from invitations where token_hash = $1 and kind = 'recipient'`,
+        [hash],
+      )
+    )[0];
+    if (!of) throw new KeoError('INVITATION_INVALID');
+    // The collection first, then its invitation: the order inviting and cancelling use, so an
+    // answer and a cancellation wait for each other instead of deadlocking.
+    const c = await getCollection(tx, of.collection_id, true);
     const row = (
       await tx.query<Raw>(
-        `select id, collection_id, expires_at, consumed_at, revoked_at, declined_at from invitations
+        `select id, expires_at, consumed_at, revoked_at, declined_at from invitations
           where token_hash = $1 and kind = 'recipient' for update`,
         [hash],
       )
@@ -369,7 +385,6 @@ export async function respondToRecipientInvitation(
       throw new KeoError('INVITATION_INVALID');
     if (new Date(row.expires_at as string).getTime() <= now.getTime())
       throw new KeoError('INVITATION_EXPIRED');
-    const c = await getCollection(tx, row.collection_id as string, true);
     if (c.state !== 'invitation_pending' || c.recipientId)
       throw new KeoError('INVITATION_INVALID', 'not awaiting a recipient');
     if (p.accountId === c.organizerId)
@@ -428,8 +443,9 @@ export async function releaseRecipient(
 export async function latestRecipientInvitation(db: Db, collectionId: string) {
   const r = (
     await db.query<Raw>(
-      `select created_at, expires_at, consumed_at, revoked_at, declined_at from invitations
-        where collection_id = $1 and kind = 'recipient' order by created_at desc limit 1`,
+      `select i.created_at, i.expires_at, i.consumed_at, i.revoked_at, i.declined_at, c.recipient_id
+         from invitations i join collections c on c.id = i.collection_id
+        where i.collection_id = $1 and i.kind = 'recipient' order by i.created_at desc limit 1`,
       [collectionId],
     )
   )[0];
@@ -441,7 +457,9 @@ export async function latestRecipientInvitation(db: Db, collectionId: string) {
     status: (r.declined_at
       ? 'declined'
       : r.consumed_at
-        ? 'used'
+        ? r.recipient_id
+          ? 'used'
+          : 'revoked' // they had joined, and the organizer cancelled after that
         : r.revoked_at
           ? 'revoked'
           : expired
@@ -534,6 +552,15 @@ export async function createOffer(db: Db, o: Omit<OfferRow, 'id' | 'status'>): P
       ),
     ),
   );
+}
+
+/** When each offer ever made for a collection ends (an offer differs from the others only by this). */
+export async function offerExpiries(db: Db, collectionId: string): Promise<Set<bigint>> {
+  const rows = await db.query<{ at: string }>(
+    'select expires_at_unix::text as at from collection_offers where collection_id = $1',
+    [collectionId],
+  );
+  return new Set(rows.map((r) => BigInt(r.at)));
 }
 
 export async function setOfferStatus(

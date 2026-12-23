@@ -107,6 +107,14 @@ export class FakeChain implements ChainRpc {
   scanWindow = 10_000;
   headExclusive = false;
   passphrase: string = CHAIN.network;
+  /** Record mode prices a classic account's approval at the longest lifetime (0: ignore). */
+  approvalOverestimate = 0;
+  /** Ledgers left on wallets' rule entries, and what renewing both costs when it is due. */
+  walletLife = 518_400;
+  renewalFee = 0;
+  /** Reported by successive simulations when set (the price moved between ledgers). */
+  simLedgers: number[] = [];
+  simulations: string[] = [];
 
   constructor(now: number) {
     this.now = now;
@@ -421,26 +429,49 @@ export class FakeChain implements ChainRpc {
   async simulate(tx: Transaction, mode: 'record' | 'enforce'): Promise<SimResult> {
     if (this.down) throw new Error('connect ECONNREFUSED');
     const op = tx.operations[0] as unknown as {
+      type: string;
+      extendTo?: number;
       func: xdr.HostFunction;
       auth?: xdr.SorobanAuthorizationEntry[];
     };
+    const at = this.simLedgers.shift() ?? this.ledger;
+    if (op.type === 'extendFootprintTtl') {
+      this.simulations.push(`renew:${op.extendTo}`);
+      return {
+        ok: true,
+        auth: [],
+        retval: null,
+        minResourceFee: String(5_853 + (op.extendTo! > this.walletLife ? this.renewalFee : 0)),
+        assembled: null,
+        latestLedger: at,
+      };
+    }
     const rule = this.rules(op.func);
     if (rule) return { ok: false, error: rule };
     const { fn } = this.kind(op.func);
+    this.simulations.push(`${mode}:${fn}`);
     if (mode === 'record')
       return {
         ok: true,
         auth: this.recordAuth(tx, op.func),
         retval: null,
-        minResourceFee: '0',
+        minResourceFee: String(
+          (this.fees[fn] ?? 100_000) +
+            (fn === 'deploy'
+              ? this.approvalOverestimate
+              : Math.floor((this.approvalOverestimate * 72) / 76)),
+        ),
         assembled: null,
-        latestLedger: this.ledger,
+        latestLedger: at,
       };
     for (const a of op.auth ?? []) {
       const bad = this.checkAuth(a);
       if (bad) return { ok: false, error: bad };
     }
-    const fee = this.fees[fn] ?? 100_000;
+    // A passkey approval also renews the wallet's entries when they are due (OZ v0.8.0).
+    const renews = fn !== 'deploy' && (op.auth ?? []).some((a) => this.approvedByWallet(a));
+    const fee =
+      (this.fees[fn] ?? 100_000) + (renews && this.walletLife < 501_120 ? this.renewalFee : 0);
     const assembled = TransactionBuilder.cloneFrom(tx, {
       fee: '100',
       sorobanData: new SorobanDataBuilder().setResourceFee(fee).build(),
@@ -451,8 +482,18 @@ export class FakeChain implements ChainRpc {
       retval: null,
       minResourceFee: String(fee),
       assembled,
-      latestLedger: this.ledger,
+      latestLedger: at,
     };
+  }
+
+  private approvedByWallet(a: xdr.SorobanAuthorizationEntry): boolean {
+    if (a.credentials.type === 'sorobanCredentialsSourceAccount') return false;
+    return StrKey.isValidContract(Address.fromScAddress(addressCreds(a).address).toString());
+  }
+
+  async lifetimes(keys: xdr.LedgerKey[]) {
+    if (this.down) throw new Error('connect ECONNREFUSED');
+    return keys.map(() => this.walletLife);
   }
 
   async send(tx: Transaction) {

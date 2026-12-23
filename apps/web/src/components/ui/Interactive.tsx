@@ -19,6 +19,8 @@ import { Button, IconButton } from './Button';
 export interface TabDef {
   id: string;
   label: string;
+  /** How many things are in it, shown beside the label. */
+  count?: number;
   content: ReactNode;
 }
 
@@ -26,13 +28,19 @@ export function Tabs({
   tabs,
   label,
   initial,
+  onSelect,
 }: {
   tabs: readonly TabDef[];
   label: string;
   initial?: string;
+  onSelect?: (id: string) => void;
 }) {
   const base = useId();
   const [active, setActive] = useState(initial ?? tabs[0]?.id ?? '');
+  const select = (id: string) => {
+    setActive(id);
+    onSelect?.(id);
+  };
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const index = Math.max(
     0,
@@ -54,16 +62,17 @@ export function Tabs({
             aria-controls={`${base}-panel-${t.id}`}
             tabIndex={i === index ? 0 : -1}
             className="k-tabs__tab"
-            onClick={() => setActive(t.id)}
+            onClick={() => select(t.id)}
             onKeyDown={(e) => {
               const n = nextTabIndex(index, e.key, tabs.length);
               if (n === null) return;
               e.preventDefault();
-              setActive(tabs[n]!.id);
+              select(tabs[n]!.id);
               refs.current[n]?.focus();
             }}
           >
             {t.label}
+            {t.count !== undefined && <span className="k-tabs__n k-num"> {t.count}</span>}
           </button>
         ))}
       </div>

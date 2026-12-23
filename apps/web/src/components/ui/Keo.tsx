@@ -21,7 +21,7 @@ export function TestnetBanner() {
 }
 
 /** Marks synthetic content. Use on every preview built from fixture data. */
-export function DemoLabel({ children = 'Demo data' }: { children?: ReactNode }) {
+export function DemoLabel({ children = 'Simulated' }: { children?: ReactNode }) {
   return (
     <span className="k-demo-label">
       <FlaskConical aria-hidden size={14} />
@@ -52,13 +52,20 @@ export function Disclosure({
 }
 
 /** Locked terms reminder: the collection's rules and recipient cannot change once active. */
-export function LockedTerms({ recipient }: { recipient: string }) {
+export function LockedTerms({
+  recipient,
+  accepted = true,
+}: {
+  recipient: string;
+  /** False while an invitation is still waiting for an answer. */
+  accepted?: boolean;
+}) {
   return (
     <p className="k-locked">
       <Lock aria-hidden size={16} />
       <span>
-        Terms are locked. Money can only be sent to <strong>{recipient}</strong>, who accepted this
-        collection.
+        Terms are locked. Money can only be sent to <strong>{recipient}</strong>
+        {accepted ? ', who accepted this collection.' : ', who has to accept before it opens.'}
       </span>
     </p>
   );

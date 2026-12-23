@@ -7,19 +7,19 @@
 // authenticator. They prove the interface's behaviour only, never a payment, Touch ID or a phone.
 //
 // Usage: npm run build && npm run test:ui   (needs Google Chrome; KEO_UI_PORT overrides port 3240)
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
-import { rmSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { Keypair } from '@stellar/stellar-sdk';
 import { chromium } from 'playwright-core';
+import { createDemoDatabase } from '../../../scripts/demo-db.mjs';
+import { portIsFree } from '../../../scripts/demo-env.mjs';
+import { BROWSER, startServer, withCleanup } from './suite-process.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const PORT = Number(process.env.KEO_UI_PORT ?? 3240);
 const BASE = `http://localhost:${PORT}`;
-const DB_DIR = `.local/ui-e2e-${process.pid}`;
 const WIDTHS = [320, 375, 390, 768, 1024, 1440];
 let failures = 0;
 let passes = 0;
@@ -35,35 +35,24 @@ async function step(name, fn) {
   }
 }
 
-const portFree = () =>
-  new Promise((r) => {
-    const s = createServer();
-    s.once('error', () => r(false));
-    s.listen(PORT, () => s.close(() => r(true)));
+function seed(dir) {
+  const out = execFileSync(process.execPath, ['--import', 'tsx', 'apps/web/test/ui-seed.ts', dir], {
+    cwd: ROOT,
+    env: { ...process.env, TSX_TSCONFIG_PATH: 'apps/web/test/tsconfig.json' },
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
   });
-
-function seed() {
-  const out = execFileSync(
-    process.execPath,
-    ['--import', 'tsx', 'apps/web/test/ui-seed.ts', DB_DIR],
-    {
-      cwd: ROOT,
-      env: { ...process.env, TSX_TSCONFIG_PATH: 'apps/web/test/tsconfig.json' },
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'inherit'],
-    },
-  );
   return JSON.parse(out.trim().split('\n').at(-1));
 }
 
-function startServer() {
-  return spawn(resolve(ROOT, 'node_modules', '.bin', 'next'), ['start', '-p', String(PORT)], {
+const startKeo = (dir) =>
+  startServer(resolve(ROOT, 'node_modules', '.bin', 'next'), ['start', '-p', String(PORT)], {
     cwd: resolve(ROOT, 'apps', 'web'),
     env: {
       ...process.env,
       NODE_ENV: 'production',
       KEO_APP_ENV: 'local',
-      KEO_PGLITE_DIR: DB_DIR,
+      KEO_PGLITE_DIR: dir,
       KEO_WEBAUTHN_ORIGINS: BASE,
       DATABASE_URL: '',
       KEO_INDEXER: 'off',
@@ -72,19 +61,7 @@ function startServer() {
       TEST_FUNDS_TREASURY_SECRET: Keypair.random().secret(),
       KEO_ENVELOPE_KEY: randomBytes(32).toString('base64'),
     },
-    stdio: 'ignore',
-    detached: true, // own process group, so stop() also ends next-server's child process
   });
-}
-
-async function stop(child) {
-  if (child.exitCode !== null) return;
-  const exited = new Promise((r) => child.once('exit', r));
-  process.kill(-child.pid, 'SIGTERM');
-  const timer = setTimeout(() => process.kill(-child.pid, 'SIGKILL'), 8_000);
-  await exited;
-  clearTimeout(timer);
-}
 
 /** Runs in the page: everything that is wrong with the current layout. */
 function inspect() {
@@ -160,23 +137,16 @@ function contrast() {
   return [...bad];
 }
 
-if (!(await portFree())) throw new Error(`port ${PORT} is in use; set KEO_UI_PORT`);
-const data = seed();
-const server = startServer();
-const browser = await chromium.launch({ channel: 'chrome' });
-
-try {
-  for (let i = 0; ; i++) {
-    if (
-      await fetch(`${BASE}/api/health`).then(
-        (r) => r.ok,
-        () => false,
-      )
-    )
-      break;
-    if (i > 80) throw new Error('server did not start');
-    await new Promise((r) => setTimeout(r, 250));
-  }
+if (!(await portIsFree(PORT))) throw new Error(`port ${PORT} is in use; set KEO_UI_PORT`);
+await withCleanup(async (own) => {
+  const db = createDemoDatabase(ROOT, PORT, undefined, 'ui-e2e');
+  own(db.remove, db.remove);
+  const data = seed(db.dir);
+  const server = startKeo(db.dir);
+  own(server.stop, server.kill);
+  const browser = await chromium.launch(BROWSER);
+  own(() => browser.close());
+  await server.ready(`${BASE}/api/health`);
 
   const open = async (who, options = {}) => {
     const context = await browser.newContext({
@@ -194,6 +164,11 @@ try {
     [null, '/how-it-works'],
     [null, '/faq'],
     [null, '/demo'],
+    [null, '/start'],
+    [null, '/evidence?step=4'],
+    [null, '/about-demo'],
+    [null, '/create'],
+    [null, '/collections'],
     [null, '/sign-in?mode=create'],
     [null, '/activity'],
     [null, '/does-not-exist'],
@@ -203,13 +178,22 @@ try {
     ['member', `/c/${c.fixed.code}`],
     ['member', `/c/${c.flexible.code}`],
     ['member', '/collections'],
+    ['organizer', '/collections?tab=history'],
+    ['newcomer', '/collections?tab=drafts'],
+    ['organizer', `/collections/${c.uninvited.id}`],
+    ['organizer', `/collections/${c.cancelled.id}`],
     ['member', '/activity'],
     ['member', '/profile'],
     ['organizer', `/collections/${c.minimum.id}`],
     ['organizer', `/collections/${c.locked.id}`],
     ['recipient', `/collections/${c.minimum.id}`],
     ['flexOrganizer', `/collections/${c.flexible.id}`],
+    ['progressOrganizer', `/collections/${c.progress.id}`],
     ['organizer', '/create'],
+    ['organizerNoWallet', `/collections/${c.toInvite.id}`],
+    ['recipientNoWallet', `/collections/${c.accepting.id}`],
+    ['waitingRecipient', `/collections/${c.waiting.id}`],
+    ['recipientNoWallet', `/c/${c.flexible.code}`],
   ];
   const settle = async (page, path) => {
     await page.goto(path, { waitUntil: 'networkidle' });
@@ -301,6 +285,222 @@ try {
     await mine.close();
   });
 
+  await step('collections: three tabs with counts, keyboard, address and no jumping', async () => {
+    const context = await open('organizer', { viewport: { width: 375, height: 812 } });
+    const page = await context.newPage();
+    await settle(page, '/collections');
+    const tabs = page.getByRole('tablist', { name: 'Your collections' }).getByRole('tab');
+    assert.deepEqual(await tabs.allInnerTexts(), ['Active 4', 'Drafts 0', 'History 1']);
+    const top = () => tabs.first().evaluate((e) => e.getBoundingClientRect().top + window.scrollY);
+    const start = await top();
+    await tabs.first().focus();
+    await page.keyboard.press('ArrowRight');
+    await page.getByRole('heading', { name: 'No drafts' }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('tab'), 'drafts');
+    assert.deepEqual([await top(), await page.evaluate(() => window.scrollY)], [start, 0]);
+    await page.keyboard.press('End');
+    await page.getByRole('heading', { name: 'Archived' }).waitFor();
+    assert.deepEqual([await top(), await page.evaluate(() => window.scrollY)], [start, 0]);
+    await page.reload();
+    await page.getByRole('link', { name: 'Old notice board, Cancelled, Archived' }).click();
+    await page.locator('main a[href="/collections?tab=history"]').click();
+    await page.getByRole('heading', { name: 'Archived' }).waitFor();
+    await context.close();
+  });
+
+  await step(
+    'closed, and the network cannot be reached: said plainly, and not archived',
+    async () => {
+      const context = await open('closedOrganizer', { viewport: { width: 375, height: 812 } });
+      const page = await context.newPage();
+      await settle(page, `/collections/${data.collections.closed.id}`);
+      const flag = page.getByText('Balance not confirmed', { exact: true });
+      await page.getByText('The closing date has passed and nothing was collected.').waitFor();
+      assert.equal(await flag.count(), 0);
+      // The server has no network here (see STELLAR_RPC_URL): the check archiving needs cannot finish.
+      await page.getByRole('button', { name: 'Archive', exact: true }).click();
+      await page.getByText(/so this collection was not archived/).waitFor();
+      await flag.waitFor();
+      await page.getByText('The network could not be reached').first().waitFor(); // the panel agrees
+      await page.getByText(/money that arrived late may not show yet.*last confirmed on/).waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Restore', exact: true }).count(), 0);
+      await settle(page, '/collections?tab=history');
+      await page
+        .getByRole('link', { name: 'Farewell card for Coach Bello, Closed, Balance not confirmed' })
+        .waitFor();
+      await context.close();
+    },
+  );
+
+  await step('late money is easy to find: in Active, labelled, for everyone in it', async () => {
+    for (const who of ['flexOrganizer', 'member']) {
+      const context = await open(who);
+      const page = await context.newPage();
+      await settle(page, '/collections');
+      const card = page.getByRole('link', { name: /^Support for Mama Ngozi, Active, Paid out/ });
+      assert.match(await card.getAttribute('aria-label'), /2\.00 test USDC to send/);
+      await context.close();
+    }
+  });
+
+  await step(
+    'a cancelled invitation explains itself; an old tab cannot undo a cancel',
+    async () => {
+      const context = await open('organizer', { viewport: { width: 375, height: 812 } });
+      const page = await context.newPage();
+      const old = await context.newPage();
+      const path = `/collections/${c.uninvited.id}`;
+      await settle(old, path);
+      await settle(page, path);
+      await page.getByRole('heading', { name: 'You cancelled the invitation' }).waitFor();
+      for (const name of ['Invite again', 'Duplicate and edit', 'Cancel collection'])
+        assert.equal(await page.getByRole('button', { name }).count(), 1, name);
+
+      // Invite again, then cancel only the invitation: the same choices return, with focus on them.
+      await page.getByRole('button', { name: 'Invite again' }).click();
+      await page.getByText('Private invitation link').waitFor();
+      await page.getByRole('button', { name: 'Cancel invitation' }).click();
+      const heading = page.getByRole('heading', { name: 'You cancelled the invitation' });
+      await heading.waitFor();
+      assert.ok(await heading.evaluate((e) => e === document.activeElement));
+
+      // Escape leaves the confirmation without cancelling, and focus returns to the button.
+      const ask = page.getByRole('button', { name: 'Cancel collection' });
+      await ask.click();
+      await page.getByRole('heading', { name: 'Cancel this collection for good?' }).waitFor();
+      await page.keyboard.press('Escape');
+      assert.ok(await ask.evaluate((e) => e === document.activeElement));
+      await ask.click();
+      // Two quick taps are one cancellation.
+      await page.getByRole('button', { name: 'Yes, cancel it' }).dblclick();
+      await page.getByText('Cancelled', { exact: true }).first().waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Invite again' }).count(), 0);
+
+      // The other tab still shows the old choices: the server refuses, and the page catches up.
+      await old.getByRole('button', { name: 'Invite again' }).click();
+      await old.getByText('Cancelled', { exact: true }).first().waitFor();
+      assert.equal(await old.getByText('Private invitation link').count(), 0);
+      await context.close();
+    },
+  );
+
+  // ---- Share progress (K16). WhatsApp is a stand-in page: nothing leaves this machine.
+  const progressPage = async (who, id, init) => {
+    const context = await open(who, { viewport: { width: 375, height: 812 } });
+    if (init) await context.addInitScript(init);
+    const opened = [];
+    await context.route('https://wa.me/**', (route) => {
+      opened.push(route.request().url());
+      return route.fulfill({ contentType: 'text/html', body: 'stand-in' });
+    });
+    const page = await context.newPage();
+    await settle(page, `/collections/${id}`);
+    const ask = page.getByRole('button', { name: 'Share progress' });
+    return {
+      context,
+      page,
+      ask,
+      opened,
+      preview: page.getByRole('region', { name: 'Message preview' }),
+    };
+  };
+
+  await step('share progress: matches the page, and WhatsApp opens only on a tap', async () => {
+    const p = await progressPage('progressOrganizer', c.progress.id);
+    assert.equal(await p.preview.count(), 0);
+    await p.ask.click();
+    const text = await p.preview.innerText();
+    const card = await p.page.locator('#overview .k-total').innerText();
+    assert.match(card, /4\.125 test USDC/);
+    assert.match(text, /Total collected: 4\.125 test USDC \(about ₦6,600, /);
+    assert.match(card, /3\.125 test USDC already sent to Nafiu/);
+    assert.match(text, /Already sent to Nafiu: 3\.125 test USDC\./);
+    assert.match(text, /2 members have contributed so far, out of 4 expected\./);
+    assert.match(text, /1 member has paid in full\.\n1 member has paid part\./);
+    assert.match(text, /still to pay: Benard, Halima\./);
+    assert.ok(!text.includes(c.progress.code) && !text.includes('http'), text);
+    for (const width of WIDTHS) {
+      await p.page.setViewportSize({ width, height: 812 });
+      assert.deepEqual(await p.page.evaluate(inspect), [], `at ${width}`);
+    }
+    assert.deepEqual(await p.page.evaluate(contrast), []);
+    assert.deepEqual(p.opened, []);
+    await p.page.setViewportSize({ width: 375, height: 812 });
+    if (process.env.KEO_UI_SHOTS) {
+      await p.preview.scrollIntoViewIfNeeded();
+      await p.page.screenshot({ path: `${process.env.KEO_UI_SHOTS}/progress-375.png` });
+    }
+    const [chat] = await Promise.all([
+      p.context.waitForEvent('page'),
+      p.page.getByRole('link', { name: 'Open WhatsApp' }).click(),
+    ]);
+    await chat.waitForLoadState();
+    assert.equal(p.opened.length, 1);
+    assert.equal(new URL(p.opened[0]).searchParams.get('text'), text);
+    await p.context.close();
+  });
+
+  await step(
+    'share progress: copy gives the same text; if blocked, it can be selected',
+    async () => {
+      const ok = await progressPage('progressOrganizer', c.progress.id, () => {
+        Object.defineProperty(window.navigator, 'clipboard', {
+          value: { writeText: async (t) => void (window.copied = t) },
+        });
+      });
+      await ok.ask.click();
+      await ok.page.getByRole('button', { name: 'Copy text' }).click();
+      await ok.page.getByText('Copied. Paste it into WhatsApp or any chat.').waitFor();
+      assert.equal(await ok.page.evaluate(() => window.copied), await ok.preview.innerText());
+      await ok.context.close();
+
+      const no = await progressPage('progressOrganizer', c.progress.id, () => {
+        Object.defineProperty(window.navigator, 'clipboard', {
+          value: { writeText: () => Promise.reject(new Error('blocked')) },
+        });
+        document.execCommand = () => false;
+      });
+      await no.ask.focus();
+      await no.page.keyboard.press('Enter');
+      await no.page.getByRole('button', { name: 'Copy text' }).press('Enter');
+      const field = no.page.getByRole('textbox', { name: /Select this text and copy it/ });
+      await field.waitFor();
+      assert.equal(await field.inputValue(), await no.preview.innerText());
+      assert.ok(
+        await field.evaluate(
+          (e) =>
+            e === document.activeElement &&
+            e.selectionStart === 0 &&
+            e.selectionEnd === e.value.length,
+        ),
+      );
+      assert.deepEqual(await no.page.evaluate(inspect), []);
+      assert.deepEqual([...ok.opened, ...no.opened], []);
+      await no.context.close();
+    },
+  );
+
+  await step(
+    'share progress: a lone gift stays private, and only the organizer has it',
+    async () => {
+      const p = await progressPage('flexOrganizer', c.flexible.id);
+      await p.ask.click();
+      const text = await p.preview.innerText();
+      assert.match(text, /The total is not shown while only one member has contributed/);
+      assert.ok(!/123|₦|Ada/.test(text), text);
+      await p.context.close();
+      for (const [who, id] of [
+        ['member', c.flexible.id],
+        ['progressRecipient', c.progress.id],
+      ]) {
+        const q = await progressPage(who, id);
+        await q.page.getByRole('heading', { level: 1 }).waitFor();
+        assert.equal(await q.ask.count(), 0, who);
+        await q.context.close();
+      }
+    },
+  );
+
   // ---- Payment panel. The answers below are scripted; the server is never asked to move money.
   const panel = `**/api/collections/${c.fixed.id}/contributions`;
 
@@ -340,6 +540,7 @@ try {
     const view = () => ({
       ...base,
       open: true,
+      walletReady: script.walletReady ?? base.walletReady,
       verification: { ...base.verification, status: 'verified', checkedAt: now },
       reconciliation: {
         outcome: 'reconciled',
@@ -376,6 +577,7 @@ try {
       log.push(body);
       if (body.action === 'verify') return route.fulfill({ json: view() });
       if (body.action === 'prepare') {
+        if (script.prepare) return script.prepare(route);
         state.attempts = [attempt('awaiting_approval')];
         return route.fulfill({
           json: {
@@ -565,10 +767,378 @@ try {
     assert.equal(p.log.filter((b) => b.action === 'approve').length, 0);
     await p.context.close();
   });
-} finally {
-  await browser.close();
-  await stop(server);
-  rmSync(resolve(ROOT, DB_DIR), { recursive: true, force: true });
-}
+
+  // ---- Wallet setup. The affordability answers are scripted except where a step says otherwise.
+  const quote = (state, fee = null) => ({
+    state,
+    feeStroops: fee,
+    capStroops: '1100000',
+    checkedAt: new Date().toISOString(),
+  });
+  /** A phone-sized profile of an account without a wallet. `script.quote(n)` answers check n. */
+  const walletPage = async (script, { anchoring = true } = {}) => {
+    const context = await open('newcomer', {
+      viewport: { width: 375, height: 667 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    await page.clock.install();
+    if (!anchoring)
+      // Safari's position: no scroll anchoring, and the browser says so.
+      await page.addInitScript(() => {
+        const supports = globalThis.CSS.supports.bind(globalThis.CSS);
+        globalThis.CSS.supports = (...a) => (a[0] === 'overflow-anchor' ? false : supports(...a));
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.overflowAnchor = 'none';
+          document.body.style.overflowAnchor = 'none';
+        });
+      });
+    const seen = { quotes: 0, deploys: 0 };
+    await page.route('**/api/wallet/affordability', async (route) => {
+      seen.quotes++;
+      const a = script.quote(seen.quotes);
+      if (a === 'fail') return route.abort('internetdisconnected');
+      return route.fulfill({ json: a });
+    });
+    await page.route('**/api/wallet', async (route) => {
+      if (route.request().method() === 'GET') {
+        if (!script.wallet) return route.continue();
+        return route.fulfill({ json: script.wallet() });
+      }
+      seen.deploys++;
+      return script.deploy(route);
+    });
+    await page.goto('/profile');
+    /** Leaves for `ms`, then comes back to the tab. */
+    const comeBack = async (ms) => {
+      await page.clock.fastForward(ms);
+      await page.evaluate(() => document.dispatchEvent(new globalThis.Event('visibilitychange')));
+    };
+    const card = page.locator('[data-wallet-setup]');
+    const shows = (state) => page.locator(`[data-wallet-setup="${state}"]`).waitFor();
+    return { context, page, seen, comeBack, card, shows };
+  };
+  const setUp = 'Set up my test wallet';
+
+  await step('wallet: an unreachable network is said plainly (real server answer)', async () => {
+    const context = await open('newcomer', { viewport: { width: 375, height: 667 } });
+    const page = await context.newPage();
+    await page.goto('/profile');
+    await page.getByText('Keo cannot check the test network right now').waitFor();
+    assert.equal(await page.getByRole('button', { name: setUp }).count(), 0);
+    await context.close();
+  });
+
+  await step('wallet: too expensive says why, offers no setup and promises nothing', async () => {
+    const p = await walletPage({ quote: () => quote('too-expensive', '336856211') });
+    await p.shows('too-expensive');
+    const text = await p.card.innerText();
+    assert.match(text, /asks about 33\.686 test XLM/);
+    assert.match(text, /pays up to 0\.11/);
+    assert.match(text, /cannot notify you/);
+    assert.equal(await p.page.getByRole('button', { name: setUp }).count(), 0);
+    assert.equal(p.seen.deploys, 0);
+    // A second tap straight away is answered here, without another request.
+    await p.page.getByRole('button', { name: 'Check again' }).tap();
+    await p.page.getByText('Keo checked a moment ago').waitFor();
+    assert.equal(p.seen.quotes, 1);
+    await p.context.close();
+  });
+
+  await step('wallet: paused shows its own status and never reads the network', async () => {
+    const p = await walletPage({
+      quote: () => quote('affordable', '426370'),
+      wallet: () => ({ configured: false, paused: true, wallet: null, grant: null }),
+    });
+    await p.page.getByText('Wallet setup is paused').waitFor();
+    await p.comeBack(20 * 60_000);
+    assert.equal(p.seen.quotes, 0);
+    assert.equal(await p.page.getByRole('button', { name: setUp }).count(), 0);
+    await p.context.close();
+  });
+
+  await step(
+    'wallet: coming back checks again only after the cooldown, and sends nothing',
+    async () => {
+      const p = await walletPage({
+        quote: (n) =>
+          n === 1 ? quote('too-expensive', '336856211') : quote('affordable', '426370'),
+      });
+      await p.shows('too-expensive');
+      await p.comeBack(2 * 60_000);
+      await p.page.waitForTimeout(150);
+      assert.equal(p.seen.quotes, 1, 'too soon');
+      await p.comeBack(4 * 60_000);
+      await p.shows('affordable');
+      assert.equal(p.seen.quotes, 2);
+      assert.equal(p.seen.deploys, 0, 'an affordable answer never sets anything up by itself');
+      await p.context.close();
+    },
+  );
+
+  await step(
+    'wallet: an old answer is read again on tap, and a higher price stops the setup',
+    async () => {
+      const p = await walletPage({
+        quote: (n) =>
+          n === 1 ? quote('affordable', '426370') : quote('too-expensive', '336856211'),
+        deploy: (route) => route.abort(),
+      });
+      await p.shows('affordable');
+      await p.page.clock.fastForward(6 * 60_000);
+      await p.page.getByRole('button', { name: setUp }).tap();
+      await p.shows('too-expensive');
+      assert.equal(p.seen.quotes, 2);
+      assert.equal(p.seen.deploys, 0);
+      await p.context.close();
+    },
+  );
+
+  await step(
+    'wallet: repeated taps send one setup; a refusal is shown and not repeated',
+    async () => {
+      const p = await walletPage({
+        quote: (n) =>
+          n === 1 ? quote('affordable', '426370') : quote('too-expensive', '336856211'),
+        deploy: async (route) => {
+          await new Promise((r) => setTimeout(r, 200));
+          return route.fulfill({
+            status: 422,
+            json: { error: { code: 'POLICY_REJECTED', message: 'The fee is too high right now.' } },
+          });
+        },
+      });
+      await p.shows('affordable');
+      await p.page.getByRole('button', { name: setUp }).evaluate((b) => {
+        for (let i = 0; i < 5; i++) b.click();
+      });
+      await p.page.getByText('The fee is too high right now.').waitFor();
+      await p.shows('too-expensive');
+      await p.comeBack(10 * 60_000);
+      await p.page.waitForTimeout(150);
+      assert.equal(p.seen.deploys, 1);
+      await p.context.close();
+    },
+  );
+
+  await step('wallet: a lost connection during setup is not retried by itself', async () => {
+    const p = await walletPage({
+      quote: () => quote('affordable', '426370'),
+      deploy: (route) => route.abort('internetdisconnected'),
+    });
+    await p.shows('affordable');
+    await p.page.getByRole('button', { name: setUp }).tap();
+    await p.page.getByText('The connection dropped before Keo could confirm').waitFor();
+    await p.comeBack(10 * 60_000);
+    await p.page.evaluate(() => window.dispatchEvent(new globalThis.Event('online')));
+    await p.page.waitForTimeout(150);
+    assert.equal(p.seen.deploys, 1);
+    await p.context.close();
+  });
+
+  for (const anchoring of [true, false])
+    await step(
+      `wallet: a new answer keeps the reader's place on a phone (${anchoring ? 'browser anchoring' : 'without anchoring, as Safari'})`,
+      async () => {
+        const p = await walletPage(
+          {
+            quote: (n) =>
+              n === 2 ? quote('affordable', '426370') : quote('too-expensive', '336856211'),
+          },
+          { anchoring },
+        );
+        await p.shows('too-expensive');
+        // Looking at the card: the page must not move, and focus stays on the pressed button.
+        await p.card.scrollIntoViewIfNeeded();
+        const button = p.card.getByRole('button').first();
+        await button.focus();
+        const y = await p.page.evaluate(() => window.scrollY);
+        await p.comeBack(6 * 60_000);
+        await p.shows('affordable');
+        assert.equal(await p.page.evaluate(() => window.scrollY), y);
+        assert.equal(await button.evaluate((b) => b === document.activeElement), true);
+        // Reading below the card: what is on screen stays where it is while the card above grows.
+        await p.page.addStyleTag({ content: 'body { padding-bottom: 1200px }' });
+        const end = p.page.getByRole('button', { name: 'Sign out' }).first();
+        await end.evaluate((b) =>
+          window.scrollTo({
+            top: b.getBoundingClientRect().top + window.scrollY - 80,
+            behavior: 'instant',
+          }),
+        );
+        const above = await p.card.evaluate((c) => c.getBoundingClientRect().bottom <= 0);
+        assert.equal(above, true, 'the card is above the screen');
+        const height = await p.card.evaluate((c) => c.offsetHeight);
+        const top = await end.evaluate((b) => b.getBoundingClientRect().top);
+        await p.comeBack(6 * 60_000);
+        await p.shows('too-expensive');
+        await p.page.waitForTimeout(100);
+        assert.notEqual(await p.card.evaluate((c) => c.offsetHeight), height, 'the card grew');
+        const moved = (await end.evaluate((b) => b.getBoundingClientRect().top)) - top;
+        assert.ok(Math.abs(moved) <= 1, `moved ${moved}px`);
+        await p.context.close();
+      },
+    );
+
+  await step(
+    'a member without a wallet is told what is missing instead of a pay button',
+    async () => {
+      const p = await paymentPage({ walletReady: false });
+      await p.page.goto(`/c/${c.fixed.code}`);
+      await p.page.getByText('Paying needs your test wallet').waitFor();
+      assert.equal(await p.page.getByRole('button', { name: 'Review payment' }).count(), 0);
+      await p.context.close();
+    },
+  );
+
+  // ---- Steps that need a wallet. Real rows and real server answers unless a step says otherwise.
+  const phone = { viewport: { width: 375, height: 812 } };
+  /** Opens a page and counts passkey prompts, which none of these states may cause. */
+  const visit = async (who, path, before) => {
+    const context = await open(who, phone);
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      globalThis.passkeyPrompts = 0;
+      globalThis.navigator.credentials.get = async () => {
+        globalThis.passkeyPrompts++;
+        throw new globalThis.DOMException('Cancelled', 'NotAllowedError');
+      };
+    });
+    await before?.(page);
+    await settle(page, path);
+    const button = (name) => page.getByRole('button', { name });
+    const prompts = () => page.evaluate(() => globalThis.passkeyPrompts);
+    return { context, page, button, prompts };
+  };
+  const toWallet = async (page, title) => {
+    await page
+      .locator('.k-notice', { hasText: title })
+      .getByRole('link', { name: 'Go to your test wallet' })
+      .click();
+    await page.waitForURL('**/profile');
+  };
+  const tooDear = {
+    status: 422,
+    json: {
+      error: {
+        code: 'POLICY_REJECTED',
+        message:
+          'The test network fee is higher than Keo can cover right now. Nothing was sent. Please try again later.',
+      },
+    },
+  };
+
+  await step(
+    'invitation: an organizer without a wallet is told what comes next and can still invite',
+    async () => {
+      const p = await visit('organizerNoWallet', `/collections/${c.toInvite.id}`);
+      await p.page.getByText('You can invite the recipient now').waitFor();
+      await p.page.getByText('Set up your own test wallet before they accept.').waitFor();
+      await p.button('Invite the recipient').click();
+      await p.page.getByText('Send it only to the person who will receive the money').waitFor();
+      await p.button('Create a new invitation link').waitFor();
+      await p.page.getByText('You can invite the recipient now').waitFor();
+      await toWallet(p.page, 'You can invite the recipient now');
+      await p.context.close();
+    },
+  );
+
+  await step('invitation: an organizer with a wallet sees no wallet message', async () => {
+    const p = await visit('organizer', `/collections/${c.accepting.id}`);
+    await p.page.getByText('The recipient has joined and now needs to accept').waitFor();
+    assert.equal(await p.page.getByText('You can invite the recipient now').count(), 0);
+    await p.context.close();
+  });
+
+  await step('acceptance: a recipient without a wallet is not offered an approval', async () => {
+    const p = await visit('recipientNoWallet', `/collections/${c.accepting.id}`);
+    await p.page.getByText('Accepting needs your test wallet').waitFor();
+    await p.page.getByText('Your place as the recipient is kept').waitFor();
+    assert.equal(await p.button('Review and accept').count(), 0);
+    assert.equal(await p.page.getByText('wallet is not ready').count(), 0);
+    await toWallet(p.page, 'Accepting needs your test wallet');
+    await p.context.close();
+  });
+
+  await step('acceptance: the recipient waits when the organizer has no wallet', async () => {
+    const p = await visit('waitingRecipient', `/collections/${c.waiting.id}`);
+    await p.page.getByText(/The organizer.s wallet is not ready/).waitFor();
+    assert.equal(await p.page.getByText('Accepting needs your test wallet').count(), 0);
+    assert.equal(await p.button('Review and accept').count(), 0);
+    await p.context.close();
+  });
+
+  await step(
+    'acceptance: with both wallets, a fee refusal is shown and no passkey is asked for',
+    async () => {
+      let posts = 0;
+      const p = await visit('waitingRecipient', `/collections/${c.waiting.id}`, (page) =>
+        page.route(`**/api/collections/${c.waiting.id}/chain`, async (route) => {
+          if (route.request().method() !== 'GET') {
+            posts++;
+            return route.fulfill(tooDear);
+          }
+          const json = await (await route.fetch()).json();
+          return route.fulfill({
+            json: { ...json, wallets: { organizer: true, recipient: true } },
+          });
+        }),
+      );
+      await p.button('Review and accept').click();
+      await p.page.getByText('The test network fee is higher').first().waitFor();
+      await p.page.waitForTimeout(150);
+      assert.equal(await p.prompts(), 0);
+      assert.equal(posts, 1, 'the refusal is not retried by itself');
+      await p.context.close();
+    },
+  );
+
+  await step('payout: a member without a wallet is told why sending is not offered', async () => {
+    const p = await visit('recipientNoWallet', `/c/${c.flexible.code}`);
+    await p.page.getByText('Sending needs your test wallet').waitFor();
+    await p.page.getByText('The money stays safely in the collection').waitFor();
+    assert.equal(await p.button(/Review sending/).count(), 0);
+    await toWallet(p.page, 'Sending needs your test wallet');
+    await p.context.close();
+  });
+
+  await step(
+    'payout: with a wallet, a fee refusal is shown and no passkey is asked for',
+    async () => {
+      const actions = [];
+      const p = await visit('member', `/c/${c.flexible.code}`, (page) =>
+        page.route(`**/api/collections/${c.flexible.id}/contributions`, async (route) => {
+          if (route.request().method() === 'GET') return route.continue();
+          actions.push(route.request().postDataJSON().action);
+          return route.fulfill(tooDear);
+        }),
+      );
+      assert.equal(await p.page.getByText('Sending needs your test wallet').count(), 0);
+      await p.button(/Review sending/).click();
+      await p.page.getByText('The test network fee is higher').first().waitFor();
+      await p.button(/Review sending/).waitFor();
+      assert.equal(await p.prompts(), 0);
+      assert.deepEqual(actions, ['release-prepare']);
+      await p.context.close();
+    },
+  );
+
+  await step(
+    'payment: a fee refusal at the review is shown and no passkey is asked for',
+    async () => {
+      const p = await paymentPage({ prepare: (route) => route.fulfill(tooDear) });
+      await p.page.goto(`/c/${c.fixed.code}`);
+      await p.page.getByRole('button', { name: 'Review payment' }).click();
+      await p.page.getByText('The test network fee is higher').first().waitFor();
+      assert.equal(await p.page.getByRole('button', { name: 'Approve with passkey' }).count(), 0);
+      assert.deepEqual(
+        p.log.map((b) => b.action),
+        ['prepare'],
+      );
+      await p.context.close();
+    },
+  );
+});
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

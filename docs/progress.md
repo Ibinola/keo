@@ -2,20 +2,83 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Current state · 23 December 2026
+
+- **Branch:** `submission-integration`, local, not pushed. It holds all work: `staging`, `wallet-affordability`, `submission` and `collection-lifecycle`. `staging` is the live beta (`7fd354a`); `main` is older than both.
+- **Next task:** Codex reviews this branch. Findings, tests, what works, judge access, remaining work and the release steps are in the [submission review](submission-review.md).
+- **Branch `feat/whatsapp-progress`:** local, from `b52526c`. Adds the organizer's progress message (K16, D70). Not reviewed, merged or tried with WhatsApp itself.
+- **Beta:** sponsorship and grants are on. A whole collection ran there on 22 December ([test D](payout-tests.md#d--whole-collection-on-the-hosted-beta)). The treasury was last reported at 25 test USDC with a 20 USDC floor: one more grant.
+- **Known on the live beta until this branch is deployed:** a recipient whose acceptance or revocation failed once cannot repeat it (D69).
+- **Dates (WAT):** freeze 27 December; proposed submission 29 December 12:00; internal limit 18:00; official deadline 21:00.
+
+The sections below are a log. Each describes its own day.
+
 ## Beta usability · 22 December 2026
 
 Organizer contribution shortcut, payout guidance, wallet progress and balance, per-tab collection currency and approval recovery. Payment rules and contracts unchanged.
+
+## After Codex's audit of the lifecycle work · 22 December 2026
+
+Same branch, on top of `2a7bb0e`. Not pushed. See D68 and [late money and old balances](lifecycle.md#late-money-and-old-balances).
+
+- Tests on Node 22.13: Codex's fixture patch applied unchanged. The suite failed there before it and passes with it.
+- Duplicate: a copy and its audit entry are written together; retries, races, edited copies, unrelated ids and a failed audit write are tested on PGlite and PostgreSQL.
+- Late money: archiving an opened collection reads the network first and is refused without a confirmed balance. Old and failed checks are labelled. Nothing promises instant resurfacing.
+- No migration, contract, policy, sponsorship, release or indexer change.
+- Results on 22 Dec, one Mac: `npm run check` and build. On Node 24.7 and on 22.13.0: unit, script and replay tests 380 passed, 7 skipped (they need PostgreSQL or the absent `Keo.html`); PostgreSQL 15 386 passed, one replay test skipped. Account suite 19 on PGlite (22.13) and 19 on PostgreSQL (24.7), interface 36 (24.7), judge journey 19 (22.13), experiments 42 and deployment 19 (24.7).
+- Not run: contract tests (contracts unchanged), CI, a real phone, a real passkey, anything on Testnet.
+
+## Collection lifecycle · 22 December 2026
+
+Local branch `collection-lifecycle`, based on `d20d94a`. Not pushed. See D67 and [lifecycle](lifecycle.md).
+
+- Collections has three tabs (Active, Drafts, History). Lifecycle, money and the personal archive are separate badges. Anything with money to send or a step being confirmed stays in Active.
+- New: cancel a collection before it opens, duplicate any locked one into a new draft, archive and restore. The same screens serve signed-in accounts and the simulated practice run.
+- After a cancelled, declined or expired invitation Keo explains what happened and offers Invite again, Duplicate and edit, and Cancel collection.
+- Found and fixed on the way: cancelling after the recipient had joined still said they had joined; an old tab did not catch up after a refusal; answering an invitation took its locks in the opposite order to cancelling.
+- Migration `0010_archives.sql` adds one table. It ran only on disposable test databases.
+- Results on 22 Dec, one Mac (Node 24.7): `npm run check`, build, unit tests, PostgreSQL 15 (379 passed, one replay test skipped), account suite 19 on PGlite and on PostgreSQL, interface 35, judge journey 19, experiments 42, deployment 19.
+- Not run: contract tests (contracts unchanged), CI, a real phone, a real passkey, anything on Testnet.
+- Not built: cancelling while a recipient's acceptance is live, and closing an open collection early. Reasons and a suggested approach are in [lifecycle](lifecycle.md#closing-early-not-built).
+- Known limit: an account can hold 50 drafts, and locked ones count, so copies use up the same allowance.
+
+## Hackathon submission preparation · 22 December 2026
+
+Local branch `submission`, based on `wallet-affordability`. Not pushed. See D66.
+
+- `npm run demo`: isolated, keyless and offline after installation. Judges start at `/start`.
+- Practice run: create, customise, accept, open, pay in, pay out and late funds, with a person switcher and reset. Simulated, browser only.
+- `/evidence` shows Codex's eight recorded transactions; `npm run verify:replay` checks them live or offline. `/about-demo` and the README share one "What is real" list.
+- Example closing dates are counted from today, so no open example has a past date.
+- Results for `7359628` on 22 Dec, one Mac (Node 24.7): `npm run check`, build, unit tests, PostgreSQL 15.14 (336 passed, none skipped), experiments 42, deployment 19, interface 32, account 18, judge journey 16. `verify:replay` 8 of 8 live; `verify:deployment` 136 verified, 0 failed.
+- Clean clone: `npm ci`, then the judge journey passed. A second copy started and served its pages with outbound network blocked and fake credentials planted, and deleted its database on exit. Not run: contract tests (contracts unchanged), CI, a real phone, Node 22.13.
+- After Codex's review of `b3d6a31`: each demo run creates its own database folder and removes only that one; the browser test stops the demo on every way out; the absent `Keo.html` comparison is reported as skipped; statements that wallets cannot be created were corrected.
+- Browser suites (branch `collection-lifecycle`): the account and interface suites now stop their own server, browser and database on every way out (`apps/web/e2e/suite-process.mjs`), never delete a name they did not create, and refuse a port in use. Not covered: `kill -9` of the suite itself; a PostgreSQL throwaway database also stays if the process is ended by `process.exit` or that server is unreachable.
+- Remaining: this work must reach `main` before the deadline (maintainer's decision), a run by a second person, a real-phone check, and the maintainer-only items in [hackathon.md](hackathon.md).
 
 ## Private beta preparation · 22 December 2026
 
 The registry confirms givewithkeo.com is registered with Spaceship. [Beta setup](beta.md) targets a separate Render service. Local hosted checks covered invitation gating and PostgreSQL readiness.
 
-- Live since 22 Dec at `https://beta.givewithkeo.com` (Render `keo-beta-web` and `keo-beta-db`, Frankfurt, branch `staging`, first deploy `e05a262` after CI passed; DNS is one `beta` CNAME). Grants and sponsorship are off and no signing keys are set.
+- Live since 22 Dec at `https://beta.givewithkeo.com` (Render `keo-beta-web` and `keo-beta-db`, Frankfurt, branch `staging`, first deploy `e05a262` after CI passed; DNS is one `beta` CNAME). It started with grants and sponsorship off and no signing keys.
+- Sponsorship on since the evening of 22 Dec ([PR 1](https://github.com/Ibinola/keo/pull/1) merged into `staging`); grants on later that evening ([PR 3](https://github.com/Ibinola/keo/pull/3)).
+- First wallet on the beta, 22 Dec 20:49 WAT, from a real iPhone (maintainer's report). Checked on Testnet: [d3626ee3](https://stellar.expert/explorer/testnet/tx/d3626ee3b51a32f0ffdfa825da5c720e312d5694e7cef1d1daa0ab2cc22c815c) succeeded in ledger 6,389,068, was paid by the beta sponsor, cost 463,446 stroops (0.046 XLM) and created a contract running the approved account code. The network cannot show which device was used. Accept, open, pay and payout followed that night.
 - Checked over HTTPS: readiness, certificate, HSTS, redirect from the Render host, invitation accepted, wrong code and uninvited requests refused.
 - Physical iPhone (maintainer's report, 22 Dec): invitation code, new account with a Face ID passkey, draft saved, sign out, sign in, draft still there. Not reported: a cancelled passkey prompt, the paused wallet and test-funds messages, other devices.
 - Found: client rate keys rotated because the wrong proxy hop was read (see [hosting](hosting.md#risks-and-limits)); fixed by `KEO_PROXY_HOPS=2`. Confirmed on the live beta (`9cf8b60`): 12 of 12 requests, with and without forged address headers, gave one key.
 - The same iPhone account and draft were still there after that redeploy (maintainer's report).
-- Sponsorship-only change prepared on branch `beta-sponsorship`, not merged and not active ([steps](beta.md#sponsorship-only)). Blocked by Testnet rent: a new wallet is quoted about 32 XLM against the 0.11 XLM cap ([network fees](network-fees.md)). Next: maintainer decides whether to wait for the network or ask Stellar about the target.
+
+## Wallet affordability check · 22 December 2026
+
+Branch `wallet-affordability`, draft [PR 2](https://github.com/Ibinola/keo/pull/2) into `staging`, not merged or deployed. See D64 and D65.
+
+- The wallet card checks the fee before offering setup and explains a high fee, an unreachable network or a pause. Read-only readings on 22 Dec: 34.48 test XLM in the afternoon (setup not offered), 0.054 at 21:13 WAT (inside the 0.11 cap). In between, Testnet's storage target went from 7 GB to 9 GB, which put stored data at 81% of target.
+- Works without a wallet: account, drafts, locking terms, inviting, joining as recipient or member, browsing. Needs one: accept, open, pay, send the payout, test USDC. Those screens now say so in place of a button that would fail, including when it is the organizer's wallet that is missing.
+- Accept, open, pay and payout now refuse before the passkey when the fee is certain to exceed the cap (D65). Read-only readings on the afternoon of 22 Dec for a payout call: 0.009 test XLM from a recently used wallet (goes on) and 20.23 from wallets whose entries are due for renewal (refused; cap 0.2). So at that price existing wallets were blocked too, once their entries had under 29 days left, about a day after their last approval. Payout calls have not been read again since the price fell.
+- Remaining gap: the check is a lower limit. A step just under it can still be refused after the passkey, before anything is sent.
+- Browser coverage: invitation, acceptance and payout messages on seeded rows, and fee refusals (scripted answers) with no passkey prompt.
+- Local results: PostgreSQL 16 315 of 315; interface checks 32 of 32; account tests 18 of 18; production build passes. No wallet was deployed and no real iPhone was used.
+- PR 1 was merged first, so the live beta does not have these messages yet.
 
 ## Approved redesign integrated locally · 22 December 2026
 

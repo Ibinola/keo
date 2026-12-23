@@ -235,7 +235,8 @@ export function useDraft(id: string): Draft | null | undefined {
   return found ? reconcile(found, Date.now()) : null;
 }
 
-function newId(): string {
+/** A fresh random draft id. */
+export function newId(): string {
   const bytes = new Uint8Array(6);
   crypto.getRandomValues(bytes);
   return (
@@ -334,6 +335,11 @@ export function discardDraft(id: string): void {
       await api(`/api/drafts/${id}`, { method: 'DELETE' });
     });
   } else writeLocal(all.filter((d) => d.id !== id));
+}
+
+/** Loads the account's drafts again after the server created one (a duplicated collection). */
+export async function refreshDrafts(): Promise<void> {
+  if (account) await reloadAccountDrafts(account);
 }
 
 /** Test and demo reset: removes every local (demonstration) draft. Never touches an account. */

@@ -13,6 +13,6 @@ export async function accountListing(): Promise<AccountListing | null> {
   const rows = await listAccountCollections(await getDb(), s.accountId);
   return {
     name: s.displayName,
-    collections: rows.map((r) => summaryFromAccountCollection(r, now)),
+    collections: rows.map((r) => summaryFromAccountCollection(r, now >= r.deadlineUnix * 1000)),
   };
 }

@@ -37,6 +37,14 @@ At ledger 6383238 the collection reported one payout and 1.00 released. The pot 
 
 The release event identified Tunde as caller and Dorcas as recipient, with two payouts totaling 3.50. At ledger 6373482 the collection held 0.00, Dorcas held 6.00 and Tunde held 3.00.
 
+## D · Whole collection on the hosted beta
+
+22 December, 23:18 to 23:39 WAT, on the beta build then live (`ca29ee1`, before the usability changes of `7fd354a`): a Fixed collection of 3.125 test USDC each, with three accounts, two of them contributing. The organizer was the recipient. The hashes are in the [README](../README.md#evidence-on-stellar-testnet).
+
+Checked on 23 December through Stellar RPC and Horizon: all six succeeded and one sponsor paid every fee. The payments carry member numbers 1 and 2. The first payout was sent by the organizer. The second was sent by the other contributor and went to the same recipient. The release events count two payouts and 6.25 in total.
+
+Reported by the maintainer, not visible on the network: the devices used, one 5 USDC grant per account, and each payment counted in about five seconds.
+
 ## Confirmed Stellar testnet transactions
 
 | Action            | WAT                 |  Ledger | Transaction hash                                                                                                                                                                  |

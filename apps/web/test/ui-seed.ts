@@ -7,7 +7,18 @@
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { nativeToScVal } from '@stellar/stellar-sdk';
-import { createSession, joinCollection, migrate, openPglite, prepareLocalDatabase } from '@keo/db';
+import {
+  cancelCollection,
+  cancelRecipientInvitation,
+  createSession,
+  inviteRecipient,
+  joinCollection,
+  migrate,
+  openPglite,
+  prepareLocalDatabase,
+  respondToRecipientInvitation,
+  setArchived,
+} from '@keo/db';
 import { SESSION_TTL_MS, parseServerEnv } from '@keo/shared';
 import { checkCollection } from '../src/server/chain/contribute';
 import { approveRelease, prepareRelease } from '../src/server/chain/release';
@@ -87,8 +98,89 @@ async function main() {
   pay(flex.pot, 1n, 2n * USDC);
   await checkCollection(w.deps, ada.id, flex.id);
 
+  // Fixed, for the progress message: one paid in full in two goes, one in part, one not yet, and a
+  // payout in between. Only this collection has more than one contributor.
+  const progress = await activeCollection(w, {
+    title: 'Aso ebi for Nafiu & Zainab',
+    type: 'fixed',
+    amount: '5000',
+    expectedMembers: '4',
+  });
+  for (const name of ['Yusuf', 'Benard', 'Halima'])
+    await join(progress.id, await w.person(name, false));
+  pay(progress.pot, 1n, 2n * USDC);
+  pay(progress.pot, 1n, (9n * USDC) / 8n);
+  await checkCollection(w.deps, progress.organizer.id, progress.id);
+  const part = await prepareRelease(w.deps, {
+    accountId: progress.organizer.id,
+    collectionId: progress.id,
+    idempotencyKey: randomBytes(16).toString('hex'),
+    rpId: 'localhost',
+  });
+  await approveRelease(w.deps, {
+    accountId: progress.organizer.id,
+    requestId: part.requestId,
+    response: sign(progress.organizer, part.challenge),
+    webauthn: WEBAUTHN,
+  });
+  pay(progress.pot, 2n, 1n * USDC);
+  await checkCollection(w.deps, progress.organizer.id, progress.id);
+
   // Terms locked, recipient not invited yet.
   const locked = await lockCollection(db, min.organizer.id, { title: 'Baba Segun at 70' });
+
+  // Steps that need a wallet somebody does not have yet (D64).
+  const tunde = await w.person('Tunde', false);
+  const bola = await w.person('Bola', false);
+  const ngozi = await w.person('Ngozi');
+  const bound = async (organizer: Person, recipient: Person, title: string) => {
+    const id = await lockCollection(db, organizer.id, { title, recipientName: 'Ngozi' });
+    const { token } = await inviteRecipient(db, {
+      collectionId: id,
+      organizerId: organizer.id,
+      ttlSeconds: 3600,
+    });
+    await respondToRecipientInvitation(db, { token, accountId: recipient.id, decision: 'bind' });
+    return id;
+  };
+  const toInvite = await lockCollection(db, tunde.id, { title: 'Street party lights' });
+  const accepting = await bound(min.organizer, bola, 'New school desks');
+  const waiting = await bound(tunde, ngozi, 'Borehole repair');
+  await join(flex.id, bola); // late money is inside, so any member may send it
+
+  // The lifecycle (D67): an invitation cancelled, and a collection cancelled and put away.
+  const uninvited = await lockCollection(db, min.organizer.id, { title: 'Choir robes' });
+  await inviteRecipient(db, {
+    collectionId: uninvited,
+    organizerId: min.organizer.id,
+    ttlSeconds: 3600,
+  });
+  await cancelRecipientInvitation(db, {
+    collectionId: uninvited,
+    organizerId: min.organizer.id,
+  });
+  const cancelled = await lockCollection(db, min.organizer.id, { title: 'Old notice board' });
+  await cancelCollection(db, { collectionId: cancelled, organizerId: min.organizer.id });
+  await setArchived(db, {
+    collectionId: cancelled,
+    accountId: min.organizer.id,
+    archived: true,
+  });
+
+  // Opened three days ago, closed since, and nobody paid (D68).
+  const today = w.chain.now;
+  const made = (today - 3 * 86_400) * 1000;
+  w.chain.now = made / 1000;
+  const over = await activeCollection(
+    w,
+    {
+      title: 'Farewell card for Coach Bello',
+      deadlineLocal: new Date(made + 2 * 86_400_000).toISOString().slice(0, 16),
+    },
+    made,
+  );
+  w.chain.now = today;
+  await checkCollection(w.deps, over.organizer.id, over.id);
 
   const out = {
     people: {
@@ -97,12 +189,25 @@ async function main() {
       member: await session(ada),
       newcomer: await session(newcomer),
       flexOrganizer: await session(flex.organizer),
+      organizerNoWallet: await session(tunde),
+      recipientNoWallet: await session(bola),
+      waitingRecipient: await session(ngozi),
+      closedOrganizer: await session(over.organizer),
+      progressOrganizer: await session(progress.organizer),
+      progressRecipient: await session(progress.recipient),
     },
     collections: {
       minimum: { id: min.id, code: await codeOf(min.id) },
       fixed: { id: fixed.id, code: await codeOf(fixed.id) },
       flexible: { id: flex.id, code: await codeOf(flex.id) },
       locked: { id: locked },
+      toInvite: { id: toInvite },
+      accepting: { id: accepting },
+      waiting: { id: waiting },
+      uninvited: { id: uninvited },
+      cancelled: { id: cancelled },
+      closed: { id: over.id },
+      progress: { id: progress.id, code: await codeOf(progress.id) },
     },
   };
   await db.close();

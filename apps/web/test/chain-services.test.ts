@@ -308,8 +308,8 @@ test('acceptance and activation: roles, passkey binding, replay, check code, pot
   await confirmCheckCode(w.deps, dorcas.id, id, six);
 
   // A fee above the D35 create cap is refused before signing; the collection returns to accepted.
-  w.chain.fees.create = 31_000_000;
   const tooDear = await prepared(w, dorcas, id, 'factory.create');
+  w.chain.fees.create = 31_000_000; // the price rose after the review
   assert.equal(await code(() => approveAs(w, dorcas, tooDear)), 'POLICY_REJECTED');
   assert.equal((await getChainCollection(w.db, id)).state, 'accepted');
   w.chain.fees.create = 15_000_000;

@@ -75,6 +75,7 @@ import { Checkbox, FieldShell, SelectField, TextField } from '../ui/Field';
 import { useToast } from '../ui/Interactive';
 import { Disclosure } from '../ui/Keo';
 import { LoadingCard, StatePanel } from '../ui/States';
+import { PracticeGuide } from '../practice/PracticeGuide';
 
 const stepOf = (v: string | null): StepNumber => {
   const n = Number(v);
@@ -123,19 +124,30 @@ export function CreateFlow() {
         headingLevel="h2"
         action={<LinkButton href={`/collections/${stored.id}`}>Open the collection</LinkButton>}
       >
-        Once an invitation is sent, the terms cannot be edited. To change them you would start a new
-        collection.
+        Once an invitation is sent, the terms cannot be edited. To change them, open the collection
+        and choose Duplicate and edit.
       </StatePanel>
     );
   return (
-    <Flow
-      key={stored?.id ?? 'new'}
-      stored={stored}
-      step={stepOf(params.get('step'))}
-      router={router}
-      toast={toast}
-      onCreated={setCreatedId}
-    />
+    <>
+      <PracticeGuide id={stored?.id ?? null} as="organizer" />
+      {params.get('copied') === '1' && stored && (
+        <div className="k-create__copied">
+          <Notice tone="info" title="This is a new copy">
+            The details came from your earlier collection, which has not changed. Choose the closing
+            date and who receives the money again. You can pick yourself.
+          </Notice>
+        </div>
+      )}
+      <Flow
+        key={stored?.id ?? 'new'}
+        stored={stored}
+        step={stepOf(params.get('step'))}
+        router={router}
+        toast={toast}
+        onCreated={setCreatedId}
+      />
+    </>
   );
 }
 
@@ -715,8 +727,9 @@ function StepDetails({ input, errors, update }: StepProps) {
                 <strong>{formatDeadline(deadline, input.timeZone)}</strong>.
               </>
             )}{' '}
-            This is when the collection is meant to close. It is separate from how long the
-            recipient has to accept their invitation.
+            After this, Keo takes no new payments here. Money already in it can still be sent to the
+            recipient. You cannot change this date later. How long the recipient has to accept their
+            invitation is separate.
           </>
         }
         required={false}
@@ -1175,8 +1188,8 @@ function StepReview({
 
       <Notice tone="warning" title="What gets locked, and when">
         {self
-          ? "After you accept as recipient, these collection terms are locked. If you need to change them, you'll have to start a new collection."
-          : "After you send the invitation, these collection terms are locked. If you need to change them, you'll have to start a new collection."}{' '}
+          ? 'After you accept as recipient, these collection terms are locked. You can still duplicate them into a new draft.'
+          : 'After you send the invitation, these collection terms are locked. You can still duplicate them into a new draft.'}{' '}
         Until then you can edit freely or save this as a draft. The recipient cannot be changed
         after the collection opens.
       </Notice>

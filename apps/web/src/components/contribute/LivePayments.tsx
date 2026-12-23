@@ -27,6 +27,7 @@ import { ReviewSheet } from './ReviewSheet';
 import { Disclosure } from '../ui/Keo';
 import { ReviewWallet, shortId, TxLink } from '../ui/Proof';
 import { LoadingCard, StatePanel } from '../ui/States';
+import { WalletNeeded } from '../chain/WalletSetup';
 import { ReleasePanel, type ReleaseViewData } from './ReleasePanel';
 
 const DECIMALS = 7;
@@ -78,6 +79,7 @@ interface Receipt {
 
 interface View {
   configured: true;
+  walletReady: boolean;
   verification: {
     status: 'verified' | 'stale' | 'mismatch' | 'unavailable' | 'unchecked';
     checkedAt: string | null;
@@ -236,11 +238,14 @@ export function LivePayments({
   type,
   title,
   recipientName = null,
+  checked = null,
 }: {
   collectionId: string;
   type: CollectionType;
   title: string;
   recipientName?: string | null;
+  /** The balance check the page was rendered with. Archiving checks too, outside this panel. */
+  checked?: string | null;
 }) {
   const [view, setViewState] = useState<View | { configured: false } | null>(null);
   const [error, setError] = useState<{ text: string; code: string | null } | null>(null);
@@ -265,7 +270,7 @@ export function LivePayments({
   const key = useRef<{ amount: string; key: string } | null>(null);
   const path = `/api/collections/${collectionId}/contributions`;
   const router = useRouter();
-  const seenReceipts = useRef<number | null>(null);
+  const seen = useRef<string | null>(null);
   // One lock for this panel and the release panel inside it: no two requests at once.
   const lockRef = useRef<ActionLock | null>(null);
   lockRef.current ??= createActionLock(setBusy);
@@ -336,13 +341,27 @@ export function LivePayments({
 
   const v = view && view.configured ? view : null;
   const shownAttempts = v ? visibleAttempts(v.attempts, prep?.requestId) : [];
-  // The totals above this panel are rendered by the server: refresh them when a receipt appears.
-  const receiptCount = v ? v.receipts.length + (v.release?.payouts.length ?? 0) : null;
+  // The status and totals above this panel are rendered by the server: refresh them when a receipt
+  // appears, or when a check changes what is known about the balance (late money, a failed check).
+  const known = v
+    ? [
+        v.receipts.length + (v.release?.payouts.length ?? 0),
+        v.verification.status,
+        v.reconciliation?.outcome,
+        v.reconciliation?.onChainBalanceBase,
+      ].join()
+    : null;
   useEffect(() => {
-    if (receiptCount === null) return;
-    if (seenReceipts.current !== null && receiptCount > seenReceipts.current) router.refresh();
-    seenReceipts.current = receiptCount;
-  }, [receiptCount, router]);
+    if (known === null) return;
+    if (seen.current !== null && known !== seen.current) router.refresh();
+    seen.current = known;
+  }, [known, router]);
+  const shownCheck = useRef(checked);
+  useEffect(() => {
+    if (shownCheck.current === checked) return;
+    shownCheck.current = checked;
+    void load();
+  }, [checked, load]);
   const pending = v?.attempts.some((a) => PENDING.includes(a.state)) ?? false;
   const releasePending =
     v?.release?.requests.some((q) => q.state === 'sent' || q.state === 'uncertain') ?? false;
@@ -691,41 +710,55 @@ export function LivePayments({
             </Notice>
           )}
 
-          {fresh && v.open && v.bounds?.allowed && !prep && !pending && !paymentUnsure && (
-            <div className="k-stack">
-              {type !== 'fixed' && (
-                <TextField
-                  label="Amount (test USDC)"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  error={amountProblem ?? undefined}
-                  hint={parsed !== null && !amountProblem ? estimate(parsed.toString()) : undefined}
-                />
-              )}
-              <Button
-                block
-                className={type === 'fixed' ? 'k-quick-pay' : undefined}
-                onClick={review}
-                loading={busy === 'review'}
-                loadingLabel="Preparing"
-                disabled={
-                  blocked('review') ||
-                  (type !== 'fixed' && (parsed === null || amountProblem !== null))
-                }
-              >
-                Review payment
-                {type === 'fixed' && v.bounds ? (
-                  <span className="k-quick-amount"> · {usdc(v.bounds.minBase)}</span>
-                ) : null}
-              </Button>
-              <p className="k-small k-muted">
-                You see every detail before your passkey approves anything. This is test money with
-                no real value.
-              </p>
-            </div>
+          {!closed && !v.walletReady && v.bounds?.allowed && (
+            <WalletNeeded title="Paying needs your test wallet">
+              You have joined and your place is kept. Payments come from a wallet only your passkey
+              can use, so set yours up before you pay.
+            </WalletNeeded>
           )}
+          {v.walletReady &&
+            fresh &&
+            v.open &&
+            v.bounds?.allowed &&
+            !prep &&
+            !pending &&
+            !paymentUnsure && (
+              <div className="k-stack">
+                {type !== 'fixed' && (
+                  <TextField
+                    label="Amount (test USDC)"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    error={amountProblem ?? undefined}
+                    hint={
+                      parsed !== null && !amountProblem ? estimate(parsed.toString()) : undefined
+                    }
+                  />
+                )}
+                <Button
+                  block
+                  className={type === 'fixed' ? 'k-quick-pay' : undefined}
+                  onClick={review}
+                  loading={busy === 'review'}
+                  loadingLabel="Preparing"
+                  disabled={
+                    blocked('review') ||
+                    (type !== 'fixed' && (parsed === null || amountProblem !== null))
+                  }
+                >
+                  Review payment
+                  {type === 'fixed' && v.bounds ? (
+                    <span className="k-quick-amount"> · {usdc(v.bounds.minBase)}</span>
+                  ) : null}
+                </Button>
+                <p className="k-small k-muted">
+                  You see every detail before your passkey approves anything. This is test money
+                  with no real value.
+                </p>
+              </div>
+            )}
           {!v.open && !closed && v.bounds?.allowed !== false && (
             <p className="k-small k-muted">You can contribute once Keo confirms the balance.</p>
           )}
@@ -847,6 +880,7 @@ export function LivePayments({
 
       {v.release && (
         <ReleasePanel
+          walletReady={v.walletReady}
           onReviewChange={setReleaseReview}
           path={path}
           release={fresh ? v.release : { ...v.release, decision: null, balanceBase: null }}

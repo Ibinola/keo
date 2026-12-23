@@ -106,6 +106,26 @@ export function emptyInput(timeZone = 'Africa/Lagos'): DraftInput {
   };
 }
 
+/**
+ * The form for a new collection based on an earlier one (D67). Only what the organizer wrote is
+ * copied, field by field, so nothing about the old collection's people, approvals or money can
+ * come along. The recipient, the closing date and the confirmation always start empty.
+ */
+export function copyInput(i: DraftInput): DraftInput {
+  return {
+    ...emptyInput(i.timeZone),
+    title: i.title,
+    description: i.description,
+    occasion: i.occasion,
+    ...(i.cover === undefined ? {} : { cover: i.cover }),
+    expectedMembers: i.expectedMembers,
+    type: i.type,
+    currency: i.currency,
+    amount: i.amount,
+    goal: i.goal,
+  };
+}
+
 // ----------------------------------------------------------------------------------- time
 
 /** Offset (ms) of `timeZone` from UTC at the UTC instant `at`. */
@@ -450,6 +470,10 @@ export interface Draft {
   acceptedAt?: string;
   declinedAt?: string;
   revokedAt?: string;
+  /** The organizer cancelled the invitation (the collection itself is still there). */
+  inviteCancelledAt?: string;
+  /** Put away by this browser's organizer. It changes nothing else (D67). */
+  archivedAt?: string;
 }
 
 export const isSelf = (d: Pick<Draft, 'input'>): boolean => d.input.recipientKind === 'self';
@@ -476,6 +500,7 @@ export function apply(d: Draft, event: CollectionEvent['type']): CollectionState
 export function reconcile(d: Draft, nowMs: number): Draft {
   if (
     d.invitation &&
+    !d.inviteCancelledAt &&
     (d.state === 'invitation_pending' || d.state === 'accepted') &&
     Date.parse(d.invitation.expiresAt) <= nowMs
   )

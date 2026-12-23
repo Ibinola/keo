@@ -26,6 +26,7 @@ import {
   TYPE_COPY,
   type Tone,
 } from './present';
+import { DEMO_WEDDING_DAYS, demoDayText } from './demo-dates';
 import { DEMO_CONTRIBUTOR } from './viewers';
 
 export { DEMO_CONTRIBUTOR, ROLE_VIEWER } from './viewers';
@@ -105,7 +106,6 @@ export interface DemoCollection {
 
 const asset = CIRCLE_TESTNET_USDC;
 const est = (base: bigint) => estimatesFor(base, asset, WEDDING_CAPTURED_AT);
-const DAY = 86_400_000;
 
 const ROLE_LABEL: Record<Role, string> = {
   organizer: 'Organizer (Dorcas)',
@@ -182,20 +182,13 @@ export function weddingDemo(): DemoCollection {
     estimate: est(yusufLast.amountBase).NGN,
   };
 
-  const closes = new Date(Date.parse(WEDDING_CAPTURED_AT) + 14 * DAY).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-
   return {
     title: "Nafiu's Wedding",
     organizer: 'Dorcas',
     recipient: 'Nafiu',
     type: TYPE_COPY[WEDDING_TERMS.type].name,
     typeRule: TYPE_COPY[WEDDING_TERMS.type].rule,
-    closes,
+    closes: demoDayText(DEMO_WEDDING_DAYS),
     minimum: settlementText(WEDDING_TERMS.amountBase, asset),
     minimumEstimates: est(WEDDING_TERMS.amountBase),
     baseline: settlementText(acc.baselineBase, asset),

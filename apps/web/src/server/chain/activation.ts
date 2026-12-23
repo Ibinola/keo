@@ -28,11 +28,13 @@ import {
   issueCheckCode,
   linkRevokeRequest,
   liveOffer,
+  offerExpiries,
   recordAcceptanceAttempt,
   setAcceptanceStatus,
   setOfferStatus,
   setPrepared,
   transitionCollection,
+  withFreeLease,
   verifyCheckCode,
   type ChainCollection,
   type ChainRequest,
@@ -58,7 +60,8 @@ import {
   type FactoryOp,
   type Offer,
 } from './policy';
-import { checkSponsorLimits, recover, submit, type ChainDeps } from './sponsor';
+import { refuseCertainOverrun } from './fee-floor';
+import { cancelUnsigned, checkSponsorLimits, recover, submit, type ChainDeps } from './sponsor';
 import { signWithPasskey } from './approvals';
 
 /** Offers stay acceptable for at most 7 days (and never past the collection deadline). */
@@ -127,6 +130,11 @@ async function currentOffer(deps: ChainDeps, c: ChainCollection): Promise<OfferR
   const organizer = await deployedWalletOf(deps.db, c.organizerId);
   const recipient = await deployedWalletOf(deps.db, c.recipientId);
   if (!organizer || !recipient) throw new KeoError('WALLET_REQUIRED');
+  // Close to the deadline every offer would end at the same second, and an earlier one (revoked or
+  // expired) is never reused: a new one ends a second sooner, so it is a different offer.
+  let expiresAt = BigInt(Math.min(now + OFFER_SECONDS, c.deadlineUnix));
+  const earlier = await offerExpiries(deps.db, c.id);
+  while (earlier.has(expiresAt)) expiresAt -= 1n;
   const o: Offer = {
     organizer,
     recipient,
@@ -134,7 +142,7 @@ async function currentOffer(deps: ChainDeps, c: ChainCollection): Promise<OfferR
     deadline: BigInt(c.deadlineUnix),
     termsHash: c.termsHash,
     salt: c.salt,
-    expiresAt: BigInt(Math.min(now + OFFER_SECONDS, c.deadlineUnix)),
+    expiresAt,
   };
   checkOffer(o, now, deps.config.constants);
   return createOffer(deps.db, {
@@ -278,6 +286,7 @@ export async function prepareApproval(
   if (!rec.ok) throw new KeoError('POLICY_REJECTED', `simulation: ${rec.error}`);
   const { entry, signer, expiration } = checkRecordedAuth(op, o, call, rec.auth, rec.latestLedger);
   if (signer !== signerAddress) throw new KeoError('POLICY_REJECTED', 'signer');
+  await refuseCertainOverrun(deps, { call, wallet: signer, maxFee: FACTORY_OPS[op].maxFee });
   const { request } = await createRequest(deps.db, {
     actorUserId: p.accountId,
     idempotencyKey: `${op}:${offer.digest}:${attempt}`,
@@ -606,6 +615,8 @@ export interface ChainProgress {
   deadlinePassed: boolean;
   state: string;
   isSelf: boolean;
+  /** Who already has a verified wallet: an acceptance names both, so both must exist first. */
+  wallets: { organizer: boolean; recipient: boolean };
   offer: { digest: string; expiresAtUnix: number; status: string } | null;
   acceptance: {
     status: string;
@@ -644,6 +655,14 @@ export async function reconcileCollection(
       )
     )[0];
     if (last?.tx_hash) await settle(deps, last.id);
+    // Stopped before anything was signed (a crash between the state change and the signature):
+    // no transaction can exist, so the step is undone. Skipped while the approval is running,
+    // which holds this same lease; a request signed meanwhile is settled by its hash instead.
+    else if (last)
+      await withFreeLease(deps.db, `request:${last.id}`, async () => {
+        await cancelUnsigned(deps.db, last.id);
+        await settle(deps, last.id);
+      });
   }
   await expireIfDue(deps, collectionId);
 }
@@ -672,6 +691,11 @@ export async function chainProgress(
         : c.state,
     deadlinePassed: c.deadlineUnix <= deps.now(),
     isSelf: c.isSelf,
+    wallets: {
+      organizer: (await deployedWalletOf(deps.db, c.organizerId)) !== null,
+      recipient:
+        c.recipientId !== null && (await deployedWalletOf(deps.db, c.recipientId)) !== null,
+    },
     offer: o ? { digest: o.digest, expiresAtUnix: Number(o.expiresAt), status: o.status } : null,
     acceptance: acc
       ? {

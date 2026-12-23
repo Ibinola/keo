@@ -70,6 +70,24 @@ export async function releaseLease(db: Db, name: string, holder: string, token: 
   );
 }
 
+/** Runs `fn` only if the lease is free right now; otherwise does nothing. For short database work. */
+export async function withFreeLease(
+  db: Db,
+  name: string,
+  fn: () => Promise<void>,
+  ttlMs = 60_000,
+): Promise<boolean> {
+  const holder = `${PROCESS_ID}:${(counter = (counter + 1) % 1e9)}`;
+  const token = await tryAcquireLease(db, name, holder, ttlMs);
+  if (token === null) return false;
+  try {
+    await fn();
+    return true;
+  } finally {
+    await releaseLease(db, name, holder, token).catch(() => undefined);
+  }
+}
+
 // In-process queues sit in front of the database lease so waiters in the same process neither
 // poll the database nor overtake one another. One queue map per database handle (a process has
 // exactly one; tests open two pools to act as two independent processes). Registered on
