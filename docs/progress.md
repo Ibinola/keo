@@ -19,8 +19,8 @@ Branch `fix/beta-feedback`, from `staging` at `8a16abf`, for Codex to review. No
 
 - Fixed: F01 to F14 and F17. Not built, waiting for the founder: F15 (pause payments early) and F16 (live rates).
 - No migration, contract, limit size or release rule change. No live data was read or changed.
-- Results on 23 Dec, one Mac (Node 24.7): `npm run check` and build; unit, script and replay tests 427 passed, 7 skipped; PostgreSQL 16 433 passed, 1 skipped; account suite 19 on PGlite and on PostgreSQL, interface 44, judge journey 19, experiments 42, deployment 19.
-- Not run: contract tests (contracts unchanged), Node 22.13, CI, a real phone, a real passkey, a real chat app, anything on Testnet beyond public reads.
+- Results on 23 Dec, one Mac, on Node 24.7: `npm run check` and build; unit, script and replay tests 427 passed, 7 skipped; PostgreSQL 16 433 passed, 1 skipped; account suite 19 on PGlite and on PostgreSQL, interface 44, judge journey 19, experiments 42, deployment 19. On Node 22.13.0: build, the same 427 and 7, interface 44.
+- Not run: contract tests (contracts unchanged), CI, a real phone, a real passkey, a real chat app, anything on Testnet beyond public reads.
 
 ## Beta usability · 22 December 2026
 
