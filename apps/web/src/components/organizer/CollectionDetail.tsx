@@ -17,7 +17,7 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
-import { cancelCheck, formatMinor, KeoError } from '@keo/shared';
+import { cancelCheck, contributedText, formatMinor, KeoError } from '@keo/shared';
 import {
   apply,
   computeEconomics,
@@ -661,7 +661,10 @@ function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) 
   const ctx = ctxForDraft(draft);
   const soFar =
     ctx && data !== undefined
-      ? `${accountingFor(ctx, partOf(data, ctx.code)).contributorCount} of ${draft.input.expectedMembers} contributed`
+      ? contributedText(
+          accountingFor(ctx, partOf(data, ctx.code)).contributorCount,
+          ctx.terms.expectedMembers,
+        )
       : `0 of ${draft.input.expectedMembers} contributed`;
   const code = publicCode(draft);
   const url = origin ? buildShareUrl(code, origin) : sharePath(code);

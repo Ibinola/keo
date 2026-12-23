@@ -11,7 +11,7 @@ import { startAuthentication } from '@simplewebauthn/browser';
 import type { CollectionType } from '@keo/shared';
 import { createActionLock, type ActionLock } from '../../lib/action-lock';
 import { api, ApiError } from '../../lib/api';
-import { formatDay, formatDeadline, settle } from '../../lib/draft';
+import { demoEstimate, formatDay, formatDeadline, settle } from '../../lib/draft';
 import type { RecipientSetback } from '../../lib/collections';
 import { approvalFailure, outcomeUnknown } from '../../lib/outcome';
 import { TYPE_COPY } from '../../lib/present';
@@ -35,7 +35,12 @@ const amountRow = (type: string, base: string) =>
     ? { term: 'Amount', detail: 'Each person chooses' }
     : {
         term: type === 'fixed' ? 'Amount per person' : 'Minimum per person',
-        detail: settle(BigInt(base)),
+        detail: (
+          <>
+            {settle(BigInt(base))}
+            <span className="k-summary__sub">{demoEstimate(BigInt(base))}</span>
+          </>
+        ),
       };
 const closesAt = (unix: number) => formatDeadline(unix * 1000, 'Africa/Lagos');
 const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : null);
@@ -230,6 +235,9 @@ export function WalletPanel() {
           >
             Refresh balance
           </Button>
+          <LinkButton href="/activity" size="sm" variant="ghost">
+            Money received and paid
+          </LinkButton>
         </div>
       )}
       {deployed && data.grant && (
@@ -237,7 +245,8 @@ export function WalletPanel() {
           <h3 className="k-card-title">Test USDC</h3>
           {data.grant.status === 'confirmed' ? (
             <p>
-              {settle(BigInt(data.grant.amountBase))} sent to your wallet.{' '}
+              Starter funds: {settle(BigInt(data.grant.amountBase))}, a one-time gift from Keo. It
+              is test money and did not come from a collection.{' '}
               {data.grant.txHash && <TxLink hash={data.grant.txHash} />}
             </p>
           ) : data.grant.status === 'none' || data.grant.status === 'failed' ? (
@@ -739,8 +748,11 @@ export function CollectionSteps({
             <p>The recipient has joined and now needs to accept with their passkey.</p>
           ) : inv?.status === 'open' && !shareUrl ? (
             <p>
-              Invitation created. It works once and ends {formatDay(Date.parse(inv.expiresAt))}. If
-              you lost the link, create a new one; the old one stops working.
+              Invitation created. It works once and ends{' '}
+              {closesAt(Date.parse(inv.expiresAt) / 1000)}
+              {', '}
+              which is never later than the closing date. If you lost the link, create a new one;
+              the old one stops working.
             </p>
           ) : null}
           {shareUrl && (
@@ -804,9 +816,15 @@ export function CollectionSteps({
             : 'Your approval expired. Accept the same terms again, then open the collection with a second approval.'}
         </Notice>
       )}
+      {roles.recipient && !self && s === 'invitation_pending' && p.deadlinePassed && (
+        <Notice tone="warning" title="It is too late to accept">
+          The closing date has passed, so this collection can no longer open. You accepted nothing
+          and nothing was collected.
+        </Notice>
+      )}
       {roles.recipient &&
         ((self && (s === 'draft' || (s === 'approval_expired' && !p.deadlinePassed))) ||
-          (!self && s === 'invitation_pending')) && (
+          (!self && s === 'invitation_pending' && !p.deadlinePassed)) && (
           <div className="k-stack">
             <p>
               {self
@@ -1030,6 +1048,34 @@ function InvitationState({
   );
 }
 
+/** The answer to "Decline" stays on screen, and is read out, until the person moves on (F17). */
+export function DeclinedInvitation({
+  title,
+  organizer,
+}: {
+  title: string | null;
+  organizer: string | null;
+}) {
+  return (
+    <Card className="k-stack">
+      <FocusHeading as="h1">You declined this invitation</FocusHeading>
+      <p>
+        You will not receive the money for {title ? <strong>{title}</strong> : 'this collection'}.
+        Nothing was signed, and the link no longer works.
+      </p>
+      <p className="k-muted">
+        {organizer ?? 'The organizer'} can see that it was declined and can invite someone else. If
+        you change your mind, ask for a new invitation.
+      </p>
+      <div className="k-row">
+        <LinkButton href="/collections" variant="secondary">
+          Go to your collections
+        </LinkButton>
+      </div>
+    </Card>
+  );
+}
+
 const PENDING_KEY = 'keo.pendingInvite';
 
 /**
@@ -1042,6 +1088,7 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState<'bind' | 'decline' | null>(null);
+  const [declined, setDeclined] = useState(false);
   useEffect(() => {
     const fromHash = window.location.hash.slice(1);
     const t = /^[A-Za-z0-9_-]{43}$/.test(fromHash)
@@ -1093,6 +1140,7 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
       </Card>
     );
   if (!v) return <LoadingCard label="Opening your invitation" />;
+  if (declined) return <DeclinedInvitation title={v.title} organizer={v.organizer} />;
   if (v.youAreOrganizer)
     return (
       <InvitationState title="This is your own invitation">
@@ -1130,9 +1178,8 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
         body: { token, decision },
       });
       window.sessionStorage.removeItem(PENDING_KEY);
-      window.location.assign(
-        decision === 'bind' ? `/collections/${r.collectionId}` : '/collections',
-      );
+      if (decision === 'bind') window.location.assign(`/collections/${r.collectionId}`);
+      else setDeclined(true); // say so here: a silent move to the list looked like nothing happened
     } catch (e) {
       setFailed(message(e, 'That did not work. Try again.'));
       setBusy(null);
@@ -1151,7 +1198,17 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
           amountRow(t.type, t.amountBase),
           { term: 'Goal (information only)', detail: goalText(t.goalBase) },
           { term: 'Closes', detail: closesAt(t.deadlineUnix) },
-          { term: 'Invitation ends', detail: formatDay(Date.parse(v.expiresAt)) },
+          {
+            term: 'Accept before',
+            detail: (
+              <>
+                {closesAt(Date.parse(v.expiresAt) / 1000)}
+                {Date.parse(v.expiresAt) === t.deadlineUnix * 1000 && (
+                  <span className="k-summary__sub">when the collection closes</span>
+                )}
+              </>
+            ),
+          },
         ]}
       />
       <p className="k-muted">

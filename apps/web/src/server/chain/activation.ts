@@ -240,6 +240,9 @@ export async function prepareApproval(
   await expireIfDue(deps, p.collectionId);
   const c = await getChainCollection(deps.db, p.collectionId);
   roleFor(op, c, p.accountId);
+  // Taking an acceptance back stays possible; accepting or opening does not (F10).
+  if (op !== 'factory.revoke' && c.deadlineUnix <= deps.now())
+    throw new KeoError('DEADLINE_PASSED');
   const offer =
     op === 'factory.accept' ? await currentOffer(deps, c) : await liveOffer(deps.db, c.id);
   if (!offer) throw new KeoError('INVALID_TRANSITION', 'no live offer');
@@ -254,6 +257,7 @@ export async function prepareApproval(
   if (!wallet?.credential || wallet.status !== 'deployed') throw new KeoError('WALLET_REQUIRED');
   const signerAddress = op === 'factory.create' ? offer.organizer : offer.recipient;
   if (wallet.address !== signerAddress) throw new KeoError('FORBIDDEN', 'wrong wallet');
+  await checkSponsorLimits(deps.db, p.accountId); // before a passkey is asked for in vain
   const terms = await getVerifiedTerms(deps.db, c.id);
 
   // Reuse an unexpired request that is still waiting for this approval.

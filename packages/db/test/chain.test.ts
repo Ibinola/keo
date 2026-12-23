@@ -24,6 +24,7 @@ import {
   getAccountWallet,
   getChainCollection,
   inviteRecipient,
+  latestRecipientInvitation,
   issueCheckCode,
   latestGrantOf,
   lockAccountDraft,
@@ -248,6 +249,36 @@ test('invitations: explicit bind or decline, single use, replacement and release
     'INVITATION_EXPIRED',
   );
   assert.equal(await code(() => readRecipientInvitation(db, 'x'.repeat(43), rec)), 'NOT_FOUND');
+});
+
+test('an invitation never outlives the closing date, including links made before that rule (F10)', async () => {
+  const db = await fresh();
+  const org = await account(db, 'Dorcas');
+  const rec = await account(db, 'Nafiu');
+  const id = await locked(db, org);
+  const { deadlineUnix } = await getChainCollection(db, id);
+  const closes = deadlineUnix * 1000;
+  const invite = (now?: Date) =>
+    inviteRecipient(db, { collectionId: id, organizerId: org, ttlSeconds: 7 * 86_400 }, now);
+  const { token, expiresAt } = await invite();
+  assert.ok(expiresAt.getTime() < closes, 'far from closing, the seven days decide');
+  const answer = (now: Date) =>
+    code(() => respondToRecipientInvitation(db, { token, accountId: rec, decision: 'bind' }, now));
+  // A link whose seven days run past the closing date, whether made before or after this rule.
+  await db.query('alter table invitations drop constraint invitations_check');
+  await db.query(
+    `update invitations set expires_at = to_timestamp($2) + interval '6 days' where collection_id = $1`,
+    [id, deadlineUnix],
+  );
+  const shown = await readRecipientInvitation(db, token, rec, new Date(closes - 1000));
+  assert.deepEqual([shown.status, Date.parse(shown.expiresAt)], ['open', closes]);
+  assert.equal(Date.parse((await latestRecipientInvitation(db, id))!.expiresAt), closes);
+  assert.equal((await readRecipientInvitation(db, token, rec, new Date(closes))).status, 'expired');
+  assert.equal(await answer(new Date(closes)), 'DEADLINE_PASSED');
+  assert.equal((await getChainCollection(db, id)).recipientId, null);
+  // No new link either, and the refusal leaves the old one as it was.
+  assert.equal(await code(() => invite(new Date(closes))), 'DEADLINE_PASSED');
+  assert.equal(await answer(new Date(closes - 1000)), null);
 });
 
 test('offers and acceptances: match the terms and verified wallets; confirmed only by own transaction', async () => {

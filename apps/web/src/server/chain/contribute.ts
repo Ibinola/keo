@@ -32,6 +32,7 @@ import {
   loadAccountingInput,
   memberOf,
   memberReceipts,
+  missingHistory,
   resolveUnmatched,
   setPrepared,
   type ChainRequest,
@@ -333,6 +334,7 @@ export async function prepareContribution(
   const amount = parseAmount(p.amountBase);
   const g = await guard(deps, p.accountId, p.collectionId);
   if (amount > MAX_GUIDED_BASE) throw new KeoError('AMOUNT_OUT_OF_RANGE');
+  await checkSponsorLimits(deps.db, p.accountId); // before a passkey is asked for in vain
 
   // A key already used by this account resumes its own open payment or is refused; it never
   // touches any other attempt.
@@ -544,7 +546,7 @@ export async function settleContribution(deps: ChainDeps, requestId: string): Pr
   const after = (await getAttemptByRequest(deps.db, r.id))!;
   if (r.status === 'confirmed' && !after.creditedEventId && !after.resolvedAt && r.ledger) {
     const s = await getStream(deps.db, 'testnet', potStream(a.potAddress));
-    if (s && s.coveredLedger !== null && s.coveredLedger >= r.ledger && s.gapBeforeLedger === null)
+    if (s && s.coveredLedger !== null && s.coveredLedger >= r.ledger && !missingHistory(s))
       await resolveUnmatched(deps.db, a.id);
   }
 }
@@ -718,7 +720,7 @@ export async function contributionsView(
     index: stream
       ? {
           coveredLedger: stream.coveredLedger,
-          historyGap: stream.gapBeforeLedger !== null,
+          historyGap: missingHistory(stream),
           startLedger: stream.startLedger,
         }
       : null,

@@ -9,6 +9,7 @@
 import {
   CIRCLE_TESTNET_USDC,
   computeAccounting,
+  contributedText,
   contributionBaseFromEntered,
   demoRate,
   displayMinorFromBase,
@@ -453,7 +454,7 @@ export function liveProgress(ctx: Ctx, part: Part): { collected: string; people:
     people:
       ctx.terms.type === 'flexible'
         ? `${n} ${n === 1 ? 'person' : 'people'} contributed`
-        : `${n} of ${ctx.terms.expectedMembers} contributed`,
+        : contributedText(n, ctx.terms.expectedMembers),
   };
 }
 

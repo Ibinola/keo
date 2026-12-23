@@ -88,20 +88,23 @@ export async function findRequests(
   return Promise.all(rows.map((r) => getChainRequest(db, r.id)));
 }
 
-/** Requests the sponsor or treasury signed in the last `hours` (durable rate limits). */
-export async function countSigned(
+/**
+ * Durable rolling limit on signed requests: null while fewer than `limit` were signed in the last
+ * `hours`, otherwise when the next one can pass. That is when the `limit`-th newest leaves the
+ * window, because then only `limit - 1` are left in it.
+ */
+export async function signedLimitClearsAt(
   db: Db,
-  q: { actorId?: string; operations: string[]; hours: number },
-): Promise<number> {
-  const r = one(
-    await db.query<{ n: string }>(
-      `select count(*)::text as n from transaction_requests
-        where signed_at is not null and signed_at > now() - make_interval(hours => $1)
-          and operation = any($2) and ($3::uuid is null or actor_user_id = $3)`,
-      [q.hours, q.operations, q.actorId ?? null],
-    ),
+  q: { actorId?: string; operations: readonly string[]; hours: number; limit: number },
+): Promise<Date | null> {
+  const r = await db.query<{ clears: string | Date }>(
+    `select signed_at + make_interval(hours => $1) as clears from transaction_requests
+      where signed_at is not null and signed_at > now() - make_interval(hours => $1)
+        and operation = any($2) and ($3::uuid is null or actor_user_id = $3)
+      order by signed_at desc offset $4 limit 1`,
+    [q.hours, [...q.operations], q.actorId ?? null, q.limit - 1],
   );
-  return Number(r.n);
+  return r[0] ? new Date(r[0].clears) : null;
 }
 
 // ---------------------------------------------------------------- wallets
@@ -213,10 +216,13 @@ const sha = (t: string) => createHash('sha256').update(t, 'utf8').digest('hex');
  * Creates the recipient invitation for an account collection: organizer only, before anything is
  * accepted on-chain. Earlier unused invitations are revoked and an unaccepted bound recipient is
  * released (replacement). The token is returned once; only its hash is stored.
+ * It never outlives the closing date: after that the collection can no longer open (F10). The date
+ * is applied wherever an invitation is read, so links made before this rule follow it too.
  */
 export async function inviteRecipient(
   db: Db,
   p: { collectionId: string; organizerId: string; ttlSeconds: number },
+  now = new Date(),
 ): Promise<{ token: string; expiresAt: Date }> {
   return db.transaction(async (tx) => {
     const c = await getCollection(tx, p.collectionId, true);
@@ -224,6 +230,7 @@ export async function inviteRecipient(
     if (c.isSelfCollection) throw new KeoError('INVALID_TRANSITION', 'self-collection');
     if (!['invitation_pending', 'revoked', 'approval_expired'].includes(c.state))
       throw new KeoError('INVALID_TRANSITION', c.state);
+    if (c.deadlineUnix * 1000 <= now.getTime()) throw new KeoError('DEADLINE_PASSED');
     await tx.query(
       `update invitations set revoked_at = now() where collection_id = $1 and kind = 'recipient'
          and consumed_at is null and revoked_at is null`,
@@ -261,7 +268,8 @@ export async function inviteRecipient(
       subjectId: c.id,
       details: { kind: 'recipient', replaced: true, state },
     });
-    return { token, expiresAt: new Date(row.expires_at) };
+    const ends = Math.min(new Date(row.expires_at).getTime(), c.deadlineUnix * 1000);
+    return { token, expiresAt: new Date(ends) };
   });
 }
 
@@ -320,7 +328,8 @@ export async function readRecipientInvitation(
   }
   const r = (
     await db.query<Raw>(
-      `select i.collection_id, i.expires_at, i.consumed_at, i.consumed_by, i.revoked_at, i.declined_at, c.recipient_id
+      `select i.collection_id, least(i.expires_at, c.deadline_at) as expires_at, i.consumed_at, i.consumed_by,
+              i.revoked_at, i.declined_at, c.recipient_id
          from invitations i join collections c on c.id = i.collection_id
         where i.token_hash = $1 and i.kind = 'recipient' and not c.is_synthetic`,
       [hash],
@@ -385,6 +394,8 @@ export async function respondToRecipientInvitation(
       throw new KeoError('INVITATION_INVALID');
     if (new Date(row.expires_at as string).getTime() <= now.getTime())
       throw new KeoError('INVITATION_EXPIRED');
+    // Links made before F10 can carry a later end than the closing date.
+    if (c.deadlineUnix * 1000 <= now.getTime()) throw new KeoError('DEADLINE_PASSED');
     if (c.state !== 'invitation_pending' || c.recipientId)
       throw new KeoError('INVITATION_INVALID', 'not awaiting a recipient');
     if (p.accountId === c.organizerId)
@@ -443,7 +454,7 @@ export async function releaseRecipient(
 export async function latestRecipientInvitation(db: Db, collectionId: string) {
   const r = (
     await db.query<Raw>(
-      `select i.created_at, i.expires_at, i.consumed_at, i.revoked_at, i.declined_at, c.recipient_id
+      `select i.created_at, least(i.expires_at, c.deadline_at) as expires_at, i.consumed_at, i.revoked_at, i.declined_at, c.recipient_id
          from invitations i join collections c on c.id = i.collection_id
         where i.collection_id = $1 and i.kind = 'recipient' order by i.created_at desc limit 1`,
       [collectionId],

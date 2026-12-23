@@ -25,7 +25,7 @@ export default async function Page() {
         title="Activity"
         eyebrow="Payments and sends"
         mark={<Receipt size={22} strokeWidth={2.2} />}
-        description="Your payments, and money sent to recipients in your collections."
+        description="Your payments, money you received, and money sent to other recipients in your collections."
       />
       {!s ? (
         <StatePanel
@@ -55,7 +55,9 @@ export default async function Page() {
                   <strong>
                     {r.kind === 'payment'
                       ? 'You paid'
-                      : `Sent to ${r.recipientName ?? 'the recipient'}`}
+                      : r.received
+                        ? 'You received'
+                        : `Sent to ${r.recipientName ?? 'the recipient'}`}
                   </strong>
                   <strong className="k-num">{settle(r.amountBase)}</strong>
                 </div>

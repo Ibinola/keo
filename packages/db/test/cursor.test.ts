@@ -9,6 +9,7 @@ import {
   getCursor,
   getStream,
   migrate,
+  missingHistory,
   openTestDatabase,
   openStream,
   recordStreamGap,
@@ -262,9 +263,57 @@ test('retention: a start before the oldest ledger, or an expired cursor, is a re
     ],
     [900, null, null, 900, 420],
   );
-  assert.equal(
-    (await db.query(`select 1 from audit_log where action = 'indexer.history_gap'`)).length,
-    1,
+  const gaps = await db.query<{ details: Record<string, unknown> }>(
+    `select details from audit_log where action = 'indexer.history_gap'`,
   );
+  assert.deepEqual(
+    gaps.map((g) => g.details),
+    [{ gapBeforeLedger: 900, firstMissingLedger: 421 }],
+  );
+  assert.equal(missingHistory(after), true);
+  await db.close();
+});
+
+test('retention: a limit the stream has already read past is not a gap (F13)', async () => {
+  const db = await fresh();
+  const open = { network: 'testnet', stream: 'h', startLedger: 6_399_955 } as const;
+  const s = await openStream(db, { ...open, oldestAvailable: 6_278_996 });
+  assert.equal(s.gapBeforeLedger, null);
+  const cur = { lastLedger: 6_399_955, lastEventId: null, rpcCursor: null };
+  await commitEventPage(db, {
+    network: 'testnet',
+    stream: 'h',
+    events: [],
+    expectedPrevious: cur,
+    requestedStartLedger: 6_399_955,
+    lastLedger: 6_399_955,
+    lastEventId: null,
+    rpcCursor: 'cur-h',
+    coveredLedger: 6_400_579,
+  });
+  const before = await getStream(db, 'testnet', 'h');
+  for (const oldest of [6_279_620, 6_400_580])
+    assert.equal(
+      await recordStreamGap(db, { network: 'testnet', stream: 'h', gapBeforeLedger: oldest }),
+      false,
+    );
+  assert.deepEqual(await getStream(db, 'testnet', 'h'), before);
+  // One ledger further, exactly one ledger is lost: recorded.
+  assert.equal(
+    await recordStreamGap(db, { network: 'testnet', stream: 'h', gapBeforeLedger: 6_400_581 }),
+    true,
+  );
+  assert.equal(
+    await recordStreamGap(db, { network: 'testnet', stream: 'none', gapBeforeLedger: 5 }),
+    false,
+  );
+  // How a flag reads, whatever wrote it. An unknown start fails closed.
+  const reads = (startLedger: number | null, gapBeforeLedger: number | null) =>
+    missingHistory({ startLedger, gapBeforeLedger });
+  assert.equal(reads(6_399_955, 6_279_620), false);
+  assert.equal(reads(100, 100), false);
+  assert.equal(reads(100, 101), true);
+  assert.equal(reads(null, 5), true);
+  assert.equal(reads(100, null), false);
   await db.close();
 });

@@ -5,8 +5,10 @@
 import { computeAccounting } from '@keo/shared';
 import { Address, scValToNative } from '@stellar/stellar-sdk';
 import {
+  auditEmptyGap,
   getStream,
   loadAccountingInput,
+  missingHistory,
   recordReconcileOutcome,
   type ReconcileOutcome,
 } from '@keo/db';
@@ -37,8 +39,9 @@ export async function reconcilePot(
   const stream = await getStream(deps.db, 'testnet', potStream(pot));
   const none = { onChainBalanceBase: null, projectedBase: null, balanceLedger: null };
   if (!stream) return result({ outcome: 'unavailable', ...none, coveredLedger: null });
-  if (stream.gapBeforeLedger !== null)
+  if (missingHistory(stream))
     return result({ outcome: 'history_gap', ...none, coveredLedger: stream.coveredLedger });
+  await auditEmptyGap(deps.db, stream);
 
   // 1. The live balance and the ledger it was read at.
   let balance: bigint;

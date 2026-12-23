@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { Keypair } from '@stellar/stellar-sdk';
-import { KeoError, type WebAuthnConfig } from '@keo/shared';
+import { KeoError, RateLimitError, type WebAuthnConfig } from '@keo/shared';
 import {
   createAccountDraft,
   createAccountWithCredential,
@@ -21,7 +21,7 @@ import { emptyInput, type Draft, type DraftInput } from '../src/lib/draft';
 import { lockDraftForAccount } from '../src/server/lock';
 import { CHAIN, walletAddress } from '../src/server/chain/policy';
 import type { ChainDeps } from '../src/server/chain/sponsor';
-import { SPONSOR_LIMITS, recover } from '../src/server/chain/sponsor';
+import { SPONSOR_LIMITS, checkSponsorLimits, recover } from '../src/server/chain/sponsor';
 import { deployWallet, walletStatus } from '../src/server/chain/wallet';
 import {
   approve,
@@ -36,6 +36,7 @@ import {
 import { GRANT_RULES, grantStatus, reconcileGrant, requestGrant } from '../src/server/chain/grants';
 import { FakeChain } from './fakechain';
 import { SoftAuthenticator } from './softauthn';
+import { fillSigned } from './world';
 
 const ORIGIN = 'http://localhost:3000';
 const WEBAUTHN: WebAuthnConfig = {
@@ -412,20 +413,90 @@ test('cancelled, expired and concurrent approvals; send outage resolved by hash'
   assert.equal((await getChainCollection(w.db, id)).state, 'active');
 });
 
-test('sponsor rate limit per account (D35)', async () => {
+const limitOf = async (f: () => Promise<unknown>) => {
+  try {
+    await f();
+    return null;
+  } catch (e) {
+    return e instanceof RateLimitError ? { limit: e.limit, seconds: e.retryAfterSeconds } : e;
+  }
+};
+const DAY = 86_400;
+
+test('sponsor limits per account (D35, F11): the right limit, and when it opens', async () => {
   const w = await world();
   const { yusuf, id } = await pair(w);
-  await w.db.query(`update transaction_requests set signed_at = now() where actor_user_id = $1`, [
+  await w.db.query(`update transaction_requests set signed_at = null where actor_user_id = $1`, [
     yusuf.id,
   ]);
-  for (let i = 0; i < SPONSOR_LIMITS.perActorPerDay; i++)
-    await w.db.query(
-      `insert into transaction_requests(idempotency_key, actor_user_id, operation, network, intent, intent_hash, signed_at)
-       values ($1,$2,'factory.accept','testnet','{"x":1}',$3, now())`,
-      [`fill-key:${i}`, yusuf.id, 'f'.repeat(64)],
-    );
   const a = await prepared(w, yusuf, id, 'factory.accept');
+  const { perActorPerDay } = SPONSOR_LIMITS;
+  await fillSigned(w.db, yusuf.id, perActorPerDay - 1, 0, 'mine');
+  assert.equal(await limitOf(() => checkSponsorLimits(w.db, yusuf.id)), null, 'one place left');
+  // An eleventh and an older one: the place that opens next is the tenth-newest, not the oldest.
+  await fillSigned(w.db, yusuf.id, 2, 3600, 'older');
+  const r = await limitOf(() => checkSponsorLimits(w.db, yusuf.id));
+  assert.ok(r && 'limit' in (r as object));
+  const { limit, seconds } = r as { limit: string; seconds: number };
+  assert.equal(limit, 'account');
+  assert.ok(Math.abs(seconds - (DAY - 3600)) <= 5, String(seconds));
+  // Refused before a passkey is asked for, and again if the approval was already open.
+  assert.equal(await code(() => prepared(w, yusuf, id, 'factory.accept')), 'RATE_LIMITED');
+  const sent = w.chain.sent.length;
   assert.equal(await code(() => approveAs(w, yusuf, a)), 'RATE_LIMITED');
+  assert.equal(w.chain.sent.length, sent);
+  // Rows outside the window do not count.
+  await w.db.query(
+    `update transaction_requests set signed_at = signed_at - interval '1 day' where idempotency_key like 'fill-older%'`,
+  );
+  assert.equal(await limitOf(() => checkSponsorLimits(w.db, yusuf.id)), null);
+});
+
+test('sponsor limits: the shared limit is named apart, and the later of two is reported', async () => {
+  const w = await world();
+  const ada = await w.person('Ada');
+  const others: Person[] = [];
+  const { perActorPerDay, perDay } = SPONSOR_LIMITS;
+  for (let i = 0; i < perDay / perActorPerDay; i++) {
+    const p = await w.person(`P${i}`);
+    others.push(p);
+    await fillSigned(w.db, p.id, perActorPerDay, 7200, `o${i}`);
+  }
+  const shared = (await limitOf(() => checkSponsorLimits(w.db, ada.id))) as { limit: string };
+  assert.equal(shared.limit, 'everyone');
+  // This account's own limit opens later than the shared one: that is the time that matters.
+  await fillSigned(w.db, others[0]!.id, perActorPerDay, 0, 'late');
+  await w.db.query(
+    `update transaction_requests set signed_at = signed_at - interval '20 hours'
+      where idempotency_key not like 'fill-late%' and signed_at is not null`,
+  );
+  const own = (await limitOf(() => checkSponsorLimits(w.db, others[0]!.id))) as { limit: string };
+  assert.equal(own.limit, 'account');
+});
+
+test('sponsor limits are counted again under the signer lease, so parallel approvals cannot pass together', async () => {
+  const w = await world();
+  const { yusuf, id } = await pair(w);
+  await w.db.query(`update transaction_requests set signed_at = null`);
+  await fillSigned(w.db, yusuf.id, SPONSOR_LIMITS.perActorPerDay - 1, 0, 'mine');
+  const a = await prepared(w, yusuf, id, 'factory.accept');
+  // Another request of theirs is signed after this one passed the first check.
+  const source = w.chain.sourceAccount.bind(w.chain);
+  w.chain.sourceAccount = async (pk) => {
+    await fillSigned(w.db, yusuf.id, 1, 0, 'other');
+    w.chain.sourceAccount = source;
+    return source(pk);
+  };
+  const sent = w.chain.sent.length;
+  assert.equal(await code(() => approveAs(w, yusuf, a)), 'RATE_LIMITED');
+  assert.equal(w.chain.sent.length, sent, 'nothing was sent');
+  assert.equal((await getChainRequest(w.db, a.requestId)).status, 'cancelled');
+  // The collection is not left waiting: the same step works once a place opens.
+  await w.db.query(
+    `update transaction_requests set signed_at = signed_at - interval '1 day' where idempotency_key like 'fill-%'`,
+  );
+  const again = await approveAs(w, yusuf, await prepared(w, yusuf, id, 'factory.accept'));
+  assert.equal(again.status, 'confirmed');
 });
 
 test('grants: own verified wallet only, floor with fresh balance, once per account, no double send', async () => {

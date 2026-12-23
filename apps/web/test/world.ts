@@ -159,16 +159,17 @@ export async function activeCollection(w: World, over: Partial<DraftInput> = {},
   const organizer = await w.person('Dorcas');
   const recipient = await w.person('Nafiu');
   const id = await lockCollection(w.db, organizer.id, over, now);
-  const inv = await inviteRecipient(w.db, {
-    collectionId: id,
-    organizerId: organizer.id,
-    ttlSeconds: 3600,
-  });
-  await respondToRecipientInvitation(w.db, {
-    token: inv.token,
-    accountId: recipient.id,
-    decision: 'bind',
-  });
+  const at = now === undefined ? new Date() : new Date(now);
+  const inv = await inviteRecipient(
+    w.db,
+    { collectionId: id, organizerId: organizer.id, ttlSeconds: 3600 },
+    at,
+  );
+  await respondToRecipientInvitation(
+    w.db,
+    { token: inv.token, accountId: recipient.id, decision: 'bind' },
+    at,
+  );
   const prep = (who: Person, operation: PreparedApproval['operation']) =>
     prepareApproval(w.deps, { accountId: who.id, collectionId: id, operation, rpId: 'localhost' });
   await approveAs(w, recipient, await prep(recipient, 'factory.accept'));
@@ -177,6 +178,16 @@ export async function activeCollection(w: World, over: Partial<DraftInput> = {},
   const c = await getChainCollection(w.db, id);
   assert.equal(c.state, 'active');
   return { organizer, recipient, id, pot: c.potAddress! };
+}
+
+/** `n` signed sponsored steps of an account, the newest `age` seconds old, one minute apart. */
+export async function fillSigned(db: Db, actorId: string, n: number, age: number, tag: string) {
+  for (let i = 0; i < n; i++)
+    await db.query(
+      `insert into transaction_requests(idempotency_key, actor_user_id, operation, network, intent, intent_hash, signed_at)
+       values ($1,$2,'factory.accept','testnet','{"x":1}',$3, now() - make_interval(secs => $4))`,
+      [`fill-${tag}:${i}`, actorId, 'f'.repeat(64), age + i * 60],
+    );
 }
 
 export { sign };

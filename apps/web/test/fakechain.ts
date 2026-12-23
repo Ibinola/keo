@@ -103,6 +103,8 @@ export class FakeChain implements ChainRpc {
   /** getEvents outage (throws) and a count of calls. */
   eventsDown = false;
   eventCalls = 0;
+  /** Ledgers the node answering getEvents is behind the one that served the last answer. */
+  eventsBehind = 0;
   /** Ledgers one getEvents request scans (Testnet RPC: 10,000), and whether the head is excluded. */
   scanWindow = 10_000;
   headExclusive = false;
@@ -232,24 +234,25 @@ export class FakeChain implements ChainRpc {
     // As Stellar RPC: a cursor continues strictly after an event id or a scan end; one request
     // scans at most `scanWindow` ledgers; a full page's cursor is its last event's id; otherwise
     // the cursor is TOID(end + 1) - 1, i.e. "scanned through `end`".
+    const latest = this.ledger - this.eventsBehind;
+    // Testnet's own words (read 23 Dec 2026), the same on both sides of the range.
+    const outside = () =>
+      new Error(`startLedger must be within the ledger range: ${this.oldestLedger} - ${latest}`);
     let after: string;
     let start: number;
     if (req.cursor !== undefined) {
       const m = /^(\d{19})-(\d{10})$/.exec(req.cursor);
       if (!m) throw new Error('invalid cursor');
       const at = Number((BigInt(m[1]!) + 1n) >> 32n);
-      if (at < this.oldestLedger) throw new Error('cursor is older than the oldest ledger');
+      if (at < this.oldestLedger || at > latest + 1) throw outside();
       after = req.cursor;
       start = Number(BigInt(m[1]!) >> 32n);
     } else {
-      if (req.startLedger < this.oldestLedger || req.startLedger > this.ledger)
-        throw new Error(
-          `startLedger must be between the oldest ledger: ${this.oldestLedger} and the latest ledger: ${this.ledger}`,
-        );
+      if (req.startLedger < this.oldestLedger || req.startLedger > latest) throw outside();
       after = '';
       start = req.startLedger;
     }
-    const head = this.headExclusive ? this.ledger - 1 : this.ledger;
+    const head = this.headExclusive ? latest - 1 : latest;
     const end = Math.max(start, Math.min(start + this.scanWindow - 1, head));
     const out: RpcEvent[] = [];
     for (const e of this.events) {
@@ -261,7 +264,7 @@ export class FakeChain implements ChainRpc {
     return {
       events: out,
       cursor: full ? out[out.length - 1]!.id : `${toid(end + 1, 0, -1n)}-4294967295`,
-      latestLedger: this.ledger,
+      latestLedger: latest,
       oldestLedger: this.oldestLedger,
     };
   }

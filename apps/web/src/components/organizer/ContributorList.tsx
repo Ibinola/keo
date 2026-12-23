@@ -4,6 +4,10 @@ import { settle } from '../../lib/draft';
 import { memberStatusView } from '../../lib/present';
 import { StatusBadge } from '../ui/Display';
 
+/** Counted payments only: attempts, retries and payments still on their way are never in it (F07). */
+export const paymentCount = (n: number, what = '') =>
+  `${n} ${what}${n === 1 ? 'payment' : 'payments'}`;
+
 export function ContributorList({ type, acc }: { type: CollectionType; acc: Accounting }) {
   return (
     <ul className="k-plain-list k-divided">
@@ -17,6 +21,9 @@ export function ContributorList({ type, acc }: { type: CollectionType; acc: Acco
             </span>
             <span className="k-person__money k-num">
               <strong>{settle(m.paidBase)}</strong>
+              {m.payments > 0 && (
+                <span className="k-small k-muted">{paymentCount(m.payments)}</span>
+              )}
               {m.outstandingBase !== null && m.outstandingBase > 0n && (
                 <span className="k-small k-muted">{settle(m.outstandingBase)} left</span>
               )}

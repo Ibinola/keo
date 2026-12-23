@@ -1,7 +1,7 @@
 // Durable cross-process leases and rate windows (Prompt 18, D56). See migration 0009.
 import { randomBytes } from 'node:crypto';
 import { hostname } from 'node:os';
-import { KeoError } from '@keo/shared';
+import { KeoError, RateLimitError } from '@keo/shared';
 import type { Db } from './util';
 
 /** Identifies this process in lease rows (diagnostics only; ownership is the holder + token). */
@@ -179,20 +179,21 @@ export function withLease<T>(
 }
 
 /**
- * Durable fixed-window counter: refuses with RATE_LIMITED once `limit` hits are reached in the
- * current window. Atomic across processes. Old windows are pruned now and then.
+ * Durable fixed-window counter: refuses with RATE_LIMITED, saying when the window ends, once `limit`
+ * hits are reached in the current window. Atomic across processes. Old windows are pruned now and then.
  */
 export async function takeRate(db: Db, key: string, limit: number, windowMs: number) {
-  const rows = await db.query<{ hits: unknown }>(
+  const rows = await db.query<{ hits: unknown; ends: string | Date }>(
     `insert into rate_windows(key, window_start, hits)
        values ($1, to_timestamp(floor(extract(epoch from now()) * 1000 / $2) * $2 / 1000.0), 1)
      on conflict (key, window_start) do update set hits = rate_windows.hits + 1
-     returning hits`,
+     returning hits, window_start + $2 * interval '1 millisecond' as ends`,
     [key, windowMs],
   );
   if (Math.random() < 0.01)
     await db
       .query(`delete from rate_windows where window_start < now() - interval '2 days'`)
       .catch(() => undefined);
-  if (Number(rows[0]?.hits ?? 0) > limit) throw new KeoError('RATE_LIMITED');
+  if (Number(rows[0]?.hits ?? 0) > limit)
+    throw new RateLimitError('short', new Date(rows[0]!.ends), limit);
 }

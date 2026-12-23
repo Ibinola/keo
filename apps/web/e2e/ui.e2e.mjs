@@ -189,6 +189,9 @@ await withCleanup(async (own) => {
     ['recipient', `/collections/${c.minimum.id}`],
     ['flexOrganizer', `/collections/${c.flexible.id}`],
     ['progressOrganizer', `/collections/${c.progress.id}`],
+    ['crowdOrganizer', `/collections/${c.crowd.id}`],
+    ['crowdRecipient', `/collections/${c.crowd.id}`],
+    ['progressRecipient', '/activity'],
     ['organizer', '/create'],
     ['organizerNoWallet', `/collections/${c.toInvite.id}`],
     ['recipientNoWallet', `/collections/${c.accepting.id}`],
@@ -405,6 +408,165 @@ await withCleanup(async (own) => {
     };
   };
 
+  /** The preview shows the title bold; what is copied or handed over marks it with asterisks (F04). */
+  const sent = (shown) => shown.replace(/^.+/, (title) => `*${title}*`);
+  const shot = async (page, name) => {
+    if (process.env.KEO_UI_SHOTS)
+      await page.screenshot({ path: `${process.env.KEO_UI_SHOTS}/${name}.png`, fullPage: true });
+  };
+  const onPhone = { viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' };
+
+  await step('more people than expected: words on the page and in the message', async () => {
+    const context = await open('crowdOrganizer', onPhone);
+    const page = await context.newPage();
+    await settle(page, `/collections/${c.crowd.id}`);
+    await page.getByText('3, 1 more than expected').waitFor();
+    await page.getByText('3 confirmed payments from 3 people').waitFor();
+    assert.equal(await page.getByText('3 of 2').count(), 0);
+    await page.getByRole('button', { name: 'Share progress' }).click();
+    const text = await page.getByRole('region', { name: 'Message preview' }).innerText();
+    assert.match(text, /3 members have contributed so far, 1 more than expected\./);
+    assert.ok(!/confirmed payment|Tayo|Efe|Musa/.test(text), text);
+    assert.ok(
+      await page
+        .getByRole('region', { name: 'Message preview' })
+        .getByText('Office farewell lunch')
+        .evaluate((e) => e.tagName === 'STRONG'),
+    );
+    await shot(page, 'crowd-organizer');
+    await context.close();
+  });
+
+  await step('the recipient is addressed as "you" and can find the way to contribute', async () => {
+    const context = await open('crowdRecipient', onPhone);
+    const page = await context.newPage();
+    await settle(page, `/collections/${c.crowd.id}`);
+    await page.getByText('Only you can receive this money.').waitFor();
+    assert.equal(await page.getByText('confirmed payments from').count(), 0);
+    await shot(page, 'crowd-recipient');
+    await page.getByRole('link', { name: 'Contribute to this collection' }).click();
+    await page.waitForURL((u) => u.pathname === `/c/${c.crowd.code}`);
+    await page.getByText('You receive this collection.').waitFor();
+    await shot(page, 'crowd-recipient-join');
+    await context.close();
+    const paid = await open('progressRecipient', onPhone);
+    const p2 = await paid.newPage();
+    await settle(p2, '/activity');
+    await p2.getByText('You received', { exact: true }).waitFor();
+    await p2.getByText('3.125 test USDC').waitFor();
+    await shot(p2, 'recipient-activity');
+    await paid.close();
+  });
+
+  await step('an invitation shows the estimate and end; declining is confirmed there', async () => {
+    const context = await open('newcomer', onPhone);
+    const page = await context.newPage();
+    await settle(page, `/invite#${data.invitation}`);
+    assert.equal(new URL(page.url()).hash, '', 'the token leaves the address bar');
+    await page.getByText('About ₦2,000 at the demo rate').waitFor();
+    await page.getByText('Accept before').waitFor();
+    assert.deepEqual(await page.evaluate(inspect), []);
+    await shot(page, 'invitation');
+    const image = await page.locator('meta[property="og:image"]').getAttribute('content');
+    assert.match(image, /\/brand\/keo-share\.png$/);
+    assert.equal(await page.locator('meta[property="og:url"]').count(), 0);
+    await page.getByRole('button', { name: 'Decline' }).click();
+    await page.getByRole('heading', { level: 1, name: 'You declined this invitation' }).waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.tagName), 'H1');
+    assert.equal(new URL(page.url()).pathname, '/invite');
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 812 });
+      assert.deepEqual(await page.evaluate(inspect), [], `at ${width}`);
+    }
+    assert.deepEqual(await page.evaluate(contrast), []);
+    await page.setViewportSize(onPhone.viewport);
+    await shot(page, 'declined');
+    // The link is spent: opening it again says so.
+    const again = await context.newPage();
+    await settle(again, `/invite#${data.invitation}`);
+    await again.getByText('It was declined.').waitFor();
+    await context.close();
+  });
+
+  await step('payout review: the reason is a left-aligned line under its label', async () => {
+    const context = await open('crowdOrganizer', onPhone);
+    const page = await context.newPage();
+    const now = new Date().toISOString();
+    let base = null;
+    const paidOut = [
+      { txHash: 'b'.repeat(64), ledger: 2, closedAt: now, amountBase: '31250000' },
+      { txHash: 'a'.repeat(64), ledger: 1, closedAt: now, amountBase: '31250000' },
+    ];
+    await page.route(`**/api/collections/${c.crowd.id}/contributions`, async (route) => {
+      const body = route.request().method() === 'GET' ? {} : route.request().postDataJSON();
+      if (body.action === 'release-prepare')
+        return route.fulfill({
+          json: {
+            requestId: 'r9',
+            challenge: randomBytes(32).toString('base64url'),
+            credentialId: randomBytes(16).toString('base64url'),
+            rpId: 'localhost',
+            review: {
+              amountBase: '31250000',
+              pot: `C${'A'.repeat(55)}`,
+              recipient: `C${'B'.repeat(55)}`,
+              caller: `C${'D'.repeat(55)}`,
+              reason: 'late-funds',
+              asset: 'USDC',
+            },
+          },
+        });
+      base ??= await (await route.fetch({ method: 'GET', postData: undefined })).json();
+      return route.fulfill({
+        json: {
+          ...base,
+          walletReady: true,
+          verification: { ...base.verification, status: 'verified', checkedAt: now },
+          reconciliation: { ...base.reconciliation, outcome: 'reconciled', checkedAt: now },
+          release: {
+            ...base.release,
+            payouts: paidOut,
+            balanceBase: '31250000',
+            decision: { allowed: true, reason: 'late-funds' },
+            requests: paidOut.map((p, i) => ({
+              requestId: `done${i}`,
+              state: 'done',
+              amountBase: p.amountBase,
+              txHash: p.txHash,
+              createdAt: now,
+            })),
+          },
+        },
+      });
+    });
+    await settle(page, `/collections/${c.crowd.id}`);
+    await page.getByText('payout 2', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('list', { name: 'Your sending requests' }).count(), 0);
+    await shot(page, 'payouts');
+    await page.getByRole('button', { name: /^Review sending/ }).click();
+    const row = page.getByRole('dialog').locator('.k-summary__row--stacked');
+    await row.waitFor();
+    for (const width of [320, 375, 1440]) {
+      await page.setViewportSize({ width, height: 812 });
+      const r = await row.evaluate((e) => {
+        const [dt, dd] = [e.querySelector('dt'), e.querySelector('dd')];
+        const [a, b, all] = [dt, dd, e].map((x) => x.getBoundingClientRect());
+        return {
+          below: b.top >= a.bottom,
+          left: Math.abs(b.left - all.left) < 1,
+          full: b.width > all.width * 0.95,
+          align: getComputedStyle(dd).textAlign,
+        };
+      });
+      assert.deepEqual(r, { below: true, left: true, full: true, align: 'left' }, `at ${width}`);
+      assert.deepEqual(await page.evaluate(inspect), [], `at ${width}`);
+    }
+    await page.setViewportSize(onPhone.viewport);
+    if (process.env.KEO_UI_SHOTS)
+      await page.screenshot({ path: `${process.env.KEO_UI_SHOTS}/payout-review.png` });
+    await context.close();
+  });
+
   await step('share progress: matches the page, and WhatsApp opens only on a tap', async () => {
     const p = await progressPage('progressOrganizer', c.progress.id);
     assert.equal(await p.preview.count(), 0);
@@ -412,7 +574,7 @@ await withCleanup(async (own) => {
     const text = await p.preview.innerText();
     const card = await p.page.locator('#overview .k-total').innerText();
     assert.match(card, /4\.125 test USDC/);
-    assert.match(text, /Total collected: 4\.125 test USDC \(about ₦6,600, /);
+    assert.match(text, /Total collected: 4\.125 test USDC \(about ₦6,600 at a demo rate\)/);
     assert.match(card, /3\.125 test USDC already sent to Nafiu/);
     assert.match(text, /Already sent to Nafiu: 3\.125 test USDC\./);
     assert.match(text, /2 members have contributed so far, out of 4 expected\./);
@@ -436,7 +598,7 @@ await withCleanup(async (own) => {
     ]);
     await chat.waitForLoadState();
     assert.equal(p.opened.length, 1);
-    assert.equal(new URL(p.opened[0]).searchParams.get('text'), text);
+    assert.equal(new URL(p.opened[0]).searchParams.get('text'), sent(text));
     await p.context.close();
   });
 
@@ -451,7 +613,7 @@ await withCleanup(async (own) => {
       await ok.ask.click();
       await ok.page.getByRole('button', { name: 'Copy text' }).click();
       await ok.page.getByText('Copied. Paste it into WhatsApp or any chat.').waitFor();
-      assert.equal(await ok.page.evaluate(() => window.copied), await ok.preview.innerText());
+      assert.equal(await ok.page.evaluate(() => window.copied), sent(await ok.preview.innerText()));
       await ok.context.close();
 
       const no = await progressPage('progressOrganizer', c.progress.id, () => {
@@ -465,7 +627,7 @@ await withCleanup(async (own) => {
       await no.page.getByRole('button', { name: 'Copy text' }).press('Enter');
       const field = no.page.getByRole('textbox', { name: /Select this text and copy it/ });
       await field.waitFor();
-      assert.equal(await field.inputValue(), await no.preview.innerText());
+      assert.equal(await field.inputValue(), sent(await no.preview.innerText()));
       assert.ok(
         await field.evaluate(
           (e) =>

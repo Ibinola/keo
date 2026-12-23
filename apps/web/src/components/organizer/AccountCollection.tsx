@@ -3,10 +3,11 @@
 // live in CollectionSteps, payments and sending in LivePayments.
 import { CoverArt } from '../organizer/CoverArt';
 import type { AccountCollectionDetail, AccountCollectionSummary } from '@keo/db';
-import { ContributorList } from './ContributorList';
+import { ContributorList, paymentCount } from './ContributorList';
 import { DetailsLink } from './DetailsLink';
 import { summaryFromAccountCollection, accountSetback } from '../../lib/collections';
 import { AccountManage } from './AccountManage';
+import { demoEstimate } from '../../lib/draft';
 import { TYPE_COPY } from '../../lib/present';
 import { LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
@@ -46,13 +47,20 @@ function Contributors({ c }: { c: AccountCollectionDetail }) {
           {acc.registeredMembers} joined, {c.expectedMembers} expected
         </span>
       </div>
+      {acc.memberPaymentCount > 0 && (
+        <p className="k-small k-num">
+          {paymentCount(acc.memberPaymentCount, 'confirmed ')} from {acc.contributorCount}{' '}
+          {acc.contributorCount === 1 ? 'person' : 'people'}
+        </p>
+      )}
       {acc.members.length === 0 ? (
         <p className="k-muted">Nobody has joined yet. Share the contribution link to start.</p>
       ) : (
         <ContributorList type={c.type} acc={acc} />
       )}
       <p className="k-small k-muted">
-        Only you see individual amounts. Names are what people chose; Keo does not verify identity.
+        Only you see individual amounts and payment counts. Names are what people chose; Keo does
+        not verify identity.
       </p>
     </Card>
   );
@@ -132,7 +140,17 @@ export function AccountCollection({
                 items={[
                   { term: 'You are', detail: rolesLabel(v.roles) },
                   { term: 'Type', detail: TYPE_COPY[c.type].name },
-                  { term: 'Asked of each person', detail: askFor(c).headline },
+                  {
+                    term: 'Asked of each person',
+                    detail: (
+                      <>
+                        {askFor(c).headline}
+                        {c.amountBase !== null && (
+                          <span className="k-summary__sub">{demoEstimate(c.amountBase)}</span>
+                        )}
+                      </>
+                    ),
+                  },
                   ...dateItems(c, closed),
                 ]}
               />
@@ -155,7 +173,7 @@ export function AccountCollection({
         </div>
         {active && (
           <div className="k-stack" id="collection-actions" tabIndex={-1}>
-            {!closed && v.roles.organizer && v.roles.memberNumber === null && c.publicCode && (
+            {!closed && v.roles.memberNumber === null && c.publicCode && (
               <LinkButton href={`/c/${c.publicCode}`} variant="secondary" block>
                 Contribute to this collection
               </LinkButton>
@@ -166,6 +184,7 @@ export function AccountCollection({
               type={c.type}
               title={c.title}
               recipientName={c.recipientName}
+              youReceive={v.roles.recipient}
               checked={facts.check && `${facts.check.state} ${facts.check.at}`}
             />
             <Contributors c={c} />

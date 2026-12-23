@@ -163,12 +163,21 @@ export function Amount({
 export function SummaryList({
   items,
 }: {
-  items: readonly { term: string; detail: ReactNode; emphasis?: boolean }[];
+  items: readonly {
+    term: string;
+    detail: ReactNode;
+    emphasis?: boolean;
+    /** Sentences: the detail goes under its label, left aligned, across the full width (F03). */
+    stacked?: boolean;
+  }[];
 }) {
   return (
     <dl className="k-summary">
       {items.map((i) => (
-        <div key={i.term} className={`k-summary__row${i.emphasis ? ' k-summary__row--em' : ''}`}>
+        <div
+          key={i.term}
+          className={`k-summary__row${i.emphasis ? ' k-summary__row--em' : ''}${i.stacked ? ' k-summary__row--stacked' : ''}`}
+        >
           <dt>{i.term}</dt>
           <dd className="k-num">{i.detail}</dd>
         </div>
