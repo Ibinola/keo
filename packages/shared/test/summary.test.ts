@@ -169,6 +169,18 @@ test('titles and names cannot carry links, addresses, hashes, ids or formatting'
   );
 });
 
+test('sharing removes bare domains and links or codes joined by formatting cleanup', () => {
+  const title = 'Party givewithkeo.com keo*.example/c/abc';
+  const text = summary(
+    'fixed',
+    [],
+    { title },
+    { names: ['Ada ' + 'a'.repeat(16) + '*' + 'b'.repeat(16)] },
+  );
+  assert.ok(text.startsWith('*Party [removed] [removed]*'), text);
+  assert.match(text, /Ada \[removed\]/);
+});
+
 test('a long list of names is cut, and says so', () => {
   const names = Array.from({ length: 25 }, (_, i) => `Member${i + 1}`);
   assert.match(summary('fixed', [], {}, { names }), /Member20 and 5 more\.$/m);

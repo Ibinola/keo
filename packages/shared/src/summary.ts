@@ -30,10 +30,11 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  */
 const plain = (s: string, empty: string): string =>
   s
-    .replace(/\b(?:https?:\/\/|www\.)\S+|\b[\w-]+(?:\.[\w-]+)+\/\S*/gi, '[removed]')
     .replace(/[\w-]{32,}/g, '[removed]')
     .replace(/[*_~`]/g, '')
     .replace(/[\s\p{Cc}\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/gu, ' ')
+    .replace(/\b(?:https?:\/\/|www\.)\S+|(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}\S*/giu, '[removed]')
+    .replace(/[\w-]{32,}/g, '[removed]')
     .trim() || empty;
 
 /** The total would give away what one person paid. */
