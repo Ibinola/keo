@@ -20,7 +20,7 @@ Forest #0E3B2C, leaf #17513D, cream #F5F1E8, gold #E3A53B, ink #15211B and stone
 
 ## Typography
 
-Bricolage Grotesque for headings and Figtree for body and controls. Inter supplies missing glyphs. The variable WOFF2 files and their SIL Open Font Licences are bundled in `public/fonts/`. No external font service is needed. Money uses `.k-num` for tabular figures.
+Manrope for headings and Figtree for body and controls (D74). Inter supplies missing glyphs, including the naira sign in headings. The wordmark keeps its original outlines. The variable WOFF2 files and their SIL Open Font Licences are bundled in `public/fonts/`. No external font service is needed. Money uses `.k-num` for tabular figures.
 
 ## Components
 

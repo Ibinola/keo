@@ -4,10 +4,11 @@ Handoff for a fresh session. Update after each meaningful task. Evidence and det
 
 ## Submission release · 24 December 2026
 
-Branch `release/full-orbit`, from `staging` at `a95bb17`, for a pull request to `main`. Wording only: no contract, server rule, limit or hosting change.
+Branch `release/full-orbit`, from `staging` at `a95bb17`, for a pull request to `main`. Wording and heading typeface only: no contract, server rule, limit or hosting change.
 
 - The pitch, homepage and `/start` headlines now lead with the fixed recipient, and say "the recipient who accepted" instead of "the person you agreed on": contributors do not approve the receiving wallet.
 - The README and the recorded evidence name Protocol 30 (muxed contract addresses, CAP-84). The README also states that there is no refund function, and adds a prior-work line.
+- Headings use Manrope and the homepage headline is one colour (D74). The link-preview image was redrawn to match.
 - **Open:** a judge invitation code and a treasury top-up for the beta; the maintainer's confirmation of when the prototype was made.
 
 ## Current state · 23 December 2026

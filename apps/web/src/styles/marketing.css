@@ -99,7 +99,6 @@
 }
 .k-hero__title-line {
   display: block;
-  color: var(--color-text-link);
 }
 .k-hero__lead {
   font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);

@@ -61,7 +61,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
         <link
           rel="preload"
-          href="/fonts/bricolage-grotesque-latin-wght-normal.woff2"
+          href="/fonts/manrope-latin-wght-normal.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
