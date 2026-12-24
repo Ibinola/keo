@@ -326,7 +326,7 @@ test('three people where two were expected: words on the page, not "3 of 2" (F01
   const page = async (who: Person) =>
     getAccountCollection(g.w.db, g.id, who.id).then((c) => ({
       c,
-      out: text(html(<CollectionProgress c={c} />)),
+      out: text(html(<CollectionProgress c={c} fx={null} />)),
     }));
   assert.match((await page(g.organizer)).out, /Paid the full amount 1 of 2 .* contributed 1 of 2/);
   await g.direct(2n, 2n * USDC);
@@ -335,7 +335,10 @@ test('three people where two were expected: words on the page, not "3 of 2" (F01
   await g.direct(3n, 2n * USDC);
   const { c, out } = await page(g.organizer);
   assert.match(out, /Paid the full amount 3 people .* contributed 3, 1 more than expected/);
-  assert.ok(!/3 of 2/.test(html(<CollectionProgress c={c} />)), 'nor for a screen reader');
+  assert.ok(
+    !/3 of 2/.test(html(<CollectionProgress c={c} fx={null} />)),
+    'nor for a screen reader',
+  );
 
   // Payment counts are the organizer's: only their projection carries members at all.
   const list = text(html(<ContributorList type="fixed" acc={c.view.accounting!} />));

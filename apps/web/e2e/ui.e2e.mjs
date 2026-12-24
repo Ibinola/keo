@@ -15,6 +15,7 @@ import { Keypair } from '@stellar/stellar-sdk';
 import { chromium } from 'playwright-core';
 import { createDemoDatabase } from '../../../scripts/demo-db.mjs';
 import { portIsFree } from '../../../scripts/demo-env.mjs';
+import { startRates } from './rates.mjs';
 import { BROWSER, startServer, withCleanup } from './suite-process.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
@@ -45,6 +46,7 @@ function seed(dir) {
   return JSON.parse(out.trim().split('\n').at(-1));
 }
 
+let rates;
 const startKeo = (dir) =>
   startServer(resolve(ROOT, 'node_modules', '.bin', 'next'), ['start', '-p', String(PORT)], {
     cwd: resolve(ROOT, 'apps', 'web'),
@@ -57,6 +59,8 @@ const startKeo = (dir) =>
       DATABASE_URL: '',
       KEO_INDEXER: 'off',
       STELLAR_RPC_URL: 'https://127.0.0.1:9',
+      KEO_RATES: 'on',
+      KEO_RATES_URL: rates.url,
       FEE_SPONSOR_SECRET: Keypair.random().secret(),
       TEST_FUNDS_TREASURY_SECRET: Keypair.random().secret(),
       KEO_ENVELOPE_KEY: randomBytes(32).toString('base64'),
@@ -142,6 +146,8 @@ await withCleanup(async (own) => {
   const db = createDemoDatabase(ROOT, PORT, undefined, 'ui-e2e');
   own(db.remove, db.remove);
   const data = seed(db.dir);
+  rates = await startRates();
+  own(rates.close);
   const server = startKeo(db.dir);
   own(server.stop, server.kill);
   const browser = await chromium.launch(BROWSER);
@@ -463,7 +469,9 @@ await withCleanup(async (own) => {
     const page = await context.newPage();
     await settle(page, `/invite#${data.invitation}`);
     assert.equal(new URL(page.url()).hash, '', 'the token leaves the address bar');
-    await page.getByText('About ₦2,000 at the demo rate').waitFor();
+    await page.getByText('About ₦2,000', { exact: true }).waitFor();
+    await page.getByText(/^Rate of \d+ \w+ \d{4} \(WAT\)/).waitFor();
+    await page.getByRole('link', { name: 'Rates By Exchange Rate API' }).waitFor();
     await page.getByText('Accept before').waitFor();
     assert.deepEqual(await page.evaluate(inspect), []);
     await shot(page, 'invitation');
@@ -667,7 +675,9 @@ await withCleanup(async (own) => {
     const text = await p.preview.innerText();
     const card = await p.page.locator('#overview .k-total').innerText();
     assert.match(card, /4\.125 test USDC/);
-    assert.match(text, /Total collected: 4\.125 test USDC \(about ₦6,600 at a demo rate\)/);
+    assert.match(card, /About ₦6,600\s+Rate of/);
+    assert.match(text, /Total collected: 4\.125 test USDC \(about ₦6,600, an estimate\)/);
+    assert.match(text, /Estimate: rate of .+ \(WAT\)\. Rates By Exchange Rate API\./);
     assert.match(card, /3\.125 test USDC already sent to Nafiu/);
     assert.match(text, /Already sent to Nafiu: 3\.125 test USDC\./);
     assert.match(text, /2 members have contributed so far, out of 4 expected\./);
@@ -990,9 +1000,29 @@ await withCleanup(async (own) => {
     await p.page.getByRole('heading', { name: 'Check before you approve' }).waitFor();
     await p.page
       .locator('.k-summary__sub')
-      .filter({ hasText: /about .*\$/ })
+      .filter({ hasText: /About \$.*1 test USDC is shown as 1 US dollar/ })
       .last()
       .waitFor();
+    await p.page
+      .getByRole('dialog')
+      .getByText(/^About \$/)
+      .waitFor();
+    if (process.env.KEO_UI_SHOTS)
+      await p.page.screenshot({ path: `${process.env.KEO_UI_SHOTS}/payment-review.png` });
+    await p.context.close();
+  });
+
+  await step('payment works the same while no estimate can be had', async () => {
+    const p = await paymentPage({ approve: (route) => route.abort('internetdisconnected') });
+    await p.page.route('**/api/collections/*/estimates', (route) =>
+      route.abort('internetdisconnected'),
+    );
+    await p.page.goto(`/c/${c.fixed.code}`);
+    await p.page.getByText('Estimate unavailable').first().waitFor();
+    assert.deepEqual(await p.page.evaluate(inspect), []);
+    await reviewAndApprove(p.page);
+    await p.page.getByText('Checking payment status').waitFor(); // it was sent on for payment
+    assert.equal(p.log.filter((b) => b.action === 'approve').length, 1);
     await p.context.close();
   });
 

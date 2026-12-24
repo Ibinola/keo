@@ -34,6 +34,10 @@ const schema = z.object({
     (v) => (v === '' ? undefined : v),
     z.enum(['on', 'off']).optional(),
   ),
+  // Daily reference rates (D73): "off" stops Keo asking the provider. Stored rates stay usable until
+  // they are 48 hours old. The address can only be replaced locally, by one on this computer (tests).
+  KEO_RATES: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['on', 'off']).optional()),
+  KEO_RATES_URL: optionalUrl,
   // Client address for abuse limits: only behind a proxy you control (1), counting this many
   // trusted proxies from the right of X-Forwarded-For (default 1).
   KEO_TRUST_PROXY: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['0', '1']).optional()),

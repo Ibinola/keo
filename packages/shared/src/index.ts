@@ -14,3 +14,4 @@ export * from './summary';
 export * from './env';
 export * from './fixtures';
 export * from './auth';
+export * from './rates';

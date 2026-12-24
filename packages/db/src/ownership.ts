@@ -445,6 +445,16 @@ async function rolesFor(db: Db, collectionId: string, accountId: string | null):
   });
 }
 
+/** Refuses anyone without a role in this collection, as if it did not exist. */
+export async function assertCollectionRole(
+  db: Db,
+  collectionId: string,
+  accountId: string,
+): Promise<void> {
+  if (!UUID_RE.test(collectionId)) throw new KeoError('NOT_FOUND');
+  if (!hasAnyRole(await rolesFor(db, collectionId, accountId))) throw new KeoError('NOT_FOUND');
+}
+
 export interface AccountCollectionDetail {
   cover?: string;
   id: string;
@@ -465,6 +475,16 @@ export interface AccountCollectionDetail {
   selfCollection: boolean;
   amountBase: bigint | null;
   goalBase: bigint | null;
+  /**
+   * What the organizer typed when the terms were locked, and the kind and time of the rate used
+   * then. Fixed with the terms: later rates never change it. Null when no amount was asked.
+   */
+  entered: {
+    minor: bigint;
+    currency: DisplayCurrency;
+    source: RateSnapshot['source'];
+    ratedAt: string;
+  } | null;
   expectedMembers: number;
   /** The organizer paused new payments through Keo. Says nothing once the closing date passed. */
   paused: boolean;
@@ -480,9 +500,15 @@ async function detail(db: Db, id: string, roles: RoleSet): Promise<AccountCollec
       organizer_name: string;
       recipient_name: string | null;
       paused: boolean;
+      entered_minor: string | null;
+      entered_currency: DisplayCurrency;
+      rate_source: RateSnapshot['source'];
+      rated_at: string | Date;
     }>(
-      `select exists (select 1 from contribution_pauses cp where cp.collection_id = c.id) as paused, c.public_code, o.display_name as organizer_name, r.display_name as recipient_name, d.body->'input'->>'cover' as cover
+      `select exists (select 1 from contribution_pauses cp where cp.collection_id = c.id) as paused, c.public_code, o.display_name as organizer_name, r.display_name as recipient_name, d.body->'input'->>'cover' as cover,
+              c.entered_amount_minor::text as entered_minor, c.entered_currency, rs.source as rate_source, rs.captured_at as rated_at
          from collections c join users o on o.id = c.organizer_id
+         join rate_snapshots rs on rs.id = c.rate_snapshot_id
          left join users r on r.id = c.recipient_id
          left join account_drafts d on d.collection_id=c.id and d.owner_id=c.organizer_id
         where c.id = $1`,
@@ -503,6 +529,15 @@ async function detail(db: Db, id: string, roles: RoleSet): Promise<AccountCollec
     selfCollection: c.recipientId === c.organizerId,
     amountBase: c.amountBase,
     goalBase: c.goalBase,
+    entered:
+      facts.entered_minor === null
+        ? null
+        : {
+            minor: BigInt(facts.entered_minor),
+            currency: facts.entered_currency,
+            source: facts.rate_source,
+            ratedAt: new Date(facts.rated_at).toISOString(),
+          },
     expectedMembers: c.expectedMembers,
     paused: facts.paused,
     view: projectForRoles(roles, await loadAccounting(db, id)),

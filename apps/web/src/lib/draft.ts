@@ -4,7 +4,8 @@
 // app/(app)/create/actions.ts.
 import {
   CIRCLE_TESTNET_USDC,
-  contributionBaseFromEntered,
+  crossMinor,
+  dailyRate,
   CURRENCY_SYMBOL,
   demoRate,
   displayMinorFromBase,
@@ -16,11 +17,13 @@ import {
   parseMinor,
   requiredBaseFromEntered,
   transition,
+  usdConvention,
   WEDDING_CAPTURED_AT,
   type CollectionEvent,
   type CollectionState,
   type CollectionType,
   type DisplayCurrency,
+  type FxObservation,
   type RateSnapshot,
 } from '@keo/shared';
 import { amountErrorMessage } from './present';
@@ -86,7 +89,15 @@ export interface DraftInput {
   recipientKind: 'other' | 'self';
   recipientName: string;
   acknowledged: boolean;
+  /**
+   * Account drafts only (D73): the stored daily-rate snapshot behind the test USDC figures the
+   * organizer last saw. Missing in a practice draft (demo rate), in a draft from before daily
+   * rates and in a copy: those get today's figures, which the organizer then has to look at.
+   */
+  rateId?: string | undefined;
 }
+
+export const RATE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function emptyInput(timeZone = 'Africa/Lagos'): DraftInput {
   return {
@@ -261,7 +272,16 @@ function parseEntry(
   return { ok: true, minor };
 }
 
-export function validateStep(step: StepNumber, i: DraftInput, nowMs: number): Errors {
+/**
+ * `rate` decides only the smallest-amount check. The default is the labelled demo rate of a practice
+ * draft; null skips that check, for an account draft whose figures come from the server.
+ */
+export function validateStep(
+  step: StepNumber,
+  i: DraftInput,
+  nowMs: number,
+  rate: RateSnapshot | null = practiceRate(i.currency),
+): Errors {
   const e: Errors = {};
   if (step === 1) {
     const t = textProblem(i.title, MAX_TITLE, 'Collection title', true);
@@ -294,13 +314,12 @@ export function validateStep(step: StepNumber, i: DraftInput, nowMs: number): Er
         if (!r.ok) e.amount = r.message;
         else {
           enteredMinor = r.minor;
-          const base = requiredBaseFromEntered(
-            r.minor,
-            demoRate(i.currency, WEDDING_CAPTURED_AT),
-            ASSET.decimals,
-          );
-          if (base < minimumGuidedContribution(ASSET.decimals))
-            e.amount = `That is below the smallest amount Keo can collect (0.01 USDC, about ${displayLower(i.currency)}).`;
+          if (
+            rate &&
+            requiredBaseFromEntered(r.minor, rate, ASSET.decimals) <
+              minimumGuidedContribution(ASSET.decimals)
+          )
+            e.amount = `That is below the smallest amount Keo can collect (0.01 USDC, about ${displayLower(rate)}).`;
         }
       }
     }
@@ -332,21 +351,22 @@ export function validateStep(step: StepNumber, i: DraftInput, nowMs: number): Er
 }
 
 /** About the smallest amount in the entry currency, for the "below 0.01 USDC" message. */
-function displayLower(currency: DisplayCurrency): string {
+function displayLower(rate: RateSnapshot): string {
   const minor = displayMinorFromBase(
     minimumGuidedContribution(ASSET.decimals),
-    demoRate(currency, WEDDING_CAPTURED_AT),
+    rate,
     ASSET.decimals,
   );
-  return formatMinor(minor, currency).replace(/\.00$/, '');
+  return formatMinor(minor, rate.currency).replace(/\.00$/, '');
 }
 
 export function validateAll(
   i: DraftInput,
   nowMs: number,
+  rate?: RateSnapshot | null,
 ): { step: StepNumber; errors: Errors } | null {
   for (const s of [1, 2, 3, 4] as const) {
-    const errors = validateStep(s, i, nowMs);
+    const errors = validateStep(s, i, nowMs, rate);
     if (Object.keys(errors).length) return { step: s, errors };
   }
   return null;
@@ -369,9 +389,28 @@ export interface Economics {
   baselineBase: bigint | null;
 }
 
+/** Practice collections and examples: the fixed, labelled demo rate (D12). Never an account's. */
+export const practiceRate = (currency: DisplayCurrency): RateSnapshot =>
+  demoRate(currency, WEDDING_CAPTURED_AT);
+
+/** Something was entered in a currency other than dollars, so an exchange rate decides the amount. */
+export const needsRate = (i: DraftInput): boolean =>
+  i.currency !== 'USD' && (i.type !== 'flexible' || i.goal.trim() !== '');
+
+/**
+ * The rate of an account draft (D73). Dollars, and a draft that asks for no amount at all, need no
+ * provider. Otherwise null without a snapshot: nothing is ever worked out at a made-up rate.
+ */
+export function rateFor(i: DraftInput, fx: FxObservation | null, now: Date): RateSnapshot | null {
+  if (!needsRate(i)) return usdConvention(now);
+  return fx && dailyRate(fx, i.currency);
+}
+
 /** Integer-only derivation of every figure the review shows. Throws on invalid input. */
-export function computeEconomics(i: DraftInput): Economics {
-  const rate = demoRate(i.currency, WEDDING_CAPTURED_AT);
+export function computeEconomics(
+  i: DraftInput,
+  rate: RateSnapshot = practiceRate(i.currency),
+): Economics {
   const members = expectedMembersOf(i);
   if (members === null) throw new KeoError('INVALID_TERMS', 'expected contributors');
   let enteredMinor: bigint | null = null;
@@ -400,27 +439,49 @@ export function computeEconomics(i: DraftInput): Economics {
   };
 }
 
+/** The same figures with test USDC amounts the server worked out (account drafts, D73). */
+export function economicsWith(
+  i: DraftInput,
+  f: { amountBase: string | null; goalBase: string | null },
+): Omit<Economics, 'rate'> | null {
+  const members = expectedMembersOf(i);
+  if (members === null) return null;
+  const enteredMinor = i.type === 'flexible' ? null : parseMinor(i.amount);
+  const amountBase = f.amountBase === null ? null : BigInt(f.amountBase);
+  if ((enteredMinor === null) !== (amountBase === null)) return null;
+  const goalMinor = i.type !== 'fixed' && i.goal.trim() !== '' ? parseMinor(i.goal) : null;
+  const goalBase = f.goalBase === null ? null : BigInt(f.goalBase);
+  if ((goalMinor === null) !== (goalBase === null)) return null;
+  return {
+    currency: i.currency,
+    type: i.type,
+    members,
+    enteredMinor,
+    amountBase,
+    goalMinor,
+    goalBase,
+    expectedTotalMinor: enteredMinor === null ? null : enteredMinor * BigInt(members),
+    baselineBase: amountBase === null ? null : amountBase * BigInt(members),
+  };
+}
+
 export const settle = (base: bigint): string =>
   `${groupDigits(formatDecimal(base, ASSET.decimals, 2))} test USDC`;
 
-/** Estimate of a settlement amount in the entry currency (an estimate, never an obligation). */
+/** Practice estimate at the demo rate. Real collections use lib/estimates.ts. */
 export function estimateIn(base: bigint, currency: DisplayCurrency): string {
-  const minor = displayMinorFromBase(base, demoRate(currency, WEDDING_CAPTURED_AT), ASSET.decimals);
-  return formatMinor(minor, currency);
+  return formatMinor(displayMinorFromBase(base, practiceRate(currency), ASSET.decimals), currency);
 }
 
-/** "About ₦800 at the demo rate", beside an exact test USDC amount (F09). Never a quote. */
-export const demoEstimate = (base: bigint, currency: DisplayCurrency = 'NGN'): string =>
-  `About ${estimateIn(base, currency)} at the demo rate`;
-
 /**
- * Switching entry currency before the terms lock: keep the same economic value (converted at the
- * labelled demo rate, rounded to the new currency's minor unit) or clear and re-enter. The text
- * is never silently reinterpreted (₦2,000 does not become £2,000).
+ * Practice only: switching entry currency keeps the same value at the labelled demo rate, rounded
+ * once to the new currency's minor unit, or the person clears and re-enters. The text is never
+ * silently reinterpreted (₦2,000 does not become £2,000). Account drafts ask the server (D73).
  */
 export function convertEntry(i: DraftInput, to: DisplayCurrency): { amount: string; goal: string } {
-  const from = demoRate(i.currency, WEDDING_CAPTURED_AT);
-  const dest = demoRate(to, WEDDING_CAPTURED_AT);
+  const perUsdMicro = Object.fromEntries(
+    [i.currency, to].map((c) => [c, practiceRate(c).perUnitMicro]),
+  ) as FxObservation['perUsdMicro'];
   const conv = (text: string): string => {
     if (text.trim() === '') return '';
     let minor: bigint;
@@ -429,8 +490,7 @@ export function convertEntry(i: DraftInput, to: DisplayCurrency): { amount: stri
     } catch {
       return '';
     }
-    const base = contributionBaseFromEntered(minor, from, ASSET.decimals);
-    const out = displayMinorFromBase(base, dest, ASSET.decimals);
+    const out = crossMinor(minor, { perUsdMicro }, i.currency, to);
     return out <= 0n ? '' : formatDecimal(out, 2, 0);
   };
   return { amount: conv(i.amount), goal: conv(i.goal) };
@@ -560,6 +620,8 @@ export function parseDraft(raw: unknown): Draft | null {
   )
     return null;
   if (i.cover !== undefined && !validCover(i.cover)) return null;
+  if (i.rateId !== undefined && (typeof i.rateId !== 'string' || !RATE_ID.test(i.rateId)))
+    return null;
   const base = emptyInput();
   for (const k of Object.keys(base) as (keyof DraftInput)[]) {
     if (typeof base[k] !== typeof i[k]) return null;

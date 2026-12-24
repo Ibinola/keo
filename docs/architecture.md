@@ -34,14 +34,14 @@ flowchart LR
 
 ### Sources of truth
 
-| Fact                                                                  | Authoritative source                                                     |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Pot balance, released total, payout count, recipient, token, deadline | Chain (token balance, pot state)                                         |
-| Pot is genuine                                                        | Configured factory ID: `is_pot`, matching `pot(pot)` record, wasm hash   |
-| Terms (type, amounts, expected members, goal, title)                  | Off-chain terms document in Postgres, committed on-chain by `terms_hash` |
-| Display names and which person holds a member number                  | Postgres, off-chain (numbers are public in W addresses and events)       |
-| Payment attribution                                                   | Token `transfer` events, classified by D16, stored keyed by RPC event id |
-| Display currency values                                               | Labelled fixed demo rate (D12); never used on-chain                      |
+| Fact                                                                  | Authoritative source                                                                                                           |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Pot balance, released total, payout count, recipient, token, deadline | Chain (token balance, pot state)                                                                                               |
+| Pot is genuine                                                        | Configured factory ID: `is_pot`, matching `pot(pot)` record, wasm hash                                                         |
+| Terms (type, amounts, expected members, goal, title)                  | Off-chain terms document in Postgres, committed on-chain by `terms_hash`                                                       |
+| Display names and which person holds a member number                  | Postgres, off-chain (numbers are public in W addresses and events)                                                             |
+| Payment attribution                                                   | Token `transfer` events, classified by D16, stored keyed by RPC event id                                                       |
+| Display currency values                                               | Daily reference rate with date and source in real collections (D73), labelled demo rate in practice (D12); never used on-chain |
 
 ## Contracts (production MVP, K07)
 
@@ -147,7 +147,17 @@ Amounts are `numeric(39,0)` base units in Postgres and `bigint` in TypeScript; n
 
 ## Money and rounding (D08)
 
-Settlement amounts are exact integers in the token's confirmed decimals (7). Local amounts are entered and preserved as entered. Conversion uses the labelled demo rate with integer arithmetic: required amounts round up to the next base unit; contribution estimates round half-up; display rounds to 2 decimals for the asset and whole naira. The settlement amount the user signs is shown exactly before confirmation.
+Settlement amounts are exact integers in the token's confirmed decimals (7). Local amounts are entered and preserved as entered. Conversion uses the daily reference rate (practice runs: the labelled demo rate) with integer arithmetic: required amounts round up to the next base unit; contribution estimates round half-up; display rounds to 2 decimals for the asset and whole naira. The settlement amount the user signs is shown exactly before confirmation.
+
+### Daily reference rates
+
+F16, D73. Code: `packages/shared/src/rates.ts` (reading and arithmetic), `packages/db/src/fx.ts` (storage), `apps/web/src/server/rates.ts` (when to ask), `draft-figures.ts` and `lock.ts` (drafts).
+
+- **Asking.** One request to `open.er-api.com`, without a key or anything about Keo's users, when the provider's next update is due. A stored snapshot answers meanwhile. After a failure Keo waits 10 minutes (2 when nothing usable is stored), after "too many requests" 30, and after a repeated old answer an hour.
+- **Cross rates.** Euro to naira is worked out inside one snapshot and rounded once, to the kobo. Required test USDC amounts are then rounded up to the next base unit.
+- **Drafts.** `rateId` in the draft names the snapshot. A draft without one (made before daily rates, or a copy) or with one older than 48 hours gets new figures, a notice, and has to be confirmed again. What was typed never changes.
+- **Lock.** Needs no provider. Error `RATE_REVIEW` means nothing was locked and the figures must be looked at again.
+- **Estimates.** Worked out when a page or step is read, never stored. Without a usable snapshot they say "Estimate unavailable" and everything else goes on.
 
 ## Sponsor, treasury and grants
 

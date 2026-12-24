@@ -19,6 +19,7 @@ import {
 } from '@keo/db';
 import { emptyInput, type Draft, type DraftInput } from '../src/lib/draft';
 import { lockDraftForAccount } from '../src/server/lock';
+import { shown } from './fx';
 import { CHAIN, walletAddress } from '../src/server/chain/policy';
 import type { ChainDeps } from '../src/server/chain/sponsor';
 import { SPONSOR_LIMITS, checkSponsorLimits, recover } from '../src/server/chain/sponsor';
@@ -119,6 +120,7 @@ const input = (over: Partial<DraftInput> = {}): DraftInput => ({
 });
 
 async function collection(db: Db, owner: string, id: string, self = false): Promise<string> {
+  const seen = await shown(db, input(self ? { recipientKind: 'self' } : {}), Date.now());
   const d: Draft = {
     v: 1,
     id,
@@ -127,10 +129,10 @@ async function collection(db: Db, owner: string, id: string, self = false): Prom
     revision: 1,
     state: 'draft',
     step: 4,
-    input: input(self ? { recipientKind: 'self' } : {}),
+    input: seen.input,
   };
   await createAccountDraft(db, owner, id, d as unknown as Record<string, unknown>);
-  const r = await lockDraftForAccount(db, owner, id, 1);
+  const r = await lockDraftForAccount(db, owner, id, 1, seen.confirmed);
   assert.ok(r.ok, JSON.stringify(r));
   return r.ok ? r.collectionId : '';
 }

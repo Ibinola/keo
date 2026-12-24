@@ -39,6 +39,7 @@ import { parseDraft, type Draft } from '../src/lib/draft';
 import { putAway } from '../src/server/archive';
 import { duplicateCollection } from '../src/server/duplicate';
 import { lockDraftForAccount } from '../src/server/lock';
+import { shown } from './fx';
 import { expireIfDue, prepareApproval, reconcileCollection } from '../src/server/chain/activation';
 import { checkCollection } from '../src/server/chain/contribute';
 import { indexOnce } from '../src/server/chain/worker';
@@ -223,16 +224,29 @@ test('changing your mind: duplicate a locked collection and receive the money yo
     assert.ok(!text.includes(secret), secret);
 
   // It cannot be locked until the closing date and the recipient are chosen again.
-  const early = await lockDraftForAccount(w.db, organizer.id, 'copydraft1', 1);
+  const early = await lockDraftForAccount(w.db, organizer.id, 'copydraft1', 1, null);
   assert.equal(early.ok, false);
+
+  // The copy does not carry the earlier rate: its figures are shown again before it can be locked.
+  assert.equal(copy.input.rateId, undefined);
+  const seen = await shown(w.db, copy.input, Date.now());
 
   // The organizer picks themself. Repeating the request never overwrites that.
   await w.db.query(`update account_drafts set revision = 2, body = jsonb_set(body, '{input}',
       body->'input' || '{"deadlineLocal":"2027-06-20T18:00","recipientKind":"self","acknowledged":true}')
       where draft_id = 'copydraft1'`);
+  assert.equal(
+    await code(() => lockDraftForAccount(w.db, organizer.id, 'copydraft1', 2, seen.confirmed)),
+    'RATE_REVIEW',
+  );
+  await w.db.query(
+    `update account_drafts set body = jsonb_set(body, '{input,rateId}', to_jsonb($1::text))
+      where draft_id = 'copydraft1'`,
+    [seen.input.rateId],
+  );
   assert.deepEqual(await duplicateCollection(w.db, at), { draftId: 'copydraft1' });
   assert.equal((await copyOf()).revision, 2);
-  const locked = await lockDraftForAccount(w.db, organizer.id, 'copydraft1', 2);
+  const locked = await lockDraftForAccount(w.db, organizer.id, 'copydraft1', 2, seen.confirmed);
   assert.ok(locked.ok, JSON.stringify(locked));
   const mine = await getChainCollection(w.db, locked.collectionId);
   assert.notEqual(mine.id, id);

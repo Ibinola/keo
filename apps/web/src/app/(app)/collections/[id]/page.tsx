@@ -6,6 +6,7 @@ import { AccountCollection } from '../../../../components/organizer/AccountColle
 import { getCurrentSession } from '../../../../server/auth/http';
 import { chainConfigured } from '../../../../server/chain/deps';
 import { getDb } from '../../../../server/db';
+import { pageFx } from '../../../../server/estimates';
 import { WeddingOrganizer } from '../../../../components/contribute/Organizer';
 import { CollectionDetail } from '../../../../components/organizer/CollectionDetail';
 import { Card, Notice, StatusBadge, SummaryList } from '../../../../components/ui/Display';
@@ -27,6 +28,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         getAccountCollection(db, id, s.accountId),
         accountCollectionSummary(db, id, s.accountId),
       ]);
+      const fx = await pageFx();
       return (
         <AccountCollection
           c={c}
@@ -34,6 +36,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           live={chainConfigured()}
           origin={process.env.NEXT_PUBLIC_APP_ORIGIN || null}
           closed={Date.now() >= c.deadlineUnix * 1000}
+          fx={fx}
         />
       );
     } catch (e) {

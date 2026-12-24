@@ -16,6 +16,7 @@ import {
 import { emptyInput, type Draft, type DraftInput } from '../src/lib/draft';
 import { acceptDraftBody } from '../src/server/drafts';
 import { lockDraftForAccount, newPublicCode } from '../src/server/lock';
+import { shown } from './fx';
 import { summaryFromAccountCollection } from '../src/lib/collections';
 
 const NOW = Date.parse('2026-12-17T10:00:00Z');
@@ -103,22 +104,30 @@ test('the server keeps only unsent draft fields and refuses lifecycle claims fro
 
 test('locking re-derives terms on the server, creates one owned collection, and is idempotent', async () => {
   const { db, dorcas, yusuf } = await setup();
+  const seen = await shown(db, { ...input(), cover: 'community' }, NOW);
   await createAccountDraft(db, dorcas, 'wed123', {
-    ...draft('wed123', { input: { ...input(), cover: 'community' } }),
+    ...draft('wed123', { input: seen.input }),
   });
   // Someone else's draft id: nothing.
-  assert.equal(await code(() => lockDraftForAccount(db, yusuf, 'wed123', 1, NOW)), 'NOT_FOUND');
-  const r = await lockDraftForAccount(db, dorcas, 'wed123', 1, NOW);
+  assert.equal(
+    await code(() => lockDraftForAccount(db, yusuf, 'wed123', 1, seen.confirmed, NOW)),
+    'NOT_FOUND',
+  );
+  const r = await lockDraftForAccount(db, dorcas, 'wed123', 1, seen.confirmed, NOW);
   assert.ok(r.ok);
   if (!r.ok) return;
-  const again = await lockDraftForAccount(db, dorcas, 'wed123', 1, NOW);
+  const again = await lockDraftForAccount(db, dorcas, 'wed123', 1, seen.confirmed, NOW);
   assert.deepEqual(again, { ok: true, collectionId: r.collectionId, created: false });
   const c = await getAccountCollection(db, r.collectionId, dorcas);
   assert.equal(c.state, 'invitation_pending');
   assert.equal(c.title, "Nafiu's wedding");
   assert.equal(c.cover, 'community');
   const terms = (await getVerifiedTerms(db, r.collectionId)) as unknown as Record<string, unknown>;
-  assert.equal(terms.amount_base, '12500000', '₦2,000 at the demo rate is 1.25 test USDC');
+  assert.equal(
+    terms.amount_base,
+    '12500000',
+    '₦2,000 at 1,600 naira to the dollar is 1.25 test USDC',
+  );
   assert.equal(await code(() => getAccountCollection(db, r.collectionId, yusuf)), 'NOT_FOUND');
   const s = summaryFromAccountCollection(
     await accountCollectionSummary(db, r.collectionId, dorcas),
@@ -134,16 +143,26 @@ test('invalid drafts are not locked; a self-collection locks with the organizer 
   await createAccountDraft(db, dorcas, 'bad123', {
     ...draft('bad123', { input: input({ amount: '' }) }),
   });
-  const bad = await lockDraftForAccount(db, dorcas, 'bad123', 1, NOW);
+  const seen = await shown(db, input({ recipientKind: 'self' }), NOW);
+  const bad = await lockDraftForAccount(db, dorcas, 'bad123', 1, seen.confirmed, NOW);
   assert.equal(bad.ok, false);
-  await saveAccountDraft(db, dorcas, 'bad123', { ...draft('bad123') }, 1);
-  assert.equal(await code(() => lockDraftForAccount(db, dorcas, 'bad123', 1, NOW)), 'CONFLICT');
+  await saveAccountDraft(
+    db,
+    dorcas,
+    'bad123',
+    { ...draft('bad123', { input: { ...seen.input, recipientKind: 'other' } }) },
+    1,
+  );
+  assert.equal(
+    await code(() => lockDraftForAccount(db, dorcas, 'bad123', 1, seen.confirmed, NOW)),
+    'CONFLICT',
+  );
   assert.equal((await db.query('select id from collections')).length, 0);
   // D32: collecting for yourself skips the invitation; both on-chain approvals are still needed.
   await createAccountDraft(db, dorcas, 'self12', {
-    ...draft('self12', { input: input({ recipientKind: 'self' }) }),
+    ...draft('self12', { input: seen.input }),
   });
-  const self = await lockDraftForAccount(db, dorcas, 'self12', 1, NOW);
+  const self = await lockDraftForAccount(db, dorcas, 'self12', 1, seen.confirmed, NOW);
   assert.ok(self.ok);
   if (!self.ok) return;
   const c = await getAccountCollection(db, self.collectionId, dorcas);

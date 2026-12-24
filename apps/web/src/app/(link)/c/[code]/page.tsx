@@ -5,6 +5,7 @@ import { isKeoError } from '@keo/shared';
 import { AccountLink } from '../../../../components/contribute/AccountLink';
 import { getCurrentSession } from '../../../../server/auth/http';
 import { getDb } from '../../../../server/db';
+import { pageFx } from '../../../../server/estimates';
 import { Landing } from '../../../../components/contribute/Journey';
 import { PracticeGuideFor } from '../../../../components/practice/PracticeGuide';
 import { CODE_RE, LinkShell } from '../../../../components/shell/LinkShell';
@@ -19,6 +20,7 @@ export default async function ContributionLink({ params }: { params: Promise<{ c
     const s = await getCurrentSession();
     try {
       const c = await getCollectionByCode(await getDb(), code, s?.accountId ?? null);
+      const fx = await pageFx();
       return (
         <LinkShell demo={false}>
           <AccountLink
@@ -26,6 +28,7 @@ export default async function ContributionLink({ params }: { params: Promise<{ c
             code={code}
             signedIn={s !== null}
             closed={Date.now() >= c.deadlineUnix * 1000}
+            fx={fx}
           />
         </LinkShell>
       );

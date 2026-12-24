@@ -88,7 +88,7 @@ export const FAQ: readonly FaqItem[] = [
     home: true,
     q: 'Can I contribute from another country?',
     a: [
-      'People can join the same online collection from different countries. Each person sees the agreed test USDC amount, with optional local currency estimates. Those estimates are not bank transfers, cash-outs or live exchange rates.',
+      'People can join the same online collection from different countries. Each person sees the agreed test USDC amount, with optional local currency estimates. Those estimates use a daily reference rate and show its date and source. They are not bank transfers, cash-outs or an offer to exchange money.',
     ],
   },
   {

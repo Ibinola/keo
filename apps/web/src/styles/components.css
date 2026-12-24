@@ -728,6 +728,20 @@
   font-weight: var(--weight-medium);
   min-width: 0;
 }
+/* Where an estimate's rate comes from (D73). The link stays quiet but keeps a 24px target. */
+.k-rate-source,
+.k-convert {
+  display: block;
+}
+.k-rate-source {
+  font-size: var(--text-sm);
+}
+.k-rate-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: inherit;
+}
 .k-summary__sub {
   display: block;
   font-size: var(--text-sm);

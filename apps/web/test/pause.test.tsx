@@ -326,6 +326,7 @@ test('screens: the link explains the pause to a visitor; only the organizer gets
   const link = async (who: Person | null, closed = false) =>
     html(
       <AccountLink
+        fx={null}
         c={await getCollectionByCode(g.w.db, g.publicCode, who?.id ?? null)}
         code={g.publicCode}
         signedIn={who !== null}

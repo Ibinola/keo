@@ -1,11 +1,12 @@
 // Locks an account draft into a real, account-owned collection RECORD (Prompt 14). The economics are
-// re-derived on the server from the stored draft (never from the browser), exactly as the 13C
-// action does, and Terms V2 is derived from database rows by @keo/db freezeTerms. The private
-// blinding value stays in the database. Off-chain only: nothing is sent, signed or deployed, the
-// recipient is not bound (a self-collection binds the organizer), and the collection is NOT active.
+// re-derived on the server from the stored draft and the stored daily rate it was shown with (D73),
+// never from the browser, and only if they equal what the organizer confirmed. Terms V2 is derived
+// from database rows by @keo/db freezeTerms. The private blinding value stays in the database.
+// Off-chain only: nothing is sent, signed or deployed, the recipient is not bound (a self-collection
+// binds the organizer), and the collection is NOT active.
 import { chosenCover } from '../lib/covers';
 import { randomBytes } from 'node:crypto';
-import { demoRate, KeoError, randomHex32, WEDDING_CAPTURED_AT } from '@keo/shared/server';
+import { KeoError, randomHex32 } from '@keo/shared/server';
 import {
   FACTORY_CONTRACT,
   getAccountDraft,
@@ -19,9 +20,12 @@ import {
   expectedMembersOf,
   parseDraft,
   parseLocalDeadline,
+  rateFor,
   validateAll,
   type Draft,
 } from '../lib/draft';
+import type { ConfirmedFigures } from '../lib/draft-figures';
+import { keptFx } from './rates';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 export function newPublicCode(): string {
@@ -44,6 +48,8 @@ export async function lockDraftForAccount(
   accountId: string,
   draftId: string,
   expectedRevision: number,
+  /** The test USDC figures on the organizer's screen. Null from a page that never showed them. */
+  confirmed: ConfirmedFigures | null,
   now = Date.now(),
 ): Promise<LockOutcome> {
   const row = await getAccountDraft(db, accountId, draftId);
@@ -56,9 +62,19 @@ export async function lockDraftForAccount(
   // D32: a self-collection skips the invitation and check code; both on-chain approvals remain.
   const self = d.input.recipientKind === 'self';
   const input = { ...d.input, acknowledged: d.input.acknowledged === true };
-  const bad = validateAll(input, now);
+  const at = new Date(now);
+  // No new rate is fetched here: only the one the figures were worked out with, while it is usable.
+  const rate = rateFor(input, await keptFx({ db, now: () => at }, input.rateId), at);
+  const bad = validateAll(input, now, rate);
   if (bad) return { ok: false, step: bad.step, message: 'One of your answers needs another look.' };
-  const eco = computeEconomics(input);
+  if (!rate) throw new KeoError('RATE_REVIEW', input.rateId ? 'rate too old' : 'no rate yet');
+  const eco = computeEconomics(input, rate);
+  if (
+    !confirmed ||
+    confirmed.amountBase !== (eco.amountBase?.toString() ?? null) ||
+    confirmed.goalBase !== (eco.goalBase?.toString() ?? null)
+  )
+    throw new KeoError('RATE_REVIEW', 'other figures were confirmed');
   const deadlineMs = parseLocalDeadline(input.deadlineLocal, input.timeZone);
   if (deadlineMs === null) return { ok: false, step: 1, message: 'Check the closing date.' };
   const deadlineUnix = Math.floor(deadlineMs / 1000);
@@ -75,8 +91,9 @@ export async function lockDraftForAccount(
     expectedMembers: expectedMembersOf(input) as number,
     deadlineUnix,
     enteredMinor: eco.enteredMinor,
-    enteredCurrency: input.currency,
-    rate: demoRate(input.currency, WEDDING_CAPTURED_AT),
+    // With no amount and no goal nothing was entered, so the terms carry the dollar convention.
+    enteredCurrency: rate.currency,
+    rate,
     salt: randomHex32(),
     blinding: randomHex32(),
     publicCode: newPublicCode(),

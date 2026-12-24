@@ -13,6 +13,16 @@ Handoff for a fresh session. Update after each meaningful task. Evidence and det
 
 The sections below are a log. Each describes its own day.
 
+## Daily rates · 24 December 2026
+
+Branch `feat/daily-rates`, from `staging` at `6c56a51`, for Codex to review. Local, not pushed, merged or deployed. F16, D73; how it works: [architecture](architecture.md#daily-reference-rates); open points: [beta feedback](beta-feedback.md#f16-live-rate-estimates).
+
+- Migration `0013_fx_snapshots.sql` adds two tables and changes no existing row. No key or new setting is needed; `KEO_RATES=off` is an optional switch. The server needs outgoing HTTPS to `open.er-api.com`. No contract, terms format, limit, payment or payout rule change.
+- Tests use a local stand-in with made-up numbers. The real provider was read once, on 24 Dec, to confirm the shape of its answer. The app itself has not yet asked it.
+- Undoing seven rules one at a time in copies made the tests fail each time.
+- Results on 24 Dec, one Mac, on Node 24.7: `npm run check` and build; unit, script and replay tests 457 passed, 11 skipped; PostgreSQL 16 467 passed, 1 skipped; account suite 20 on PGlite and on PostgreSQL, interface 47, judge journey 19, experiments 42, deployment 19. On Node 22.13.0: the same 457 and 11.
+- Not run: contract tests (contracts unchanged), CI, a real phone or passkey, the hosted beta, anything on Testnet.
+
 ## Pause contributions · 24 December 2026
 
 Branch `feat/pause-contributions`, from `staging` at `476a7ea`, for Codex to review. Local, not pushed, merged or deployed. F15, D72; how it works and what happens to a payment being submitted: [lifecycle](lifecycle.md#pausing-contributions).
@@ -27,7 +37,7 @@ Branch `feat/pause-contributions`, from `staging` at `476a7ea`, for Codex to rev
 
 Branch `fix/beta-feedback`, from `staging` at `8a16abf`, for Codex to review. Not pushed, merged or deployed. What each item became, the recovery of the paused collection and the open decisions are in [beta feedback](beta-feedback.md) (D71).
 
-- Fixed: F01 to F14 and F17. Not built, waiting for the founder: F15 (pause payments early; built since, see above) and F16 (live rates).
+- Fixed: F01 to F14 and F17. Not built, waiting for the founder: F15 (pause payments early; built since, see above) and F16 (live rates; daily rates built since, see above).
 - No migration, contract, limit size or release rule change. No live data was read or changed.
 - Results on 23 Dec, one Mac, on Node 24.7: `npm run check` and build; unit, script and replay tests 427 passed, 7 skipped; PostgreSQL 16 433 passed, 1 skipped; account suite 19 on PGlite and on PostgreSQL, interface 44, judge journey 19, experiments 42, deployment 19. On Node 22.13.0: build, the same 427 and 7, interface 44.
 - Not run: contract tests (contracts unchanged), CI, a real phone, a real passkey, a real chat app, anything on Testnet beyond public reads.

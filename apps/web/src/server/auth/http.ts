@@ -91,6 +91,8 @@ const LIMITS = {
   chain: [20, 60_000],
   // Read-only fee readings, apart from `chain` so checking never uses up someone's actions.
   quote: [20, 60_000],
+  // Local currency figures (D73): asked while someone types, so apart from `write`.
+  estimate: [90, 60_000],
 } as const satisfies Record<string, readonly [number, number]>;
 export type LimitBucket = keyof typeof LIMITS;
 
