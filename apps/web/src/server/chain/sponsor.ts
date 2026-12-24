@@ -167,13 +167,19 @@ function signAndSend(deps: ChainDeps, spec: SubmitSpec): Promise<TxRequest> {
       if (!treasury) await checkSponsorLimits(deps.db, current.actor);
       assembled.sign(spec.signer);
       // Persisted (sealed) before anything is sent; a crash after this is recovered by hash.
-      await applyEvent(deps.db, spec.requestId, {
-        type: 'signed',
-        envelope: sealEnvelope(deps.config.envelopeKey, spec.requestId, assembled.toXDR()),
-        hash: hashHex(assembled),
-        maxTime,
-        at: deps.now(),
-      });
+      // A payment into a collection is refused here once it is paused or closed (D72, D76).
+      await applyEvent(
+        deps.db,
+        spec.requestId,
+        {
+          type: 'signed',
+          envelope: sealEnvelope(deps.config.envelopeKey, spec.requestId, assembled.toXDR()),
+          hash: hashHex(assembled),
+          maxTime,
+          at: deps.now(),
+        },
+        () => new Date(deps.now() * 1000),
+      );
     } catch (e) {
       // Nothing signed was stored: `submit` ends the request and a new approval is needed.
       if (e instanceof KeoError) throw e;

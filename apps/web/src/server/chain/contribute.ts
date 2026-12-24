@@ -212,7 +212,8 @@ interface Guarded {
 
 /**
  * Everything that must hold right now for a guided payment: role, active collection, deadline, no
- * pause by the organizer (checked again when the signed payment is stored, D72), the account's own deployed wallet, a freshly verified pot (D22) and a reconciled balance.
+ * pause by the organizer (both checked again when the signed payment is stored, D72, D76), the
+ * account's own deployed wallet, a freshly verified pot (D22) and a reconciled balance.
  */
 async function guard(deps: ChainDeps, accountId: string, collectionId: string): Promise<Guarded> {
   const c = await getChainCollection(deps.db, collectionId).catch(() => {

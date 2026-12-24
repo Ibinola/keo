@@ -585,3 +585,129 @@ test(
     await peer.close();
   },
 );
+
+// ------------------------------------------------ the closing date and a payment on its way (D76)
+
+test('PR9: deadline crossed after approval checks but before signed storage stops the payment', async () => {
+  const g = await group();
+  g.w.chain.now = g.deadlineUnix - 1;
+  const review = await g.prepare();
+  const sent = g.w.chain.sent.length;
+  const source = g.w.chain.sourceAccount.bind(g.w.chain);
+  g.w.chain.sourceAccount = async (pk) => {
+    g.w.chain.now = g.deadlineUnix;
+    g.w.chain.sourceAccount = source;
+    return source(pk);
+  };
+  const result = await code(() => g.approve(review));
+  const request = await getChainRequest(g.w.db, review.requestId);
+  assert.deepEqual(
+    [result, request.status, request.hash === null, g.w.chain.sent.length - sent],
+    ['COLLECTION_CLOSED', 'cancelled', true, 0],
+  );
+  const kept = await g.w.db.query<{ envelope: string | null }>(
+    'select envelope from transaction_requests where id = $1',
+    [review.requestId],
+  );
+  assert.equal(kept[0]!.envelope, null, 'no signed payment was kept');
+  const steps = (await history(g.w.db, review.requestId)).map((h) => h.event_type);
+  assert.ok(!steps.includes('signed'), steps.join());
+  // The member's attempt is over, so nothing is left waiting; the refusal stands.
+  assert.equal((await g.view()).attempts[0]!.state, 'not_sent');
+  await refreshContributions(g.w.deps, g.ada.id, g.id);
+  assert.equal(g.w.chain.sent.length, sent);
+});
+
+test('closed wins over a pause at the last moment too', async () => {
+  const g = await group();
+  const review = await g.prepare();
+  const source = g.w.chain.sourceAccount.bind(g.w.chain);
+  g.w.chain.sourceAccount = async (pk) => {
+    await g.set(true);
+    g.w.chain.now = g.deadlineUnix;
+    g.w.chain.sourceAccount = source;
+    return source(pk);
+  };
+  assert.equal(await code(() => g.approve(review)), 'COLLECTION_CLOSED');
+  assert.equal(await g.status(review.requestId), 'cancelled');
+});
+
+test('a payment stored one second before closing is finished after it, and counted once', async () => {
+  // Stored in time, then the closing date passes while it is being sent.
+  const g = await group();
+  g.w.chain.now = g.deadlineUnix - 1;
+  const review = await g.prepare();
+  const send = g.w.chain.send.bind(g.w.chain);
+  g.w.chain.send = async (tx) => {
+    g.w.chain.send = send;
+    g.w.chain.now = g.deadlineUnix;
+    return send(tx);
+  };
+  const sent = g.w.chain.sent.length;
+  assert.equal((await g.approve(review)).state, 'credited');
+  assert.equal(g.w.chain.sent.length, sent + 1);
+
+  // Stored in time, but the answer was lost: recovery after closing sends the identical transaction.
+  const h = await group();
+  h.w.chain.now = h.deadlineUnix - 1;
+  const lost = await h.prepare();
+  h.w.chain.sendMode = 'throw';
+  assert.equal((await h.approve(lost)).state, 'uncertain');
+  const { hash } = await getChainRequest(h.w.db, lost.requestId);
+  h.w.chain.now = h.deadlineUnix + 1;
+  h.w.chain.sendMode = 'ok';
+  for (let i = 0; i < 2; i++) await refreshContributions(h.w.deps, h.ada.id, h.id);
+  const after = await getChainRequest(h.w.db, lost.requestId);
+  assert.deepEqual([after.status, after.hash], ['confirmed', hash]);
+  assert.equal((await loadAccounting(h.w.db, h.id)).collectedBase, USDC);
+  // Late direct money and the payout are untouched by any of this.
+  h.w.chain.externalPayment(h.pot, 3n * USDC, nativeToScVal(1n, { type: 'u64' }));
+  await checkCollection(h.w.deps, h.organizer.id, h.id);
+  await h.release(h.ada, 'pr9-closed-release-01');
+  assert.equal(h.w.chain.balances.get(h.recipient.wallet!), 4n * USDC);
+});
+
+for (const [row, held] of [
+  ['collection', 'select 1 from collections where id = $1 for no key update'],
+  ['payment request', 'select 1 from transaction_requests where id = $1 for no key update'],
+] as const)
+  test(
+    `an approval that waits for the ${row} past the closing date is refused, unsent`,
+    { skip: !PG },
+    async () => {
+      for (const crosses of [true, false]) {
+        const g = await group();
+        g.w.chain.now = g.deadlineUnix - 1;
+        const review = await g.prepare();
+        const sent = g.w.chain.sent.length;
+        const peer = await openPeerDatabase(g.w.db as SqlClient);
+        let approval: Promise<string | null> | undefined;
+        await peer.transaction(async (tx) => {
+          await tx.query(held, [row === 'collection' ? g.id : review.requestId]);
+          approval = code(() => g.approve(review));
+          // PostgreSQL itself says that storing the payment is what waits for this transaction.
+          for (let i = 0; ; i++) {
+            await tx.query('select pg_stat_clear_snapshot()');
+            const waiting = await tx.query<{ query: string }>(
+              `select a.query from pg_stat_activity a
+                where pg_backend_pid() = any(pg_blocking_pids(a.pid))`,
+            );
+            if (waiting.length > 0) {
+              assert.match(waiting[0]!.query, /for (share of c|update)/);
+              break;
+            }
+            assert.ok(i < 500, 'the approval never waited for the lock');
+            await sleep(10);
+          }
+          if (crosses) g.w.chain.now = g.deadlineUnix;
+        });
+        assert.equal(await approval, crosses ? 'COLLECTION_CLOSED' : null);
+        const r = await getChainRequest(g.w.db, review.requestId);
+        assert.deepEqual(
+          [r.status, r.hash === null, g.w.chain.sent.length - sent],
+          crosses ? ['cancelled', true, 0] : ['confirmed', false, 1],
+        );
+        await peer.close();
+      }
+    },
+  );

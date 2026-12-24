@@ -81,6 +81,8 @@ The organizer can stop and restart new payments **through Keo** while a collecti
 
 The line is drawn at storing, not at sending, because recovery finishes whatever is stored: after a restart Keo cannot tell whether a stored payment had left. On a page opened before the pause, the passkey prompt can still appear; the refusal follows it.
 
+**The closing date draws the same line (D76).** The transaction that stores a signed payment also reads the clock, after it has every lock it waits for. At or after the closing date it refuses with `COLLECTION_CLOSED`: the request is cancelled, no signed transaction or hash is kept and nothing is sent. A payment stored before the closing date is finished and counted once, also when that happens after it. Closed wins over paused.
+
 ## Closing early: not built
 
 There is no manual early close. It looks like a small switch and is not:
