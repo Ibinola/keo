@@ -9,6 +9,7 @@ import { LockedTerms } from '../ui/Keo';
 import { askFor, dateItems, CollectionProgress, ReleaseRuleText, WhoLine } from './CollectionTerms';
 import { JoinButton } from './JoinButton';
 import { LivePayments } from './LivePayments';
+import { PausedNotice } from './PausedNotice';
 
 export function AccountLink({
   c,
@@ -27,6 +28,7 @@ export function AccountLink({
   const here = `/c/${code}`;
   const ask = askFor(c);
   const joined = v.roles.memberNumber !== null;
+  const paused = c.paused && !closed;
   const terms = (
     <Card className="k-stack">
       <div className="k-stack k-tight">
@@ -59,6 +61,9 @@ export function AccountLink({
         </>
       ) : !joined ? (
         <>
+          {paused && (
+            <PausedNotice deadlineUnix={c.deadlineUnix} youOrganize={v.roles.organizer} mayJoin />
+          )}
           {terms}
           {closed ? (
             <Notice tone="neutral" title="This collection has closed">
@@ -101,6 +106,8 @@ export function AccountLink({
             title={c.title}
             recipientName={c.recipientName}
             youReceive={v.roles.recipient}
+            youOrganize={v.roles.organizer}
+            checked={String(c.paused)}
           />
           {terms}
         </>

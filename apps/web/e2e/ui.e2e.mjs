@@ -488,6 +488,99 @@ await withCleanup(async (own) => {
     await context.close();
   });
 
+  await step('pause and resume: asks first, everyone sees it, the way to pay is gone', async () => {
+    const context = await open('crowdOrganizer', onPhone);
+    const page = await context.newPage();
+    await settle(page, `/collections/${c.crowd.id}`);
+    const toggle = page.getByRole('button', { name: /^(Pause|Resume) contributions$/ });
+    await toggle.click();
+    const ask = page.getByRole('dialog', { name: 'Pause contributions?' });
+    await ask.getByText('Payments already submitted can still arrive and count.').waitFor();
+    await ask.getByText(/still closes on .*2027/).waitFor();
+    assert.deepEqual(await page.evaluate(inspect), []);
+    if (process.env.KEO_UI_SHOTS)
+      await page.screenshot({ path: `${process.env.KEO_UI_SHOTS}/pause-ask.png` });
+    await ask.getByRole('button', { name: 'Yes, pause' }).click();
+    await page.getByRole('button', { name: 'Resume contributions' }).waitFor();
+    await ask.waitFor({ state: 'detached' });
+    assert.equal(
+      await page.evaluate(() => document.activeElement.textContent.trim()),
+      'Resume contributions',
+      'focus stays on the control',
+    );
+    await page.locator('.k-ccard__tags').getByText('Contributions paused').waitFor();
+    assert.equal(
+      await page.getByRole('link', { name: 'Contribute to this collection' }).count(),
+      0,
+    );
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 812 });
+      assert.deepEqual(await page.evaluate(inspect), [], `at ${width}`);
+    }
+    assert.deepEqual(await page.evaluate(contrast), []);
+    await page.setViewportSize(onPhone.viewport);
+    await shot(page, 'paused-organizer');
+
+    // Somebody with the link and no account, and the recipient, who has no control.
+    const visitor = await open(null, onPhone);
+    const link = await visitor.newPage();
+    await settle(link, `/c/${c.crowd.code}`);
+    await link.getByText('The organizer has paused new payments through Keo').waitFor();
+    await link.getByRole('link', { name: 'Sign in to join' }).waitFor();
+    const title = await link.locator('meta[property="og:title"]').getAttribute('content');
+    assert.equal(title, 'Keo: giving together', 'the shared preview stays generic');
+    assert.deepEqual(await link.evaluate(inspect), []);
+    assert.deepEqual(await link.evaluate(contrast), []);
+    await shot(link, 'paused-visitor');
+    const recipient = await open('crowdRecipient', onPhone);
+    const theirs = await recipient.newPage();
+    await settle(theirs, `/collections/${c.crowd.id}`);
+    await theirs.getByText('The organizer has paused new payments through Keo').waitFor();
+    assert.equal(await theirs.getByRole('button', { name: /contributions$/ }).count(), 0);
+    const refused = await theirs.evaluate(async (id) => {
+      const r = await fetch(`/api/collections/${id}/chain`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-keo-request': '1' },
+        body: JSON.stringify({ action: 'resume-contributions' }),
+      });
+      return [r.status, (await r.json()).error.code];
+    }, c.crowd.id);
+    assert.deepEqual(refused, [404, 'NOT_FOUND'], 'nor by asking the server directly');
+
+    // A member who paid the full amount, on the shared link: both facts, once, and nothing to pay.
+    const paidUp = await open('crowdMember', onPhone);
+    const paid = await paidUp.newPage();
+    const paidInFull = paid.getByText('You have paid the full amount. Nothing more is needed.');
+    const pausedNotice = paid.getByText('Contributions paused');
+    const pay = paid.getByRole('button', { name: /review payment|approve with passkey/i });
+    await settle(paid, `/c/${c.crowd.code}`);
+    await paidInFull.waitFor();
+    assert.equal(await pausedNotice.count(), 1, 'the pause is said once');
+    assert.equal(await pay.count(), 0);
+    assert.deepEqual(await paid.evaluate(inspect), []);
+    await shot(paid, 'paused-paid-in-full');
+    // The closing date passes: closed is all it says, even if an answer still mentioned the pause.
+    await paid.route(`**/api/collections/${c.crowd.id}/contributions`, async (route) => {
+      const r = await route.fetch();
+      const v = await r.json();
+      if (v.release) v.release.deadlinePassed = true;
+      assert.equal(v.paused, true);
+      return route.fulfill({ response: r, json: v });
+    });
+    await paid.reload({ waitUntil: 'networkidle' });
+    await paid.getByText('This collection has closed').waitFor();
+    assert.equal(await pausedNotice.count(), 0, 'closed wins');
+    assert.equal(await pay.count(), 0);
+
+    await toggle.click();
+    await page.getByRole('button', { name: 'Pause contributions' }).waitFor();
+    await page.getByRole('link', { name: 'Contribute to this collection' }).waitFor();
+    assert.equal(await page.getByText('Contributions paused', { exact: true }).count(), 0);
+    await link.reload({ waitUntil: 'networkidle' });
+    assert.equal(await link.getByText('Contributions paused').count(), 0);
+    for (const x of [context, visitor, recipient, paidUp]) await x.close();
+  });
+
   await step('payout review: the reason is a left-aligned line under its label', async () => {
     const context = await open('crowdOrganizer', onPhone);
     const page = await context.newPage();
@@ -701,7 +794,8 @@ await withCleanup(async (own) => {
     let base = null;
     const view = () => ({
       ...base,
-      open: true,
+      open: !state.paused,
+      paused: state.paused ?? false,
       walletReady: script.walletReady ?? base.walletReady,
       verification: { ...base.verification, status: 'verified', checkedAt: now },
       reconciliation: {
@@ -766,7 +860,7 @@ await withCleanup(async (own) => {
       }
       return route.abort();
     });
-    return { context, page, log, cdp, authenticatorId };
+    return { context, page, log, cdp, authenticatorId, state };
   };
   const reviewAndApprove = async (page) => {
     await page.getByRole('button', { name: 'Review payment' }).click();
@@ -915,6 +1009,50 @@ await withCleanup(async (own) => {
     assert.equal(keys[0], keys[1], 'the same idempotency key');
     await p.context.close();
   });
+
+  await step(
+    'a review from before a pause: refused, said once, and no way to try again',
+    async () => {
+      const p = await paymentPage({
+        approve: (route, state) => {
+          state.paused = true;
+          state.attempts = [];
+          return route.fulfill({
+            status: 409,
+            json: {
+              error: {
+                code: 'CONTRIBUTIONS_PAUSED',
+                message:
+                  'The organizer has paused contributions, so Keo did not start a new payment.',
+              },
+            },
+          });
+        },
+      });
+      await p.page.goto(`/c/${c.fixed.code}`);
+      await reviewAndApprove(p.page);
+      await p.page.getByText('Your payment was not started').waitFor();
+      assert.equal(await p.page.getByText('Contributions paused').count(), 1, 'said once');
+      assert.equal(await p.page.locator('.k-notice--danger').count(), 0);
+      for (const name of ['Review payment', 'Approve with passkey', 'Check payment status'])
+        assert.equal(await p.page.getByRole('button', { name }).count(), 0, name);
+      assert.deepEqual(await p.page.evaluate(inspect), []);
+      await shot(p.page, 'paused-member');
+      // Coming back to the tab after the organizer resumed: the usual way to pay, no old refusal.
+      await p.page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+      });
+      const loads = p.state.loads;
+      p.state.paused = false;
+      await p.page.evaluate(() => document.dispatchEvent(new globalThis.Event('visibilitychange')));
+      await p.page.getByRole('button', { name: 'Review payment' }).waitFor();
+      assert.equal(await p.page.getByText('Contributions paused').count(), 0);
+      assert.equal(await p.page.getByText('Your payment was not started').count(), 0);
+      assert.ok(p.state.loads > loads);
+      assert.equal(p.log.filter((b) => b.action === 'approve').length, 1);
+      await p.context.close();
+    },
+  );
 
   await step('a cancelled passkey sends nothing and leaves the review open', async () => {
     const p = await paymentPage({ approve: (route) => route.abort() });

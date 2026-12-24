@@ -22,7 +22,7 @@ Commits: **A** = `dc5272f`, **B** = `e72c26e`. Written with AI assistance (Claud
 | F12 | The recipient read about themself by name and had no way to contribute.                       | Fixed.                                                                                                                                       | B      | `beta-feedback`, browser                              |
 | F13 | A healthy collection was paused for "missing history".                                        | Fixed. See [paused collection](#f13-the-paused-collection).                                                                                  | A      | `contributions`, `cursor`, `outcome`                  |
 | F14 | Archive and cancel were confused.                                                             | Explained on the page. Behaviour unchanged.                                                                                                  | B      | `beta-feedback` (isolation)                           |
-| F15 | Wish: close early.                                                                            | **Not built. Product decision.** See [below](#f15-stopping-payments-early).                                                                  |        |                                                       |
+| F15 | Wish: close early.                                                                            | **Pausing contributions built** (founder's decision, 24 Dec). A real early close is deferred. See [below](#f15-stopping-payments-early).     |        | `pause`, interface browser suite                      |
 | F16 | Wish: live rates.                                                                             | **Not built. Provider decision.** See [below](#f16-live-rate-estimates).                                                                     |        |                                                       |
 | F17 | Declining moved to the list without a word.                                                   | Fixed. "You declined this invitation" stays on screen and takes focus.                                                                       | B      | `beta-feedback`, account and interface browser suites |
 
@@ -75,14 +75,7 @@ Sizes are unchanged. If two apply, the one that opens later is named. Limits are
 
 ## F15: stopping payments early
 
-**Recommendation: "Pause new payments", in Keo only, after the submission.** Reversible, organizer only. The limits and reasons are in [lifecycle](lifecycle.md#closing-early-not-built). It needs no contract change. It was still not built now, because:
-
-1. Contributors and the recipient were told a closing date. Letting an organizer stop payments before it changes what they were promised, even if the locked terms stay the same. That is the founder's choice.
-2. It needs a migration on the live database and changes the payment check, days before the freeze on 27 December.
-
-To decide: may an organizer pause at all; can members see who paused and when (recommended: yes); is a reason required (recommended: no).
-
-What done means: one additive table and audit entries; the check at both preparation and approval; a payment already sent still finishes and counts; payout rights and closing date stay the same; every page says that direct transfers can still arrive.
+**Built on `feat/pause-contributions` (D72):** the organizer can pause and resume new payments through Keo before the closing date. What it stops, what it does not, and what happens to a payment being submitted are in [lifecycle](lifecycle.md#pausing-contributions). No contract change. Migration `0012_contribution_pauses.sql` adds one table.
 
 A true early close needs a new contract version and terms that say so. It could never apply to collections already open.
 

@@ -308,6 +308,8 @@ export interface AccountCollectionSummary {
   unmatched: boolean;
   /** How recently the balance was confirmed. Null for a collection that never opened. */
   check: BalanceCheck | null;
+  /** The organizer paused new payments through Keo. Says nothing once the closing date passed. */
+  paused: boolean;
   /** This account's own preference; nobody else sees it. */
   archived: boolean;
   /** The latest recipient invitation. Organizer only. */
@@ -327,6 +329,7 @@ export async function listAccountCollections(
     `select c.id, c.title, c.state, c.type, c.public_code, c.deadline_unix, c.organizer_id, c.recipient_id,
             m.member_number, o.display_name as organizer_name, r.display_name as recipient_name,
             money.held::text as held, money.payouts, ar.archived_at,
+            exists (select 1 from contribution_pauses cp where cp.collection_id = c.id) as paused,
             (select rr.outcome from reconciliation_runs rr
               where rr.collection_id = c.id and rr.outcome in ('reconciled','mismatch','history_gap')
               order by rr.checked_at desc, rr.id limit 1) as compared,
@@ -409,6 +412,7 @@ export async function listAccountCollections(
                   : 'old',
             at: r.confirmed_at ? new Date(r.confirmed_at as string).toISOString() : null,
           },
+    paused: r.paused === true,
     archived: r.archived_at !== null,
     invitation: (r.invitation as InvitationStatus | null) ?? null,
   }));
@@ -462,6 +466,8 @@ export interface AccountCollectionDetail {
   amountBase: bigint | null;
   goalBase: bigint | null;
   expectedMembers: number;
+  /** The organizer paused new payments through Keo. Says nothing once the closing date passed. */
+  paused: boolean;
   view: AccountCollectionView;
 }
 
@@ -473,8 +479,9 @@ async function detail(db: Db, id: string, roles: RoleSet): Promise<AccountCollec
       public_code: string | null;
       organizer_name: string;
       recipient_name: string | null;
+      paused: boolean;
     }>(
-      `select c.public_code, o.display_name as organizer_name, r.display_name as recipient_name, d.body->'input'->>'cover' as cover
+      `select exists (select 1 from contribution_pauses cp where cp.collection_id = c.id) as paused, c.public_code, o.display_name as organizer_name, r.display_name as recipient_name, d.body->'input'->>'cover' as cover
          from collections c join users o on o.id = c.organizer_id
          left join users r on r.id = c.recipient_id
          left join account_drafts d on d.collection_id=c.id and d.owner_id=c.organizer_id
@@ -497,6 +504,7 @@ async function detail(db: Db, id: string, roles: RoleSet): Promise<AccountCollec
     amountBase: c.amountBase,
     goalBase: c.goalBase,
     expectedMembers: c.expectedMembers,
+    paused: facts.paused,
     view: projectForRoles(roles, await loadAccounting(db, id)),
   };
 }

@@ -617,6 +617,7 @@ test('migration 0007: upgrades a Prompt 14 database in place; a mislinked grant 
     '0009_coordination.sql',
     '0010_archives.sql',
     '0011_approval_retry.sql',
+    '0012_contribution_pauses.sql',
   ]);
   assert.equal((await getAccountWallet(db, a))!.status, 'pending');
   assert.equal((await getChainCollection(db, id)).state, 'invitation_pending');

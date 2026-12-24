@@ -23,6 +23,7 @@ import { Button } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { SelectField, TextField } from '../ui/Field';
 import { needsVerification } from '../../lib/automatic-check';
+import { PausedNotice } from './PausedNotice';
 import { ReviewSheet } from './ReviewSheet';
 import { Disclosure } from '../ui/Keo';
 import { ReviewWallet, shortId, TxLink } from '../ui/Proof';
@@ -96,6 +97,7 @@ interface View {
   } | null;
   index: { coveredLedger: number | null; historyGap: boolean; startLedger: number | null } | null;
   open: boolean;
+  paused: boolean;
   member: { memberNumber: string; destination: string | null; paidBase: string } | null;
   bounds: { minBase: string; maxBase: string | null; allowed: boolean } | null;
   attempts: Attempt[];
@@ -269,6 +271,7 @@ export function LivePayments({
   title,
   recipientName = null,
   youReceive = false,
+  youOrganize = false,
   checked = null,
 }: {
   collectionId: string;
@@ -277,7 +280,12 @@ export function LivePayments({
   recipientName?: string | null;
   /** The signed-in person is the recipient, so the words speak to them (F12). */
   youReceive?: boolean;
-  /** The balance check the page was rendered with. Archiving checks too, outside this panel. */
+  /** The signed-in person can pause and resume, so the words speak to them (F15). */
+  youOrganize?: boolean;
+  /**
+   * What the page was rendered with: the balance check and the pause. Archiving, pausing and
+   * resuming happen outside this panel, so a change here makes it read again.
+   */
   checked?: string | null;
 }) {
   const [view, setViewState] = useState<View | { configured: false } | null>(null);
@@ -313,7 +321,12 @@ export function LivePayments({
 
   const setView = useCallback((x: View | { configured: false }) => {
     setViewState(x);
-    if (x.configured) setUnsure((u) => settleUnsure(u, x));
+    if (!x.configured) return;
+    setUnsure((u) => settleUnsure(u, x));
+    // A review opened before the pause cannot be approved any more, so it does not stay open.
+    if (x.paused) setPrep(null);
+    // Resumed: the refusal that said it was paused is no longer true.
+    else setError((e) => (e?.code === 'CONTRIBUTIONS_PAUSED' ? null : e));
   }, []);
   const load = useCallback(async () => {
     try {
@@ -382,6 +395,7 @@ export function LivePayments({
         v.verification.status,
         v.reconciliation?.outcome,
         v.reconciliation?.onChainBalanceBase,
+        v.paused,
       ].join()
     : null;
   useEffect(() => {
@@ -433,6 +447,7 @@ export function LivePayments({
   // One guarded verification on entry when stored facts are stale or incomplete.
   // Re-read at the deadline or when returning to an old tab. No recurring RPC loop.
   const deadline = v?.release?.deadlineUnix;
+  const paused = v?.paused ?? false;
   const [releaseReview, setReleaseReview] = useState(false);
   const activeReview = !!prep || releaseReview;
   const entered = useRef('');
@@ -451,7 +466,7 @@ export function LivePayments({
     const resume = () => {
       if (!document.hidden) {
         entered.current = path;
-        void read(false);
+        void read(paused); // it may have been resumed meanwhile
       }
     };
     const delay = deadline ? deadline * 1000 - Date.now() + 1200 : 0;
@@ -467,7 +482,7 @@ export function LivePayments({
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', resume);
     };
-  }, [path, deadline, lock, readCollection, activeReview, watching]);
+  }, [path, deadline, lock, readCollection, activeReview, watching, paused]);
   if (!view)
     return error ? (
       <Card>
@@ -607,7 +622,7 @@ export function LivePayments({
   const paymentUnsure = unsure?.kind === 'payment' ? unsure : null;
   const checkButton = (
     <Button
-      variant={v.member && !v.open && !closed ? 'primary' : 'outline'}
+      variant={v.member && !v.open && !paused && !closed ? 'primary' : 'outline'}
       onClick={recheck}
       loading={busy === 'check'}
       loadingLabel="Checking"
@@ -616,7 +631,10 @@ export function LivePayments({
       {needsCheck ? 'Try again' : 'Check now'}
     </Button>
   );
-  const problem = error && (
+  // Every member sees the pause, also one who has nothing left to pay. The notice carries its own
+  // refusal, so that is not said twice.
+  const refusedByPause = paused && v.member !== null && error?.code === 'CONTRIBUTIONS_PAUSED';
+  const problem = error && !refusedByPause && (
     <Notice tone="danger" live>
       {error.text}{' '}
       {(error.code === 'WALLET_REQUIRED' || error.code === 'INSUFFICIENT_FUNDS') && (
@@ -709,7 +727,16 @@ export function LivePayments({
               recipient.
             </Notice>
           ) : (
-            v.bounds && <p>{boundsText(type, v.bounds, paid)}</p>
+            <>
+              {paused && v.release && (
+                <PausedNotice
+                  deadlineUnix={v.release.deadlineUnix}
+                  youOrganize={youOrganize}
+                  refused={refusedByPause}
+                />
+              )}
+              {v.bounds && <p>{boundsText(type, v.bounds, paid)}</p>}
+            </>
           )}
 
           {paymentUnsure && (
@@ -721,7 +748,7 @@ export function LivePayments({
               }
               action={
                 <div className="k-row">
-                  {paymentUnsure.checked && (
+                  {paymentUnsure.checked && !paused && (
                     <Button
                       variant="secondary"
                       disabled={blocked('review')}
@@ -743,9 +770,11 @@ export function LivePayments({
                 </div>
               }
             >
-              {paymentUnsure.checked
-                ? 'Keo has no record of approval yet. Review the same payment to try again. If the original approval arrives late, Keo sends the payment only once.'
-                : 'Your payment may already be on its way. Do not start another one. Keo checks what happened as soon as you are back online and never sends the same payment twice.'}
+              {paymentUnsure.checked && paused
+                ? 'Keo has no record of approval yet, and contributions are paused now. If the original approval arrives while they are paused, Keo does not start the payment.'
+                : paymentUnsure.checked
+                  ? 'Keo has no record of approval yet. Review the same payment to try again. If the original approval arrives late, Keo sends the payment only once.'
+                  : 'Your payment may already be on its way. Do not start another one. Keo checks what happened as soon as you are back online and never sends the same payment twice.'}
             </Notice>
           )}
 
@@ -798,7 +827,7 @@ export function LivePayments({
                 </p>
               </div>
             )}
-          {!v.open && !closed && v.bounds?.allowed !== false && (
+          {!v.open && !paused && !closed && v.bounds?.allowed !== false && (
             <p className="k-small k-muted">You can contribute once Keo confirms the balance.</p>
           )}
 

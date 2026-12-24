@@ -312,6 +312,7 @@ test('upgrade: a frozen v1 collection survives migration byte for byte and still
     '0009_coordination.sql',
     '0010_archives.sql',
     '0011_approval_retry.sql',
+    '0012_contribution_pauses.sql',
   ]);
   assert.deepEqual(
     await db.query(
@@ -606,6 +607,7 @@ test('treasury migration: duplicates in existing data stop the upgrade safely; n
     '0009_coordination.sql',
     '0010_archives.sql',
     '0011_approval_retry.sql',
+    '0012_contribution_pauses.sql',
   ]);
   assert.ok(await rejects(() => treasuryRow(db, assetId, ADDR, null), /unique|duplicate/));
   await db.close();

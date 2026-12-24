@@ -133,8 +133,11 @@ async function main() {
     amount: '5000',
     expectedMembers: '2',
   });
+  const crowdMembers: Person[] = [];
   for (const [i, name] of ['Tayo', 'Efe', 'Musa'].entries()) {
-    await join(crowd.id, await w.person(name, false));
+    const person = await w.person(name, false);
+    crowdMembers.push(person);
+    await join(crowd.id, person);
     pay(crowd.pot, BigInt(i + 1), (25n * USDC) / 8n);
   }
   await checkCollection(w.deps, crowd.organizer.id, crowd.id);
@@ -217,6 +220,7 @@ async function main() {
       progressRecipient: await session(progress.recipient),
       crowdOrganizer: await session(crowd.organizer),
       crowdRecipient: await session(crowd.recipient),
+      crowdMember: await session(crowdMembers[0]!),
     },
     collections: {
       minimum: { id: min.id, code: await codeOf(min.id) },

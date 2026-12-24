@@ -26,6 +26,7 @@ import { canShowContributionLink } from '../../lib/share';
 import { progressShare } from '../../lib/progress';
 import { ShareProgress } from './ShareProgress';
 import { LivePayments } from '../contribute/LivePayments';
+import { PausedNotice } from '../contribute/PausedNotice';
 
 export function rolesLabel(r: AccountCollectionDetail['view']['roles']): string {
   const out: string[] = [];
@@ -173,11 +174,17 @@ export function AccountCollection({
         </div>
         {active && (
           <div className="k-stack" id="collection-actions" tabIndex={-1}>
-            {!closed && v.roles.memberNumber === null && c.publicCode && (
-              <LinkButton href={`/c/${c.publicCode}`} variant="secondary" block>
-                Contribute to this collection
-              </LinkButton>
-            )}
+            {!closed &&
+              v.roles.memberNumber === null &&
+              (c.paused ? (
+                <PausedNotice deadlineUnix={c.deadlineUnix} youOrganize={v.roles.organizer} />
+              ) : (
+                c.publicCode && (
+                  <LinkButton href={`/c/${c.publicCode}`} variant="secondary" block>
+                    Contribute to this collection
+                  </LinkButton>
+                )
+              ))}
             <LivePayments
               key={c.id}
               collectionId={c.id}
@@ -185,7 +192,8 @@ export function AccountCollection({
               title={c.title}
               recipientName={c.recipientName}
               youReceive={v.roles.recipient}
-              checked={facts.check && `${facts.check.state} ${facts.check.at}`}
+              youOrganize={v.roles.organizer}
+              checked={`${facts.check?.state} ${facts.check?.at} ${c.paused}`}
             />
             <Contributors c={c} />
             {steps}
@@ -207,6 +215,11 @@ export function AccountCollection({
         archived={summary.archived}
         mayArchive={summary.mayArchive}
         choicesShown={live && setback}
+        contributions={
+          active && !closed && v.roles.organizer
+            ? { paused: c.paused, deadlineUnix: c.deadlineUnix }
+            : null
+        }
       />
 
       <Disclosure summary="Proof of the locked terms">

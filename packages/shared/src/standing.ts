@@ -63,6 +63,8 @@ export interface Standing {
   unmatched: boolean;
   /** Absent when there is no network balance: a collection that never opened, or a simulated one. */
   check?: BalanceCheck | null;
+  /** The organizer paused new payments through Keo. Never decides where the collection is listed. */
+  paused?: boolean;
   /** This person's own preference. It changes nothing for anyone else. */
   archived: boolean;
 }
