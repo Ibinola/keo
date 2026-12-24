@@ -51,6 +51,7 @@ function summary(
     recipientName: 'Nafiu',
     closes: '15 Jun 2027, 18:00 WAT',
     closed: false,
+    paused: false,
     checked: '23 Dec 2026, 14:05 WAT',
     stale: false,
     ...over,
@@ -172,6 +173,47 @@ test('empty, closed, stale and uncredited money are each said plainly', () => {
   const loose = summary('flexible', [[null, U]]);
   assert.match(loose, /^0 members have contributed so far/m);
   assert.match(loose, /Total collected: 1\.00 test USDC/);
+});
+
+test('paused: says so and chases nobody; resumed is as before; closed wins (F15)', () => {
+  const pays: [string, bigint][] = [
+    ['1', 2n * U],
+    ['2', U / 2n],
+  ];
+  const running = summary('fixed', pays);
+  assert.match(running, /^Joined and still to pay: Benard, Halima\.$/m);
+  assert.ok(!/paused/i.test(running));
+  assert.equal(
+    summary('fixed', pays, { paused: true }),
+    `*Aso ebi*
+2 members have contributed so far, out of 4 expected.
+1 member has paid in full.
+1 member has paid part.
+Contributions through Keo are paused for now. People can still join.
+
+Total collected: 2.50 test USDC.
+${FOOT}`,
+  );
+  const line = /^Contributions through Keo are paused for now\. People can still join\.$/m;
+  for (const type of ['minimum', 'flexible'] as const) {
+    assert.match(summary(type, pays, { paused: true }), line);
+    // Every other line is the same, so the pause gives nothing away and hides nothing.
+    assert.equal(
+      summary(type, pays, { paused: true }).replace(/^Contributions through Keo.*\n/m, ''),
+      summary(type, pays),
+    );
+    const alone = summary(type, [['1', 37n * U]], { paused: true, stale: true });
+    assert.match(alone, line);
+    assert.match(alone, /The total is not shown while only one member has contributed/);
+    assert.match(alone, /Newer payments may be missing\.$/m);
+    assert.ok(!alone.includes('37'), alone);
+  }
+  assert.match(summary('flexible', [], { paused: true }), line);
+  for (const type of ['fixed', 'minimum', 'flexible'] as const)
+    assert.equal(
+      summary(type, pays, { closed: true, paused: true }),
+      summary(type, pays, { closed: true }),
+    );
 });
 
 test('titles and names cannot carry links, addresses, hashes, ids or formatting', () => {

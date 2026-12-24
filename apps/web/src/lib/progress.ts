@@ -53,6 +53,7 @@ export function progressShare(
       recipientName: c.recipientName,
       closes: lagosTime(new Date(c.deadlineUnix * 1000).toISOString()),
       closed,
+      paused: c.paused,
       checked: lagosTime(at),
       stale,
     }),

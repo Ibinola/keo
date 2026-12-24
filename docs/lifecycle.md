@@ -70,6 +70,7 @@ The organizer can stop and restart new payments **through Keo** while a collecti
 - It cannot stop test USDC sent straight to the collection's account. That is still found and counted.
 - At the closing date "Closed" replaces it, and it can no longer be changed. The time is read once the collection is locked, so a request that waited past the closing date is refused too.
 - Everyone who opens the collection sees that it is paused. Who changed it and when is in the audit log, not on the page.
+- The organizer can still share the link and a progress message. Both say that payments through Keo are paused, and nobody is named as still to pay (D75).
 
 **A pause while a payment is being submitted.** A payment counts as submitted once Keo has stored its signed transaction, which happens just before the first send. Storing it and pausing lock the same collection row, so one always comes first:
 

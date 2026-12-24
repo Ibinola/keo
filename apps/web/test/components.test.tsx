@@ -121,7 +121,9 @@ test('the contribution link is for the organizer of an open collection, and show
   assert.equal(can('active', false, 'c51ywanh6egev0z2'), false);
   assert.equal(can('invitation_pending', true, 'c51ywanh6egev0z2'), false);
   assert.equal(can('active', true, null), false);
-  const markup = html(<ContributionLink code="c51ywanh6egev0z2" title="Ward fund" />);
+  const markup = html(
+    <ContributionLink code="c51ywanh6egev0z2" title="Ward fund" paused={false} />,
+  );
   assert.match(markup, /Contribution link/);
   assert.match(markup, /\/c\/c51ywanh6egev0z2/);
   assert.match(markup, />Copy</);

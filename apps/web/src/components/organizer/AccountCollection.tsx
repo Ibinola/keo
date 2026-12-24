@@ -177,7 +177,9 @@ export function AccountCollection({
               state: c.state,
               publicCode: c.publicCode,
               organizer: v.roles.organizer,
-            }) && <ContributionLink code={c.publicCode as string} title={c.title} />}
+            }) && (
+              <ContributionLink code={c.publicCode as string} title={c.title} paused={c.paused} />
+            )}
           {progress && <ShareProgress progress={progress} />}
         </div>
         {active && (

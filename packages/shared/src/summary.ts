@@ -1,7 +1,8 @@
 // Plain-language WhatsApp summary (K16, D70). Figures come from the same Accounting as the dashboard.
 // Minimum and Flexible summaries never contain names or individual amounts. Because the total IS one
 // person's amount while only one person has paid, it is held back until a second person contributes.
-// Fixed summaries name joined members who still owe (names only, no amounts).
+// Fixed summaries name joined members who still owe (names only, no amounts), except while payments
+// through Keo are paused (F15): nobody is chased for a payment they cannot make.
 // Test USDC only: no local currency estimate, and no link (D70, D73).
 import type { Accounting } from './accounting';
 import { assetLabel, formatDecimal, groupDigits, type Asset } from './money';
@@ -14,6 +15,8 @@ export interface SummaryInput {
   /** The closing date as the page shows it, with its time zone. */
   closes: string;
   closed: boolean;
+  /** The organizer paused new payments through Keo. Says nothing once closed: closed wins. */
+  paused: boolean;
   /** When the network last agreed with these records, as the page shows it. */
   checked: string;
   /** That check is no longer recent, or a later one could not finish. */
@@ -56,6 +59,7 @@ export const totalNamesOnePayer = (a: Pick<Accounting, 'type' | 'contributorCoun
 
 export function whatsappSummary(i: SummaryInput): string {
   const a = i.accounting;
+  const paused = i.paused && !i.closed;
   const money = (base: bigint) =>
     `${groupDigits(formatDecimal(base, i.asset.decimals, 2))} ${assetLabel(i.asset)}`;
   const over = a.contributorCount - a.expectedMembers;
@@ -74,7 +78,7 @@ export function whatsappSummary(i: SummaryInput): string {
     if (a.statusCounts.partial > 0)
       people.push(`${plural(a.statusCounts.partial, 'member has', 'members have')} paid part.`);
     const owing = a.members.filter((m) => m.status === 'awaiting' || m.status === 'partial');
-    if (owing.length && !i.closed) {
+    if (owing.length && !i.closed && !paused) {
       const more = owing.length - MAX_NAMES;
       people.push(
         `Joined and still to pay: ${owing
@@ -84,6 +88,8 @@ export function whatsappSummary(i: SummaryInput): string {
       );
     }
   }
+
+  if (paused) people.push('Contributions through Keo are paused for now. People can still join.');
 
   const figures: string[] = [];
   if (totalNamesOnePayer(a))

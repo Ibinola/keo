@@ -3,8 +3,10 @@
 // software passkeys. The lock cases need two connections, so they run only on PostgreSQL.
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { ComponentProps } from 'react';
 import { nativeToScVal } from '@stellar/stellar-sdk';
 import { renderToStaticMarkup as html } from 'react-dom/server';
+import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import {
   accountCollectionSummary,
   applyEvent,
@@ -26,8 +28,11 @@ import {
   type SqlClient,
 } from '@keo/db';
 import { ManageCollection } from '../src/components/organizer/ManageCollection';
+import { AccountCollection } from '../src/components/organizer/AccountCollection';
 import { AccountLink } from '../src/components/contribute/AccountLink';
 import { summaryFromAccountCollection } from '../src/lib/collections';
+import { progressShare } from '../src/lib/progress';
+import { inviteText } from '../src/lib/share';
 import {
   approveContribution,
   checkCollection,
@@ -359,6 +364,67 @@ test('screens: the link explains the pause to a visitor; only the organizer gets
   assert.match(manage({ paused: false, deadlineUnix }), /<button[^>]*>.*Pause contributions/);
   assert.match(manage({ paused: true, deadlineUnix }), /Resume contributions/);
   assert.equal(manage(null), '', 'nobody else sees a control');
+});
+
+test('sharing: the invitation and the progress message follow the pause, and closing wins', async () => {
+  const g = await group(undefined, { type: 'fixed', amount: '1600' });
+  await g.approve(await g.prepare()); // Ada pays in full
+  const bola = await g.w.person('Bola');
+  await joinCollection(g.w.db, { code: g.publicCode, accountId: bola.id });
+  await checkCollection(g.w.deps, g.organizer.id, g.id);
+  // Only so that the page's buttons can be drawn; nothing here is pressed.
+  const router = {} as ComponentProps<typeof AppRouterContext.Provider>['value'];
+  const read = async (closed = false) => {
+    const c = await getAccountCollection(g.w.db, g.id, g.organizer.id);
+    const facts = await accountCollectionSummary(g.w.db, g.id, g.organizer.id);
+    const share = progressShare(c, facts, closed);
+    assert.ok(share?.ready);
+    const page = html(
+      <AppRouterContext.Provider value={router}>
+        <AccountCollection c={c} facts={facts} origin={null} closed={closed} live fx={null} />
+      </AppRouterContext.Provider>,
+    );
+    return { page, text: share.text };
+  };
+
+  const running = await read();
+  assert.match(running.page, /<h2>Invite people to contribute<\/h2>/);
+  assert.match(running.page, /join and pay from their own Keo wallet/);
+  assert.match(running.text, /^Joined and still to pay: Bola\.$/m);
+  assert.ok(!/paused/i.test(running.text));
+
+  await g.set(true);
+  const paused = await read();
+  assert.match(paused.page, /<h2>Invite people to join<\/h2>/);
+  assert.match(paused.page, /Payments through Keo are paused for now\./);
+  assert.ok(!/Invite people to contribute|join and pay from their own/.test(paused.page));
+  assert.ok(paused.page.includes(`/c/${g.publicCode}`), 'the link can still be copied');
+  assert.match(paused.page, />Copy</);
+  assert.match(paused.page, /Share link/);
+  assert.match(paused.text, /^Contributions through Keo are paused for now\./m);
+  assert.ok(!/still to pay|Bola/.test(paused.text), paused.text);
+
+  await g.set(false);
+  assert.deepEqual(await read(), running, 'a resume restores both exactly');
+
+  const closed = await read(true);
+  await g.set(true);
+  const both = await read(true);
+  assert.equal(both.text, closed.text);
+  assert.ok(!/paused|still to pay/i.test(both.text), both.text);
+  assert.match(both.text, /^Collection closed: /m);
+  assert.ok(!/Invite people to|Share link|paused for now/.test(both.page), 'no invitation');
+});
+
+test('the shared invitation asks for a payment only while payments are taken', () => {
+  assert.equal(
+    inviteText('Ward fund', false),
+    'Contribute to Ward fund on Keo (test version, no real money).',
+  );
+  const paused = inviteText('Ward fund', true);
+  assert.match(paused, /^Join Ward fund on Keo \(test version, no real money\)\./);
+  assert.match(paused, /You can join now\. Payments through Keo are paused/);
+  assert.ok(!/contribute/i.test(paused));
 });
 
 test('0012 is additive: open collections from before it keep taking payments', async () => {

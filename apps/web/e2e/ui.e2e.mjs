@@ -501,6 +501,25 @@ await withCleanup(async (own) => {
     const page = await context.newPage();
     await settle(page, `/collections/${c.crowd.id}`);
     const toggle = page.getByRole('button', { name: /^(Pause|Resume) contributions$/ });
+    // What the organizer sends out (the share sheet and the progress message) follows the pause.
+    const sharing = async () => {
+      await page.evaluate(() => {
+        window.shared = null;
+        window.navigator.share = async (d) => void (window.shared = d);
+      });
+      await page.getByRole('button', { name: 'Share link' }).click();
+      await page.waitForFunction(() => window.shared !== null);
+      const preview = page.getByRole('region', { name: 'Message preview' });
+      if (!(await preview.count()))
+        await page.getByRole('button', { name: 'Share progress' }).click();
+      const { text, url } = await page.evaluate(() => window.shared);
+      assert.ok(url.endsWith(`/c/${c.crowd.code}`), url);
+      return { invitation: text, progress: await preview.innerText() };
+    };
+    await page.getByRole('heading', { name: 'Invite people to contribute' }).waitFor();
+    const before = await sharing();
+    assert.match(before.invitation, /^Contribute to Office farewell lunch on Keo/);
+    assert.ok(!/paused/i.test(before.progress));
     await toggle.click();
     const ask = page.getByRole('dialog', { name: 'Pause contributions?' });
     await ask.getByText('Payments already submitted can still arrive and count.').waitFor();
@@ -521,6 +540,15 @@ await withCleanup(async (own) => {
       await page.getByRole('link', { name: 'Contribute to this collection' }).count(),
       0,
     );
+    await page.getByRole('heading', { name: 'Invite people to join' }).waitFor();
+    assert.equal(await page.getByText('Invite people to contribute').count(), 0);
+    const during = await sharing();
+    assert.match(
+      during.invitation,
+      /^Join Office farewell lunch .*Payments through Keo are paused/,
+    );
+    assert.match(during.progress, /^Contributions through Keo are paused for now\./m);
+    assert.ok(!during.progress.includes('still to pay'));
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 812 });
       assert.deepEqual(await page.evaluate(inspect), [], `at ${width}`);
@@ -584,6 +612,8 @@ await withCleanup(async (own) => {
     await page.getByRole('button', { name: 'Pause contributions' }).waitFor();
     await page.getByRole('link', { name: 'Contribute to this collection' }).waitFor();
     assert.equal(await page.getByText('Contributions paused', { exact: true }).count(), 0);
+    await page.getByRole('heading', { name: 'Invite people to contribute' }).waitFor();
+    assert.deepEqual(await sharing(), before, 'a resume restores both messages');
     await link.reload({ waitUntil: 'networkidle' });
     assert.equal(await link.getByText('Contributions paused').count(), 0);
     for (const x of [context, visitor, recipient, paidUp]) await x.close();

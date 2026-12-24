@@ -74,6 +74,7 @@ test('Minimum summary has no individual amounts or names; figures equal the dash
     recipientName: 'Nafiu',
     closes: '15 Jun 2027, 18:00 WAT',
     closed: false,
+    paused: false,
     checked: '23 Dec 2026, 14:05 WAT',
     stale: false,
   });

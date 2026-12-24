@@ -51,6 +51,12 @@ export const canShowContributionLink = (c: {
   organizer: boolean;
 }): boolean => c.state === 'active' && c.organizer && c.publicCode !== null;
 
+/** What the organizer's share sheet says beside the link. During a pause it asks nobody to pay (F15). */
+export const inviteText = (title: string, paused: boolean): string =>
+  paused
+    ? `Join ${title} on Keo (test version, no real money). You can join now. Payments through Keo are paused for the moment.`
+    : `Contribute to ${title} on Keo (test version, no real money).`;
+
 /** WhatsApp's own link: it opens a chat picker with the text filled in. The person presses send. */
 export const whatsappLink = (text: string): string =>
   `https://wa.me/?text=${encodeURIComponent(text)}`;
