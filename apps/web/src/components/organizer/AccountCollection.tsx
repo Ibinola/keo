@@ -3,11 +3,11 @@
 // live in CollectionSteps, payments and sending in LivePayments.
 import { CoverArt } from '../organizer/CoverArt';
 import type { AccountCollectionDetail, AccountCollectionSummary } from '@keo/db';
+import type { FxSnapshot } from '@keo/shared';
 import { ContributorList, paymentCount } from './ContributorList';
 import { DetailsLink } from './DetailsLink';
 import { summaryFromAccountCollection, accountSetback } from '../../lib/collections';
 import { AccountManage } from './AccountManage';
-import { demoEstimate } from '../../lib/draft';
 import { TYPE_COPY } from '../../lib/present';
 import { LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
@@ -15,7 +15,9 @@ import { Disclosure } from '../ui/Keo';
 import { CollectionSteps } from '../chain/ChainSteps';
 import {
   askFor,
+  AskedEstimate,
   dateItems,
+  enteredItem,
   CollectionProgress,
   ReleaseRuleText,
   WhoLine,
@@ -73,6 +75,7 @@ export function AccountCollection({
   origin,
   closed,
   live,
+  fx,
 }: {
   c: AccountCollectionDetail;
   /** The money, the invitation and this account's own archive, for the status and actions. */
@@ -82,6 +85,8 @@ export function AccountCollection({
   closed: boolean;
   /** This server is connected to the test network, so the network steps are shown. */
   live: boolean;
+  /** Today's rate, for estimates only. It stays on the server. */
+  fx: FxSnapshot | null;
 }) {
   const v = c.view;
   const active = c.state === 'active';
@@ -134,7 +139,7 @@ export function AccountCollection({
         {!active && steps}
         <div className="k-stack k-facts" id="overview">
           <Card className="k-stack">
-            {active && <CollectionProgress c={c} />}
+            {active && <CollectionProgress c={c} fx={fx} />}
             <details id="terms" className="k-terms" open={!active}>
               <summary>Collection details</summary>
               <SummaryList
@@ -147,11 +152,14 @@ export function AccountCollection({
                       <>
                         {askFor(c).headline}
                         {c.amountBase !== null && (
-                          <span className="k-summary__sub">{demoEstimate(c.amountBase)}</span>
+                          <span className="k-summary__sub">
+                            <AskedEstimate c={c} fx={fx} />
+                          </span>
                         )}
                       </>
                     ),
                   },
+                  ...enteredItem(c),
                   ...dateItems(c, closed),
                 ]}
               />

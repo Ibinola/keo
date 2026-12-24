@@ -75,6 +75,10 @@ export const ERROR_CODES = {
     'This collection still has something to finish, so it stays in Active. Nothing was changed.',
   BALANCE_UNCONFIRMED:
     'We could not confirm on the test network that no money is left here, so this collection was not archived. Nothing was changed. Try again in a few minutes.',
+  RATE_UNAVAILABLE:
+    'Estimate unavailable. Keo could not get a recent exchange rate, so nothing was converted. What you typed is unchanged. Please try again shortly.',
+  RATE_REVIEW:
+    'Nothing was locked. The exchange rate behind these figures has to be looked at again. Check the test USDC amounts, then confirm once more. If they do not appear, reload the page.',
   NOTHING_TO_RELEASE:
     'There is no test USDC in this collection to send right now. Nothing was sent.',
 } as const;
@@ -122,6 +126,8 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   COLLECTION_CLOSED: 409,
   CONTRIBUTIONS_PAUSED: 409,
   RELEASE_NOT_ALLOWED: 403,
+  RATE_UNAVAILABLE: 503,
+  RATE_REVIEW: 409,
   NOTHING_TO_RELEASE: 409,
 };
 

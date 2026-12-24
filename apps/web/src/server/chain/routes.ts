@@ -20,6 +20,7 @@ import { KeoError } from '@keo/shared';
 import { getDb } from '../db';
 import { clientKey, getAuthConfig } from '../auth/http';
 import { getEnv } from '../env';
+import { nairaEstimate } from '../estimates';
 import { forgetAffordability, walletAffordability, withTimeout } from './affordability';
 import { getAffordabilityDeps, getChainDeps } from './deps';
 import { deployWallet, walletStatus, type WalletView } from './wallet';
@@ -175,7 +176,7 @@ export async function collectionAction(
       if (!op) throw new KeoError('REQUEST_REFUSED', 'operation');
       const deps = await getChainDeps();
       assertActive(deps, 'sponsorship');
-      return locked(deps, `collection:${collectionId}`, () =>
+      const prepared = await locked(deps, `collection:${collectionId}`, () =>
         prepareApproval(deps, {
           accountId,
           collectionId,
@@ -183,6 +184,8 @@ export async function collectionAction(
           rpId: getAuthConfig().rpId,
         }),
       );
+      // Shown beside the exact amount; never part of what is signed.
+      return { ...prepared, estimate: await nairaEstimate(prepared.terms.amountBase) };
     }
     case 'issue-code': {
       const deps = await getChainDeps();
@@ -278,6 +281,7 @@ async function invitationView(accountId: string, token: string) {
       ? {
           type: t.type ?? '',
           amountBase: t.amount_base ?? '0',
+          estimate: await nairaEstimate(t.amount_base ?? '0'),
           goalBase: t.goal_base ?? '0',
           deadlineUnix: Number(t.deadline ?? 0),
           expectedMembers: t.expected_members ?? '',

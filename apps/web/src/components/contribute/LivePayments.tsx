@@ -8,7 +8,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { startAuthentication } from '@simplewebauthn/browser';
 import {
-  DEMO_RATE_LABEL,
   DISPLAY_CURRENCIES,
   isDisplayCurrency,
   parseMoneyInput,
@@ -16,7 +15,7 @@ import {
   type DisplayCurrency,
 } from '@keo/shared';
 import { api, ApiError } from '../../lib/api';
-import { estimateIn, settle } from '../../lib/draft';
+import { settle } from '../../lib/draft';
 import { approvalFailure } from '../../lib/outcome';
 import type { Tone } from '../../lib/present';
 import { Button } from '../ui/Button';
@@ -24,6 +23,7 @@ import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { SelectField, TextField } from '../ui/Field';
 import { needsVerification } from '../../lib/automatic-check';
 import { PausedNotice } from './PausedNotice';
+import { PaymentEstimate } from './PaymentEstimate';
 import { ReviewSheet } from './ReviewSheet';
 import { Disclosure } from '../ui/Keo';
 import { ReviewWallet, shortId, TxLink } from '../ui/Proof';
@@ -614,7 +614,9 @@ export function LivePayments({
     } else await load();
   };
 
-  const estimate = (base: string) => `about ${estimateIn(BigInt(base), currency)}`;
+  const estimate = (base: string) => (
+    <PaymentEstimate collectionId={collectionId} amountBase={base} currency={currency} />
+  );
 
   // One steady sentence while waiting, so the regular background checks do not keep announcing.
   const waiting = watching && lastSentAt !== null ? WAITING : null;
@@ -932,7 +934,7 @@ export function LivePayments({
             <Disclosure summary={`Estimates in ${currency}`}>
               <SelectField
                 label="Show estimates in"
-                hint={`${DEMO_RATE_LABEL}. You always pay in test USDC.`}
+                hint="At a daily reference rate. You always pay in test USDC."
                 value={currency}
                 onChange={(e) => {
                   const next = e.target.value;

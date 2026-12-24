@@ -94,7 +94,8 @@ export default function HowItWorks() {
               <h3>Money and currencies</h3>
               <p>
                 Collections settle in USDC, a digital dollar; this version uses test USDC with no
-                value. Naira, pounds, dollars and euros are estimates at a fixed example rate. Keo
+                value. Naira, pounds, dollars and euros are estimates: at a daily rate with its date
+                and source in a real test collection, and at a fixed example rate in the demo. Keo
                 does not process bank transfers, exchange money or pay out naira.
               </p>
             </article>

@@ -23,7 +23,7 @@ Commits: **A** = `dc5272f`, **B** = `e72c26e`. Written with AI assistance (Claud
 | F13 | A healthy collection was paused for "missing history".                                        | Fixed. See [paused collection](#f13-the-paused-collection).                                                                                  | A      | `contributions`, `cursor`, `outcome`                  |
 | F14 | Archive and cancel were confused.                                                             | Explained on the page. Behaviour unchanged.                                                                                                  | B      | `beta-feedback` (isolation)                           |
 | F15 | Wish: close early.                                                                            | **Pausing contributions built** (founder's decision, 24 Dec). A real early close is deferred. See [below](#f15-stopping-payments-early).     |        | `pause`, interface browser suite                      |
-| F16 | Wish: live rates.                                                                             | **Not built. Provider decision.** See [below](#f16-live-rate-estimates).                                                                     |        |                                                       |
+| F16 | Wish: live rates.                                                                             | **Built as daily rates** (founder's decision, 24 Dec), in review. See [below](#f16-live-rate-estimates).                                     |        |                                                       |
 | F17 | Declining moved to the list without a word.                                                   | Fixed. "You declined this invitation" stays on screen and takes focus.                                                                       | B      | `beta-feedback`, account and interface browser suites |
 
 Undoing six rules one at a time in a copy made exactly the test written for each fail: both F13 rules, the F11 recount, both F10 refusals and F02.
@@ -81,7 +81,14 @@ A true early close needs a new contract version and terms that say so. It could 
 
 ## F16: live rate estimates
 
-**Recommendation: keep the labelled demo rate for the submission, then add a reference rate for display.** All providers below were read on 23 December 2026 on their public pages. None was signed up for or called.
+**Built on `feat/daily-rates` (D73):** the founder chose ExchangeRate-API's daily rates. How it works: [architecture](architecture.md#daily-reference-rates). Migration `0013_fx_snapshots.sql` adds two tables. Still open:
+
+- The provider does not say whether its naira rate is the official or the market rate. Keo calls it a daily reference rate, never a live or market one.
+- Its terms ask for a link on pages that use the rates, and forbid passing the rates on. Pages carry the link and no rate leaves the server. The WhatsApp progress message leaves local currency out for now and gives test USDC only, so the question whether a converted total there is passing on does not come up.
+
+The research before that decision, unchanged:
+
+**Recommendation then: keep the labelled demo rate for the submission, then add a reference rate for display.** All providers below were read on 23 December 2026 on their public pages. None was signed up for or called.
 
 | Provider                                                               | Naira                       | Terms, as stated                                                                                           | Open question                                            |
 | ---------------------------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |

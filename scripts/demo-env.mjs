@@ -42,6 +42,7 @@ const NEVER = [
   'NEXT_PUBLIC_APP_ORIGIN',
   'KEO_DESIGN_PREVIEW',
   'STELLAR_RPC_URL',
+  'KEO_RATES_URL',
 ];
 
 /** The complete environment of the demo app. Nothing outside SYSTEM is inherited. */
@@ -64,6 +65,7 @@ export function demoEnv(shell, port, databaseDir) {
     KEO_INDEXER: 'off',
     KEO_SPONSORSHIP: '',
     KEO_GRANTS: 'off',
+    KEO_RATES: 'off', // the demo needs no network, so nothing asks for exchange rates
   };
 }
 

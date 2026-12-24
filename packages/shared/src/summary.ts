@@ -2,15 +2,14 @@
 // Minimum and Flexible summaries never contain names or individual amounts. Because the total IS one
 // person's amount while only one person has paid, it is held back until a second person contributes.
 // Fixed summaries name joined members who still owe (names only, no amounts).
+// Test USDC only: no local currency estimate, and no link (D70, D73).
 import type { Accounting } from './accounting';
 import { assetLabel, formatDecimal, groupDigits, type Asset } from './money';
-import { formatMinor, displayMinorFromBase, type RateSnapshot } from './currency';
 
 export interface SummaryInput {
   title: string;
   accounting: Accounting;
   asset: Asset;
-  rate: RateSnapshot;
   recipientName: string | null;
   /** The closing date as the page shows it, with its time zone. */
   closes: string;
@@ -92,13 +91,7 @@ export function whatsappSummary(i: SummaryInput): string {
       'The total is not shown while only one member has contributed, to keep that amount private.',
     );
   else {
-    const est = formatMinor(
-      displayMinorFromBase(a.collectedBase, i.rate, i.asset.decimals),
-      i.rate.currency,
-    );
-    figures.push(
-      `Total collected: ${money(a.collectedBase)} (about ${est}${i.rate.source === 'demo' ? ' at a demo rate' : ', an estimate'}).`,
-    );
+    figures.push(`Total collected: ${money(a.collectedBase)}.`);
     if (a.releasedBase > 0n)
       figures.push(
         `Already sent to ${plain(i.recipientName ?? '', 'the recipient')}: ${money(a.releasedBase)}.`,

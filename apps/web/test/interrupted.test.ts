@@ -178,7 +178,11 @@ test('collections already stuck under the old rule recover once migration 0011 i
   w.chain.sendMode = 'ok';
   const again = await prep();
   await assert.rejects(approveAs(w, recipient, again), /identity and evidence cannot change/);
-  assert.deepEqual(await migrate(db), ['0011_approval_retry.sql', '0012_contribution_pauses.sql']);
+  assert.deepEqual(await migrate(db), [
+    '0011_approval_retry.sql',
+    '0012_contribution_pauses.sql',
+    '0013_fx_snapshots.sql',
+  ]);
   await approveAs(w, recipient, again);
   assert.equal((await getChainCollection(db, id)).state, 'accepted');
   await db.close();

@@ -6,7 +6,6 @@ import {
   computeAccounting,
   contributedText,
   countOfExpected,
-  demoRate,
   sep11,
   whatsappSummary,
   type CollectionType,
@@ -49,7 +48,6 @@ function summary(
     title: 'Aso ebi',
     accounting,
     asset: CIRCLE_TESTNET_USDC,
-    rate: demoRate('NGN', '2026-12-16T00:00:00.000Z'),
     recipientName: 'Nafiu',
     closes: '15 Jun 2027, 18:00 WAT',
     closed: false,
@@ -83,7 +81,7 @@ test('fixed: repeat payments count once per person, a part payment is counted, n
 1 member has paid part.
 Joined and still to pay: Benard, Halima.
 
-Total collected: 2.50 test USDC (about ₦4,000 at a demo rate).
+Total collected: 2.50 test USDC.
 Already sent to Nafiu: 2.00 test USDC.
 ${FOOT}`,
   );
@@ -132,7 +130,7 @@ test('minimum: counts and totals, no names, no individual amount', () => {
 2 members have contributed so far, out of 4 expected.
 1 member has reached the minimum.
 
-Total collected: 3.25 test USDC (about ₦5,200 at a demo rate).
+Total collected: 3.25 test USDC.
 Goal: 10.00 test USDC (a target, not a requirement).
 ${FOOT}`,
   );
@@ -147,7 +145,7 @@ test('flexible: counts and totals only', () => {
     `*Aso ebi*
 2 members have contributed so far, out of 4 expected.
 
-Total collected: 3.0000001 test USDC (about ₦4,800 at a demo rate).
+Total collected: 3.0000001 test USDC.
 ${FOOT}`,
   );
 });

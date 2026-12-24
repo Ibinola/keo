@@ -84,6 +84,9 @@ test('changing entry currency converts the value, never the symbol', () => {
   assert.equal(c.amount, '1');
   assert.equal(c.goal, '500');
   assert.equal(convertEntry(base({ amount: '' }), 'USD').amount, '');
+  // Held to the same maximum as an account draft: $1,000,000 is above it in naira.
+  const over = convertEntry(base({ currency: 'USD', amount: '5', goal: '1000000' }), 'NGN');
+  assert.deepEqual([over.amount, over.goal, over.problems], ['8000', null, { goal: 'large' }]);
 });
 
 test('G: validation covers malformed money, dates, counts and recipients', () => {

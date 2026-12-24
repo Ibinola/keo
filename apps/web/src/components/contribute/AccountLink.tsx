@@ -3,10 +3,18 @@
 import { CoverArt } from '../organizer/CoverArt';
 import Link from 'next/link';
 import type { AccountCollectionDetail } from '@keo/db';
+import type { FxSnapshot } from '@keo/shared';
 import { LinkButton } from '../ui/Button';
 import { Card, Notice, SummaryList } from '../ui/Display';
 import { LockedTerms } from '../ui/Keo';
-import { askFor, dateItems, CollectionProgress, ReleaseRuleText, WhoLine } from './CollectionTerms';
+import {
+  askFor,
+  AskedEstimate,
+  dateItems,
+  CollectionProgress,
+  ReleaseRuleText,
+  WhoLine,
+} from './CollectionTerms';
 import { JoinButton } from './JoinButton';
 import { LivePayments } from './LivePayments';
 import { PausedNotice } from './PausedNotice';
@@ -16,12 +24,15 @@ export function AccountLink({
   code,
   signedIn,
   closed,
+  fx,
 }: {
   c: AccountCollectionDetail;
   code: string;
   signedIn: boolean;
   /** The closing date has passed (server clock). */
   closed: boolean;
+  /** Today's rate, for estimates only. It stays on the server. */
+  fx: FxSnapshot | null;
 }) {
   const v = c.view;
   const open = c.state === 'active';
@@ -33,9 +44,14 @@ export function AccountLink({
     <Card className="k-stack">
       <div className="k-stack k-tight">
         <h2>{ask.headline}</h2>
+        {c.amountBase !== null && (
+          <p className="k-small k-muted">
+            <AskedEstimate c={c} fx={fx} />
+          </p>
+        )}
         <p className="k-muted">{ask.note}</p>
       </div>
-      <CollectionProgress c={c} />
+      <CollectionProgress c={c} fx={fx} />
       <SummaryList items={dateItems(c, closed)} />
     </Card>
   );

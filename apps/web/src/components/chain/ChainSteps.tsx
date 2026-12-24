@@ -11,7 +11,8 @@ import { startAuthentication } from '@simplewebauthn/browser';
 import type { CollectionType } from '@keo/shared';
 import { createActionLock, type ActionLock } from '../../lib/action-lock';
 import { api, ApiError } from '../../lib/api';
-import { demoEstimate, formatDay, formatDeadline, settle } from '../../lib/draft';
+import { formatDay, formatDeadline, settle } from '../../lib/draft';
+import type { Estimate } from '../../lib/estimates';
 import type { RecipientSetback } from '../../lib/collections';
 import { approvalFailure, outcomeUnknown } from '../../lib/outcome';
 import { TYPE_COPY } from '../../lib/present';
@@ -19,6 +20,7 @@ import { InvitationChoices } from '../organizer/ManageCollection';
 import { useCollectionActions } from '../organizer/useCollectionActions';
 import { Button, LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
+import { EstimateLine } from '../ui/Estimate';
 import { TextField } from '../ui/Field';
 import { FocusHeading } from '../ui/FocusHeading';
 import { CopyField, ShareButton } from '../ui/Interactive';
@@ -30,7 +32,7 @@ import { WalletNeeded, WalletSetup, WalletUses } from './WalletSetup';
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 const goalText = (base: string) => (BigInt(base) > 0n ? settle(BigInt(base)) : 'None');
 /** The agreed amount in the words of the collection type. Flexible has no required amount. */
-const amountRow = (type: string, base: string) =>
+const amountRow = (type: string, base: string, estimate: Estimate | null) =>
   type === 'flexible'
     ? { term: 'Amount', detail: 'Each person chooses' }
     : {
@@ -38,7 +40,9 @@ const amountRow = (type: string, base: string) =>
         detail: (
           <>
             {settle(BigInt(base))}
-            <span className="k-summary__sub">{demoEstimate(BigInt(base))}</span>
+            <span className="k-summary__sub">
+              <EstimateLine e={estimate} />
+            </span>
           </>
         ),
       };
@@ -315,6 +319,8 @@ interface Prepared {
   rpId: string;
   expiresAtUnix: number;
   terms: ApprovalTerms;
+  /** Today's naira estimate of the agreed amount. Not part of what is approved. */
+  estimate: Estimate | null;
 }
 
 const OP_COPY = {
@@ -346,7 +352,7 @@ function TermsReview({ p, names }: { p: Prepared; names: ReviewNames }) {
         items={[
           { term: 'Collection', detail: t.title },
           { term: 'Type', detail: type },
-          amountRow(t.type, t.amountBase),
+          amountRow(t.type, t.amountBase, p.estimate),
           { term: 'Goal (information only)', detail: goalText(t.goalBase) },
           { term: 'Closes', detail: closesAt(t.deadlineUnix) },
           {
@@ -1027,7 +1033,13 @@ interface InvitationView {
   collectionId: string | null;
   title: string | null;
   organizer: string | null;
-  terms: { type: string; amountBase: string; goalBase: string; deadlineUnix: number } | null;
+  terms: {
+    type: string;
+    amountBase: string;
+    estimate: Estimate | null;
+    goalBase: string;
+    deadlineUnix: number;
+  } | null;
 }
 
 function InvitationState({
@@ -1195,7 +1207,7 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
       <SummaryList
         items={[
           { term: 'Type', detail: TYPE_COPY[t.type as CollectionType]?.name ?? t.type },
-          amountRow(t.type, t.amountBase),
+          amountRow(t.type, t.amountBase, t.estimate),
           { term: 'Goal (information only)', detail: goalText(t.goalBase) },
           { term: 'Closes', detail: closesAt(t.deadlineUnix) },
           {

@@ -18,7 +18,8 @@ export const REALITY: readonly RealityRow[] = [
   {
     what: 'Naira, pound, dollar and euro figures',
     source: 'simulated',
-    detail: 'Estimates at fixed example rates. Keo moves test USDC only.',
+    detail:
+      'Estimates. Practice runs use fixed example rates. A collection in an account uses a dated daily rate from ExchangeRate-API, which npm run demo turns off. Keo moves test USDC only.',
   },
   {
     what: 'Passkey accounts and saved drafts',

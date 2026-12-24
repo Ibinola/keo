@@ -28,6 +28,7 @@ import {
   type PreparedApproval,
 } from '../src/server/chain/activation';
 import { FakeChain } from './fakechain';
+import { shown } from './fx';
 import { SoftAuthenticator } from './softauthn';
 
 export const ORIGIN = 'http://localhost:3000';
@@ -125,6 +126,7 @@ export async function lockCollection(
 ) {
   drafts += 1;
   const id = `draft${String(drafts).padStart(4, '0')}`;
+  const seen = await shown(db, input(over), now ?? Date.now());
   const d: Draft = {
     v: 1,
     id,
@@ -133,10 +135,10 @@ export async function lockCollection(
     revision: 1,
     state: 'draft',
     step: 4,
-    input: input(over),
+    input: seen.input,
   };
   await createAccountDraft(db, owner, id, d as unknown as Record<string, unknown>);
-  const r = await lockDraftForAccount(db, owner, id, 1, now);
+  const r = await lockDraftForAccount(db, owner, id, 1, seen.confirmed, now);
   assert.ok(r.ok, JSON.stringify(r));
   return r.ok ? r.collectionId : '';
 }

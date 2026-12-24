@@ -70,7 +70,7 @@ Verified means an automated test or a public transaction shows it. Phone results
 | Retry after a failed acceptance or revocation; interrupted steps                         | Verified by tests, **not live** | Fixed in this branch                                                                                                                                                                    |
 | Uploading a photo cover on real phones; two people paying at the same moment on the beta | Needs verification              | Tested only locally                                                                                                                                                                     |
 | WhatsApp                                                                                 | Verified by tests, **not live** | Invitations and links can be shared. The progress message (K16, D70) was added after this review, on branch `feat/whatsapp-progress`. Not tried with WhatsApp itself or on a real phone |
-| Closing an open collection early; public verification page; live rates; passkey recovery | Not built                       | Deferred ([lifecycle](lifecycle.md#closing-early-not-built), [requirements](requirements.md))                                                                                           |
+| Closing an open collection early; public verification page; passkey recovery             | Not built                       | Deferred ([lifecycle](lifecycle.md#closing-early-not-built), [requirements](requirements.md))                                                                                           |
 
 ## Test results
 
@@ -116,18 +116,18 @@ No score is predicted. Each criterion lists what a sceptical judge would see.
 
 ## Remaining work
 
-| Priority | Work                                                                                                                 | Owner               |
-| -------- | -------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| P0       | Independent review of this branch, above all migration `0011` and the wallet card merge                              | Codex               |
-| P0       | Approve the push and pull request into `staging`; CI must pass                                                       | Maintainer          |
-| P0       | After the beta deploy: repeat sign-in, wallet, accept, pay and payout; try an external recipient                     | Maintainer, Codex   |
-| P0       | Final merge to `main` before the deadline, then a clean clone of `main`                                              | Maintainer, Claude  |
-| P0       | DoraHacks registration, eligibility, solo or team, submission text                                                   | Maintainer          |
-| P1       | Demo video; a run by a second person; judge code; treasury top-up; dated market conversations                        | Maintainer          |
-| P1       | Review and merge `feat/whatsapp-progress` (K16), then send one update from a real phone                              | Codex, Maintainer   |
-| P1       | Add the six beta transactions to `npm run verify:replay`                                                             | Codex               |
-| P2       | A Flexible payment on Testnet; `script-src` policy; limit attempts on the invitation form                            | Claude, Codex       |
-| Deferred | Passkey recovery, naira in and out, live rates, closing early, public verification page, professional audit, mainnet | After the hackathon |
+| Priority | Work                                                                                                     | Owner               |
+| -------- | -------------------------------------------------------------------------------------------------------- | ------------------- |
+| P0       | Independent review of this branch, above all migration `0011` and the wallet card merge                  | Codex               |
+| P0       | Approve the push and pull request into `staging`; CI must pass                                           | Maintainer          |
+| P0       | After the beta deploy: repeat sign-in, wallet, accept, pay and payout; try an external recipient         | Maintainer, Codex   |
+| P0       | Final merge to `main` before the deadline, then a clean clone of `main`                                  | Maintainer, Claude  |
+| P0       | DoraHacks registration, eligibility, solo or team, submission text                                       | Maintainer          |
+| P1       | Demo video; a run by a second person; judge code; treasury top-up; dated market conversations            | Maintainer          |
+| P1       | Review and merge `feat/whatsapp-progress` (K16), then send one update from a real phone                  | Codex, Maintainer   |
+| P1       | Add the six beta transactions to `npm run verify:replay`                                                 | Codex               |
+| P2       | A Flexible payment on Testnet; `script-src` policy; limit attempts on the invitation form                | Claude, Codex       |
+| Deferred | Passkey recovery, naira in and out, closing early, public verification page, professional audit, mainnet | After the hackathon |
 
 ## Release procedure (proposed, nothing done)
 
