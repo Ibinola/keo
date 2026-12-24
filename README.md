@@ -107,11 +107,11 @@ flowchart LR
 ```
 
 - **Recipient first.** The factory opens a collection only if the recipient's wallet approved exactly the same terms. Recipient, asset and closing date are then fixed.
-- **Personal payment addresses (new in Protocol 30).** Each member pays their own `W…` address: the collection contract's address with their member number inside it. These muxed contract addresses ([CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)) reached Testnet with Protocol 30 in November 2026. One contract can tell payments apart with no memo, no receipt and no deposit function. Built in [contribute.ts](apps/web/src/server/chain/contribute.ts) and read back from the transfer event's `to_muxed_id` in [indexer.ts](apps/web/src/server/chain/indexer.ts). See it in [this late payment](https://stellar.expert/explorer/testnet/tx/9cc0ece1932e93c747f8f9920f0c541e1955e37db79234ec7fd3a0b852cd8826), sent to member 2's address.
+- **Personal payment addresses (new in Protocol 30).** Each member pays their own `W…` address: the collection contract's address with their member number inside it. These muxed contract addresses ([CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)) reached Testnet with Protocol 30 in November 2026. The matching happens in Keo, not in the collection contract: Stellar's token contract puts the member number in its transfer event as `to_muxed_id`, and Keo's indexer reads it and credits that member. So no memo, receipt or deposit function is needed. The collection contract holds one balance and keeps no member list or record of who paid. Payment addresses are built in [contribute.ts](apps/web/src/server/chain/contribute.ts); events are read in [indexer.ts](apps/web/src/server/chain/indexer.ts). See it in [this late payment](https://stellar.expert/explorer/testnet/tx/9cc0ece1932e93c747f8f9920f0c541e1955e37db79234ec7fd3a0b852cd8826), sent to member 2's address.
 - **No destination to choose.** `release` has no recipient or amount parameter. Before closing, only the organizer can send the first payout; after closing, or after that first payout, anyone can trigger one, and the money still only goes to the recipient. An absent organizer cannot trap it.
 - **Passkeys instead of seed phrases.** Members approve with fingerprint, face or device PIN, and Keo pays the network fee within fixed caps.
 
-**Why Stellar:** since Protocol 30 one contract can give every member a separate payment address, passkeys can control a wallet, someone else can pay the fee, and test USDC already exists there. Each was tried in an experiment before the design relied on it ([docs/experiments.md](docs/experiments.md)).
+**Why Stellar:** since Protocol 30 one contract's address can be turned into a separate payment address for every member, passkeys can control a wallet, someone else can pay the fee, and test USDC already exists there. Each was tried in an experiment before the design relied on it ([docs/experiments.md](docs/experiments.md)).
 
 ```text
 apps/web        Next.js app: screens, server routes, passkeys, fee sponsor, indexer (runs in the server)
@@ -162,7 +162,7 @@ For live browser tests, export the test credentials in the test process. Leave t
 
 Keo is built with AI tools under one maintainer's direction. **Claude Code** and **Codex** produced the code, tests, documents and interface. Codex also prepared the recorded transactions and their checker in `evidence/replay`. Automated tests use a virtual passkey and made-up data; they are not reported as real-device tests.
 
-**Prior work:** a simulated clickable prototype, also made with Claude, came before the code and is linked from the first commit. It is a design reference only and no part of it is counted as implementation. Every commit in this repository is dated 15 December 2026 or later.
+**Prototype and prior work:** before the code there was a [simulated clickable prototype](https://claude.ai/artifact/5gETUFDUivKeYrnw9fPp5s), also made with Claude. It was created on 15 December 2026 at 21:30 WAT and last updated at 22:24 WAT the same evening, after the hackathon began on 14 December. The first commit here followed at 23:08 WAT and links to it. The prototype is a simulation with pretend money and a design reference only: the app, contracts and indexer in this repository are the implementation, and nothing in the prototype is counted as part of it.
 
 ## Licence
 

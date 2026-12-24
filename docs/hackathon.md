@@ -126,7 +126,7 @@ Expected results: 20 members, 19 contributors, 18 meeting the minimum, 1 below i
 
 ## Honest disclosure policy
 
-Every simulated, test-only, unfinished or unsupported feature is labelled in the README and in the app's "About this demo". The Claude-built prototype is simulated. No fabricated hashes, contract IDs, URLs or progress. The fallback test asset is never called USDC. Testnet only.
+Every simulated, test-only, unfinished or unsupported feature is labelled in the README and in the app's "About this demo". The Claude-built prototype is simulated; it was created on 15 December 2026 at 21:30 WAT, inside the submission period, and is a design reference only. No fabricated hashes, contract IDs, URLs or progress. The fallback test asset is never called USDC. Testnet only.
 
 ## Delivery plan (internal, set at gate 1 on 16 Dec)
 

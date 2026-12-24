@@ -4,12 +4,16 @@ Handoff for a fresh session. Update after each meaningful task. Evidence and det
 
 ## Submission release · 24 December 2026
 
-Branch `release/full-orbit`, from `staging` at `a95bb17`, for a pull request to `main`. Wording and heading typeface only: no contract, server rule, limit or hosting change.
+Branch `release/full-orbit`, from `staging` at `a95bb17`, for a pull request to `main`. Wording, the heading typeface and what an organizer shares during a pause: no contract, payment, database, rate, limit or hosting change.
 
 - The pitch, homepage and `/start` headlines now lead with the fixed recipient, and say "the recipient who accepted" instead of "the person you agreed on": contributors do not approve the receiving wallet.
 - The README and the recorded evidence name Protocol 30 (muxed contract addresses, CAP-84). The README also states that there is no refund function, and adds a prior-work line.
 - Headings use Manrope and the homepage headline is one colour (D74). The link-preview image was redrawn to match.
-- **Open:** a judge invitation code and a treasury top-up for the beta; the maintainer's confirmation of when the prototype was made.
+- The prototype's date is settled: created 15 December 2026, 21:30:08 WAT, updated 22:24:07 WAT. Codex read this from the artifact's own metadata. The README says so.
+- After Codex's review of `5faf726`: while contributions are paused, the invitation asks people to join and says that payments through Keo are paused, and the WhatsApp progress message says the same and names nobody as still to pay. Resuming restores both; after closing, the pause is not mentioned (F15, K16, D75).
+- The README says where payments are matched: in Keo's indexer, from the token contract's event. The collection contract keeps no member list.
+- Results on 24 Dec, one Mac, on Node 24.7: `npm run check` and build; unit, script and replay tests 462 passed, 11 skipped; account suite 20 on PGlite, interface 48, judge journey 19, experiments 42, deployment 19. Making either sharing surface ignore the pause made the new test fail. Not run locally: contract tests (contracts unchanged) and PostgreSQL.
+- **Open:** a judge invitation code and a treasury top-up for the beta.
 
 ## Current state · 23 December 2026
 
