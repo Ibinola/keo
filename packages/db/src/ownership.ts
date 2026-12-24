@@ -2,12 +2,14 @@
 // Every read and write takes the VERIFIED account id from the session; nothing here accepts a
 // role, member number or owner from the caller. Unknown and unauthorized look the same (NOT_FOUND).
 import {
+  BALANCE_CURRENT_SECONDS,
   KeoError,
   projectForRoles,
   resolveRoleSet,
   hasAnyRole,
   type AccountCollectionView,
   type Asset,
+  type BalanceCheck,
   type CollectionState,
   type CollectionType,
   type DisplayCurrency,
@@ -25,12 +27,13 @@ import {
   saveRate,
 } from './collections';
 import { addMember } from './members';
+import type { InvitationStatus } from './chain';
 
 type Raw = Record<string, unknown>;
 export const MAX_ACCOUNT_DRAFTS = 50;
 const DRAFT_ID_RE = /^[a-z0-9]{6,24}$/;
 const CODE_RE = /^[a-z0-9]{12,24}$/;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // ---------------------------------------------------------------- drafts
 
@@ -292,23 +295,93 @@ export interface AccountCollectionSummary {
   organizerName: string;
   /** Null until someone has joined as the recipient. */
   recipientName: string | null;
+  /** Settlement money received and not yet sent on, in base units (totals only, no payer). */
+  heldBase: bigint;
+  /** Successful payouts of more than zero. */
+  payouts: number;
+  /** A step for this collection, or this account's own payment, was sent and is not settled. */
+  pending: boolean;
+  /**
+   * The last comparison found that the records and the network balance do not agree, or a check
+   * that could not finish saw a balance the index has not caught up with.
+   */
+  unmatched: boolean;
+  /** How recently the balance was confirmed. Null for a collection that never opened. */
+  check: BalanceCheck | null;
+  /** The organizer paused new payments through Keo. Says nothing once the closing date passed. */
+  paused: boolean;
+  /**
+   * The amount rule still lets this account pay something: false for a Fixed member who has paid in
+   * full. Null for someone who has not joined. Closing, pausing and the checks are separate.
+   */
+  mayPay: boolean | null;
+  /** This account's own preference; nobody else sees it. */
+  archived: boolean;
+  /** The latest recipient invitation. Organizer only. */
+  invitation: InvitationStatus | null;
 }
 
-/** Every real (non-synthetic) collection this account organizes, receives or belongs to. */
+/**
+ * Every real (non-synthetic) collection this account organizes, receives or belongs to, or just
+ * the one asked for. Money comes from indexed events, exactly as the accounting counts it.
+ */
 export async function listAccountCollections(
   db: Db,
   accountId: string,
+  onlyId: string | null = null,
 ): Promise<AccountCollectionSummary[]> {
   const rows = await db.query<Raw>(
     `select c.id, c.title, c.state, c.type, c.public_code, c.deadline_unix, c.organizer_id, c.recipient_id,
-            m.member_number, o.display_name as organizer_name, r.display_name as recipient_name
+            m.member_number, c.settlement_amount_base::text as asked, o.display_name as organizer_name, r.display_name as recipient_name,
+            money.held::text as held, money.payouts, money.mine::text as mine, ar.archived_at,
+            exists (select 1 from contribution_pauses cp where cp.collection_id = c.id) as paused,
+            (select rr.outcome from reconciliation_runs rr
+              where rr.collection_id = c.id and rr.outcome in ('reconciled','mismatch','history_gap')
+              order by rr.checked_at desc, rr.id limit 1) as compared,
+            last.outcome as last_outcome,
+            (last.outcome = 'lag' and last.onchain_balance_base <> last.projected_balance_base
+              and coalesce((select k.covered_ledger from indexer_cursors k
+                             where k.network = 'testnet' and k.stream = 'pot:' || c.pot_address), 0)
+                  < last.balance_ledger) as uncounted,
+            good.at as confirmed_at,
+            good.at > now() - make_interval(secs => $3) as recent,
+            exists (select 1 from pot_verifications v where v.collection_id = c.id
+                     and v.status <> 'verified' and v.checked_at > good.at) as failed_since,
+            (exists (select 1 from transaction_requests q
+                      where q.collection_id = c.id and q.status in ('submitting','submitted','uncertain')
+                        and (q.operation like 'factory.%' or q.operation = 'pot.release' or q.actor_user_id = $1))
+              or exists (select 1 from contribution_attempts t join transaction_requests q on q.id = t.request_id
+                          where t.collection_id = c.id and t.user_id = $1 and t.resolved_at is null
+                            and q.status = 'confirmed')) as pending,
+            case when c.organizer_id = $1 then (
+              select case when i.declined_at is not null then 'declined' when i.consumed_at is not null and c.recipient_id is not null then 'used'
+                          when i.consumed_at is not null or i.revoked_at is not null then 'revoked' when least(i.expires_at, c.deadline_at) <= now() then 'expired'
+                          else 'open' end
+                from invitations i where i.collection_id = c.id and i.kind = 'recipient'
+               order by i.created_at desc limit 1) end as invitation
        from collections c
+       join assets a on a.id = c.asset_id
        join users o on o.id = c.organizer_id
        left join users r on r.id = c.recipient_id
        left join members m on m.collection_id = c.id and m.user_id = $1
+       left join collection_archives ar on ar.collection_id = c.id and ar.user_id = $1
+       left join lateral (
+         select rr.outcome, rr.onchain_balance_base, rr.projected_balance_base, rr.balance_ledger
+           from reconciliation_runs rr where rr.collection_id = c.id and rr.outcome is not null
+          order by rr.checked_at desc, rr.id limit 1) last on true
+       left join lateral (
+         select max(rr.checked_at) as at from reconciliation_runs rr
+          where rr.collection_id = c.id and rr.outcome = 'reconciled') good on true
+       cross join lateral (
+         select coalesce(sum(case e.name when 'transfer' then e.amount else -e.amount end), 0) as held,
+                count(*) filter (where e.name = 'released' and e.amount > 0) as payouts,
+                coalesce(sum(e.amount) filter (where e.name = 'transfer' and e.muxed_id = m.member_number), 0) as mine
+           from chain_events e
+          where e.collection_id = c.id and e.token_contract_id = a.contract_id) money
       where not c.is_synthetic and (c.organizer_id = $1 or c.recipient_id = $1 or m.user_id = $1)
+        and ($2::uuid is null or c.id = $2)
       order by c.created_at desc`,
-    [accountId],
+    [accountId, onlyId, BALANCE_CURRENT_SECONDS],
   );
   return rows.map((r) => ({
     id: r.id as string,
@@ -325,7 +398,44 @@ export async function listAccountCollections(
     },
     organizerName: r.organizer_name as string,
     recipientName: (r.recipient_name as string | null) ?? null,
+    heldBase: BigInt(String(r.held)),
+    payouts: num(r.payouts),
+    pending:
+      r.pending === true ||
+      ['acceptance_pending', 'revocation_pending', 'activation_pending'].includes(
+        r.state as string,
+      ),
+    unmatched: r.compared === 'mismatch' || r.compared === 'history_gap' || r.uncounted === true,
+    check:
+      r.state !== 'active'
+        ? null
+        : {
+            state:
+              r.last_outcome !== 'reconciled' || r.failed_since === true
+                ? 'unconfirmed'
+                : r.recent === true
+                  ? 'current'
+                  : 'old',
+            at: r.confirmed_at ? new Date(r.confirmed_at as string).toISOString() : null,
+          },
+    paused: r.paused === true,
+    mayPay:
+      r.member_number === null || r.member_number === undefined
+        ? null
+        : r.type !== 'fixed' || BigInt(String(r.mine)) < BigInt(String(r.asked)),
+    archived: r.archived_at !== null,
+    invitation: (r.invitation as InvitationStatus | null) ?? null,
   }));
+}
+
+/** One collection's summary for someone with a role in it; anyone else gets NOT_FOUND. */
+export async function accountCollectionSummary(
+  db: Db,
+  collectionId: string,
+  accountId: string,
+): Promise<AccountCollectionSummary> {
+  if (!UUID_RE.test(collectionId)) throw new KeoError('NOT_FOUND');
+  return one(await listAccountCollections(db, accountId, collectionId));
 }
 
 async function rolesFor(db: Db, collectionId: string, accountId: string | null): Promise<RoleSet> {
@@ -345,7 +455,18 @@ async function rolesFor(db: Db, collectionId: string, accountId: string | null):
   });
 }
 
+/** Refuses anyone without a role in this collection, as if it did not exist. */
+export async function assertCollectionRole(
+  db: Db,
+  collectionId: string,
+  accountId: string,
+): Promise<void> {
+  if (!UUID_RE.test(collectionId)) throw new KeoError('NOT_FOUND');
+  if (!hasAnyRole(await rolesFor(db, collectionId, accountId))) throw new KeoError('NOT_FOUND');
+}
+
 export interface AccountCollectionDetail {
+  cover?: string;
   id: string;
   title: string;
   state: CollectionState;
@@ -364,7 +485,19 @@ export interface AccountCollectionDetail {
   selfCollection: boolean;
   amountBase: bigint | null;
   goalBase: bigint | null;
+  /**
+   * What the organizer typed when the terms were locked, and the kind and time of the rate used
+   * then. Fixed with the terms: later rates never change it. Null when no amount was asked.
+   */
+  entered: {
+    minor: bigint;
+    currency: DisplayCurrency;
+    source: RateSnapshot['source'];
+    ratedAt: string;
+  } | null;
   expectedMembers: number;
+  /** The organizer paused new payments through Keo. Says nothing once the closing date passed. */
+  paused: boolean;
   view: AccountCollectionView;
 }
 
@@ -372,13 +505,22 @@ async function detail(db: Db, id: string, roles: RoleSet): Promise<AccountCollec
   const c = await getCollection(db, id);
   const facts = one(
     await db.query<{
+      cover: string | null;
       public_code: string | null;
       organizer_name: string;
       recipient_name: string | null;
+      paused: boolean;
+      entered_minor: string | null;
+      entered_currency: DisplayCurrency;
+      rate_source: RateSnapshot['source'];
+      rated_at: string | Date;
     }>(
-      `select c.public_code, o.display_name as organizer_name, r.display_name as recipient_name
+      `select exists (select 1 from contribution_pauses cp where cp.collection_id = c.id) as paused, c.public_code, o.display_name as organizer_name, r.display_name as recipient_name, d.body->'input'->>'cover' as cover,
+              c.entered_amount_minor::text as entered_minor, c.entered_currency, rs.source as rate_source, rs.captured_at as rated_at
          from collections c join users o on o.id = c.organizer_id
+         join rate_snapshots rs on rs.id = c.rate_snapshot_id
          left join users r on r.id = c.recipient_id
+         left join account_drafts d on d.collection_id=c.id and d.owner_id=c.organizer_id
         where c.id = $1`,
       [id],
     ),
@@ -389,6 +531,7 @@ async function detail(db: Db, id: string, roles: RoleSet): Promise<AccountCollec
     state: c.state,
     type: c.type,
     publicCode: facts.public_code,
+    ...(facts.cover ? { cover: facts.cover } : {}),
     deadlineUnix: c.deadlineUnix,
     termsHash: c.termsHash,
     organizerName: facts.organizer_name,
@@ -396,7 +539,17 @@ async function detail(db: Db, id: string, roles: RoleSet): Promise<AccountCollec
     selfCollection: c.recipientId === c.organizerId,
     amountBase: c.amountBase,
     goalBase: c.goalBase,
+    entered:
+      facts.entered_minor === null
+        ? null
+        : {
+            minor: BigInt(facts.entered_minor),
+            currency: facts.entered_currency,
+            source: facts.rate_source,
+            ratedAt: new Date(facts.rated_at).toISOString(),
+          },
     expectedMembers: c.expectedMembers,
+    paused: facts.paused,
     view: projectForRoles(roles, await loadAccounting(db, id)),
   };
 }
@@ -459,6 +612,7 @@ function hasControlOrAngle(s: string): boolean {
 export async function joinCollection(
   db: Db,
   p: { code: string; accountId: string; displayName?: string | null },
+  now: () => Date = () => new Date(),
 ): Promise<{ collectionId: string; memberNumber: number; created: boolean }> {
   if (!CODE_RE.test(p.code)) throw new KeoError('NOT_FOUND');
   // An optional name for this collection only; the account's own name otherwise.
@@ -468,7 +622,7 @@ export async function joinCollection(
   return db.transaction(async (tx) => {
     const r = (
       await tx.query<Raw>(
-        'select id, state from collections where public_code = $1 and not is_synthetic for update',
+        'select id, state, deadline_unix from collections where public_code = $1 and not is_synthetic for update',
         [p.code],
       )
     )[0];
@@ -478,6 +632,10 @@ export async function joinCollection(
       if (!hasAnyRole(roles)) throw new KeoError('NOT_FOUND');
       throw new KeoError('INVALID_TRANSITION', 'collection is not open for contributions');
     }
+    // Nobody new once it has closed (D77), by the time read after the row is locked. Someone who
+    // already joined still gets the same member back.
+    if (roles.memberNumber === null && now().getTime() >= num(r.deadline_unix) * 1000)
+      throw new KeoError('COLLECTION_CLOSED');
     const name = one(
       await tx.query<{ display_name: string }>(
         'select display_name from users where id = $1 and webauthn_user_handle is not null',
@@ -510,6 +668,8 @@ export interface AccountActivityRow {
   collectionId: string;
   title: string;
   recipientName: string | null;
+  /** A payout whose fixed recipient is this account: money it received. */
+  received: boolean;
   amountBase: bigint;
   txHash: string;
   closedAt: string | null;
@@ -527,7 +687,7 @@ export async function listAccountActivity(
 ): Promise<AccountActivityRow[]> {
   const rows = await db.query<Raw>(
     `select e.event_id, e.name, c.id, c.title, r.display_name as recipient_name,
-            e.amount::text as amount, e.tx_hash, e.closed_at
+            (e.name = 'released' and c.recipient_id = $1) as received, e.amount::text as amount, e.tx_hash, e.closed_at
        from collections c
        join chain_events e on e.collection_id = c.id and not e.is_synthetic
        join assets t on t.id = c.asset_id and t.contract_id = e.token_contract_id
@@ -547,6 +707,7 @@ export async function listAccountActivity(
     collectionId: r.id as string,
     title: r.title as string,
     recipientName: (r.recipient_name as string | null) ?? null,
+    received: r.received === true,
     amountBase: BigInt(r.amount as string),
     txHash: r.tx_hash as string,
     closedAt:

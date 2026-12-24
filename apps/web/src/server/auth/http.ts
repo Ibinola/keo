@@ -89,6 +89,10 @@ const LIMITS = {
   write: [120, 60_000],
   // Sponsored chain steps (Prompt 15); durable daily limits are enforced again per operation.
   chain: [20, 60_000],
+  // Read-only fee readings, apart from `chain` so checking never uses up someone's actions.
+  quote: [20, 60_000],
+  // Local currency figures (D73): asked while someone types, so apart from `write`.
+  estimate: [90, 60_000],
 } as const satisfies Record<string, readonly [number, number]>;
 export type LimitBucket = keyof typeof LIMITS;
 
@@ -145,6 +149,8 @@ export function errorResponse(e: unknown): NextResponse {
     // Refusals carry a developer detail (never user input or secrets); log it so they are diagnosable.
     console.warn('[keo] request refused:', e.code, e.detail.slice(0, 200));
   const res = NextResponse.json(body, { status });
+  if (body.error.retryAfterSeconds)
+    res.headers.set('retry-after', String(body.error.retryAfterSeconds));
   res.headers.set('cache-control', 'no-store');
   return res;
 }

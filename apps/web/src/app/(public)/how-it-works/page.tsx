@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { TypeSelector } from '../../../components/marketing/HomeInteractive';
 import {
@@ -28,7 +29,7 @@ export default function HowItWorks() {
             wedding with a group of {data.expected} at home and abroad.
           </p>
           <div className="k-row" style={{ marginTop: 'var(--space-6)' }}>
-            <LinkButton href="/demo" iconEnd={ArrowRight}>
+            <LinkButton href="/start" iconEnd={ArrowRight}>
               Try the demo
             </LinkButton>
           </div>
@@ -93,7 +94,8 @@ export default function HowItWorks() {
               <h3>Money and currencies</h3>
               <p>
                 Collections settle in USDC, a digital dollar; this version uses test USDC with no
-                value. Naira, pounds, dollars and euros are estimates at a fixed example rate. Keo
+                value. Naira, pounds, dollars and euros are estimates: at a daily rate with its date
+                and source in a real test collection, and at a fixed example rate in the demo. Keo
                 does not process bank transfers, exchange money or pay out naira.
               </p>
             </article>
@@ -103,11 +105,18 @@ export default function HowItWorks() {
                 <li>The collection contracts run on the Stellar test network.</li>
                 <li>
                   With a passkey account you can create, accept, join, pay and send, using test
-                  money only.
+                  money only. This needs a Keo server that is connected to the test network; the
+                  downloadable demo is not.
                 </li>
                 <li>
                   The demo is separate: it shows the screens with made-up data and simulated
                   actions.
+                </li>
+                <li>
+                  <p>
+                    <Link href="/evidence">Eight recorded transactions</Link> show the whole path,
+                    and <Link href="/about-demo">About this demo</Link> lists what is not built.
+                  </p>
                 </li>
               </ul>
             </article>

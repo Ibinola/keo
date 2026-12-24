@@ -22,7 +22,14 @@ export function approvalFailure(
       text: 'The passkey approval was cancelled. Nothing was signed or sent.',
     };
   if (outcomeUnknown(e)) return { kind: 'unknown', text: copy.unknown };
+  // Only the short limit is worth keeping the review open for: a 24-hour one outlasts any approval.
   if (e instanceof ApiError)
-    return { kind: e.code === 'RATE_LIMITED' ? 'throttled' : 'refused', text: e.message };
+    return {
+      kind:
+        e.code === 'RATE_LIMITED' && (e.limit === null || e.limit === 'short')
+          ? 'throttled'
+          : 'refused',
+      text: e.message,
+    };
   return { kind: 'refused', text: copy.refused };
 }

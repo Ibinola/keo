@@ -5,15 +5,16 @@
 import { useRef, useState } from 'react';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { api, ApiError } from '../../lib/api';
-import type { ActionLock } from '../../lib/action-lock';
+import { busyText, type ActionLock } from '../../lib/action-lock';
 import { settle } from '../../lib/draft';
 import { approvalFailure } from '../../lib/outcome';
 import type { Tone } from '../../lib/present';
 import { Button } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
-import { FocusHeading } from '../ui/FocusHeading';
+import { ReviewSheet } from './ReviewSheet';
 import { Disclosure } from '../ui/Keo';
-import { shortId, TxLink } from '../ui/Proof';
+import { ReviewWallet, TxLink } from '../ui/Proof';
+import { WalletNeeded } from '../chain/WalletSetup';
 
 const usdc = (base: string) => settle(BigInt(base));
 const when = (iso: string | null) =>
@@ -61,20 +62,31 @@ interface Prepared {
 
 const WHY: Record<Reason, string> = {
   'organizer-before-deadline': 'As the organizer, you can send the money before the closing date.',
-  'after-deadline': 'The closing date has passed, so anyone in the collection can send the money.',
+  'after-deadline':
+    'The closing date has passed. Anyone can now send the balance to the original recipient.',
   'late-funds':
-    'The money was sent once already. Anyone in the collection can send what arrived since.',
+    'After the first payout, anyone can send later contributions so the group does not have to wait for the organizer. Only the original recipient can receive them.',
   'organizer-only-before-deadline':
     'Before the closing date, only the organizer can send the money. After it, anyone in the collection can.',
   'nothing-to-release': 'There is nothing in the collection to send right now.',
 };
+
+/** The same reasons, said to the recipient (F12). */
+const WHY_YOU: Partial<Record<Reason, string>> = {
+  'after-deadline':
+    'The closing date has passed. Anyone can now send the balance, and only you can receive it.',
+  'late-funds':
+    'After the first payout, anyone can send later contributions. Only you can receive them.',
+};
+const whyText = (reason: Reason, youReceive: boolean) =>
+  (youReceive ? WHY_YOU[reason] : undefined) ?? WHY[reason];
 
 const REQUEST: Record<ReleaseViewData['requests'][number]['state'], { tone: Tone; label: string }> =
   {
     awaiting_approval: { tone: 'info', label: 'Waiting for your approval' },
     sent: { tone: 'info', label: 'Sent, waiting for the network' },
     uncertain: { tone: 'warning', label: 'Checking whether it went through' },
-    done: { tone: 'success', label: 'Sent to the recipient' },
+    done: { tone: 'success', label: 'Went through' },
     failed: { tone: 'danger', label: 'Did not go through' },
     not_sent: { tone: 'neutral', label: 'Not sent' },
   };
@@ -85,6 +97,22 @@ const newKey = () => {
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 };
 
+/**
+ * This person's sending requests that still say something. One that became a confirmed payout is
+ * already listed below with its time and receipt; showing it twice read as two payouts (F02).
+ */
+export function openRequests(
+  r: Pick<ReleaseViewData, 'payouts' | 'requests'>,
+  reviewId?: string,
+): ReleaseViewData['requests'] {
+  const paidOut = new Set(r.payouts.map((p) => p.txHash));
+  return r.requests
+    .filter((q, i) => q.state !== 'not_sent' || i === 0)
+    .filter((q) => q.state !== 'awaiting_approval' || q.requestId === reviewId)
+    .filter((q) => !(q.state === 'done' && q.txHash !== null && paidOut.has(q.txHash)))
+    .slice(0, 3);
+}
+
 export function ReleasePanel({
   path,
   release,
@@ -93,14 +121,21 @@ export function ReleasePanel({
   run,
   recipient,
   recipientName,
+  youReceive = false,
   unsure,
   onSent,
   onReviewed,
+  onReviewChange,
+  walletReady = true,
 }: {
   path: string;
+  /** This account has a wallet: the network needs one to call the collection. */
+  walletReady?: boolean;
   /** The recipient account from the latest pot check, when known. */
   recipient?: string | null;
   recipientName?: string | null;
+  /** The signed-in person is the recipient, so the words speak to them (F12). */
+  youReceive?: boolean;
   release: ReleaseViewData;
   /** An approval of this panel whose answer never came back (held by the payments panel). */
   unsure: { checked: boolean } | null;
@@ -108,6 +143,7 @@ export function ReleasePanel({
   onSent: (unknownRequestId: string | null) => void;
   /** A fresh review replaced the unanswered one. */
   onReviewed: () => void;
+  onReviewChange?: (open: boolean) => void;
   /** The payments panel's shared lock: one request at a time across both panels. */
   busy: string | null;
   run: ActionLock['run'];
@@ -142,6 +178,7 @@ export function ReleasePanel({
     })) as Prepared | null;
     if (p) {
       setPrep(p);
+      onReviewChange?.(true);
       onReviewed();
     } else key.current = null;
   };
@@ -165,6 +202,7 @@ export function ReleasePanel({
           body: { action: 'release-approve', requestId: prep.requestId, response },
         });
         setPrep(null);
+        onReviewChange?.(false);
         key.current = null;
         onSent(null);
         await onView(v);
@@ -174,11 +212,13 @@ export function ReleasePanel({
           // No answer after the approval left: keep the key so a new review resumes this request.
           onSent(prep.requestId);
           setPrep(null);
+          onReviewChange?.(false);
           return;
         }
         setError(f.text);
         if (f.kind === 'refused') {
           setPrep(null);
+          onReviewChange?.(false);
           key.current = null;
         }
         await onView(null);
@@ -189,6 +229,7 @@ export function ReleasePanel({
     if (!prep) return;
     const v = await post('release-cancel', { action: 'release-cancel', requestId: prep.requestId });
     setPrep(null);
+    onReviewChange?.(false);
     key.current = null;
     await onView(v);
   };
@@ -197,23 +238,27 @@ export function ReleasePanel({
 
   const sent = r.payouts.reduce((a, p) => a + BigInt(p.amountBase), 0n);
   const canTry = r.decision?.allowed === true && !pending && !r.othersInFlight && !unsure;
-  const who = recipientName ?? 'the recipient who accepted this collection';
+  const history = openRequests(r, prep?.requestId);
+  const who = youReceive ? 'you' : (recipientName ?? 'the recipient who accepted this collection');
+  const walletName = youReceive ? 'You' : recipientName;
+  const sentTitle = youReceive ? 'Sent to you' : 'Sent to the recipient';
   return (
     <Card className="k-stack">
-      <h2>Send to the recipient</h2>
+      <h2>{youReceive ? 'Send to your wallet' : 'Send to the recipient'}</h2>
       <p>
-        Everything in the collection goes to {who}. Nobody can choose another account, and the
-        recipient can never change.
+        Only {who} can receive this money.{' '}
+        {youReceive ? 'That cannot change.' : 'The recipient is fixed.'}
       </p>
       <SummaryList
         items={[
           {
-            term: 'Who receives it',
-            detail: (
-              <>
-                {recipientName ?? 'The recipient who accepted this collection'}
-                {recipient && <span className="k-summary__sub">account {shortId(recipient)}</span>}
-              </>
+            term: 'Recipient',
+            detail: recipient ? (
+              <ReviewWallet name={walletName} address={recipient} />
+            ) : youReceive ? (
+              'You'
+            ) : (
+              who
             ),
           },
           ...(r.balanceBase !== null
@@ -222,30 +267,58 @@ export function ReleasePanel({
                   term: 'Received in total',
                   detail: usdc((BigInt(r.balanceBase) + sent).toString()),
                 },
-                { term: 'Already sent to the recipient', detail: usdc(sent.toString()) },
+                {
+                  term: youReceive ? 'Already sent to you' : 'Already sent to the recipient',
+                  detail: usdc(sent.toString()),
+                },
                 { term: 'In the collection now', detail: usdc(r.balanceBase), emphasis: true },
               ]
             : sent > 0n
-              ? [{ term: 'Already sent to the recipient', detail: usdc(sent.toString()) }]
+              ? [
+                  {
+                    term: youReceive ? 'Already sent to you' : 'Already sent to the recipient',
+                    detail: usdc(sent.toString()),
+                  },
+                ]
               : []),
         ]}
       />
+      {canTry && !walletReady && (
+        <WalletNeeded title="Sending needs your test wallet">
+          The network accepts this only from a wallet that already exists. The money stays safely in
+          the collection until someone sends it.
+        </WalletNeeded>
+      )}
+      {canTry && walletReady && !prep && (
+        <Button
+          block
+          className="k-quick-send"
+          onClick={review}
+          loading={busy === 'release-review'}
+          loadingLabel="Preparing"
+          disabled={blocked('release-review')}
+        >
+          Review sending
+          {r.balanceBase !== null && (
+            <span className="k-quick-amount"> · {usdc(r.balanceBase)}</span>
+          )}
+        </Button>
+      )}
+
       {r.decision ? (
-        <p className="k-small">{WHY[r.decision.reason]}</p>
+        <p className="k-small">{whyText(r.decision.reason, youReceive)}</p>
       ) : (
-        <p className="k-small k-muted">
-          Use &ldquo;Check now&rdquo; above to see what can be sent.
-        </p>
+        <p className="k-small k-muted">The available balance will appear after verification.</p>
       )}
 
       <p className="k-small k-muted">
-        Money that arrives later stays in the collection until someone sends it to the same
-        recipient.
+        Money that arrives later stays in the collection until someone sends it to{' '}
+        {youReceive ? 'you' : 'the same recipient'}.
       </p>
       {r.othersInFlight && (
         <Notice tone="info">
-          Someone in this collection is sending the money right now. Use &ldquo;Check now&rdquo; in
-          a moment to see the result.
+          Someone in this collection is sending the money right now. Refresh the collection in a
+          moment to see the result.
         </Notice>
       )}
 
@@ -253,7 +326,7 @@ export function ReleasePanel({
         <Notice
           tone="warning"
           live
-          title={unsure.checked ? 'Your approval did not arrive' : 'We lost the connection'}
+          title={unsure.checked ? 'Your approval did not arrive' : 'Checking payout status'}
           action={
             <div className="k-row">
               {unsure.checked && (
@@ -279,26 +352,19 @@ export function ReleasePanel({
           }
         >
           {unsure.checked
-            ? 'Keo is still waiting for this approval, so nothing has been sent so far. If it arrives late, Keo still sends it only once.'
+            ? 'Keo has no record of approval yet. Review the same payout to try again. If the original approval arrives late, Keo sends the payout only once.'
             : 'The money may already be on its way to the recipient. Do not start again. Keo checks what happened as soon as you are back online.'}
         </Notice>
       )}
 
-      {canTry && !prep && (
-        <Button
-          block
-          onClick={review}
-          loading={busy === 'release-review'}
-          loadingLabel="Preparing"
-          disabled={blocked('release-review')}
-        >
-          Review sending
-        </Button>
-      )}
-
       {prep && (
-        <div className="k-approve k-stack">
-          <FocusHeading>Check before you approve</FocusHeading>
+        <ReviewSheet cancel={cancel} busy={busy !== null}>
+          {busy && <p role="status">{busyText(busy)}</p>}
+          {error && (
+            <Notice tone="danger" live>
+              {error}
+            </Notice>
+          )}
           <SummaryList
             items={[
               {
@@ -313,14 +379,13 @@ export function ReleasePanel({
               },
               {
                 term: 'To',
-                detail: (
-                  <>
-                    {recipientName ?? 'The recipient'}
-                    <span className="k-summary__sub">account {shortId(prep.review.recipient)}</span>
-                  </>
-                ),
+                detail: <ReviewWallet name={walletName} address={prep.review.recipient} />,
               },
-              { term: 'Why you can', detail: WHY[prep.review.reason] },
+              {
+                term: 'Why you can',
+                detail: whyText(prep.review.reason, youReceive),
+                stacked: true,
+              },
               { term: 'Fees', detail: 'Paid by Keo on the test network' },
             ]}
           />
@@ -358,28 +423,26 @@ export function ReleasePanel({
               Cancel
             </Button>
           </div>
-        </div>
+        </ReviewSheet>
       )}
 
-      {error && (
+      {!prep && error && (
         <Notice tone="danger" live>
           {error}
         </Notice>
       )}
 
-      {r.requests.length > 0 && (
+      {history.length > 0 && (
         <ul className="k-stack k-plain-list" aria-label="Your sending requests">
-          {r.requests
-            .filter((q, i) => q.state !== 'not_sent' || i === 0)
-            .slice(0, 3)
-            .map((q) => (
-              <li key={q.requestId} className="k-row k-between">
-                <span>
-                  {usdc(q.amountBase)} <span className="k-small k-muted">reviewed</span>
-                </span>
-                <StatusBadge tone={REQUEST[q.state].tone}>{REQUEST[q.state].label}</StatusBadge>
-              </li>
-            ))}
+          {history.map((q) => (
+            <li key={q.requestId} className="k-row k-between">
+              <span>
+                {usdc(q.amountBase)}{' '}
+                <span className="k-small k-muted">reviewed {when(q.createdAt)}</span>
+              </span>
+              <StatusBadge tone={REQUEST[q.state].tone}>{REQUEST[q.state].label}</StatusBadge>
+            </li>
+          ))}
         </ul>
       )}
       {pending && (
@@ -396,9 +459,9 @@ export function ReleasePanel({
 
       {r.payouts.length > 0 && (
         <div className="k-stack">
-          <h3>Sent to the recipient</h3>
+          <h3>{sentTitle}</h3>
           <ul className="k-plain-list k-divided">
-            {r.payouts.map((p) => {
+            {r.payouts.map((p, i) => {
               // The receipt is the confirmed on-chain amount; a request of yours with the same
               // hash keeps the amount you reviewed, shown only when the two differ.
               const reviewed = r.requests.find((q) => q.txHash === p.txHash)?.amountBase;
@@ -407,7 +470,7 @@ export function ReleasePanel({
                   <div className="k-row k-between">
                     <span>
                       <strong>{usdc(p.amountBase)}</strong>{' '}
-                      <span className="k-small k-muted">confirmed sent</span>
+                      <span className="k-small k-muted">payout {r.payouts.length - i}</span>
                     </span>
                     <span className="k-small k-muted">{when(p.closedAt)}</span>
                   </div>

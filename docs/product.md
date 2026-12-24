@@ -55,7 +55,7 @@ Open invitation link plus an expected member count. Keo names only people who jo
 
 ## Currency
 
-Settlement is in a Stellar testnet asset (intended: Circle test USDC). NGN, GBP, USD and EUR are display estimates only, set per viewer. For Fixed and Minimum, the organizer enters a local amount that is converted once to the asset at activation, with the entered amount preserved. For Flexible, the asset amount is set when each contributor confirms. No live fiat settlement, conversion or cash-out, and no guaranteed rate. A member number shows which address paid, never a verified payer identity. Money uses integer base units (see [decisions.md](decisions.md), D08).
+Settlement is in a Stellar testnet asset (intended: Circle test USDC). NGN, GBP, USD and EUR are display estimates only, set per viewer. Real collections use a daily reference rate and show its date and source; one test USDC is shown as one US dollar (D73). For Fixed and Minimum, the organizer enters a local amount that is converted once to the asset at activation, with the entered amount preserved. For Flexible, the asset amount is set when each contributor confirms. No live fiat settlement, conversion or cash-out, and no guaranteed rate. A member number shows which address paid, never a verified payer identity. Money uses integer base units (see [decisions.md](decisions.md), D08).
 
 ## Boundaries (not in the hackathon build)
 

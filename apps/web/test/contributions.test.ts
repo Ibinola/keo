@@ -320,6 +320,65 @@ test('reconciliation: lag, mismatch, retention gaps and outages block guided pay
   assert.equal(audit.length, 1);
 });
 
+test('a node a few ledgers behind is never recorded as lost history (F13)', async () => {
+  const { w, id, pot, ada } = await ready({ type: 'flexible', amount: '' });
+  w.chain.externalPayment(pot, USDC);
+  w.chain.ledger += 5;
+  assert.equal((await reconcilePot(w.deps, id, pot)).outcome, 'reconciled');
+  const before = await getStream(w.db, 'testnet', potStream(pot));
+  // Another node answers, still on earlier ledgers: it refuses the position in the same words as
+  // for an expired one. Nothing is recorded, dropped or moved.
+  w.chain.oldestLedger = 1;
+  w.chain.eventsBehind = 4;
+  assert.equal((await syncPot(w.deps, pot)).outcome, 'ahead');
+  assert.deepEqual(await getStream(w.db, 'testnet', potStream(pot)), before);
+  // The worker polls again at its ordinary pace: this is no outage.
+  assert.equal(nextDelay(POLL_MS, [await syncPot(w.deps, pot)]), POLL_MS);
+  w.chain.eventsBehind = 0;
+  w.chain.externalPayment(pot, USDC);
+  assert.equal((await reconcilePot(w.deps, id, pot)).outcome, 'reconciled');
+  await prepare(w, ada, id, USDC);
+  const audit = await w.db.query(`select 1 from audit_log where action like 'indexer.%gap%'`);
+  assert.equal(audit.length, 0);
+});
+
+test('an existing gap flag from before the collection was created covers nothing (F13)', async () => {
+  const { w, id, pot, ada } = await ready({ type: 'flexible', amount: '' });
+  w.chain.externalPayment(pot, 2n * USDC);
+  w.chain.ledger += 5;
+  assert.equal((await reconcilePot(w.deps, id, pot)).outcome, 'reconciled');
+  const stream = potStream(pot);
+  const s = (await getStream(w.db, 'testnet', stream))!;
+  // Exactly what the beta wrote on 23 Dec: a flag at the node's oldest ledger, before the start
+  // ledger, with the continuation dropped and the position kept.
+  const flag = (ledger: number) =>
+    w.db.query(
+      `update indexer_cursors set gap_before_ledger = $2, rpc_cursor = null where stream = $1`,
+      [stream, ledger],
+    );
+  await flag(s.startLedger! - 1);
+  const healed = await reconcilePot(w.deps, id, pot);
+  assert.equal(healed.outcome, 'reconciled');
+  assert.equal(healed.projectedBase, 2n * USDC, 're-read events are not counted twice');
+  await prepare(w, ada, id, USDC);
+  const after = (await getStream(w.db, 'testnet', stream))!;
+  assert.equal(after.gapBeforeLedger, s.startLedger! - 1, 'the flag is kept as evidence');
+  await reconcilePot(w.deps, id, pot);
+  const audit = await w.db.query<{ details: Record<string, unknown> }>(
+    `select details from audit_log where action = 'indexer.gap_outside_stream'`,
+  );
+  assert.equal(audit.length, 1, 'written down once');
+  assert.equal(audit[0]!.details.startLedger, s.startLedger);
+  // Equal balances never excuse a gap inside the collection's own range.
+  await flag(s.startLedger! + 1);
+  assert.equal((await reconcilePot(w.deps, id, pot)).outcome, 'history_gap');
+  assert.equal(await code(() => prepare(w, ada, id, USDC)), 'NOT_RECONCILED');
+  // And with the flag cleared of doubt, a real difference in the balance still pauses payments.
+  await flag(s.startLedger!);
+  w.chain.balances.set(pot, (w.chain.balances.get(pot) ?? 0n) + 1n);
+  assert.equal((await reconcilePot(w.deps, id, pot)).outcome, 'mismatch');
+});
+
 // ---------------------------------------------------------------- guided payments
 
 test('fixed: exact outstanding only, sponsored, credited once from its own event, then complete', async () => {
@@ -365,7 +424,7 @@ test('fixed: exact outstanding only, sponsored, credited once from its own event
   assert.equal(v.receipts[0]!.guided, true);
   assert.equal(v.receipts[0]!.txHash, done.txHash);
   assert.equal(v.member!.paidBase, String(amount));
-  assert.deepEqual(v.bounds, { minBase: '0', maxBase: '0', allowed: false });
+  assert.deepEqual(v.bounds, { minBase: '0', maxBase: '0', allowed: false, outstandingBase: '0' });
 });
 
 test('minimum and flexible: shortfall first, top-ups from 0.01; flexible from 0.01, no debt', async () => {
@@ -384,7 +443,12 @@ test('minimum and flexible: shortfall first, top-ups from 0.01; flexible from 0.
   assert.equal(await code(() => prepare(f.w, f.ada, f.id, 99_999n)), 'CONTRIBUTION_TOO_LOW');
   await pay(f.w, f.ada, await prepare(f.w, f.ada, f.id, 100_000n));
   const v = await contributionsView(f.w.deps, f.ada.id, f.id);
-  assert.deepEqual(v.bounds, { minBase: '100000', maxBase: null, allowed: true });
+  assert.deepEqual(v.bounds, {
+    minBase: '100000',
+    maxBase: null,
+    allowed: true,
+    outstandingBase: null,
+  });
 });
 
 test('roles, organizer participation, funds, deadline and isolation', async () => {

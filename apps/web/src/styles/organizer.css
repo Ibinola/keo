@@ -240,49 +240,44 @@ button.k-create-progress__btn {
   }
 }
 
-/* Filters */
-.k-filters ul {
-  list-style: none;
-  margin: 0;
-  padding: 4px;
+/* Collections: three equal tabs, wide enough to tap on the narrowest phone */
+.k-shelves .k-tabs__tab {
+  flex: 1 1 0;
+}
+.k-ccard__tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
-}
-.k-filters__btn {
-  display: flex;
-  justify-content: center;
-  align-items: center;
   gap: var(--space-2);
-  width: 100%;
-  min-height: var(--target-min);
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  font: inherit;
-  white-space: nowrap;
-  font-weight: var(--weight-semibold);
-  color: var(--color-text);
-  cursor: pointer;
 }
-.k-filters__btn[aria-pressed='true'] {
-  background: var(--color-surface);
-  box-shadow: var(--shadow-1);
-  color: var(--color-text-link);
+/* The note on a draft made from an earlier collection */
+.k-create__copied {
+  margin-block: var(--space-4);
 }
-.k-filters__n {
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
+/* What can be done next with a collection: a name and one plain sentence for each */
+.k-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.k-choices > li {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border);
+}
+.k-choices > li:last-child {
+  padding-bottom: 0;
 }
 @media (min-width: 640px) {
-  .k-filters ul {
-    display: inline-flex;
-  }
-  .k-filters__btn {
+  .k-shelves .k-tabs__tab {
+    flex: 0 1 auto;
     padding: 0 var(--space-4);
+  }
+  .k-choices > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-5);
   }
 }
 
@@ -459,11 +454,224 @@ button.k-create-progress__btn {
   }
 }
 
+/* ---------- Warm redesign: collection cards and celebratory polish ---------- */
+.k-ccard {
+  transition:
+    border-color var(--duration-base) var(--ease-standard),
+    box-shadow var(--duration-base) var(--ease-standard);
+}
+.k-ccard:hover {
+  border-color: var(--palette-mint-200);
+  box-shadow: var(--shadow-2);
+}
+/* Cards that need attention carry a sun-coloured top edge, so the cue is not colour alone. */
+.k-ccard:has(.k-ccard__next--attn) {
+  border-top: 3px solid var(--palette-sun);
+}
+.k-ccard__title {
+  letter-spacing: var(--tracking-tight);
+}
+.k-create {
+  padding-bottom: var(--space-8);
+}
+@media (min-width: 900px) {
+  .k-clist {
+    gap: var(--space-5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-ccard {
+    transition: none;
+  }
+}
+
 /* Headings that receive focus on step changes are not controls: no ring, but they stay focusable. */
 main :is(h1, h2, h3, p)[tabindex='-1']:focus {
   outline: none;
 }
 
+/* ---------- Design pass: welcome hero, warmer lists, page headers, auth and create ---------- */
+
+/* Organizer home hero: greeting and next step beside the gathering illustration. */
+.k-home-hero {
+  display: grid;
+  gap: var(--space-5);
+  align-items: center;
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 100% 0%, var(--palette-sun-100), transparent 55%),
+    linear-gradient(160deg, var(--palette-white) 0%, var(--palette-mint) 100%);
+  border: 1px solid var(--palette-mint-200);
+}
+.k-home-hero__copy {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  min-width: 0;
+}
+.k-home-hero h1 {
+  font-size: clamp(var(--text-2xl), 5vw, var(--text-4xl));
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.k-home-hero__lead {
+  margin: 0;
+  max-width: 32rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+.k-home-hero__art {
+  display: block;
+  width: 100%;
+  max-width: 22rem;
+  height: auto;
+  justify-self: center;
+}
+@media (min-width: 720px) {
+  .k-home-hero {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    padding: var(--space-8) var(--space-10);
+  }
+  .k-home-hero__art {
+    max-width: 26rem;
+  }
+}
+
+/* Collection cards: the role you hold gets a coloured edge, always paired with the "You:" text. */
+.k-ccard[data-role='organizing'] {
+  border-left: 4px solid var(--palette-emerald);
+}
+.k-ccard[data-role='contributing'] {
+  border-left: 4px solid var(--palette-sun);
+}
+.k-ccard[data-role='receiving'] {
+  border-left: 4px solid var(--palette-coral);
+}
+.k-ccard__meta {
+  line-height: var(--leading-body);
+}
+.k-clist {
+  padding-top: var(--space-1);
+}
+
+/* Shared page header: a small mark tile, an eyebrow line and a warm title. */
+.k-page-header__mark {
+  display: inline-grid;
+  place-items: center;
+  justify-self: start;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--palette-sun-100);
+  color: var(--palette-emerald);
+  box-shadow: inset 0 0 0 1px var(--palette-mint-200);
+}
+.k-page-header__eyebrow {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-text-link);
+}
+.k-page-header h1 {
+  font-size: var(--text-2xl);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.k-page-header__desc {
+  margin: 0;
+  line-height: var(--leading-body);
+}
+@media (min-width: 720px) {
+  .k-page-header h1 {
+    font-size: var(--text-3xl);
+  }
+}
+
+/* Sign-in and account creation: illustration beside the passkey panel on wide screens. */
+.k-auth {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+  justify-items: center;
+}
+.k-auth > :not(.k-auth__aside) {
+  justify-self: stretch;
+  width: 100%;
+  max-width: var(--content-narrow);
+}
+.k-auth__aside {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+  text-align: center;
+  max-width: 20rem;
+}
+.k-auth__art {
+  width: 100%;
+  height: auto;
+  max-width: 16rem;
+}
+.k-auth__tagline {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  max-width: 22rem;
+}
+@media (min-width: 900px) {
+  .k-auth {
+    max-width: 61rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+    gap: var(--space-10);
+    justify-items: stretch;
+    padding-top: var(--space-6);
+  }
+  .k-auth > :not(.k-auth__aside) {
+    grid-column: 2;
+    max-width: none;
+    justify-self: stretch;
+  }
+  .k-auth__aside {
+    grid-column: 1;
+    grid-row: 1;
+    justify-items: start;
+    text-align: left;
+    max-width: none;
+    /* Keep the illustration anchored as disclosures and alerts change the form height. */
+    align-self: start;
+    padding-top: var(--space-10);
+  }
+  .k-auth__art {
+    max-width: 24rem;
+  }
+}
+
+/* Create flow: a clear step cue above a progress track with a warm active edge. */
+.k-create__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-text-link);
+}
+.k-create__eyebrow-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--palette-sun);
+  box-shadow: 0 0 0 3px var(--palette-sun-100);
+}
+.k-create-progress__item[data-state='done'] .k-create-progress__dot {
+  background: var(--palette-mint);
+  border-color: var(--palette-emerald);
+  color: var(--color-text-link);
+}
 @media (max-width: 319px) {
   .k-create-progress ol {
     grid-template-columns: repeat(2, minmax(0, 1fr));

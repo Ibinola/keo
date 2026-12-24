@@ -172,6 +172,10 @@ test('migrations: fresh, repeated (no-op) and upgrade from the Prompt 12B schema
     '0007_chain.sql',
     '0008_contributions.sql',
     '0009_coordination.sql',
+    '0010_archives.sql',
+    '0011_approval_retry.sql',
+    '0012_contribution_pauses.sql',
+    '0013_fx_snapshots.sql',
   ]);
   const w = await old.query<{ status: string }>('select status from wallets');
   assert.equal(w[0]!.status, 'deployed', 'an existing wallet with an address keeps its meaning');
@@ -427,6 +431,11 @@ test('activity: own payments and payouts of my collections only, never another m
     ['payment', 20_000_000n],
   ]);
   assert.deepEqual(await seen(w.nafiu), [['payout', 30_000_000n]]);
+  // Only the fixed recipient is told they received it; everyone else sees who it went to (F08).
+  const received = async (id: string) =>
+    (await listAccountActivity(db, id)).filter((r) => r.received).map((r) => r.kind);
+  assert.deepEqual(await received(w.nafiu), ['payout']);
+  assert.deepEqual([await received(w.dorcas), await received(yusuf)], [[], []]);
   assert.deepEqual(await seen(stranger), []);
   assert.equal((await listAccountActivity(db, w.dorcas, 1)).length, 1);
 });

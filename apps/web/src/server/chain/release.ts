@@ -33,6 +33,7 @@ import { buildTx, checkTransferAuth } from './contribute';
 import { ensurePotStream, syncPot } from './indexer';
 import { authDigest, checkSignedEntry } from './policy';
 import { reconcilePot } from './reconcile';
+import { refuseCertainOverrun } from './fee-floor';
 import { checkSponsorLimits, recover, serialised, submit, type ChainDeps } from './sponsor';
 import { verifyCollectionPot } from './verify';
 
@@ -43,6 +44,11 @@ export const RELEASE_OPERATION = 'pot.release';
  * the guided-payment cap.
  */
 export const RELEASE_MAX_FEE = 2_000_000;
+
+// D61. Testnet storage rent can spike. Bound the extra sponsorship to the
+// verified recipient claiming the first payout after closing, never a late sweep.
+// The enforce simulation and normal sponsor limits still apply before signing.
+export const FIRST_RECIPIENT_MAX_FEE = 8_000_000;
 
 const no = (detail: string): never => {
   throw new KeoError('POLICY_REJECTED', detail);
@@ -248,6 +254,16 @@ export async function prepareRelease(
   return oneAtATime(deps.db, p.collectionId, () => prepareLocked(deps, p, key));
 }
 
+/** D53 and D61: the cap for this caller and this moment, the same at review and before signing. */
+const releaseCap = (g: ReleaseGuarded, accountId: string): number =>
+  g.decision.allowed &&
+  g.decision.reason === 'after-deadline' &&
+  g.positivePayouts === 0 &&
+  g.collection.recipientId === accountId &&
+  g.caller === g.recipient
+    ? FIRST_RECIPIENT_MAX_FEE
+    : RELEASE_MAX_FEE;
+
 async function prepareLocked(
   deps: ChainDeps,
   p: { accountId: string; collectionId: string; rpId: string },
@@ -255,6 +271,7 @@ async function prepareLocked(
 ): Promise<PreparedRelease> {
   const g = await guard(deps, p.accountId, p.collectionId);
   if (!g.decision.allowed) throw new KeoError('RELEASE_NOT_ALLOWED'); // narrowed by guard
+  await checkSponsorLimits(deps.db, p.accountId); // before a passkey is asked for in vain
 
   const used = (
     await deps.db.query<{ id: string }>(
@@ -292,6 +309,11 @@ async function prepareLocked(
   );
   if (!rec.ok) throw new KeoError('POLICY_REJECTED', `simulation: ${rec.error}`);
   const { entry, expiration } = checkTransferAuth(call, g.caller, rec.auth, rec.latestLedger);
+  await refuseCertainOverrun(deps, {
+    call,
+    wallet: g.caller,
+    maxFee: releaseCap(g, p.accountId),
+  });
 
   const { request, created } = await createRequest(deps.db, {
     actorUserId: p.accountId,
@@ -404,7 +426,7 @@ async function approveLocked(
     await submit(deps, {
       requestId: r.id,
       signer: deps.config.sponsor,
-      maxFee: RELEASE_MAX_FEE,
+      maxFee: releaseCap(g, p.accountId),
       auth: [signed],
       build: (src) => buildTx(deps, src, call, [signed]),
     });

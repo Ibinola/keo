@@ -29,12 +29,19 @@ import {
   type CollectionType,
   type DisplayCurrency,
 } from '@keo/shared';
+import { CoverPicker } from './CoverPicker';
+import { CoverArt } from './CoverArt';
 import { freezeTerms } from '../../app/(app)/create/actions';
 import {
   AMOUNT_SUGGESTIONS,
   apply,
   computeEconomics,
   convertEntry,
+  entryFits,
+  maxEntryText,
+  type ConversionProblem,
+  type Converted,
+  economicsWith,
   emptyInput,
   expectedMembersOf,
   formatDeadline,
@@ -51,6 +58,7 @@ import {
   validateStep,
   type Draft,
   type DraftInput,
+  type Economics,
   type Errors,
   type StepNumber,
 } from '../../lib/draft';
@@ -64,15 +72,20 @@ import {
   useDraftSync,
 } from '../../lib/draft-store';
 import { useAccount } from '../../lib/account';
+import type { ConfirmedFigures, DraftFigures } from '../../lib/draft-figures';
+import { ESTIMATE_UNAVAILABLE } from '../../lib/estimates';
+import { useConversion, useDraftFigures } from '../../lib/use-draft-figures';
 import { api, ApiError } from '../../lib/api';
 import { CURRENCY_NAMES, TYPE_COPY } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { RadioCards, Segmented } from '../ui/Choice';
 import { Card, Notice, SummaryList } from '../ui/Display';
+import { RateSource } from '../ui/Estimate';
 import { Checkbox, FieldShell, SelectField, TextField } from '../ui/Field';
 import { useToast } from '../ui/Interactive';
 import { Disclosure } from '../ui/Keo';
 import { LoadingCard, StatePanel } from '../ui/States';
+import { PracticeGuide } from '../practice/PracticeGuide';
 
 const stepOf = (v: string | null): StepNumber => {
   const n = Number(v);
@@ -121,23 +134,51 @@ export function CreateFlow() {
         headingLevel="h2"
         action={<LinkButton href={`/collections/${stored.id}`}>Open the collection</LinkButton>}
       >
-        Once an invitation is sent, the terms cannot be edited. To change them you would start a new
-        collection.
+        Once an invitation is sent, the terms cannot be edited. To change them, open the collection
+        and choose Duplicate and edit.
       </StatePanel>
     );
   return (
-    <Flow
-      key={stored?.id ?? 'new'}
-      stored={stored}
-      step={stepOf(params.get('step'))}
-      router={router}
-      toast={toast}
-      onCreated={setCreatedId}
-    />
+    <>
+      <PracticeGuide id={stored?.id ?? null} as="organizer" />
+      {params.get('copied') === '1' && stored && (
+        <div className="k-create__copied">
+          <Notice tone="info" title="This is a new copy">
+            The details came from your earlier collection, which has not changed. Choose the closing
+            date and who receives the money again. You can pick yourself.
+          </Notice>
+        </div>
+      )}
+      <Flow
+        key={stored?.id ?? 'new'}
+        stored={stored}
+        step={stepOf(params.get('step'))}
+        router={router}
+        toast={toast}
+        onCreated={setCreatedId}
+      />
+    </>
   );
 }
 
 type Router = ReturnType<typeof useRouter>;
+
+/** The money behind the entries on screen: at the demo rate when practising, else from the server. */
+interface Money {
+  status: 'ready' | 'none' | 'loading' | 'unavailable';
+  eco: Omit<Economics, 'rate'> | null;
+  /** Where the rate comes from; null when nothing had to be converted. */
+  source: ReactNode;
+  practice: boolean;
+  /** Why there are no figures, when they are unavailable. */
+  problem: string | null;
+  retry: () => void;
+}
+
+/** Said when the rate behind a draft's figures is not the one its organizer last saw (D73). */
+type RateChange = { asOf: string; why: 'old' | 'first' };
+
+const typed = (i: DraftInput) => i.amount.trim() !== '' || i.goal.trim() !== '';
 
 function Flow({
   stored,
@@ -166,6 +207,10 @@ function Flow({
   const busyRef = useRef(false);
   const account = useAccount();
   const sync = useDraftSync();
+  const [rateChange, setRateChange] = useState<RateChange | null>(null);
+  // A saved draft with amounts but no daily rate: from before daily rates, a copy of an earlier
+  // collection, or saved while no rate was available. Its figures are new to the organizer.
+  const unseen = useRef(stored !== null && !stored.input.rateId && typed(stored.input));
 
   // A new draft takes the browser's own time zone.
   useEffect(() => {
@@ -242,6 +287,7 @@ function Flow({
 
   const update = (patch: Partial<DraftInput>) => {
     setInput((i) => ({ ...i, ...patch }));
+    if ('amount' in patch || 'goal' in patch || patch.acknowledged) setRateChange(null);
     if (showErrors)
       setErrors((e) => {
         const next = { ...e };
@@ -249,6 +295,52 @@ function Flow({
         return next;
       });
   };
+
+  const { asked, retry } = useDraftFigures(input, account !== null, (f: DraftFigures) => {
+    const { rate } = f;
+    if (!rate || rate.id === input.rateId) return;
+    const why = input.rateId ? 'old' : unseen.current ? 'first' : null;
+    unseen.current = false;
+    if (why) setRateChange({ asOf: rate.asOf, why });
+    // New figures were not confirmed yet, whatever was ticked before.
+    setInput((i) => ({ ...i, rateId: rate.id, ...(why ? { acknowledged: false } : {}) }));
+  });
+  const money: Money = useMemo(() => {
+    const none = { eco: null, source: null, problem: null, retry };
+    if (!account) {
+      try {
+        if (Object.keys(validateStep(2, input, 0)).length)
+          return { ...none, status: 'none', practice: true };
+        return {
+          ...none,
+          status: 'ready',
+          practice: true,
+          eco: computeEconomics(input),
+          source: `${rateText(input.currency)}. ${DEMO_RATE_LABEL}`,
+        };
+      } catch {
+        return { ...none, status: 'none', practice: true };
+      }
+    }
+    const mine = { ...none, practice: false };
+    if (asked.status === 'idle') return { ...mine, status: 'none' };
+    if (asked.status === 'loading') return { ...mine, status: 'loading' };
+    if (asked.status === 'unavailable')
+      return { ...mine, status: 'unavailable', problem: asked.message };
+    const { figures } = asked;
+    const eco = Object.keys(figures.errors).length ? null : economicsWith(input, figures);
+    return {
+      ...mine,
+      status: eco ? 'ready' : 'none',
+      eco,
+      source: figures.rate ? (
+        <RateSource asOf={figures.rate.asOf} />
+      ) : input.currency === 'USD' ? (
+        <RateSource asOf={null} />
+      ) : null,
+    };
+  }, [account, asked, input, retry]);
+  const refused: Errors = asked.status === 'ready' ? asked.figures.errors : {};
 
   const focusFirst = (e: Errors) => {
     const first = Object.keys(e)[0];
@@ -290,7 +382,10 @@ function Flow({
   };
 
   const onContinue = () => {
-    const e = validateStep(step, input, Date.now());
+    const e = {
+      ...validateStep(step, input, Date.now(), account ? null : undefined),
+      ...(step === 2 ? refused : {}),
+    };
     setErrors(e);
     setShowErrors(true);
     if (Object.keys(e).length) {
@@ -320,8 +415,26 @@ function Flow({
     setNotice(null);
     if (account) {
       // Signed in: the server re-derives everything from the saved draft and creates a collection
-      // record owned by this account. Off-chain only; nothing is sent to the recipient yet.
+      // record owned by this account, only if the test USDC amounts equal the ones shown here.
+      // Off-chain only; nothing is sent to the recipient yet.
       try {
+        if (Object.keys(refused).length) {
+          setErrors(refused);
+          setNotice('One of your amounts needs another look.');
+          go(2, persist(4).id);
+          return;
+        }
+        if (asked.status !== 'ready' || !money.eco) {
+          if (asked.status === 'unavailable') retry();
+          setNotice(
+            'Keo has not worked out the test USDC amounts yet. Nothing was locked. Check them below, then try again.',
+          );
+          return;
+        }
+        const confirmed: ConfirmedFigures = {
+          amountBase: asked.figures.amountBase,
+          goalBase: asked.figures.goalBase,
+        };
         const d0 = persist(4);
         await flushDrafts();
         const cur = getDraft(d0.id) as Draft;
@@ -330,7 +443,7 @@ function Flow({
           | { ok: false; step: StepNumber | null; message: string }
         >(`/api/drafts/${cur.id}/lock`, {
           method: 'POST',
-          body: { expectedRevision: cur.revision },
+          body: { expectedRevision: cur.revision, confirmed },
         }).catch((e: unknown) => {
           if (e instanceof ApiError && e.status === 422) return null;
           throw e;
@@ -344,6 +457,10 @@ function Flow({
         forgetDraft(cur.id);
         window.location.assign(`/collections/${r.collectionId}`);
       } catch (err) {
+        if (err instanceof ApiError && err.code === 'RATE_REVIEW') {
+          update({ acknowledged: false });
+          retry(); // brings the current figures, and says so when the rate is a newer one
+        }
         setNotice(
           err instanceof ApiError || err instanceof KeoError
             ? err.message
@@ -421,6 +538,10 @@ function Flow({
         else onContinue();
       }}
     >
+      <p className="k-create__eyebrow k-small">
+        <span className="k-create__eyebrow-dot" aria-hidden="true" />
+        Step {step} of {STEPS.length}
+      </p>
       <Progress
         step={step}
         reached={reachedRef.current}
@@ -477,15 +598,13 @@ function Flow({
           update={update}
           changeCurrency={changeCurrency}
           pendingCurrency={pendingCurrency}
-          resolveCurrency={(mode) => {
+          money={money}
+          rateChange={rateChange}
+          resolveCurrency={(change) => {
             const to = pendingCurrency;
             setPendingCurrency(null);
-            if (!to || mode === 'cancel') return;
-            update(
-              mode === 'convert'
-                ? { currency: to, ...convertEntry(input, to) }
-                : { currency: to, amount: '', goal: '' },
-            );
+            // Exactly the amounts that were shown, with the rate they were worked out with.
+            if (to && change) update({ currency: to, acknowledged: false, ...change });
           }}
         />
       )}
@@ -497,6 +616,8 @@ function Flow({
           update={update}
           edit={(n) => guard(() => go(n, persist(4).id))}
           signedIn={account !== null}
+          money={money}
+          rateChange={rateChange}
         />
       )}
 
@@ -679,6 +800,7 @@ function StepDetails({ input, errors, update }: StepProps) {
           ...OCCASIONS.map((o) => ({ value: o, label: o })),
         ]}
       />
+      <CoverPicker input={input} update={update} />
       <TextField
         label="How many people do you expect to contribute?"
         name="expectedMembers"
@@ -708,8 +830,9 @@ function StepDetails({ input, errors, update }: StepProps) {
                 <strong>{formatDeadline(deadline, input.timeZone)}</strong>.
               </>
             )}{' '}
-            This is when the collection is meant to close. It is separate from how long the
-            recipient has to accept their invitation.
+            After this, Keo takes no new payments here. Money already in it can still be sent to the
+            recipient. You cannot change this date later. How long the recipient has to accept their
+            invitation is separate.
           </>
         }
         required={false}
@@ -804,6 +927,155 @@ function rateText(c: DisplayCurrency): string {
   return `1 USDC = ${formatMinor(parseMinor(DEMO_RATES_PER_UNIT[c]), c)}`;
 }
 
+/** New entries to apply together, or null to keep everything as it is. */
+type CurrencyChange = Pick<DraftInput, 'amount' | 'goal'> & { rateId?: string };
+
+function RateChanged({ change }: { change: RateChange }) {
+  return (
+    <Notice tone="warning" live title="Check the new figures">
+      {change.why === 'old'
+        ? 'The exchange rate behind this draft was more than 48 hours old.'
+        : 'This draft had no daily exchange rate yet.'}{' '}
+      What you typed has not changed. The test USDC amounts now use the rate of {change.asOf} (WAT).
+    </Notice>
+  );
+}
+
+function RateUnavailable({ retry }: { retry: () => void }) {
+  return (
+    <Notice
+      tone="warning"
+      live
+      title={ESTIMATE_UNAVAILABLE}
+      action={
+        <Button size="sm" variant="secondary" onClick={retry}>
+          Try again
+        </Button>
+      }
+    >
+      Keo could not get a recent exchange rate, so it cannot work out the test USDC amount yet. What
+      you typed is kept, and you can save the draft and finish later.
+    </Notice>
+  );
+}
+
+const conversionProblem = (why: ConversionProblem, to: DisplayCurrency): string =>
+  why === 'large'
+    ? `too large in ${to}. The most Keo accepts is ${maxEntryText(to)}.`
+    : why === 'small'
+      ? `too small to show in ${to}.`
+      : 'not a valid amount.';
+
+/** Asks before a switch of currency, and shows every converted amount before it is applied. */
+function CurrencySwitch({
+  input,
+  to,
+  practice,
+  resolve,
+}: {
+  input: DraftInput;
+  to: DisplayCurrency;
+  practice: boolean;
+  resolve: (change: CurrencyChange | null) => void;
+}) {
+  const { asked, retry } = useConversion(input, practice ? null : to);
+  const from = input.currency;
+  const inUse = { amount: input.type !== 'flexible', goal: input.type !== 'fixed' };
+  // An entry kept from another contribution type counts too: a switch must not drop it unseen.
+  const typedIn = (['amount', 'goal'] as const).filter((k) => input[k].trim() !== '');
+  const proposed: Converted | null = practice
+    ? convertEntry(input, to)
+    : asked.status === 'ready'
+      ? asked.figures.converted
+      : null;
+  const rate = asked.status === 'ready' ? asked.figures.rate : null;
+  const problems = proposed
+    ? typedIn.flatMap((k) => {
+        const text = proposed[k];
+        const why = proposed.problems[k] ?? (text && entryFits(text) ? null : 'large');
+        return why ? [{ k, why }] : [];
+      })
+    : [];
+  const usable = proposed !== null && problems.length === 0;
+  const read = (text: string) => {
+    try {
+      return formatMinor(parseMinor(text), from);
+    } catch {
+      return text;
+    }
+  };
+  return (
+    <Notice
+      tone="warning"
+      live
+      title={`Change from ${from} to ${to}?`}
+      action={
+        <div className="k-row">
+          {usable && (
+            <Button
+              size="sm"
+              onClick={() =>
+                resolve({
+                  amount: proposed.amount ?? '',
+                  goal: proposed.goal ?? '',
+                  ...(rate ? { rateId: rate.id } : {}),
+                })
+              }
+            >
+              Convert my amounts
+            </Button>
+          )}
+          {asked.status === 'unavailable' && (
+            <Button size="sm" onClick={retry}>
+              Try again
+            </Button>
+          )}
+          <Button size="sm" variant="outline" onClick={() => resolve({ amount: '', goal: '' })}>
+            Clear and re-enter
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => resolve(null)}>
+            Keep {from}
+          </Button>
+        </div>
+      }
+    >
+      {usable ? (
+        <>
+          {typedIn.map((k) => (
+            <span key={k} className="k-convert k-num">
+              {k === 'amount' ? 'Amount' : 'Goal'}
+              {inUse[k] ? '' : ' (not used by this type)'}: {read(input[k])} becomes{' '}
+              <strong>{formatMinor(parseMinor(proposed[k]!), to)}</strong>
+            </span>
+          ))}
+          <span className="k-convert">
+            {practice ? (
+              'At the example rate, not a market rate.'
+            ) : (
+              <RateSource asOf={rate?.asOf ?? null} />
+            )}{' '}
+          </span>
+          Nothing changes until you choose.
+        </>
+      ) : asked.status === 'unavailable' ? (
+        `${asked.message}`
+      ) : asked.status === 'loading' ? (
+        'Working out the new amounts…'
+      ) : (
+        <>
+          {problems.map(({ k, why }) => (
+            <span key={k} className="k-convert">
+              {k === 'amount' ? 'Amount' : 'Goal'}
+              {inUse[k] ? '' : ' (not used by this type)'}: {conversionProblem(why, to)}
+            </span>
+          ))}
+          What you typed has not changed. Correct it first, keep {from}, or clear it.
+        </>
+      )}
+    </Notice>
+  );
+}
+
 function StepContributions({
   input,
   errors,
@@ -811,22 +1083,18 @@ function StepContributions({
   changeCurrency,
   pendingCurrency,
   resolveCurrency,
+  money,
+  rateChange,
 }: StepProps & {
   changeCurrency: (c: DisplayCurrency) => void;
   pendingCurrency: DisplayCurrency | null;
-  resolveCurrency: (m: 'convert' | 'clear' | 'cancel') => void;
+  resolveCurrency: (change: CurrencyChange | null) => void;
+  money: Money;
+  rateChange: RateChange | null;
 }) {
   const { type, currency } = input;
-  const eco = useMemo(() => {
-    if (Object.keys(validateStep(2, input, 0)).length) return null;
-    try {
-      return computeEconomics(input);
-    } catch {
-      return null;
-    }
-  }, [input]);
+  const { eco } = money;
   const members = expectedMembersOf(input);
-  const preview = pendingCurrency ? convertEntry(input, pendingCurrency) : null;
   return (
     <div className="k-stack">
       <RadioCards
@@ -854,30 +1122,12 @@ function StepContributions({
       </div>
 
       {pendingCurrency && (
-        <Notice
-          tone="warning"
-          live
-          title={`Change from ${currency} to ${pendingCurrency}?`}
-          action={
-            <div className="k-row">
-              <Button size="sm" onClick={() => resolveCurrency('convert')}>
-                Convert my amounts
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => resolveCurrency('clear')}>
-                Clear and re-enter
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => resolveCurrency('cancel')}>
-                Keep {currency}
-              </Button>
-            </div>
-          }
-        >
-          Your numbers are in {currency}. Converting keeps the same value at the example rate
-          {preview?.amount
-            ? `: ${formatMinor(parseMinor(input.amount), currency)} becomes ${formatMinor(parseMinor(preview.amount), pendingCurrency)}`
-            : ''}
-          . Keo will not simply swap the symbol.
-        </Notice>
+        <CurrencySwitch
+          input={input}
+          to={pendingCurrency}
+          practice={money.practice}
+          resolve={resolveCurrency}
+        />
       )}
 
       {type !== 'flexible' ? (
@@ -916,6 +1166,13 @@ function StepContributions({
         />
       )}
 
+      {rateChange && <RateChanged change={rateChange} />}
+      {money.status === 'unavailable' && <RateUnavailable retry={money.retry} />}
+      {money.status === 'loading' && (
+        <p className="k-small k-muted" role="status">
+          Working out the test USDC amount…
+        </p>
+      )}
       {eco && (
         <Card className="k-stack k-calc" aria-live="polite">
           <h3 className="k-calc__title">What this means</h3>
@@ -958,23 +1215,31 @@ function StepContributions({
               ). A target, not a requirement.
             </p>
           )}
+          {!money.practice && money.source && <p className="k-small k-muted">{money.source}</p>}
           <Disclosure summary="What does this mean?">
             <div className="k-stack k-small">
               <p>
                 Keo collects in test USDC, a digital dollar that holds no real value on the test
-                network. You typed amounts in {CURRENCY_NAMES[currency]}; Keo converts them once,
-                now, and fixes the USDC amount when the invitation is sent.
+                network. You typed amounts in {CURRENCY_NAMES[currency]}; Keo converts them once and
+                fixes the USDC amount when the terms are locked.
               </p>
               <p>
-                Rate used: {rateText(currency)}. {DEMO_RATE_LABEL}, captured{' '}
-                {new Date(WEDDING_CAPTURED_AT).toLocaleDateString('en-GB', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                  timeZone: 'UTC',
-                })}
-                . It is not a live exchange rate. Amounts you require are rounded up to the next
-                0.0000001 USDC so the requirement is always covered.
+                {money.practice ? (
+                  <>
+                    Rate used: {money.source}, captured{' '}
+                    {new Date(WEDDING_CAPTURED_AT).toLocaleDateString('en-GB', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                      timeZone: 'UTC',
+                    })}
+                    . It is not a live exchange rate.
+                  </>
+                ) : (
+                  'The rate is a daily reference rate, not an offer to exchange money. Test USDC is counted as US dollars for this.'
+                )}{' '}
+                Amounts you require are rounded up to the next 0.0000001 USDC so the requirement is
+                always covered.
               </p>
               <p>
                 Keo does not exchange money, take bank transfers or pay out{' '}
@@ -1065,28 +1330,25 @@ function StepReview({
   update,
   edit,
   signedIn,
-}: StepProps & { edit: (n: StepNumber) => void; signedIn: boolean }) {
+  money,
+  rateChange,
+}: StepProps & {
+  edit: (n: StepNumber) => void;
+  signedIn: boolean;
+  money: Money;
+  rateChange: RateChange | null;
+}) {
   const organizerName = useAccount()?.displayName ?? ORGANIZER;
-  const eco = useMemo(() => {
-    try {
-      return computeEconomics(input);
-    } catch {
-      return null;
-    }
-  }, [input]);
+  const { eco } = money;
   const deadline = parseLocalDeadline(input.deadlineLocal, input.timeZone);
   const self = input.recipientKind === 'self';
   const recipient = recipientLabel(input, organizerName);
   const members = expectedMembersOf(input);
-  const Section = ({
-    n,
-    title,
-    items,
-  }: {
-    n: StepNumber;
-    title: string;
-    items: { term: string; detail: ReactNode; emphasis?: boolean }[];
-  }) => (
+  const section = (
+    title: string,
+    items: { term: string; detail: ReactNode; emphasis?: boolean }[],
+    n: StepNumber,
+  ) => (
     <Card className="k-stack k-review">
       <div className="k-row k-between">
         <h3 className="k-review__title">{title}</h3>
@@ -1105,10 +1367,12 @@ function StepReview({
   );
   return (
     <div className="k-stack">
-      <Section
-        n={1}
-        title="Collection"
-        items={[
+      <CoverArt data={input} />
+      {rateChange && <RateChanged change={rateChange} />}
+      {money.status === 'unavailable' && <RateUnavailable retry={money.retry} />}
+      {section(
+        'Collection',
+        [
           { term: 'Title', detail: input.title.trim() },
           ...(input.description.trim()
             ? [{ term: 'Description', detail: input.description.trim() }]
@@ -1120,12 +1384,12 @@ function StepReview({
             term: 'Closes',
             detail: deadline === null ? '' : formatDeadline(deadline, input.timeZone),
           },
-        ]}
-      />
-      <Section
-        n={2}
-        title="Contributions"
-        items={[
+        ],
+        1,
+      )}
+      {section(
+        'Contributions',
+        [
           { term: 'Type', detail: TYPE_COPY[input.type].name },
           ...(eco?.enteredMinor != null && eco.amountBase != null
             ? [
@@ -1140,7 +1404,17 @@ function StepReview({
                   emphasis: true,
                 },
               ]
-            : [{ term: 'Amount', detail: 'Everyone chooses' }]),
+            : [
+                {
+                  term: 'Amount',
+                  detail:
+                    input.type === 'flexible'
+                      ? 'Everyone chooses'
+                      : money.status === 'loading'
+                        ? 'Working out the test USDC amount…'
+                        : `${CURRENCY_SYMBOL[input.currency]}${input.amount.trim()} (test USDC amount not known yet)`,
+                },
+              ]),
           ...(eco?.goalBase != null && eco.goalMinor != null
             ? [
                 {
@@ -1149,16 +1423,13 @@ function StepReview({
                 },
               ]
             : []),
-          {
-            term: 'Rate used',
-            detail: `${rateText(input.currency)}. ${DEMO_RATE_LABEL}`,
-          },
-        ]}
-      />
-      <Section
-        n={3}
-        title="Recipient"
-        items={[
+          ...(money.source ? [{ term: 'Rate used', detail: money.source }] : []),
+        ],
+        2,
+      )}
+      {section(
+        'Recipient',
+        [
           { term: 'Money goes to', detail: recipient },
           {
             term: 'Before it opens',
@@ -1166,13 +1437,14 @@ function StepReview({
               ? 'You accept as recipient, then open the collection'
               : `${recipient} accepts a private invitation`,
           },
-        ]}
-      />
+        ],
+        3,
+      )}
 
       <Notice tone="warning" title="What gets locked, and when">
         {self
-          ? "After you accept as recipient, these collection terms are locked. If you need to change them, you'll have to start a new collection."
-          : "After you send the invitation, these collection terms are locked. If you need to change them, you'll have to start a new collection."}{' '}
+          ? 'After you accept as recipient, these collection terms are locked. You can still duplicate them into a new draft.'
+          : 'After you send the invitation, these collection terms are locked. You can still duplicate them into a new draft.'}{' '}
         Until then you can edit freely or save this as a draft. The recipient cannot be changed
         after the collection opens.
       </Notice>

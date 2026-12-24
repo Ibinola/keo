@@ -290,7 +290,7 @@ export function FinalCta() {
         </div>
         <div className="k-row">
           <LinkButton href="/demo" iconEnd={ArrowRight} className="k-btn--on-brand">
-            Try the demo
+            Compare the views
           </LinkButton>
           <Link href="/how-it-works" className="k-mk-cta__link">
             How it works

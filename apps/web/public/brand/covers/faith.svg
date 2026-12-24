@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 155" style="background:#d6f4de" aria-label="A glowing sun above a shared giving bowl, flanked by a mosque and a church">
+<circle cx="190" cy="56" r="38" fill="#ffb64b"/>
+<circle cx="190" cy="56" r="52" fill="#ffe090" fill-opacity=".45"/>
+<path fill="#96d9ac" d="M0 88Q80 35 197 95T380 66V155H0"/>
+<path fill="#238461" d="M0 98Q86 68 165 110T380 75V155H0"/>
+<defs><g fill="#10543d" id="palm"><path d="M41 129Q54 85 35 45Q65 76 55 130M35 45Q-1 37 0 70Q9 54 35 45Q7 66 28 91Q24 64 35 45Q58 53 74 76Q75 47 35 45Q61 31 84 45Q63 18 35 45Q36 17 2 10Q29 31 35 45"/></g></defs>
+<use href="#palm"/><use href="#palm" transform="translate(378 34) scale(-.73 .73)"/>
+<path d="M0 132Q160 109 380 127V155H0" fill="#10543d"/>
+<g stroke="#103d32" stroke-width="2.5" stroke-linejoin="round">
+<rect x="40" y="70" width="9" height="60" fill="#ffbf39"/>
+<path fill="#238461" d="M40 70L44.5 56L49 70Z"/>
+<rect x="56" y="96" width="58" height="36" fill="#ffbf39"/>
+<path fill="#238461" d="M58 96Q85 64 112 96Z"/>
+<rect x="84" y="66" width="2" height="10" fill="#103d32" stroke="none"/>
+<circle cx="85" cy="60" r="6" fill="#fff9e6" stroke="none"/>
+<circle cx="88" cy="58" r="5" fill="#d6f4de" stroke="none"/>
+<path fill="#103d32" d="M78 132V116Q85 108 92 116V132Z"/>
+<rect x="268" y="96" width="52" height="36" fill="#ff9069"/>
+<path fill="#137158" d="M268 96L296 62L324 96Z"/>
+<rect x="295" y="48" width="3" height="16" fill="#103d32" stroke="none"/>
+<rect x="291" y="54" width="11" height="3" fill="#103d32" stroke="none"/>
+<path fill="#103d32" d="M290 132V118Q296 110 302 118V132Z"/>
+<path fill="#fff9e6" d="M148 106H232Q226 134 190 134Q154 134 148 106Z"/>
+<circle cx="176" cy="98" r="8" fill="#ffb726"/>
+<circle cx="196" cy="90" r="8" fill="#ffbf39"/>
+<circle cx="212" cy="100" r="8" fill="#ffb726"/>
+</g>
+<g fill="#fff9e6"><circle cx="330" cy="72" r="3"/><circle cx="48" cy="46" r="2.5"/></g>
+<path stroke="#fff8cf" stroke-linecap="round" stroke-width="3" fill="none" d="M120 140h18M244 142h20"/>
+</svg>

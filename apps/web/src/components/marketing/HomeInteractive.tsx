@@ -21,7 +21,7 @@ export function HeroDemo({ data }: { data: HomeData }) {
       <div className="k-hero-demo__card" role="group" aria-label={`Demo: ${data.title}`}>
         <div className="k-hero-demo__top">
           <span className="k-hero-demo__type">Minimum contribution</span>
-          <DemoLabel>Demo · made-up data</DemoLabel>
+          <DemoLabel>Simulated · made-up data</DemoLabel>
         </div>
         <div>
           <h2 className="k-hero-demo__title">{data.title}</h2>

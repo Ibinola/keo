@@ -20,7 +20,7 @@ Forest #0E3B2C, leaf #17513D, cream #F5F1E8, gold #E3A53B, ink #15211B and stone
 
 ## Typography
 
-Bricolage Grotesque for headings and Figtree for body and controls. Inter supplies missing glyphs. The variable WOFF2 files and their SIL Open Font Licences are bundled in `public/fonts/`. No external font service is needed. Money uses `.k-num` for tabular figures.
+Manrope for headings and Figtree for body and controls (D74). Inter supplies missing glyphs, including the naira sign in headings. The wordmark keeps its original outlines. The variable WOFF2 files and their SIL Open Font Licences are bundled in `public/fonts/`. No external font service is needed. Money uses `.k-num` for tabular figures.
 
 ## Components
 
@@ -43,7 +43,7 @@ Conventions: global CSS with `k-` classes (BEM-style) in `styles/`, tokens only,
 - `/` homepage (`app/(public)/page.tsx`): hero with a live product composition (`HeroDemo`: currency switch, progress, latest contributions), group-chat before and after (`ChatCompare`, an original chat style), three steps with recipient acceptance (`HowSteps`), contribution-type selector with Minimum default (`TypeSelector`), recipient protection worded to D04 (`RecipientProtection`), home-and-abroad currency comparison (`CurrencyCompare`), use cases, FAQ subset, final call to action. Components in `components/marketing/`; styles in `styles/marketing.css`. All figures come from `lib/home.ts`, a view over the synthetic wedding computed by `@keo/shared`.
 - `/how-it-works` expands the steps, types and protection and adds who-sees-what, mismatched payments, currencies and what works today. `/faq` groups every question from `lib/faq.ts` (one source for both pages).
 - `/demo?as=organizer|contributor|recipient|public`: the collection overview from each perspective without sign-in (Dorcas, Yusuf, Nafiu, visitor with no identity; `lib/viewers.ts`). Actions are simulated; no chain calls. Separate from the internal `/design` preview. Real authentication must send only the server-authorised projection for the signed-in viewer, never all four.
-- Money: `EstimatedAmount` (`components/ui/Money.tsx`) shows the estimate, "Estimated value", the exact settlement and a "What does this mean?" disclosure (button with `aria-expanded`/`aria-controls`) explaining digital dollars, the example rate and the test network. Confirmation sheets name the settlement asset.
+- Money: `EstimatedAmount` (`components/ui/Money.tsx`) shows the estimate, "Estimated value", the exact settlement and a "What does this mean?" disclosure (button with `aria-expanded`/`aria-controls`) explaining digital dollars, the example rate and the test network. Confirmation sheets name the settlement asset. In real collections `EstimateLine` (`components/ui/Estimate.tsx`) always shows the rate date (WAT) and the provider's link with the estimate, or "Estimate unavailable" (D73).
 - Share links: `lib/share.ts` builds `/c/<code>` from `NEXT_PUBLIC_APP_ORIGIN` or the current origin, never an invented domain; a localhost link is flagged as reachable only on this device. Share cancellation is silent; other share or clipboard failures fall back to showing the link.
 - Motion: the feed settles once on load and the compare view fades; both are off under `prefers-reduced-motion`.
 
@@ -66,4 +66,4 @@ Prompt 19 (21 Dec): `npm run test:ui` repeats the overflow, heading, target size
 
 ## Organizer screens (Prompt 13C)
 
-Reuses existing components; additions in `styles/organizer.css`: four-step progress (`k-steps`), amount suggestion chips, collection cards (`k-ccard`, status badge plus one next action), filter control (`k-filters`), demonstration-controls panel (dashed amber, always labelled), WhatsApp preview. Actions sit at the end of the form, not in a sticky bar, so they never cover fields or the bottom navigation. Focus moves to the step heading on each step and to the first invalid field on error.
+Reuses existing components; additions in `styles/organizer.css`: four-step progress (`k-steps`), amount suggestion chips, collection cards (`k-ccard`, status badge plus one next action), three tabs with counts (`k-shelves`), choices with one sentence each (`k-choices`), demonstration-controls panel (dashed amber, always labelled), WhatsApp preview. Actions sit at the end of the form, not in a sticky bar, so they never cover fields or the bottom navigation. Focus moves to the step heading on each step and to the first invalid field on error.

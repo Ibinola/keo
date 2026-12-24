@@ -22,10 +22,11 @@ import { homeData } from '../../lib/home';
 export const metadata: Metadata = {
   title: { absolute: 'Keo: giving together' },
   description:
-    'Collect money together and keep everyone in the loop. Share one link, see contributions come in, and send the money to the person it is meant for. Test version on the Stellar test network.',
+    'Collect together for a group gift. Share one link, see contributions come in, and pay out only to the recipient who accepted. Test version on the Stellar test network.',
   openGraph: {
     title: 'Keo: giving together',
-    description: 'Collect money together. Keep everyone in the loop. Test version, no real money.',
+    description:
+      'Collect together. Only the person who accepted gets paid. Test version, no real money.',
     type: 'website',
   },
 };
@@ -39,17 +40,17 @@ export default function Home() {
           <div className="k-hero__copy">
             <p className="k-mk-eyebrow">Giving together.</p>
             <h1 id="hero-title" className="k-hero__title">
-              Collect money together.{' '}
+              Collect together.{' '}
               <span className="k-hero__title-line">
-                Keep everyone <span className="k-mark">in the loop.</span>
+                Only the person who accepted <span className="k-mark">gets paid.</span>
               </span>
             </h1>
             <p className="k-hero__lead">
-              Create a group collection, share one link and see contributions come in. When
-              you&apos;re ready, send the money to the person it&apos;s meant for.
+              Create a group collection, share one link and see contributions come in. The recipient
+              accepts before it opens, and the payout can go to nobody else.
             </p>
             <div className="k-row k-hero__actions">
-              <LinkButton href="/demo" iconEnd={ArrowRight}>
+              <LinkButton href="/start" iconEnd={ArrowRight}>
                 Try the demo
               </LinkButton>
               <LinkButton href="/create" variant="outline">
@@ -57,8 +58,8 @@ export default function Home() {
               </LinkButton>
             </div>
             <p className="k-hero__fine">
-              The demo uses made-up data and needs no account. A collection you start yourself runs
-              on the test network with test money.
+              No account needed. Until you sign in, everything is simulated in your browser.
+              Recorded test network payments are <Link href="/evidence">shown separately</Link>.
             </p>
           </div>
           <HeroDemo data={data} />
@@ -117,13 +118,14 @@ export default function Home() {
         <div className="k-container k-mk-split">
           <SectionHead
             id="fx-title"
-            title="Lagos and London, looking at the same collection."
+            title="Your group can see one shared collection, wherever they are."
             lead={
               <>
-                Benard in Lagos sees {data.minimum.estimates.NGN}. Assad in London sees{' '}
-                {data.minimum.estimates.GBP}. Both are the same {data.minimum.exact}. Local amounts
-                are estimates at a fixed example rate, not live exchange rates, and Keo does not pay
-                out naira.
+                People contributing from Nigeria or abroad see the same collection total and agreed
+                contribution. Keo collects test USDC. The naira and other currency figures on this
+                page are illustrative, at fixed example rates. A collection in your account shows
+                estimates at a daily rate, with its date and source. Neither is a bank or cash
+                payment.
               </>
             }
           />

@@ -10,14 +10,14 @@ import { TransactionBuilder, type Keypair, type Transaction, type xdr } from '@s
 import {
   applyEvent,
   withLease,
-  countSigned,
   getRequest,
   getRequestForSubmission,
   markResend,
   reconcileRequest,
+  signedLimitClearsAt,
   type Db,
 } from '@keo/db';
-import { KeoError, type TxRequest } from '@keo/shared';
+import { KeoError, RateLimitError, type TxRequest } from '@keo/shared';
 import type { ChainConfig } from './config';
 import { openEnvelope, sealEnvelope } from './envelope';
 import { TX_TIMEOUT_SECONDS, checkFee } from './policy';
@@ -45,11 +45,18 @@ export const SPONSORED_OPS = [
   'pot.release',
 ];
 
+/**
+ * Refuses a new sponsored step past either limit, naming the one that opens last. Checked before a
+ * passkey is asked for, again on approval, and once more under the signer's lease (`submit`), where
+ * no other request can be signed between the count and the signature.
+ */
 export async function checkSponsorLimits(db: Db, actorId: string): Promise<void> {
-  const mine = await countSigned(db, { actorId, operations: SPONSORED_OPS, hours: 24 });
-  if (mine >= SPONSOR_LIMITS.perActorPerDay) throw new KeoError('RATE_LIMITED');
-  const all = await countSigned(db, { operations: SPONSORED_OPS, hours: 24 });
-  if (all >= SPONSOR_LIMITS.perDay) throw new KeoError('RATE_LIMITED');
+  const { perActorPerDay, perDay } = SPONSOR_LIMITS;
+  const q = { operations: SPONSORED_OPS, hours: 24 };
+  const mine = await signedLimitClearsAt(db, { ...q, actorId, limit: perActorPerDay });
+  const all = await signedLimitClearsAt(db, { ...q, limit: perDay });
+  if (mine && (!all || mine >= all)) throw new RateLimitError('account', mine, perActorPerDay);
+  if (all) throw new RateLimitError('everyone', all, perDay);
 }
 
 // ---------------------------------------------------------------- coordination
@@ -90,11 +97,52 @@ export interface SubmitSpec {
 }
 
 /**
+ * The enforce-mode simulation every sponsored transaction passes: one operation, carrying exactly
+ * the expected authorization. Returns the unsigned transaction with its real total fee. Shared
+ * with the wallet affordability check, so both read the fee the same way.
+ */
+export async function simulateEnforced(
+  rpc: Pick<ChainRpc, 'simulate'>,
+  tx: Transaction,
+  auth: xdr.SorobanAuthorizationEntry[],
+): Promise<Transaction> {
+  const sim = await rpc.simulate(tx, 'enforce');
+  if (!sim.ok || !sim.assembled)
+    throw new KeoError('POLICY_REJECTED', `simulation failed: ${sim.ok ? 'no result' : sim.error}`);
+  const assembled = sim.assembled;
+  if (assembled.operations.length !== 1) throw new KeoError('POLICY_REJECTED', 'one operation');
+  const op = assembled.operations[0] as { auth?: xdr.SorobanAuthorizationEntry[] };
+  const got = (op.auth ?? []).map((a) => a.toXDR('base64')).join('|');
+  if (got !== auth.map((a) => a.toXDR('base64')).join('|'))
+    throw new KeoError('POLICY_REJECTED', 'authorization changed in simulation');
+  return assembled;
+}
+
+/**
  * Enforce-mode simulation, auth and fee checks, signing, persistence and the single first send.
  * The request must be `awaiting_authorization`. A refusal before signing cancels the request
  * (nothing was signed); everything after signing is resolved by reconciliation only.
  */
 export async function submit(deps: ChainDeps, spec: SubmitSpec): Promise<TxRequest> {
+  try {
+    return await signAndSend(deps, spec);
+  } catch (e) {
+    // Also covers a signer lease that never came free: an unsigned request must not stay open, or
+    // whatever waits for it (a collection, a wallet) waits forever. Refused once anything is signed.
+    await cancelUnsigned(deps.db, spec.requestId);
+    throw e;
+  }
+}
+
+/** Ends a request nothing was signed for. True when it did; a signed or final request is untouched. */
+export async function cancelUnsigned(db: Db, requestId: string): Promise<boolean> {
+  return applyEvent(db, requestId, { type: 'cancel' }).then(
+    () => true,
+    () => false,
+  );
+}
+
+function signAndSend(deps: ChainDeps, spec: SubmitSpec): Promise<TxRequest> {
   return serialised(deps.db, `signer:${spec.signer.publicKey()}`, async (lease) => {
     const current = await getRequest(deps.db, spec.requestId);
     if (current.status !== 'awaiting_authorization')
@@ -105,18 +153,7 @@ export async function submit(deps: ChainDeps, spec: SubmitSpec): Promise<TxReque
       assertActive(deps, treasury ? 'grants' : 'sponsorship');
       const source = await deps.rpc.sourceAccount(spec.signer.publicKey());
       const tx = spec.build(source);
-      const sim = await deps.rpc.simulate(tx, 'enforce');
-      if (!sim.ok || !sim.assembled)
-        throw new KeoError(
-          'POLICY_REJECTED',
-          `simulation failed: ${sim.ok ? 'no result' : sim.error}`,
-        );
-      assembled = sim.assembled;
-      if (assembled.operations.length !== 1) throw new KeoError('POLICY_REJECTED', 'one operation');
-      const op = assembled.operations[0] as { auth?: xdr.SorobanAuthorizationEntry[] };
-      const got = (op.auth ?? []).map((a) => a.toXDR('base64')).join('|');
-      if (got !== spec.auth.map((a) => a.toXDR('base64')).join('|'))
-        throw new KeoError('POLICY_REJECTED', 'authorization changed in simulation');
+      assembled = await simulateEnforced(deps.rpc, tx, spec.auth);
       if (assembled.source !== spec.signer.publicKey())
         throw new KeoError('POLICY_REJECTED', 'source account');
       checkFee(spec.maxFee, assembled.fee);
@@ -126,18 +163,25 @@ export async function submit(deps: ChainDeps, spec: SubmitSpec): Promise<TxReque
       // Fencing: the sequence was read under this lease; if it lapsed (a stalled process), another
       // holder may have used the same sequence, so stop before signing anything.
       if (!(await lease.stillHeld())) throw new KeoError('TRANSACTION_UNCERTAIN', 'lease lost');
+      // Two approvals that both passed the earlier check are counted here one after the other.
+      if (!treasury) await checkSponsorLimits(deps.db, current.actor);
       assembled.sign(spec.signer);
       // Persisted (sealed) before anything is sent; a crash after this is recovered by hash.
-      await applyEvent(deps.db, spec.requestId, {
-        type: 'signed',
-        envelope: sealEnvelope(deps.config.envelopeKey, spec.requestId, assembled.toXDR()),
-        hash: hashHex(assembled),
-        maxTime,
-        at: deps.now(),
-      });
+      // A payment into a collection is refused here once it is paused or closed (D72, D76).
+      await applyEvent(
+        deps.db,
+        spec.requestId,
+        {
+          type: 'signed',
+          envelope: sealEnvelope(deps.config.envelopeKey, spec.requestId, assembled.toXDR()),
+          hash: hashHex(assembled),
+          maxTime,
+          at: deps.now(),
+        },
+        () => new Date(deps.now() * 1000),
+      );
     } catch (e) {
-      // Nothing signed was stored: the request ends here and a new approval is needed.
-      await applyEvent(deps.db, spec.requestId, { type: 'cancel' }).catch(() => undefined);
+      // Nothing signed was stored: `submit` ends the request and a new approval is needed.
       if (e instanceof KeoError) throw e;
       throw new KeoError('CHAIN_UNAVAILABLE', msg(e));
     }

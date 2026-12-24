@@ -3,23 +3,25 @@
 // automated evidence only; it is NOT real-device (Touch ID) evidence.
 //
 // Usage: npm run build && npm run test:e2e   (needs Google Chrome; starts its own server on
-// port 3200 (or KEO_E2E_PORT) with a throwaway database at .local/e2e, removed before and after the run).
+// port 3200 (or KEO_E2E_PORT) with its own new database in .local, removed after the run).
 //
 // Offline by default: the chain secrets are blanked, so every network step must fail closed.
 // KEO_E2E_TESTNET=1 (with FEE_SPONSOR_SECRET, KEO_ENVELOPE_KEY and, only with KEO_E2E_GRANT=refused
 // or confirmed, TEST_FUNDS_TREASURY_SECRET in the environment; otherwise the treasury is blanked) also runs the real Stellar Testnet journey:
 // wallets, invitation, acceptance, check code, revocation, activation and a self-collection.
-import { spawn } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { createDemoDatabase } from '../../../scripts/demo-db.mjs';
+import { portIsFree } from '../../../scripts/demo-env.mjs';
+import { startRates } from './rates.mjs';
+import { BROWSER, startServer, withCleanup } from './suite-process.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const WEB = resolve(ROOT, 'apps', 'web');
 const PORT = Number(process.env.KEO_E2E_PORT ?? 3200); // override when 3200 is taken
 const BASE = `http://localhost:${PORT}`;
-const DB_DIR = '.local/e2e';
 // Optional: run the app server on PostgreSQL (the hosted engine, D55) instead of PGlite. A fresh
 // throwaway database is created on that server for this run and dropped afterwards.
 const PG_URL = process.env.KEO_E2E_DATABASE_URL ?? '';
@@ -34,14 +36,15 @@ async function pgAdmin(sql) {
     await c.end();
   }
 }
-const PG_DB = `keo_e2e_${Date.now().toString(36)}`;
+const PG_DB = `keo_e2e_${randomBytes(8).toString('hex')}`;
 const TESTNET = process.env.KEO_E2E_TESTNET === '1';
 const evidence = [];
 const results = [];
 let serverLog = '';
 
-function startServer() {
-  const child = spawn(
+let rates; // the stand-in exchange rate provider
+function startKeo(dir) {
+  const server = startServer(
     resolve(ROOT, 'node_modules', '.bin', 'next'),
     ['start', '-p', String(PORT)],
     {
@@ -50,8 +53,10 @@ function startServer() {
         ...process.env,
         NODE_ENV: 'production',
         KEO_APP_ENV: 'local',
-        KEO_PGLITE_DIR: DB_DIR,
+        KEO_PGLITE_DIR: dir,
         KEO_WEBAUTHN_ORIGINS: BASE,
+        KEO_RATES: 'on',
+        KEO_RATES_URL: rates.url,
         DATABASE_URL: pgDatabaseUrl,
         KEO_DATABASE_TLS: pgDatabaseUrl ? 'off' : '',
         ...(TESTNET
@@ -63,55 +68,25 @@ function startServer() {
           : { FEE_SPONSOR_SECRET: '', TEST_FUNDS_TREASURY_SECRET: '', KEO_ENVELOPE_KEY: '' }),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
-      detached: true, // own process group, so stop() also ends next-server's child process
     },
   );
-  child.stdout.on('data', (d) => (serverLog += d));
-  child.stderr.on('data', (d) => (serverLog += d));
-  return child;
+  for (const s of [server.child.stdout, server.child.stderr]) s.on('data', (d) => (serverLog += d));
+  return server;
 }
 
-async function waitUp() {
-  for (let i = 0; i < 120; i++) {
-    try {
-      const r = await fetch(`${BASE}/api/health`);
-      if (r.ok) return;
-    } catch {
-      /* not yet */
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error('server did not start');
-}
-
-async function stop(child) {
-  if (child.exitCode !== null) return;
-  const exited = new Promise((r) => child.once('exit', () => r('exited')));
-  process.kill(-child.pid, 'SIGTERM');
-  // next start may keep serving open keep-alive connections after SIGTERM (seen on Linux CI).
-  // After 10 s the process group is killed: a restart after a hard stop must still keep the data.
-  const how = await Promise.race([
-    exited,
-    new Promise((r) => setTimeout(() => r('timeout'), 10_000)),
-  ]);
-  if (how === 'timeout') {
+/**
+ * Stops the server before a restart. `next start` may keep serving open keep-alive connections
+ * after SIGTERM (seen on Linux CI); it is then killed: a restart must still keep the data.
+ */
+async function stopForRestart(server) {
+  if ((await server.stop()) === 'killed')
     console.log('  (server did not stop within 10 s of SIGTERM; killed)');
-    process.kill(-child.pid, 'SIGKILL');
-    await exited;
-  }
-  // Wait until the port is free so a restart never talks to the old process.
-  for (let i = 0; i < 40; i++) {
-    try {
-      await fetch(`${BASE}/api/health`);
-    } catch {
-      // Port closed; give the old process time to release the embedded database (PGlite is
-      // single-process: two servers must never open the same directory at once).
-      await new Promise((r) => setTimeout(r, 2000));
-      return;
-    }
+  for (let i = 0; !(await portIsFree(PORT)); i++) {
+    if (i > 40) throw new Error('old server still answering');
     await new Promise((r) => setTimeout(r, 250));
   }
-  throw new Error('old server still answering');
+  // PGlite is single-process: two servers must never open the same directory at once.
+  await new Promise((r) => setTimeout(r, 2000));
 }
 
 async function step(name, fn) {
@@ -203,6 +178,18 @@ const draftBody = (id, title) => ({
   },
 });
 
+/** A draft as saved after its organizer saw the test USDC figures, and those figures (D73). */
+const withFigures = async (page, draft) => {
+  const { type, currency, amount, goal, expectedMembers } = draft.input;
+  const r = await call(page, '/api/drafts/figures', 'POST', {
+    ...{ type, currency, amount, goal, expectedMembers },
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const { rate, amountBase, goalBase } = r.body;
+  draft.input.rateId = rate.id;
+  return { draft, confirmed: { amountBase, goalBase } };
+};
+
 // Clicks "Check now" with the check request held back, so the busy state is observed
 // deterministically (no fixed waits): the status line names the check, every other panel action
 // is disabled, and once the response arrives the panel reports ready again.
@@ -216,6 +203,8 @@ async function checkNow(page, T = 150_000) {
   };
   await page.route('**/api/collections/*/contributions', handler);
   try {
+    if (!(await page.getByRole('button', { name: 'Check now' }).isVisible()))
+      await page.getByText('Verification details').click();
     await page.getByRole('button', { name: 'Check now' }).first().click();
     const panel = page.locator('[data-panel-state]').first();
     await page.locator('[data-panel-state="busy"]').first().waitFor({ timeout: T });
@@ -262,28 +251,45 @@ async function noOverflow(page, path) {
   await page.setViewportSize({ width: 1280, height: 900 });
 }
 
+const shoot = (page, name) =>
+  process.env.KEO_E2E_SHOTS
+    ? page.screenshot({ path: `${process.env.KEO_E2E_SHOTS}/${name}.png`, fullPage: true })
+    : null;
+
 // ------------------------------------------------------------------ run
-rmSync(resolve(ROOT, DB_DIR), { recursive: true, force: true });
-if (PG_URL) {
-  await pgAdmin(`create database ${PG_DB}`);
-  const u = new URL(PG_URL);
-  u.pathname = `/${PG_DB}`;
-  pgDatabaseUrl = u.toString();
-  console.log('database: PostgreSQL (throwaway database for this run)');
-}
-try {
-  await fetch(`${BASE}/api/health`);
-  throw new Error(`port ${PORT} is already in use; stop that server first`);
-} catch (e) {
-  if (String(e?.message).startsWith('port')) throw e;
-}
-let server = startServer();
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
-try {
-  await waitUp();
+if (!(await portIsFree(PORT))) throw new Error(`port ${PORT} is already in use; set KEO_E2E_PORT`);
+await withCleanup(async (own) => {
+  const db = createDemoDatabase(ROOT, PORT, undefined, 'e2e');
+  own(db.remove, db.remove);
+  if (PG_URL) {
+    // `create database` fails on a name that exists, so only a database made here is ever dropped.
+    let made = false;
+    const creating = pgAdmin(`create database ${PG_DB}`).then(() => (made = true));
+    own(async () => {
+      await creating.catch(() => undefined);
+      if (made) await pgAdmin(`drop database if exists ${PG_DB} with (force)`);
+    });
+    await creating;
+    const u = new URL(PG_URL);
+    u.pathname = `/${PG_DB}`;
+    pgDatabaseUrl = u.toString();
+    console.log('database: PostgreSQL (throwaway database for this run)');
+  }
+  rates = await startRates();
+  own(rates.close);
+  const start = () => {
+    const s = startKeo(db.dir);
+    own(s.stop, s.kill);
+    return s;
+  };
+  let server = start();
+  const browser = await chromium.launch({ ...BROWSER, headless: true });
+  own(() => browser.close());
+  await server.ready(`${BASE}/api/health`);
   const dorcas = await person(browser);
   const { page } = dorcas;
   let draftCollection = null;
+  let confirmed = null;
 
   await step('public routes and the demo work signed out', async () => {
     for (const path of ['/', '/how-it-works', '/faq', '/demo', '/c/demo-wedding', '/sign-in']) {
@@ -291,7 +297,7 @@ try {
       assert.equal(r.status(), 200, path);
     }
     await page.goto('/home');
-    await page.getByText('Demo user · made-up examples').waitFor();
+    await page.getByText('Simulated · made-up examples').waitFor();
   });
 
   await step(
@@ -366,19 +372,19 @@ try {
   });
 
   await step('an account draft is saved to the account and shown in its collections', async () => {
-    const r = await call(page, '/api/drafts', 'POST', {
-      draft: draftBody('e2ewed01', "Nafiu's wedding"),
-    });
+    const seen = await withFigures(page, draftBody('e2ewed01', "Nafiu's wedding"));
+    confirmed = seen.confirmed;
+    const r = await call(page, '/api/drafts', 'POST', { draft: seen.draft });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     const r2 = await call(page, '/api/drafts', 'POST', {
       draft: draftBody('e2ewed02', 'Choir travel fund'),
     });
     assert.equal(r2.status, 201);
-    await page.goto('/collections');
+    await page.goto('/collections?tab=drafts');
     await page.getByText("Nafiu's wedding").first().waitFor();
     await page.getByText('Saved to your Keo account.').waitFor();
     // The account view never mixes in the demonstration examples.
-    assert.equal(await page.getByText('Demo user · made-up examples').count(), 0);
+    assert.equal(await page.getByText('Simulated · made-up examples').count(), 0);
     await page.goto('/create');
     await page.getByRole('heading', { level: 1 }).waitFor();
   });
@@ -386,15 +392,23 @@ try {
   await step(
     'locking terms creates a collection record owned by the account (off-chain only)',
     async () => {
-      const r = await call(page, '/api/drafts/e2ewed01/lock', 'POST', { expectedRevision: 1 });
+      const lock = (figures) =>
+        call(page, '/api/drafts/e2ewed01/lock', 'POST', { expectedRevision: 1, ...figures });
+      // ₦2,000 at the made-up 1,500.50 naira to the dollar, rounded up.
+      assert.deepEqual(confirmed, { amountBase: '13328891', goalBase: null });
+      for (const wrong of [{}, { confirmed: { amountBase: '12500000', goalBase: null } }]) {
+        const refused = await lock(wrong);
+        assert.deepEqual([refused.status, refused.body.error.code], [409, 'RATE_REVIEW']);
+      }
+      const r = await lock({ confirmed });
       assert.equal(r.status, 200, JSON.stringify(r.body));
       assert.equal(r.body.ok, true);
       draftCollection = r.body.collectionId;
       const res = await page.goto(`/collections/${draftCollection}`);
       assert.equal(res.status(), 200, page.url());
-      await page.getByText('Terms locked').first().waitFor();
+      await page.getByText('Awaiting recipient').first().waitFor();
       if (!TESTNET) await page.getByText('Nothing has been sent').first().waitFor();
-      const again = await call(page, '/api/drafts/e2ewed01/lock', 'POST', { expectedRevision: 1 });
+      const again = await lock({ confirmed });
       assert.equal(again.body.collectionId, draftCollection, 'idempotent');
     },
   );
@@ -450,7 +464,7 @@ try {
     assert.equal((await yusuf.page.goto(`/collections/${draftCollection}`)).status(), 404);
     await amina.page.goto(`/invite#${again.body.token}`);
     await amina.page.getByRole('button', { name: 'Decline' }).click();
-    await amina.page.waitForURL((u) => u.pathname === '/collections');
+    await amina.page.getByRole('heading', { name: 'You declined this invitation' }).waitFor();
     assert.equal((await amina.page.goto(`/collections/${draftCollection}`)).status(), 404);
     await yusuf.context.close();
     await amina.context.close();
@@ -464,35 +478,215 @@ try {
       await page.getByRole('button', { name: 'Save draft' }).click();
       await page.waitForURL((u) => u.searchParams.has('draft'));
       await page.getByText('Saved to your Keo account', { exact: true }).waitFor();
-      await page.goto('/collections');
+      await page.goto('/collections?tab=drafts');
       await page.getByText('Ward thanksgiving').first().waitFor();
       const r = await call(page, '/api/drafts', 'POST', {
         draft: draftBody('e2ewed03', 'Youth retreat'),
       });
       assert.equal(r.status, 201);
       await page.goto('/create?draft=e2ewed03&step=4');
+      const reviewCards = page.locator('.k-create .k-review');
+      const firstCard = reviewCards.first();
+      const cardIdentity = await firstCard.evaluate((el) => el);
+      await page.locator('[name="acknowledged"]').check();
+      assert.equal(await firstCard.evaluate((el) => el), cardIdentity);
+      await page.locator('[name="acknowledged"]').uncheck();
+      assert.equal(await firstCard.evaluate((el) => el), cardIdentity);
+      await page.locator('[name="acknowledged"]').check();
       await page.getByRole('button', { name: 'Lock terms and save' }).click();
       await page.waitForURL((u) => /^\/collections\/[0-9a-f-]{36}$/.test(u.pathname));
       await page.getByRole('heading', { name: 'Youth retreat' }).waitFor();
-      await page.getByText('Terms locked').first().waitFor();
+      await page.getByText('Awaiting recipient').first().waitFor();
     },
   );
 
   await step('the draft and session survive a server restart', async () => {
-    await stop(server);
-    server = startServer();
-    await waitUp();
-    await page.goto('/collections');
+    await stopForRestart(server);
+    server = start();
+    await server.ready(`${BASE}/api/health`);
+    await page.goto('/collections?tab=drafts');
     await page.getByText('Choir travel fund').waitFor();
+    await page.getByRole('tab', { name: /^Active/ }).click();
     await page.getByText("Nafiu's wedding").first().waitFor();
   });
+
+  await step(
+    'changing your mind: cancel the invitation, copy, receive it yourself, cancel the old one',
+    async () => {
+      const act = (id, path, body) => call(page, `/api/collections/${id}/${path}`, 'POST', body);
+      const seen = await withFigures(page, draftBody('e2ewed04', 'Thanksgiving dinner'));
+      const r = await call(page, '/api/drafts', 'POST', { draft: seen.draft });
+      assert.equal(r.status, 201);
+      const lock = await call(page, '/api/drafts/e2ewed04/lock', 'POST', {
+        expectedRevision: 1,
+        confirmed: seen.confirmed,
+      });
+      const old = lock.body.collectionId;
+      if (TESTNET) {
+        const invite = await act(old, 'chain', { action: 'invite' });
+        assert.equal(invite.status, 200);
+        assert.equal((await act(old, 'chain', { action: 'cancel-invite' })).status, 200);
+      }
+      await page.goto(`/collections/${old}`);
+      await page.getByRole('button', { name: 'Duplicate and edit' }).click();
+      await page.waitForURL((u) => u.searchParams.get('copied') === '1');
+      await page.getByText('This is a new copy').waitFor();
+      assert.equal(await page.locator('[name="title"]').inputValue(), 'Thanksgiving dinner');
+      const id = new URL(page.url()).searchParams.get('draft');
+      const all = (await call(page, '/api/drafts')).body.drafts;
+      const mine = all.find((d) => d.id === id);
+      assert.equal(mine.state, 'draft');
+      assert.deepEqual([mine.input.deadlineLocal, mine.input.recipientName], ['', '']);
+
+      // Cancel the original for good, with a confirmation, and find it in History.
+      await page.goto(`/collections/${old}`);
+      await page.getByRole('button', { name: 'Cancel collection' }).click();
+      await page.getByRole('button', { name: 'Keep it' }).click();
+      assert.equal(await page.getByText('Cancelled', { exact: true }).count(), 0);
+      await page.getByRole('button', { name: 'Cancel collection' }).click();
+      await page.getByRole('button', { name: 'Yes, cancel it' }).click();
+      await page.getByText('Cancelled', { exact: true }).waitFor();
+      const again = await act(old, 'chain', { action: 'cancel-collection' });
+      assert.deepEqual([again.status, again.body.cancelled], [200, false]);
+      const invite = await act(old, 'chain', { action: 'invite' });
+      assert.equal(invite.status, 409, JSON.stringify(invite.body));
+
+      // Put it away, reload, and bring it back.
+      await page.getByRole('button', { name: 'Archive', exact: true }).click();
+      await page.getByRole('button', { name: 'Restore', exact: true }).waitFor();
+      await page.goto('/collections?tab=history');
+      await page.getByRole('heading', { name: 'Archived' }).waitFor();
+      await page.getByRole('link', { name: /^Thanksgiving dinner, Cancelled/ }).click();
+      await page.getByRole('button', { name: 'Restore', exact: true }).click();
+      await page.getByRole('button', { name: 'Archive', exact: true }).waitFor();
+      const live = await act(draftCollection, 'archive', { archived: true });
+      assert.equal(live.status, 409, 'an unfinished collection cannot be put away');
+    },
+  );
+
+  await step(
+    'daily rate: an outage keeps what was typed; a switch shows the new amounts first; the lock keeps them',
+    async () => {
+      // A draft from before daily rates, in euros and already ticked.
+      const old = draftBody('e2erate01', 'Lagos to Berlin');
+      Object.assign(old.input, { currency: 'EUR', amount: '10', goal: '450.50' });
+      assert.equal((await call(page, '/api/drafts', 'POST', { draft: old })).status, 201);
+      const figures = '**/api/drafts/figures';
+      await page.route(figures, (route) =>
+        route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: { code: 'RATE_UNAVAILABLE', message: 'No rate.' } }),
+        }),
+      );
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto('/create?draft=e2erate01&step=2');
+      await page.getByText('Estimate unavailable').first().waitFor();
+      const amount = page.locator('[name="amount"]');
+      const goal = page.locator('[name="goal"]');
+      assert.deepEqual([await amount.inputValue(), await goal.inputValue()], ['10', '450.50']);
+      await shoot(page, 'rates-unavailable');
+      await page.unroute(figures);
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await page.getByText('Check the new figures').waitFor();
+      await page.getByText(`Rate of ${rates.day} (WAT)`).first().waitFor();
+      await page.getByRole('link', { name: 'Rates By Exchange Rate API' }).first().waitFor();
+      await shoot(page, 'rates-old-draft');
+
+      // The proposal comes first. Keeping euros changes nothing; converting applies what was shown.
+      const pick = () => page.locator('label[for="currency-NGN"]').click();
+      await pick();
+      await page.getByText('Change from EUR to NGN?').waitFor();
+      await page.getByText('₦16,672.22', { exact: true }).waitFor();
+      await page.getByText('₦751,083.61', { exact: true }).waitFor();
+      assert.equal(await amount.inputValue(), '10');
+      await shoot(page, 'rates-switch');
+      await page.getByRole('button', { name: 'Keep EUR' }).click();
+      assert.equal(await amount.inputValue(), '10');
+
+      // Too large in naira: said for that entry, nothing can be applied, and nothing typed is lost.
+      // The second goal would not even fit the database once converted.
+      for (const large of ['900000000', '90000000000000']) {
+        await goal.fill(large);
+        await pick();
+        await page
+          .getByText('Goal: too large in NGN. The most Keo accepts is ₦1,000,000,000.')
+          .waitFor();
+        assert.equal(await page.getByRole('button', { name: 'Convert my amounts' }).count(), 0);
+        assert.deepEqual([await amount.inputValue(), await goal.inputValue()], ['10', large]);
+        if (large.length < 10) await shoot(page, 'rates-too-large');
+        await page.getByRole('button', { name: 'Keep EUR' }).click();
+        assert.deepEqual([await amount.inputValue(), await goal.inputValue()], ['10', large]);
+      }
+      // A goal kept from another type is not dropped by a switch either.
+      await page.locator('label').filter({ hasText: 'Fixed' }).first().click();
+      await pick();
+      await page.getByText('Goal (not used by this type): too large in NGN.').waitFor();
+      await page.getByRole('button', { name: 'Keep EUR' }).click();
+      await page.locator('label').filter({ hasText: 'Minimum' }).first().click();
+      assert.equal(await goal.inputValue(), '90000000000000');
+      await goal.fill('450.50');
+      await pick();
+      await page.getByRole('button', { name: 'Convert my amounts' }).click();
+      assert.deepEqual(
+        [await amount.inputValue(), await goal.inputValue()],
+        ['16672.22', '751083.61'],
+      );
+      await page
+        .getByText(/11\.1111097/)
+        .first()
+        .waitFor();
+
+      // The tick given for other figures is gone. A lock with figures the server does not have is
+      // refused, and says so; the right ones are then confirmed.
+      await page.getByRole('button', { name: 'Continue' }).click();
+      await page.waitForURL((u) => u.searchParams.get('step') === '3');
+      await page.getByRole('button', { name: 'Continue' }).click();
+      await page.waitForURL((u) => u.searchParams.get('step') === '4');
+      const tick = page.locator('[name="acknowledged"]');
+      assert.equal(await tick.isChecked(), false);
+      await page
+        .getByText(/11\.1111097/)
+        .first()
+        .waitFor();
+      await shoot(page, 'rates-review');
+      const finish = page.getByRole('button', { name: /^Lock/ });
+      const lockUrl = '**/api/drafts/*/lock';
+      await page.route(lockUrl, (route) =>
+        route.continue({
+          postData: JSON.stringify({
+            ...route.request().postDataJSON(),
+            confirmed: { amountBase: '1', goalBase: '1' },
+          }),
+        }),
+      );
+      await tick.check({ force: true });
+      await finish.click();
+      await page.getByText('Nothing was locked.').first().waitFor();
+      assert.equal(await tick.isChecked(), false);
+      await page.unroute(lockUrl);
+      await page
+        .getByText(/11\.1111097/)
+        .first()
+        .waitFor();
+      await tick.check({ force: true });
+      await finish.click();
+      await page.waitForURL((u) => u.pathname.startsWith('/collections/'));
+      await page.getByText('Entered by the organizer').waitFor();
+      await page.getByText('₦16,672.22').first().waitFor();
+      await shoot(page, 'rates-locked');
+      await noOverflow(page, new URL(page.url()).pathname);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      assert.equal(rates.asked(), 1, 'one provider answer served the whole run');
+    },
+  );
 
   await step('sign out ends the session and clears account data from the screen', async () => {
     await page.goto('/profile');
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await page.waitForURL((u) => u.pathname === '/sign-in');
     await page.goto('/home');
-    await page.getByText('Demo user · made-up examples').waitFor();
+    await page.getByText('Simulated · made-up examples').waitFor();
     assert.equal(await page.getByText('Choir travel fund').count(), 0);
     const api = await call(page, '/api/drafts');
     assert.equal(api.status, 401);
@@ -505,6 +699,7 @@ try {
     async () => {
       await signIn(dorcas, '/collections');
       assert.equal(new URL(page.url()).pathname, '/collections');
+      await page.getByRole('tab', { name: /^Drafts/ }).click();
       await page.getByText('Choir travel fund').waitFor();
       await page.goto('/home');
       await page.getByRole('heading', { name: /, Dorcas$/ }).waitFor();
@@ -557,8 +752,18 @@ try {
       expectedRevision: 1,
     });
     assert.equal(lock.status, 404);
+    // Cancelling, copying and archiving someone else's collection look like it does not exist.
+    for (const [path, body] of [
+      ['chain', { action: 'cancel-collection' }],
+      ['chain', { action: 'cancel-invite' }],
+      ['duplicate', { draftId: 'stolencopy1' }],
+      ['archive', { archived: true }],
+    ]) {
+      const r = await call(yusuf.page, `/api/collections/${draftCollection}/${path}`, 'POST', body);
+      assert.equal(r.status, 404, `${path}: ${JSON.stringify(r.body)}`);
+    }
     await yusuf.context.close();
-    await page.goto('/collections');
+    await page.goto('/collections?tab=drafts');
     await page.getByText('Choir travel fund').waitFor();
     assert.equal(await page.getByText('Hijacked').count(), 0);
   });
@@ -657,12 +862,12 @@ try {
     await step(
       'testnet: invite, accept, check code, revoke (D34), accept again, open',
       async () => {
-        const d = await call(org.page, '/api/drafts', 'POST', {
-          draft: draftBody('e2elive1', 'Live wedding'),
-        });
+        const seen = await withFigures(org.page, draftBody('e2elive1', 'Live wedding'));
+        const d = await call(org.page, '/api/drafts', 'POST', { draft: seen.draft });
         assert.equal(d.status, 201);
         const l = await call(org.page, '/api/drafts/e2elive1/lock', 'POST', {
           expectedRevision: 1,
+          confirmed: seen.confirmed,
         });
         live = l.body.collectionId;
         const inv = await call(org.page, `/api/collections/${live}/chain`, 'POST', {
@@ -707,7 +912,7 @@ try {
         await org.page.getByLabel('Check code').fill(code);
         await org.page.getByRole('button', { name: 'Confirm code' }).click();
         await passkeyStep(org, live, 'Review and open', 'Open with passkey');
-        await org.page.getByText('Open on the test network').waitFor({ timeout: T });
+        await org.page.getByText('Opened on the test network').waitFor({ timeout: T });
         const p = await progress(org, live);
         assert.equal(p.state, 'active');
         evidence.push(['pot', p.potAddress, p.createdTxHash]);
@@ -726,7 +931,7 @@ try {
             await p.page.setViewportSize({ width, height: 1000 });
             await p.page.goto(path);
             await p.page
-              .getByText(path === '/profile' ? 'Ready' : 'Open on the test network')
+              .getByText(path === '/profile' ? 'Ready' : 'Opened on the test network')
               .first()
               .waitFor({ timeout: T });
             const name = path === '/profile' ? 'profile' : 'active';
@@ -744,15 +949,19 @@ try {
       if (Date.now() < selfStart) await org.page.waitForTimeout(selfStart - Date.now());
       const d = draftBody('e2eself1', 'My own fund');
       d.input.recipientKind = 'self';
-      await call(org.page, '/api/drafts', 'POST', { draft: d });
-      const l = await call(org.page, '/api/drafts/e2eself1/lock', 'POST', { expectedRevision: 1 });
+      const seen = await withFigures(org.page, d);
+      await call(org.page, '/api/drafts', 'POST', { draft: seen.draft });
+      const l = await call(org.page, '/api/drafts/e2eself1/lock', 'POST', {
+        expectedRevision: 1,
+        confirmed: seen.confirmed,
+      });
       assert.equal(l.body.ok, true, JSON.stringify(l.body));
       const id = l.body.collectionId;
       selfCollectionId = id;
       await passkeyStep(org, id, 'Review and accept', 'Approve with passkey');
       await org.page.getByRole('button', { name: 'Review and open' }).waitFor({ timeout: T });
       await passkeyStep(org, id, 'Review and open', 'Open with passkey');
-      await org.page.getByText('Open on the test network').waitFor({ timeout: T });
+      await org.page.getByText('Opened on the test network').waitFor({ timeout: T });
       const p = await progress(org, id);
       assert.equal(p.state, 'active');
       const accepted = p.requests.find(
@@ -771,8 +980,8 @@ try {
       const card = org.page.locator('section, div').filter({
         has: org.page.getByRole('heading', { name: 'Send to the recipient' }),
       });
-      // Before any check the panel shows no amount and offers no sending.
-      await org.page.getByText('Use “Check now” above to see what can be sent.').waitFor();
+      // Opening the page verifies the collection without asking the organizer to click.
+      await org.page.getByText('In the collection now').waitFor({ timeout: T });
       assert.equal(await org.page.getByRole('button', { name: 'Review sending' }).count(), 0);
       await checkNow(org.page);
       await org.page.getByText('In the collection now').waitFor({ timeout: T });
@@ -911,13 +1120,7 @@ try {
     ])
       await noOverflow(page, path);
   });
-} finally {
-  await browser.close();
-  await stop(server);
-  rmSync(resolve(ROOT, DB_DIR), { recursive: true, force: true });
-  if (pgDatabaseUrl)
-    await pgAdmin(`drop database if exists ${PG_DB} with (force)`).catch(() => undefined);
-}
+});
 
 if (evidence.length) {
   console.log('\nTestnet evidence (public identifiers):');

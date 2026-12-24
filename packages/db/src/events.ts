@@ -311,6 +311,19 @@ export interface StreamState extends StoredCursor {
   updatedAt: string;
 }
 
+/**
+ * True when part of the stream's own range was lost. A recorded gap says only "the network no longer
+ * held ledgers before G". It matters only if G is after the stream's start ledger, which is fixed by
+ * a database trigger: a pot has no payments before its own creation, so a gap that ends at or before
+ * it covers nothing. Balances play no part in this. An unknown start fails closed.
+ */
+export const missingHistory = (s: Pick<StreamState, 'startLedger' | 'gapBeforeLedger'>): boolean =>
+  s.gapBeforeLedger !== null && (s.startLedger === null || s.gapBeforeLedger > s.startLedger);
+
+/** The first ledger the stream still has to read: everything of its range before it is stored. */
+export const nextLedger = (s: Pick<StoredCursor, 'lastLedger' | 'coveredLedger'>): number =>
+  Math.max(s.lastLedger, (s.coveredLedger ?? 0) + 1);
+
 /** Full stream state for the indexer and reconciliation (getCursor keeps the legacy shape). */
 export async function getStream(
   db: Db,
@@ -363,17 +376,29 @@ export async function openStream(
 /**
  * The stored position is older than the RPC retains: the stream restarts at the oldest retained
  * ledger and the gap is recorded (and audited). The missing range is never guessed; reconciliation
- * reports a history gap for the stream from then on.
+ * reports a history gap for the stream from then on. Returns false, and changes nothing, when the
+ * stream has already read everything before `gapBeforeLedger`: then no ledger was lost.
  */
 export async function recordStreamGap(
   db: Db,
   p: { network: 'testnet'; stream: string; gapBeforeLedger: number },
-): Promise<void> {
-  await db.transaction(async (tx) => {
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const row = (
+      await tx.query<{ last_ledger: unknown; covered_ledger: unknown }>(
+        'select last_ledger, covered_ledger from indexer_cursors where network = $1 and stream = $2 for update',
+        [p.network, p.stream],
+      )
+    )[0];
+    if (!row) return false;
+    const next = nextLedger({
+      lastLedger: Number(row.last_ledger),
+      coveredLedger: row.covered_ledger === null ? null : Number(row.covered_ledger),
+    });
+    if (p.gapBeforeLedger <= next) return false;
     await tx.query(
       `update indexer_cursors set gap_before_ledger = greatest(coalesce(gap_before_ledger, 0), $3),
-         last_ledger = greatest(last_ledger, $3), last_event_id = case when last_ledger < $3 then null else last_event_id end,
-         rpc_cursor = null, updated_at = now()
+         last_ledger = $3, last_event_id = null, rpc_cursor = null, updated_at = now()
         where network = $1 and stream = $2`,
       [p.network, p.stream, p.gapBeforeLedger],
     );
@@ -381,8 +406,33 @@ export async function recordStreamGap(
       action: 'indexer.history_gap',
       subjectType: 'stream',
       subjectId: p.stream,
-      details: { gapBeforeLedger: p.gapBeforeLedger },
+      details: { gapBeforeLedger: p.gapBeforeLedger, firstMissingLedger: next },
     });
+    return true;
+  });
+}
+
+/**
+ * Writes down, once per recorded value, that a gap flag was read as covering none of the stream's
+ * own ledgers. The flag itself is never cleared or changed.
+ */
+export async function auditEmptyGap(db: Db, s: StreamState): Promise<void> {
+  if (s.gapBeforeLedger === null || missingHistory(s)) return;
+  const seen = await db.query(
+    `select 1 from audit_log where action = 'indexer.gap_outside_stream' and subject_id = $1
+        and details->>'gapBeforeLedger' = $2 limit 1`,
+    [s.stream, String(s.gapBeforeLedger)],
+  );
+  if (seen.length) return;
+  await audit(db, {
+    action: 'indexer.gap_outside_stream',
+    subjectType: 'stream',
+    subjectId: s.stream,
+    details: {
+      gapBeforeLedger: s.gapBeforeLedger,
+      startLedger: s.startLedger,
+      coveredLedger: s.coveredLedger,
+    },
   });
 }
 

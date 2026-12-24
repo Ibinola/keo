@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 155" style="background:#d6f4de" aria-label="A bright amber gift with a coral lid and cream ribbon, sparkling under the sun">
+<circle cx="280" cy="60" r="44" fill="#ffb64b"/>
+<path fill="#96d9ac" d="M0 88Q80 35 197 95T380 66V155H0"/>
+<path fill="#238461" d="M0 98Q86 68 165 110T380 75V155H0"/>
+<defs><g fill="#10543d" id="palm"><path d="M41 129Q54 85 35 45Q65 76 55 130M35 45Q-1 37 0 70Q9 54 35 45Q7 66 28 91Q24 64 35 45Q58 53 74 76Q75 47 35 45Q61 31 84 45Q63 18 35 45Q36 17 2 10Q29 31 35 45"/></g></defs>
+<use href="#palm"/><use href="#palm" transform="translate(378 34) scale(-.73 .73)"/>
+<path d="M0 132Q160 109 380 127V155H0" fill="#10543d"/>
+<path d="M79 7l18 6-14 15M186 24h19l-9 18M294 12l19-5-5 21" fill="#ff7462"/><path d="M114 17l18 3-13 18M223 23l18-2-6 19" fill="#ffb726"/>
+<g stroke="#103d32" stroke-width="2.5" stroke-linejoin="round">
+<rect x="150" y="86" width="80" height="46" fill="#ffbf39"/>
+<rect x="144" y="72" width="92" height="16" fill="#ff7462"/>
+<rect x="186" y="72" width="8" height="60" fill="#fff9e6" stroke-width="1.5"/>
+<path fill="#fff9e6" d="M190 72C178 52 158 48 154 58C152 66 170 70 190 72Z"/>
+<path fill="#fff9e6" d="M190 72C202 52 222 48 226 58C228 66 210 70 190 72Z"/>
+<path fill="none" stroke="#ff9069" stroke-width="2" d="M160 96L170 124M212 96L202 124"/>
+</g>
+<path fill="#fff9e6" stroke="#103d32" stroke-width="1.5" d="M104 48l4 10 10 4-10 4-4 10-4-10-10-4 10-4z"/>
+<path fill="#fff9e6" stroke="#103d32" stroke-width="1.5" d="M62 34l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>
+<path fill="#fff9e6" stroke="#103d32" stroke-width="1.5" d="M250 110l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>
+<path fill="none" stroke="#103d32" stroke-width="2.5" stroke-linecap="round" d="M40 74q7-7 14 0q7-7 14 0"/>
+<g fill="#ff7462" stroke="#103d32" stroke-width="1.5"><circle cx="128" cy="130" r="4"/><circle cx="240" cy="36" r="3"/></g>
+<g fill="#fff8cf"><circle cx="330" cy="108" r="3"/><circle cx="120" cy="30" r="2.5"/></g>
+</svg>

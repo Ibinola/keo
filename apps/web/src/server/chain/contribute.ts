@@ -17,10 +17,13 @@ import {
   type Account,
 } from '@stellar/stellar-sdk';
 import {
+  CONTRIBUTION_OPERATION,
   applyEvent,
+  contributionsPaused,
   createAttempt,
   createRequest,
   creditAttempts,
+  deployedWalletOf,
   getAccountWallet,
   getAttemptByRequest,
   getChainCollection,
@@ -31,6 +34,7 @@ import {
   loadAccountingInput,
   memberOf,
   memberReceipts,
+  missingHistory,
   resolveUnmatched,
   setPrepared,
   type ChainRequest,
@@ -43,6 +47,7 @@ import {
   TERMINAL,
   computeAccounting,
   guidedContributionBounds,
+  outstandingBase,
   validateGuidedContribution,
   type Accounting,
   type AccountingTerms,
@@ -60,10 +65,11 @@ import {
   withCreds,
 } from './policy';
 import { reconcilePot } from './reconcile';
+import { refuseCertainOverrun } from './fee-floor';
 import { checkSponsorLimits, recover, submit, type ChainDeps } from './sponsor';
 import { verificationView, verifyCollectionPot, type VerificationView } from './verify';
 
-export const CONTRIBUTION_OPERATION = 'contribution.transfer';
+export { CONTRIBUTION_OPERATION };
 /** Payment fee cap (stroops), D52. D18/E5 set 1,100,000; a second member's wallet simulated at about 1,640,000. */
 export const CONTRIBUTION_MAX_FEE = 2_000_000;
 /** Upper bound of one guided Testnet payment: 10,000 test USDC (D51). */
@@ -206,8 +212,9 @@ interface Guarded {
 }
 
 /**
- * Everything that must hold right now for a guided payment: role, active collection, deadline,
- * the account's own deployed wallet, a freshly verified pot (D22) and a reconciled balance.
+ * Everything that must hold right now for a guided payment: role, active collection, deadline, no
+ * pause by the organizer (both checked again when the signed payment is stored, D72, D76), the
+ * account's own deployed wallet, a freshly verified pot (D22) and a reconciled balance.
  */
 async function guard(deps: ChainDeps, accountId: string, collectionId: string): Promise<Guarded> {
   const c = await getChainCollection(deps.db, collectionId).catch(() => {
@@ -221,6 +228,7 @@ async function guard(deps: ChainDeps, accountId: string, collectionId: string): 
   }
   if (c.state !== 'active') throw new KeoError('INVALID_TRANSITION', c.state);
   if (deps.now() >= c.deadlineUnix) throw new KeoError('COLLECTION_CLOSED');
+  if (await contributionsPaused(deps.db, c.id)) throw new KeoError('CONTRIBUTIONS_PAUSED');
   const wallet = await getAccountWallet(deps.db, accountId);
   if (!wallet?.credential || wallet.status !== 'deployed' || !wallet.address)
     throw new KeoError('WALLET_REQUIRED');
@@ -331,6 +339,7 @@ export async function prepareContribution(
   const amount = parseAmount(p.amountBase);
   const g = await guard(deps, p.accountId, p.collectionId);
   if (amount > MAX_GUIDED_BASE) throw new KeoError('AMOUNT_OUT_OF_RANGE');
+  await checkSponsorLimits(deps.db, p.accountId); // before a passkey is asked for in vain
 
   // A key already used by this account resumes its own open payment or is refused; it never
   // touches any other attempt.
@@ -388,6 +397,7 @@ export async function prepareContribution(
   );
   if (!rec.ok) throw new KeoError('POLICY_REJECTED', `simulation: ${rec.error}`);
   const { entry, expiration } = checkTransferAuth(call, g.payer, rec.auth, rec.latestLedger);
+  await refuseCertainOverrun(deps, { call, wallet: g.payer, maxFee: CONTRIBUTION_MAX_FEE });
 
   const destination = memberAddress(g.pot, g.memberNumber);
   const { request, created } = await createRequest(deps.db, {
@@ -541,7 +551,7 @@ export async function settleContribution(deps: ChainDeps, requestId: string): Pr
   const after = (await getAttemptByRequest(deps.db, r.id))!;
   if (r.status === 'confirmed' && !after.creditedEventId && !after.resolvedAt && r.ledger) {
     const s = await getStream(deps.db, 'testnet', potStream(a.potAddress));
-    if (s && s.coveredLedger !== null && s.coveredLedger >= r.ledger && s.gapBeforeLedger === null)
+    if (s && s.coveredLedger !== null && s.coveredLedger >= r.ledger && !missingHistory(s))
       await resolveUnmatched(deps.db, a.id);
   }
 }
@@ -645,6 +655,8 @@ export async function contributionState(
 
 export interface ContributionsView {
   configured: true;
+  /** This account has a verified wallet, which paying and sending the payout both need. */
+  walletReady: boolean;
   verification: VerificationView;
   reconciliation:
     | (Omit<ReconciliationRecord, 'onChainBalanceBase' | 'projectedBase'> & {
@@ -655,8 +667,16 @@ export interface ContributionsView {
   index: { coveredLedger: number | null; historyGap: boolean; startLedger: number | null } | null;
   /** Payments can be prepared right now, as far as stored facts show (the server re-checks). */
   open: boolean;
+  /** The organizer paused new payments (D72). False once the closing date passed: closed wins. */
+  paused: boolean;
   member: { memberNumber: string; destination: string | null; paidBase: string } | null;
-  bounds: { minBase: string; maxBase: string | null; allowed: boolean } | null;
+  bounds: {
+    minBase: string;
+    maxBase: string | null;
+    allowed: boolean;
+    /** Still missing from the agreed amount or the minimum; 0 once it is met, null for Flexible. */
+    outstandingBase: string | null;
+  } | null;
   attempts: ContributionState[];
   receipts: (Omit<PaymentReceipt, 'amountBase'> & { amountBase: string })[];
   /** Organizer only: payments that credit nobody, and other assets (D16), never shown to others. */
@@ -696,13 +716,16 @@ export async function contributionsView(
     : [];
   const receipts = member ? await memberReceipts(deps.db, c.id, member.memberNumber) : [];
   const b = member ? guidedContributionBounds(input.terms, mine?.paidBase ?? 0n) : null;
+  const running = c.state === 'active' && deps.now() < c.deadlineUnix;
+  const paused = running && (await contributionsPaused(deps.db, c.id));
   const open =
-    c.state === 'active' &&
-    deps.now() < c.deadlineUnix &&
+    running &&
+    !paused &&
     verification.status === 'verified' &&
     reconciliation?.outcome === 'reconciled';
   return {
     configured: true,
+    walletReady: (await deployedWalletOf(deps.db, accountId)) !== null,
     verification,
     reconciliation: reconciliation && {
       ...reconciliation,
@@ -712,11 +735,12 @@ export async function contributionsView(
     index: stream
       ? {
           coveredLedger: stream.coveredLedger,
-          historyGap: stream.gapBeforeLedger !== null,
+          historyGap: missingHistory(stream),
           startLedger: stream.startLedger,
         }
       : null,
     open,
+    paused,
     member: member
       ? {
           memberNumber: String(member.memberNumber),
@@ -729,6 +753,7 @@ export async function contributionsView(
           minBase: b.minBase.toString(),
           maxBase: b.maxBase?.toString() ?? null,
           allowed: b.allowed,
+          outstandingBase: outstandingBase(input.terms, mine?.paidBase ?? 0n)?.toString() ?? null,
         }
       : null,
     attempts,
@@ -760,7 +785,7 @@ export async function checkCollection(
   deps: ChainDeps,
   accountId: string,
   collectionId: string,
-): Promise<void> {
+): Promise<boolean> {
   const c = await getChainCollection(deps.db, collectionId).catch(() => {
     throw new KeoError('NOT_FOUND');
   });
@@ -772,7 +797,8 @@ export async function checkCollection(
     if (e instanceof KeoError && e.code === 'POT_UNVERIFIED') return null;
     throw e;
   });
-  if (!v) return; // recorded as mismatch or unavailable; views show it
+  if (!v) return false; // recorded as mismatch or unavailable; views show it
   await ensurePotStream(deps, v.pot, v.createdLedger);
-  await reconcilePot(deps, c.id, v.pot);
+  const result = await reconcilePot(deps, c.id, v.pot);
+  return result.outcome === 'reconciled';
 }

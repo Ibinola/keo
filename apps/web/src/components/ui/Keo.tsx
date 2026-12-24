@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { ChevronDown, FlaskConical, Hourglass, Lock } from 'lucide-react';
 import { KeoLogo } from '../brand/Logo';
-import type { TxStatus } from '@keo/shared';
+import { countOfExpected, type TxStatus } from '@keo/shared';
 import { txStatusView } from '../../lib/present';
 import { ProgressBar, StatusBadge, SummaryList } from './Display';
 import { Spinner } from './States';
@@ -21,7 +21,7 @@ export function TestnetBanner() {
 }
 
 /** Marks synthetic content. Use on every preview built from fixture data. */
-export function DemoLabel({ children = 'Demo data' }: { children?: ReactNode }) {
+export function DemoLabel({ children = 'Simulated' }: { children?: ReactNode }) {
   return (
     <span className="k-demo-label">
       <FlaskConical aria-hidden size={14} />
@@ -52,13 +52,24 @@ export function Disclosure({
 }
 
 /** Locked terms reminder: the collection's rules and recipient cannot change once active. */
-export function LockedTerms({ recipient }: { recipient: string }) {
+export function LockedTerms({
+  recipient,
+  accepted = true,
+}: {
+  recipient: string;
+  /** False while an invitation is still waiting for an answer. */
+  accepted?: boolean;
+}) {
   return (
     <p className="k-locked">
       <Lock aria-hidden size={16} />
       <span>
-        Terms are locked. Money can only be sent to <strong>{recipient}</strong>, who accepted this
-        collection.
+        Terms are locked. Money can only be sent to <strong>{recipient}</strong>
+        {recipient === 'you'
+          ? '. That cannot change.'
+          : accepted
+            ? ', who accepted this collection.'
+            : ', who has to accept before it opens.'}
       </span>
     </p>
   );
@@ -94,27 +105,27 @@ export function ContributionProgress({
         <div className="k-row k-between">
           <span className="k-progress-summary__label">{ruleLabel}</span>
           <span className="k-progress-summary__value k-num">
-            {meeting} of {expected}
+            {meeting > expected ? `${meeting} people` : countOfExpected(meeting, expected)}
           </span>
         </div>
         <ProgressBar
           bps={ruleCompletionBps}
           label={ruleLabel}
-          valueText={`${meeting} of ${expected} members, ${ruleCompletion}`}
+          valueText={`${meeting > expected ? `${meeting} members` : `${countOfExpected(meeting, expected)} members`}, ${ruleCompletion}`}
         />
       </div>
       <div className="k-progress-summary__item">
         <div className="k-row k-between">
           <span className="k-progress-summary__label">People who contributed</span>
           <span className="k-progress-summary__value k-num">
-            {contributors} of {expected}
+            {countOfExpected(contributors, expected)}
           </span>
         </div>
         <ProgressBar
           bps={participationBps}
           tone="accent"
           label="People who contributed"
-          valueText={`${contributors} of ${expected} members, ${participation}`}
+          valueText={`${countOfExpected(contributors, expected)}, ${participation}`}
         />
       </div>
     </div>

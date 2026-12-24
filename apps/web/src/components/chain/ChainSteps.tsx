@@ -5,31 +5,46 @@
 // button followed by a fresh passkey approval of the exact terms shown; nothing here is simulated.
 // A step that is pending or uncertain is shown as such, never as done.
 import Link from 'next/link';
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { startAuthentication } from '@simplewebauthn/browser';
 import type { CollectionType } from '@keo/shared';
+import { createActionLock, type ActionLock } from '../../lib/action-lock';
 import { api, ApiError } from '../../lib/api';
 import { formatDay, formatDeadline, settle } from '../../lib/draft';
+import type { Estimate } from '../../lib/estimates';
+import type { RecipientSetback } from '../../lib/collections';
 import { approvalFailure, outcomeUnknown } from '../../lib/outcome';
 import { TYPE_COPY } from '../../lib/present';
+import { InvitationChoices } from '../organizer/ManageCollection';
+import { useCollectionActions } from '../organizer/useCollectionActions';
 import { Button, LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
+import { EstimateLine } from '../ui/Estimate';
 import { TextField } from '../ui/Field';
 import { FocusHeading } from '../ui/FocusHeading';
 import { CopyField, ShareButton } from '../ui/Interactive';
 import { Disclosure } from '../ui/Keo';
-import { ContractLink, TxLink } from '../ui/Proof';
+import { ContractLink, TxLink, ReviewWallet } from '../ui/Proof';
 import { LoadingCard, StatePanel } from '../ui/States';
+import { WalletNeeded, WalletSetup, WalletUses } from './WalletSetup';
 
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 const goalText = (base: string) => (BigInt(base) > 0n ? settle(BigInt(base)) : 'None');
 /** The agreed amount in the words of the collection type. Flexible has no required amount. */
-const amountRow = (type: string, base: string) =>
+const amountRow = (type: string, base: string, estimate: Estimate | null) =>
   type === 'flexible'
     ? { term: 'Amount', detail: 'Each person chooses' }
     : {
         term: type === 'fixed' ? 'Amount per person' : 'Minimum per person',
-        detail: settle(BigInt(base)),
+        detail: (
+          <>
+            {settle(BigInt(base))}
+            <span className="k-summary__sub">
+              <EstimateLine e={estimate} />
+            </span>
+          </>
+        ),
       };
 const closesAt = (unix: number) => formatDeadline(unix * 1000, 'Africa/Lagos');
 const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : null);
@@ -49,18 +64,34 @@ interface GrantView {
   txHash: string | null;
 }
 interface WalletPayload {
+  balanceBase: string | null;
   configured: boolean;
+  paused: boolean;
   wallet: WalletView | null;
   grant: GrantView | null;
 }
 
+/** Said while a step runs. The fee check ('quote') has its own words in WalletSetup. */
+const BUSY_TEXT: Record<string, string | undefined> = {
+  deploy: 'Setting up your wallet on Stellar Testnet. You only need to tap once.',
+  grant: 'Waiting for confirmation. Your grant is a one-time transfer.',
+  refresh: 'Updating your balance…',
+  reconcile: 'Checking the original transaction…',
+};
+
 export function WalletPanel() {
   const [data, setData] = useState<WalletPayload | null>(null);
-  const [busy, setBusy] = useState<'deploy' | 'grant' | 'reconcile' | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Taken synchronously, so a second tap before the first re-render never starts a second request.
+  const lockRef = useRef<ActionLock | null>(null);
+  lockRef.current ??= createActionLock(setBusy);
+  const lock = lockRef.current;
   const load = useCallback(async () => {
     try {
-      setData(await api<WalletPayload>('/api/wallet'));
+      const snapshot = await api<WalletPayload>('/api/wallet');
+      setData(snapshot);
+      return snapshot;
     } catch (e) {
       setError(message(e, 'Your wallet could not be loaded.'));
     }
@@ -68,23 +99,28 @@ export function WalletPanel() {
   useEffect(() => {
     void load();
   }, [load]);
-  const act = async (action: 'deploy' | 'grant' | 'reconcile') => {
-    if (busy) return;
-    setBusy(action);
+  /** One wallet action. Runs inside the lock. True when Keo answered with the new state. */
+  const post = async (action: 'deploy' | 'grant' | 'reconcile') => {
     setError(null);
     try {
       setData(await api<WalletPayload>('/api/wallet', { method: 'POST', body: { action } }));
+      return true;
     } catch (e) {
       setError(
         outcomeUnknown(e)
           ? 'The connection dropped before Keo could confirm the result. Check again in a moment. Keo never sets up a second wallet or sends test USDC twice.'
           : message(e, 'That did not work. Nothing was charged to you.'),
       );
-      void load();
-    } finally {
-      setBusy(null);
+      // The answer was lost but the step itself went through: show the result, not the error.
+      const latest = await load();
+      const done =
+        (action === 'deploy' && latest?.wallet?.status === 'deployed') ||
+        (action === 'grant' && latest?.grant?.status === 'confirmed');
+      if (done) setError(null);
+      return done;
     }
   };
+  const act = (action: 'grant' | 'reconcile') => lock.run(action, () => post(action));
   if (!data)
     return error ? (
       <Notice
@@ -107,11 +143,22 @@ export function WalletPanel() {
       <p className="k-muted">Loading your wallet…</p>
     );
   if (!data.configured)
-    return (
-      <Notice tone="neutral" title="Not available on this server">
-        This Keo server is not connected to the Stellar test network (its sponsor is not set up), so
-        wallets cannot be created here. Nothing has been sent or signed.
-      </Notice>
+    return data.paused ? (
+      <WalletSetup
+        paused
+        busy={busy}
+        run={lock.run}
+        onDeploy={() => post('deploy')}
+        onNotNeeded={load}
+      />
+    ) : (
+      <div className="k-stack">
+        <Notice tone="neutral" title="Not available on this server">
+          This Keo server is not connected to the Stellar test network (its sponsor is not set up),
+          so wallets cannot be created here. Nothing has been sent or signed.
+        </Notice>
+        <WalletUses />
+      </div>
     );
   const w = data.wallet!;
   const deployed = w.status === 'deployed' && w.address;
@@ -121,6 +168,11 @@ export function WalletPanel() {
         <SummaryList
           items={[
             { term: 'Status', detail: <StatusBadge tone="success">Ready</StatusBadge> },
+            {
+              term: 'Available balance',
+              detail:
+                data.balanceBase == null ? 'Balance unavailable' : settle(BigInt(data.balanceBase)),
+            },
             { term: 'Address', detail: <ContractLink id={w.address!} /> },
             ...(w.txHash ? [{ term: 'Created in', detail: <TxLink hash={w.txHash} /> }] : []),
           ]}
@@ -145,8 +197,16 @@ export function WalletPanel() {
               {w.problem}
             </Notice>
           )}
-          <div className="k-row">
-            {w.status === 'deploying' || w.status === 'uncertain' || w.status === 'failed' ? (
+          {w.status === 'pending' ? (
+            <WalletSetup
+              paused={data.paused}
+              busy={busy}
+              run={lock.run}
+              onDeploy={() => post('deploy')}
+              onNotNeeded={load}
+            />
+          ) : (
+            <div className="k-row">
               <Button
                 variant="secondary"
                 loading={busy === 'reconcile'}
@@ -154,20 +214,43 @@ export function WalletPanel() {
               >
                 Check again
               </Button>
-            ) : (
-              <Button loading={busy === 'deploy'} onClick={() => void act('deploy')}>
-                Set up my test wallet
-              </Button>
-            )}
-          </div>
+            </div>
+          )}
         </>
+      )}
+      {busy && BUSY_TEXT[busy] && (
+        <p role="status" className="k-small k-muted">
+          {BUSY_TEXT[busy]}
+        </p>
+      )}
+      {deployed && (
+        <div className="k-row">
+          <Button
+            size="sm"
+            variant="ghost"
+            loading={busy === 'refresh'}
+            disabled={!!busy}
+            onClick={() =>
+              void lock.run('refresh', async () => {
+                setError(null);
+                await load();
+              })
+            }
+          >
+            Refresh balance
+          </Button>
+          <LinkButton href="/activity" size="sm" variant="ghost">
+            Money received and paid
+          </LinkButton>
+        </div>
       )}
       {deployed && data.grant && (
         <div className="k-stack">
           <h3 className="k-card-title">Test USDC</h3>
           {data.grant.status === 'confirmed' ? (
             <p>
-              {settle(BigInt(data.grant.amountBase))} sent to your wallet.{' '}
+              Starter funds: {settle(BigInt(data.grant.amountBase))}, a one-time gift from Keo. It
+              is test money and did not come from a collection.{' '}
               {data.grant.txHash && <TxLink hash={data.grant.txHash} />}
             </p>
           ) : data.grant.status === 'none' || data.grant.status === 'failed' ? (
@@ -180,6 +263,8 @@ export function WalletPanel() {
               <div className="k-row">
                 <Button
                   variant="secondary"
+                  disabled={!!busy}
+                  loadingLabel="Sending test USDC…"
                   loading={busy === 'grant'}
                   onClick={() => void act('grant')}
                 >
@@ -234,6 +319,8 @@ interface Prepared {
   rpId: string;
   expiresAtUnix: number;
   terms: ApprovalTerms;
+  /** Today's naira estimate of the agreed amount. Not part of what is approved. */
+  estimate: Estimate | null;
 }
 
 const OP_COPY = {
@@ -254,7 +341,9 @@ const OP_COPY = {
   },
 } as const;
 
-function TermsReview({ p }: { p: Prepared }) {
+type ReviewNames = { organizer: string; recipient: string | null };
+
+function TermsReview({ p, names }: { p: Prepared; names: ReviewNames }) {
   const t = p.terms;
   const type = TYPE_COPY[t.type as CollectionType]?.name ?? t.type;
   return (
@@ -263,11 +352,17 @@ function TermsReview({ p }: { p: Prepared }) {
         items={[
           { term: 'Collection', detail: t.title },
           { term: 'Type', detail: type },
-          amountRow(t.type, t.amountBase),
+          amountRow(t.type, t.amountBase, p.estimate),
           { term: 'Goal (information only)', detail: goalText(t.goalBase) },
           { term: 'Closes', detail: closesAt(t.deadlineUnix) },
-          { term: 'Pays out only to', detail: <ContractLink id={t.recipient} /> },
-          { term: 'Organizer', detail: <ContractLink id={t.organizer} /> },
+          {
+            term: 'Recipient',
+            detail: <ReviewWallet name={names.recipient} address={t.recipient} />,
+          },
+          {
+            term: 'Organizer',
+            detail: <ReviewWallet name={names.organizer} address={t.organizer} />,
+          },
           {
             term: 'This approval can be used until',
             detail: formatDay(p.expiresAtUnix * 1000),
@@ -290,20 +385,22 @@ function TermsReview({ p }: { p: Prepared }) {
 
 /** Prepare → review → fresh passkey approval → submit. Cancel abandons the unsigned request. */
 function ApprovalButton({
+  names,
   collectionId,
   operation,
   label,
   variant = 'primary',
   onDone,
-  onRefused,
+  onRefresh,
 }: {
+  names: ReviewNames;
   collectionId: string;
   operation: 'accept' | 'revoke' | 'create';
   label: string;
   variant?: 'primary' | 'secondary' | 'outline' | 'destructive';
   onDone: () => void;
-  /** Keo refused the approval: refresh the steps but keep the explanation on screen. */
-  onRefused: () => void;
+  /** After refusal or a lost response, refresh the steps but keep the explanation on screen. */
+  onRefresh: () => void;
 }) {
   const [prep, setPrep] = useState<Prepared | null>(null);
   const [busy, setBusy] = useState(false);
@@ -352,12 +449,12 @@ function ApprovalButton({
       const f = approvalFailure(e, {
         refused: 'The approval did not go through.',
         unknown:
-          'Your approval may already have been received. Do not approve again until you have checked. Keo never processes the same approval twice.',
+          'The connection dropped before confirmation. Your approval may have succeeded. Check the original transaction before trying again.',
       });
       setError({ text: f.text, code: codeOf(e), unknown: f.kind === 'unknown' });
       // Cancelled or throttled requests never reached the approval: keep the review open to retry.
       if (f.kind === 'refused' || f.kind === 'unknown') setPrep(null);
-      if (f.kind === 'refused') onRefused();
+      if (f.kind === 'refused' || f.kind === 'unknown') onRefresh();
     } finally {
       setBusy(false);
     }
@@ -377,7 +474,7 @@ function ApprovalButton({
         <div className="k-approve k-stack">
           <FocusHeading>{copy.title}</FocusHeading>
           <p>{copy.lead}</p>
-          <TermsReview p={prep} />
+          <TermsReview p={prep} names={names} />
           <p className="k-muted">
             Your passkey approves exactly this. Keo pays the network fee. Signing in alone never
             approves anything.
@@ -407,11 +504,11 @@ function ApprovalButton({
         <Notice
           tone={error.unknown ? 'warning' : 'danger'}
           live
-          title={error.unknown ? 'We lost the connection' : undefined}
+          title={error.unknown ? 'Checking approval status' : undefined}
           action={
             error.unknown ? (
               <Button variant="secondary" onClick={onDone}>
-                Check what happened
+                Check approval status
               </Button>
             ) : undefined
           }
@@ -431,6 +528,7 @@ interface Progress {
   configured: boolean;
   state?: string;
   isSelf?: boolean;
+  wallets?: { organizer: boolean; recipient: boolean };
   offer?: { digest: string; expiresAtUnix: number; status: string } | null;
   acceptance?: {
     status: string;
@@ -466,14 +564,22 @@ const REQ_STATUS: Record<
 };
 
 export function CollectionSteps({
+  names,
   collectionId,
+  state,
   origin,
   roles,
 }: {
+  names: ReviewNames;
   collectionId: string;
+  /** The state the page was rendered with: when it changes, the steps are loaded again. */
+  state: string;
   origin: string | null;
   roles: { organizer: boolean; recipient: boolean };
 }) {
+  const router = useRouter();
+  const actions = useCollectionActions(collectionId);
+  const [cancelledNow, setCancelledNow] = useState(false);
   const [p, setP] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
@@ -489,7 +595,7 @@ export function CollectionSteps({
   }, [collectionId]);
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, state]);
   const refreshAll = () => {
     // The server renders state and totals; a full reload keeps every view consistent.
     window.location.reload();
@@ -505,6 +611,7 @@ export function CollectionSteps({
       });
     } catch (e) {
       setError(message(e, 'That did not work.'));
+      router.refresh(); // this tab may be old: show where the collection stands now
       return null;
     } finally {
       setBusy(null);
@@ -543,16 +650,51 @@ export function CollectionSteps({
   const self = Boolean(p.isSelf);
   const acc = p.acceptance;
   const inv = p.invitation;
+  // An acceptance names both wallets, so both must exist before it can be approved.
+  const mine = roles.organizer ? 'organizer' : 'recipient';
+  const myWallet = p.wallets?.[mine] ?? true;
+  const organizerWallet = p.wallets?.organizer ?? true;
   const pending = ['acceptance_pending', 'revocation_pending', 'activation_pending'].includes(s);
   const shareUrl = link ? `${origin ?? window.location.origin}/invite#${link}` : null;
 
   const organizerInvite =
     roles.organizer && !self && ['invitation_pending', 'revoked', 'approval_expired'].includes(s);
-  const waitingForRecipient = inv?.status === 'used';
+  const waitingForRecipient = inv?.status === 'used' && s === 'invitation_pending';
+  // The last invitation ended without a recipient: explain it and offer every way on. A new link
+  // made in this tab takes its place.
+  const setback: RecipientSetback | null =
+    !organizerInvite || shareUrl
+      ? null
+      : s === 'revoked'
+        ? 'withdrawn'
+        : s === 'approval_expired' || inv?.status === 'expired'
+          ? 'expired'
+          : inv?.status === 'declined'
+            ? 'declined'
+            : inv?.status === 'revoked'
+              ? 'cancelled'
+              : null;
+  const invite = async () => {
+    const r = await post('invite', { action: 'invite' });
+    if (r && typeof r.token === 'string') {
+      setLink(r.token);
+      setCancelledNow(false);
+      router.refresh();
+    }
+  };
+  if (s === 'abandoned' && !p.requests?.length) return null;
 
   return (
     <Card className="k-stack">
-      <h2>{s === 'active' ? 'On the test network' : 'What happens next'}</h2>
+      {!setback && (
+        <h2>
+          {s === 'active'
+            ? 'On the test network'
+            : s === 'abandoned'
+              ? 'Steps already recorded'
+              : 'What happens next'}
+        </h2>
+      )}
 
       {pending && (
         <Notice tone="warning" title="Waiting for the test network">
@@ -572,9 +714,10 @@ export function CollectionSteps({
 
       {s === 'active' && (
         <div className="k-stack">
-          <Notice tone="success" title="Open on the test network">
-            The collection exists on the network with these locked terms and this recipient. Members
-            can now pay in test USDC from their Keo wallet.
+          {/* What the network holds, in every later state. Whether payments are taken right now (paused,
+              closed) is said beside the payment itself. */}
+          <Notice tone="success" title="Opened on the test network">
+            The collection exists on the network with these locked terms and this recipient.
           </Notice>
           <SummaryList
             items={[
@@ -589,29 +732,35 @@ export function CollectionSteps({
         </div>
       )}
 
-      {organizerInvite && (
+      {organizerInvite && setback && (
+        <InvitationChoices
+          reason={setback}
+          who={names.recipient ?? 'The person you invited'}
+          justNow={cancelledNow}
+          canInvite={!p.deadlinePassed}
+          inviting={busy === 'invite'}
+          onInvite={() => void invite()}
+          actions={actions}
+        />
+      )}
+      {organizerInvite && !setback && (
         <div className="k-stack">
-          {s === 'revoked' && (
-            <Notice tone="neutral">
-              The recipient withdrew. Invite someone again to continue.
-            </Notice>
+          {!organizerWallet && (
+            <WalletNeeded title="You can invite the recipient now">
+              Set up your own test wallet before they accept. Their acceptance names your wallet, so
+              it has to exist first.
+            </WalletNeeded>
           )}
-          {s === 'approval_expired' && (
-            <Notice tone="neutral">
-              The acceptance window passed. Invite the recipient again.
-            </Notice>
-          )}
-          {waitingForRecipient && s === 'invitation_pending' ? (
+          {waitingForRecipient ? (
             <p>The recipient has joined and now needs to accept with their passkey.</p>
           ) : inv?.status === 'open' && !shareUrl ? (
             <p>
-              Invitation created. It works once and ends {formatDay(Date.parse(inv.expiresAt))}. If
-              you lost the link, create a new one; the old one stops working.
+              Invitation created. It works once and ends{' '}
+              {closesAt(Date.parse(inv.expiresAt) / 1000)}
+              {', '}
+              which is never later than the closing date. If you lost the link, create a new one;
+              the old one stops working.
             </p>
-          ) : inv?.status === 'declined' ? (
-            <Notice tone="neutral">
-              The person you invited declined. You can invite someone else.
-            </Notice>
           ) : null}
           {shareUrl && (
             <div className="k-stack">
@@ -630,32 +779,40 @@ export function CollectionSteps({
               </div>
             </div>
           )}
-          <div className="k-row">
-            <Button
-              variant={inv?.status === 'open' || waitingForRecipient ? 'secondary' : 'primary'}
-              loading={busy === 'invite'}
-              onClick={async () => {
-                const r = await post('invite', { action: 'invite' });
-                if (r && typeof r.token === 'string') setLink(r.token);
-              }}
-            >
-              {inv && inv.status !== 'revoked'
-                ? 'Create a new invitation link'
-                : 'Invite the recipient'}
-            </Button>
-            {s === 'invitation_pending' && (inv?.status === 'open' || waitingForRecipient) && (
+          {!p.deadlinePassed && (
+            <div className="k-row">
               <Button
-                variant="ghost"
-                loading={busy === 'cancel'}
-                onClick={async () => {
-                  setLink(null);
-                  await post('cancel', { action: 'cancel-invite' });
-                }}
+                variant={inv?.status === 'open' || waitingForRecipient ? 'secondary' : 'primary'}
+                loading={busy === 'invite'}
+                onClick={() => void invite()}
               >
-                Cancel invitation
+                {inv && inv.status !== 'revoked'
+                  ? 'Create a new invitation link'
+                  : 'Invite the recipient'}
               </Button>
-            )}
-          </div>
+              {s === 'invitation_pending' && (inv?.status === 'open' || waitingForRecipient) && (
+                <Button
+                  variant="ghost"
+                  loading={busy === 'cancel'}
+                  onClick={async () => {
+                    if (await post('cancel', { action: 'cancel-invite' })) {
+                      setLink(null);
+                      setCancelledNow(true);
+                      router.refresh();
+                    }
+                  }}
+                >
+                  Cancel invitation
+                </Button>
+              )}
+            </div>
+          )}
+          {(inv?.status === 'open' || waitingForRecipient) && (
+            <p className="k-small k-muted">
+              Cancelling the invitation only stops this link. The collection stays, and you can then
+              invite someone again, copy it or cancel it.
+            </p>
+          )}
         </div>
       )}
 
@@ -666,24 +823,52 @@ export function CollectionSteps({
             : 'Your approval expired. Accept the same terms again, then open the collection with a second approval.'}
         </Notice>
       )}
+      {roles.recipient && !self && s === 'invitation_pending' && p.deadlinePassed && (
+        <Notice tone="warning" title="It is too late to accept">
+          The closing date has passed, so this collection can no longer open. You accepted nothing
+          and nothing was collected.
+        </Notice>
+      )}
       {roles.recipient &&
         ((self && (s === 'draft' || (s === 'approval_expired' && !p.deadlinePassed))) ||
-          (!self && s === 'invitation_pending')) && (
+          (!self && s === 'invitation_pending' && !p.deadlinePassed)) && (
           <div className="k-stack">
             <p>
               {self
                 ? 'Step 1 of 2: accept this collection as its recipient with your passkey.'
                 : 'Review the locked terms and accept with your passkey to become the recipient.'}
             </p>
-            <ApprovalButton
-              collectionId={collectionId}
-              operation="accept"
-              label="Review and accept"
-              onDone={refreshAll}
-              onRefused={() => void load()}
-            />
+            {!myWallet && (
+              <WalletNeeded title="Accepting needs your test wallet">
+                The money can only go to a wallet that already exists. Your place as the recipient
+                is kept, so you can come back and accept later.
+              </WalletNeeded>
+            )}
+            {!self && !organizerWallet && (
+              <Notice tone="info" title="The organizer’s wallet is not ready">
+                Your acceptance names the organizer&rsquo;s wallet, so they need to set it up first.
+                Your place as the recipient is kept.
+              </Notice>
+            )}
+            {myWallet && organizerWallet && (
+              <ApprovalButton
+                names={names}
+                collectionId={collectionId}
+                operation="accept"
+                label="Review and accept"
+                onDone={refreshAll}
+                onRefresh={() => void load()}
+              />
+            )}
           </div>
         )}
+
+      {self && s === 'revoked' && (
+        <p>
+          You took back your approval, so this collection cannot open. Duplicate it to change the
+          details or the recipient, or cancel it.
+        </p>
+      )}
 
       {roles.recipient && !self && s === 'accepted' && (
         <div className="k-stack">
@@ -718,12 +903,13 @@ export function CollectionSteps({
             <Notice tone="success">The organizer confirmed your check code.</Notice>
           )}
           <ApprovalButton
+            names={names}
             collectionId={collectionId}
             operation="revoke"
             label="Withdraw my acceptance"
             variant="outline"
             onDone={refreshAll}
-            onRefused={() => void load()}
+            onRefresh={() => void load()}
           />
         </div>
       )}
@@ -734,7 +920,8 @@ export function CollectionSteps({
             !acc?.codeVerified &&
             (acc?.codeLocked ? (
               <Notice tone="danger" title="Check code locked">
-                Too many wrong codes. Invite the recipient again to start over.
+                Too many wrong codes. Ask the recipient to take back their acceptance, or wait until
+                it runs out. Then you can invite them again, copy the collection or cancel it.
               </Notice>
             ) : (
               <form
@@ -779,12 +966,30 @@ export function CollectionSteps({
                   : 'Everything is confirmed. Open the collection with your passkey.'}
               </p>
               <ApprovalButton
+                names={names}
                 collectionId={collectionId}
                 operation="create"
                 label="Review and open"
                 onDone={refreshAll}
-                onRefused={() => void load()}
+                onRefresh={() => void load()}
               />
+              {self && (
+                <>
+                  <p className="k-small k-muted">
+                    Changed your mind? Take back your approval first. Then you can cancel this
+                    collection or copy it into a new draft.
+                  </p>
+                  <ApprovalButton
+                    names={names}
+                    collectionId={collectionId}
+                    operation="revoke"
+                    label="Take back my approval"
+                    variant="outline"
+                    onDone={refreshAll}
+                    onRefresh={() => void load()}
+                  />
+                </>
+              )}
             </>
           )}
         </div>
@@ -815,12 +1020,6 @@ export function CollectionSteps({
           {error}
         </Notice>
       )}
-      {s !== 'active' && (
-        <p className="k-small k-muted">
-          Approving needs your test wallet. If you have not set it up yet,{' '}
-          <Link href="/profile">do that in Profile</Link> first.
-        </p>
-      )}
     </Card>
   );
 }
@@ -835,7 +1034,13 @@ interface InvitationView {
   collectionId: string | null;
   title: string | null;
   organizer: string | null;
-  terms: { type: string; amountBase: string; goalBase: string; deadlineUnix: number } | null;
+  terms: {
+    type: string;
+    amountBase: string;
+    estimate: Estimate | null;
+    goalBase: string;
+    deadlineUnix: number;
+  } | null;
 }
 
 function InvitationState({
@@ -856,6 +1061,34 @@ function InvitationState({
   );
 }
 
+/** The answer to "Decline" stays on screen, and is read out, until the person moves on (F17). */
+export function DeclinedInvitation({
+  title,
+  organizer,
+}: {
+  title: string | null;
+  organizer: string | null;
+}) {
+  return (
+    <Card className="k-stack">
+      <FocusHeading as="h1">You declined this invitation</FocusHeading>
+      <p>
+        You will not receive the money for {title ? <strong>{title}</strong> : 'this collection'}.
+        Nothing was signed, and the link no longer works.
+      </p>
+      <p className="k-muted">
+        {organizer ?? 'The organizer'} can see that it was declined and can invite someone else. If
+        you change your mind, ask for a new invitation.
+      </p>
+      <div className="k-row">
+        <LinkButton href="/collections" variant="secondary">
+          Go to your collections
+        </LinkButton>
+      </div>
+    </Card>
+  );
+}
+
 const PENDING_KEY = 'keo.pendingInvite';
 
 /**
@@ -868,6 +1101,7 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState<'bind' | 'decline' | null>(null);
+  const [declined, setDeclined] = useState(false);
   useEffect(() => {
     const fromHash = window.location.hash.slice(1);
     const t = /^[A-Za-z0-9_-]{43}$/.test(fromHash)
@@ -919,6 +1153,7 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
       </Card>
     );
   if (!v) return <LoadingCard label="Opening your invitation" />;
+  if (declined) return <DeclinedInvitation title={v.title} organizer={v.organizer} />;
   if (v.youAreOrganizer)
     return (
       <InvitationState title="This is your own invitation">
@@ -956,9 +1191,8 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
         body: { token, decision },
       });
       window.sessionStorage.removeItem(PENDING_KEY);
-      window.location.assign(
-        decision === 'bind' ? `/collections/${r.collectionId}` : '/collections',
-      );
+      if (decision === 'bind') window.location.assign(`/collections/${r.collectionId}`);
+      else setDeclined(true); // say so here: a silent move to the list looked like nothing happened
     } catch (e) {
       setFailed(message(e, 'That did not work. Try again.'));
       setBusy(null);
@@ -974,10 +1208,20 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
       <SummaryList
         items={[
           { term: 'Type', detail: TYPE_COPY[t.type as CollectionType]?.name ?? t.type },
-          amountRow(t.type, t.amountBase),
+          amountRow(t.type, t.amountBase, t.estimate),
           { term: 'Goal (information only)', detail: goalText(t.goalBase) },
           { term: 'Closes', detail: closesAt(t.deadlineUnix) },
-          { term: 'Invitation ends', detail: formatDay(Date.parse(v.expiresAt)) },
+          {
+            term: 'Accept before',
+            detail: (
+              <>
+                {closesAt(Date.parse(v.expiresAt) / 1000)}
+                {Date.parse(v.expiresAt) === t.deadlineUnix * 1000 && (
+                  <span className="k-summary__sub">when the collection closes</span>
+                )}
+              </>
+            ),
+          },
         ]}
       />
       <p className="k-muted">

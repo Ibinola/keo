@@ -14,6 +14,7 @@ import {
 import { checkCollection } from '../src/server/chain/contribute';
 import { syncPot } from '../src/server/chain/indexer';
 import {
+  FIRST_RECIPIENT_MAX_FEE,
   RELEASE_MAX_FEE,
   approveRelease,
   checkReleaseCall,
@@ -159,8 +160,8 @@ test('a balance change between review and approval withdraws the release unsigne
 
 test('fees above the cap are refused before sending; an in-flight release blocks another', async () => {
   const { w, id, organizer, ada } = await funded();
-  w.chain.fees.release = RELEASE_MAX_FEE + 1;
   const prep = await prepare(w, organizer, id);
+  w.chain.fees.release = RELEASE_MAX_FEE + 1; // the price rose after the review
   const sent = w.chain.sent.length;
   assert.equal(await code(() => approve(w, organizer, prep)), 'POLICY_REJECTED');
   assert.equal(w.chain.sent.length, sent);
@@ -239,4 +240,35 @@ test('an unsettled release is settled by its hash for anyone, never re-signed, p
   assert.equal(v.othersInFlight, false);
   assert.equal(v.payouts.length, 1);
   assert.equal((await loadAccounting(w.db, id)).releasedBase, 3n * USDC);
+});
+
+test('first post-deadline recipient release accepts B2 fee only within its bounded allowance', async () => {
+  const { w, id, recipient, ada, pot } = await funded(USDC);
+  assert.equal(FIRST_RECIPIENT_MAX_FEE, 8_000_000);
+  await pastDeadline(w, id);
+  const count = w.chain.sent.length;
+  const refuse = async (person: Person, fee: number) => {
+    // Too dear already at the review: refused before a passkey, under the same cap (D65).
+    w.chain.fees.release = fee;
+    assert.equal(await code(() => prepare(w, person, id)), 'POLICY_REJECTED');
+    // Too dear only after the review: the final check still refuses it.
+    w.chain.fees.release = 600_000;
+    const review = await prepare(w, person, id);
+    w.chain.fees.release = fee;
+    assert.equal(await code(() => approve(w, person, review)), 'POLICY_REJECTED');
+    const request = await getChainRequest(w.db, review.requestId);
+    assert.equal(request.status, 'cancelled');
+    assert.equal(request.hash, null);
+  };
+  await refuse(ada, 6_042_823);
+  await refuse(recipient, FIRST_RECIPIENT_MAX_FEE + 1);
+  assert.equal(w.chain.sent.length, count);
+  w.chain.fees.release = 6_042_823;
+  const review = await prepare(w, recipient, id);
+  assert.equal(review.review.reason, 'after-deadline');
+  assert.equal((await approve(w, recipient, review)).state, 'done');
+  assert.equal(w.chain.balances.get(pot), 0n);
+  w.chain.externalPayment(pot, USDC, nativeToScVal(1n, { type: 'u64' }));
+  await refuse(recipient, RELEASE_MAX_FEE + 1);
+  assert.equal(w.chain.sent.length, count + 1);
 });

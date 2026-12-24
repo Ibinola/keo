@@ -15,6 +15,7 @@ import {
   type TxStatus,
 } from '@keo/shared';
 import { GRANT_OPERATION } from './grants';
+import { assertPaymentMayStart, holdForPayment } from './pauses';
 import { audit, bigOrNull, num, one, type Db } from './util';
 
 type Raw = Record<string, unknown>;
@@ -265,10 +266,19 @@ async function lock(tx: Db, id: string): Promise<TxRequest> {
 /**
  * Applies one event under a row lock. Concurrent callers serialise, so the single permitted
  * `send_started` can succeed only once, across requests and restarts: the loser gets TRANSACTION_STATE.
+ * Storing a signed payment is where it counts as submitted, so a paused or closed collection refuses
+ * it here. `now` is the caller's clock, read only for that and only once the rows are locked.
  */
-export async function applyEvent(db: Db, id: string, event: TxEvent): Promise<TxRequest> {
+export async function applyEvent(
+  db: Db,
+  id: string,
+  event: TxEvent,
+  now: () => Date = () => new Date(),
+): Promise<TxRequest> {
   return db.transaction(async (tx) => {
+    const held = event.type === 'signed' ? await holdForPayment(tx, id) : null;
     const before = await lock(tx, id);
+    if (held) await assertPaymentMayStart(tx, held, now);
     const after = applyTxEvent(before, event);
     await persist(tx, before, after, event.type);
     return after;

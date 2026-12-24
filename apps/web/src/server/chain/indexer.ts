@@ -9,6 +9,7 @@ import {
   activePots,
   commitEventPage,
   getStream,
+  nextLedger,
   openStream,
   recordStreamGap,
   type FactoryCreatedEvent,
@@ -145,6 +146,12 @@ export function normalise(
 const RETENTION =
   /start(Ledger)?\s*must be|ledger range|cursor.*(out of|before|older)|oldest ledger|retention/i;
 
+/** The retained range a refusing node states itself, e.g. "… the ledger range: 6283362 - 6404321". */
+function statedRange(message: string): { oldestLedger: number; latestLedger: number } | null {
+  const m = /ledger range:?\s*(\d{1,10})\s*-\s*(\d{1,10})/i.exec(message);
+  return m ? { oldestLedger: Number(m[1]), latestLedger: Number(m[2]) } : null;
+}
+
 /** getEvents with bounded retries and exponential backoff (500 ms, 1 s, 2 s). */
 async function fetchPage(deps: ChainDeps, req: EventsRequest): Promise<EventsPage> {
   let last: unknown;
@@ -185,7 +192,8 @@ export interface StreamPass {
   inserted: number;
   credited: number;
   coveredLedger: number | null;
-  outcome: 'caught_up' | 'more' | 'stalled' | 'conflict' | 'gap' | 'unavailable';
+  /** ahead: the node that answered is behind this stream; nothing is missing, read again later. */
+  outcome: 'caught_up' | 'more' | 'stalled' | 'conflict' | 'gap' | 'ahead' | 'unavailable';
   /** Why a pass stopped on a conflict (a fixed reason, never a payload). */
   detail?: string;
 }
@@ -220,17 +228,22 @@ export async function syncStream(
     try {
       page = await fetchPage(deps, req);
     } catch (e) {
-      if (RETENTION.test(String((e as Error)?.message ?? e))) {
-        // The stored position is older than the RPC keeps: record the gap and restart at the oldest
-        // retained ledger. The missing range stays a visible gap (reconciliation reports it).
-        const range = await deps.rpc.network().catch(() => null);
+      const message = String((e as Error)?.message ?? e);
+      if (RETENTION.test(message)) {
+        // The RPC refuses a position on EITHER side of its range with the same words. Testnet's
+        // public address is served by several nodes, and one a few ledgers behind the last answer
+        // refuses a perfectly good continuation (F13). Only a position older than the node's oldest
+        // ledger is lost history: that gap is recorded and the stream restarts at the oldest
+        // retained ledger. The missing range stays visible (reconciliation reports it).
+        const range = statedRange(message) ?? (await deps.rpc.network().catch(() => null));
         if (!range) return { ...pass, outcome: 'unavailable' };
-        await recordStreamGap(deps.db, {
+        const recorded = await recordStreamGap(deps.db, {
           network: 'testnet',
           stream,
           gapBeforeLedger: range.oldestLedger,
         });
-        return { ...pass, outcome: 'gap' };
+        if (recorded) return { ...pass, outcome: 'gap' };
+        return { ...pass, outcome: nextLedger(s) > range.latestLedger ? 'ahead' : 'unavailable' };
       }
       return { ...pass, outcome: 'unavailable' };
     }

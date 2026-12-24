@@ -2,9 +2,18 @@
 // receives, how much, how far along it is and when it closes. Server-safe; every figure is the
 // server's projection for this viewer, so a visitor sees totals only.
 import type { AccountCollectionDetail } from '@keo/db';
-import { estimateIn, formatDeadline, settle } from '../../lib/draft';
+import {
+  contributedText,
+  countOfExpected,
+  DEMO_RATE_LABEL,
+  formatMinor,
+  type FxSnapshot,
+} from '@keo/shared';
+import { formatDeadline, settle } from '../../lib/draft';
+import { estimateOf, rateDay } from '../../lib/estimates';
 import { releaseRule } from '../../lib/present';
 import { ProgressBar } from '../ui/Display';
+import { EstimateLine, RateSource } from '../ui/Estimate';
 import { ContributionProgress } from '../ui/Keo';
 
 export function WhoLine({ c }: { c: AccountCollectionDetail }) {
@@ -25,7 +34,9 @@ export function WhoLine({ c }: { c: AccountCollectionDetail }) {
         ? 'The money goes to you.'
         : c.recipientName
           ? `The money goes to ${c.recipientName}.`
-          : 'Nobody has joined as the recipient yet.'}
+          : c.state === 'abandoned'
+            ? 'Nobody was set to receive the money.'
+            : 'Nobody has joined as the recipient yet.'}
     </p>
   );
 }
@@ -37,19 +48,64 @@ export function askFor(c: Pick<AccountCollectionDetail, 'type' | 'amountBase'>):
 } {
   if (c.type === 'flexible' || c.amountBase === null)
     return { headline: 'Give any amount you choose', note: 'There is no set amount.' };
-  const about = `About ${estimateIn(c.amountBase, 'NGN')} at a demo rate.`;
   return c.type === 'fixed'
     ? {
         headline: `Everyone pays ${settle(c.amountBase)}`,
-        note: `${about} The amount is the same for each person.`,
+        note: 'The amount is the same for each person.',
       }
     : {
         headline: `Give at least ${settle(c.amountBase)}`,
-        note: `${about} You can give more, or add to it later.`,
+        note: 'You can give more, or add to it later.',
       };
 }
 
-export function CollectionProgress({ c }: { c: AccountCollectionDetail }) {
+/** Today's estimate of the agreed amount. The amount itself is fixed in test USDC. */
+export function AskedEstimate({
+  c,
+  fx,
+}: {
+  c: Pick<AccountCollectionDetail, 'amountBase'>;
+  fx: FxSnapshot | null;
+}) {
+  return c.amountBase === null ? null : <EstimateLine e={estimateOf(fx, c.amountBase, 'NGN')} />;
+}
+
+/**
+ * What the organizer typed when the terms were locked and the rate used then. It explains why a
+ * later estimate can differ, and a collection made at the demo rate keeps saying so.
+ */
+export function enteredItem(c: Pick<AccountCollectionDetail, 'entered'>) {
+  if (!c.entered) return [];
+  const { minor, currency, source, ratedAt } = c.entered;
+  return [
+    {
+      term: 'Entered by the organizer',
+      detail: (
+        <>
+          {formatMinor(minor, currency)}
+          <span className="k-summary__sub">
+            {source === 'demo' ? (
+              DEMO_RATE_LABEL
+            ) : (
+              <RateSource asOf={source === 'live' ? rateDay(ratedAt) : null} />
+            )}
+          </span>
+          <span className="k-summary__sub">
+            The test USDC amount was fixed then. Estimates can change; it does not.
+          </span>
+        </>
+      ),
+    },
+  ];
+}
+
+export function CollectionProgress({
+  c,
+  fx,
+}: {
+  c: AccountCollectionDetail;
+  fx: FxSnapshot | null;
+}) {
   const a = c.view.aggregate;
   const bps = (n: number) => Math.min(10_000, Math.trunc((n * 10_000) / c.expectedMembers));
   const percent = (n: number) => `${Math.trunc(bps(n) / 100)}%`;
@@ -58,8 +114,8 @@ export function CollectionProgress({ c }: { c: AccountCollectionDetail }) {
       <div className="k-total">
         <span className="k-small k-muted">Collected so far</span>
         <span className="k-total__value k-num">{settle(a.collectedBase)}</span>
-        <span className="k-small k-muted k-num">
-          About {estimateIn(a.collectedBase, 'NGN')} at a demo rate
+        <span className="k-small k-muted">
+          <EstimateLine e={estimateOf(fx, a.collectedBase, 'NGN')} />
         </span>
         {a.releasedBase > 0n && (
           <span className="k-small k-num">
@@ -84,14 +140,14 @@ export function CollectionProgress({ c }: { c: AccountCollectionDetail }) {
             <div className="k-row k-between">
               <span className="k-progress-summary__label">People who contributed</span>
               <span className="k-progress-summary__value k-num">
-                {a.contributorCount} of {c.expectedMembers}
+                {countOfExpected(a.contributorCount, c.expectedMembers)}
               </span>
             </div>
             <ProgressBar
               bps={bps(a.contributorCount)}
               tone="accent"
               label="People who contributed"
-              valueText={`${a.contributorCount} of ${c.expectedMembers} people`}
+              valueText={contributedText(a.contributorCount, c.expectedMembers)}
             />
           </div>
         ))}

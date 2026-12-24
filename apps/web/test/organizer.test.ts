@@ -20,12 +20,7 @@ import {
 } from '../src/lib/draft';
 import * as store from '../src/lib/draft-store';
 import { freezeTerms } from '../src/app/(app)/create/actions';
-import {
-  statusView,
-  seedSummaries,
-  summaryFromDraft,
-  filterCollections,
-} from '../src/lib/collections';
+import { statusView, seedSummaries, summaryFromDraft, inTab } from '../src/lib/collections';
 
 const NOW = Date.parse('2026-12-17T10:00:00Z');
 const lagos = (days: number) =>
@@ -89,6 +84,9 @@ test('changing entry currency converts the value, never the symbol', () => {
   assert.equal(c.amount, '1');
   assert.equal(c.goal, '500');
   assert.equal(convertEntry(base({ amount: '' }), 'USD').amount, '');
+  // Held to the same maximum as an account draft: $1,000,000 is above it in naira.
+  const over = convertEntry(base({ currency: 'USD', amount: '5', goal: '1000000' }), 'NGN');
+  assert.deepEqual([over.amount, over.goal, over.problems], ['8000', null, { goal: 'large' }]);
 });
 
 test('G: validation covers malformed money, dates, counts and recipients', () => {
@@ -169,11 +167,15 @@ test('someone else: invitation, acceptance, check code, activation; no shortcut 
   assert.equal(apply(pending, 'acceptance_confirmed'), 'accepted');
   assert.equal(
     statusView('accepted', { self: false, recipient: 'Nafiu' }).label,
-    'Recipient accepted',
+    'Awaiting activation',
   );
-  assert.equal(
-    statusView('accepted', { self: false, recipient: 'Nafiu', codeConfirmed: true }).label,
-    'Ready to activate',
+  assert.match(
+    statusView('accepted', { self: false, recipient: 'Nafiu' }).detail,
+    /Confirm the check code/,
+  );
+  assert.match(
+    statusView('accepted', { self: false, recipient: 'Nafiu', codeConfirmed: true }).detail,
+    /Activate to open/,
   );
   assert.match(demoCheckCode(inv), /^\d{6}$/);
   assert.notEqual(
@@ -191,7 +193,7 @@ test('E: self-collection has no invitation or check code but still needs accepta
   const accepted = { ...accepting, state: apply(accepting, 'acceptance_confirmed') };
   assert.equal(
     statusView('accepted', { self: true, recipient: 'Dorcas (you)' }).label,
-    'Ready to activate',
+    'Awaiting activation',
   );
   assert.equal(apply(accepted, 'submit_activation'), 'activation_pending');
 });
@@ -230,16 +232,26 @@ test('I: a fresh active collection has its own link and zero progress', () => {
   assert.equal(s.status.label, 'Active');
 });
 
-test('seed collections are labelled examples across every filter; drafts only come from local work', () => {
+test('seed collections are labelled examples in Active and History; drafts only come from local work', () => {
   const seeds = seedSummaries();
   assert.ok(seeds.every((s) => !s.local));
-  for (const f of ['organizing', 'contributing', 'receiving'] as const)
-    assert.ok(filterCollections(seeds, f).length >= 1, f);
-  assert.equal(filterCollections(seeds, 'drafts').length, 0);
-  assert.ok(seeds.some((s) => s.status.label === 'Approval expired'));
-  assert.ok(seeds.some((s) => s.status.label === 'Waiting for recipient'));
+  for (const role of ['organizing', 'contributing', 'receiving'] as const)
+    assert.ok(
+      seeds.some((s) => s.roles.includes(role)),
+      role,
+    );
+  assert.equal(inTab(seeds, 'drafts').length, 0);
+  assert.ok(inTab(seeds, 'active').length >= 4);
+  assert.deepEqual(
+    inTab(seeds, 'history').map((s) => [s.status.label, s.tags[0]?.label]),
+    [['Closed', 'Paid out']],
+  );
+  assert.ok(seeds.every((s) => !s.mayArchive));
+  assert.ok(seeds.some((s) => s.tags.some((t) => t.label === 'Approval expired')));
+  assert.ok(seeds.some((s) => s.status.label === 'Awaiting recipient'));
   const draftSummary = summaryFromDraft(draftOf(base()));
   assert.match(draftSummary.next.href, /^\/create\?draft=abc123xyz&step=4$/);
+  assert.equal(draftSummary.tab, 'drafts');
 });
 
 // ----------------------------------------------------------------------- local draft store

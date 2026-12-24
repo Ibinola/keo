@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { KeoLogo } from '../brand/Logo';
 import { ArrowLeft, ArrowRight, Check, LogIn, RotateCcw, ShieldCheck } from 'lucide-react';
 import {
+  contributedText,
   CURRENCY_SYMBOL,
   formatMinor,
   KeoError,
@@ -61,6 +62,7 @@ import { writeClipboard } from '../ui/Interactive';
 import { ContributionProgress, Disclosure, LockedTerms } from '../ui/Keo';
 import { EstimatedAmount } from '../ui/Money';
 import { LoadingCard, Spinner, StatePanel } from '../ui/States';
+import { PracticeMoney } from '../practice/PracticeMoney';
 
 const CURRENCIES: DisplayCurrency[] = ['NGN', 'GBP', 'USD', 'EUR'];
 
@@ -160,16 +162,13 @@ export function Progress({
           ) : (
             <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
               <p className="k-small k-num">
-                <strong>
-                  {acc.contributorCount} of {t.expectedMembers}
-                </strong>{' '}
-                people contributed
+                <strong>{contributedText(acc.contributorCount, t.expectedMembers)}</strong>
               </p>
               <ProgressBar
                 bps={acc.participationBps}
                 tone="accent"
                 label="People who contributed"
-                valueText={`${acc.contributorCount} of ${t.expectedMembers} people`}
+                valueText={contributedText(acc.contributorCount, t.expectedMembers)}
               />
             </div>
           )}
@@ -308,7 +307,7 @@ export function Landing({ code }: { code: string }) {
             <p className="k-muted">There is no minimum. Give what feels right.</p>
           )}
         </div>
-        {deadlinePassed(ctx, Date.now()) && (
+        {(part.closed || deadlinePassed(ctx, Date.now())) && (
           <Notice tone="warning">
             The closing date has passed. Late contributions still reach {ctx.recipient}, but they
             may be sent after the first payout.
@@ -319,6 +318,7 @@ export function Landing({ code }: { code: string }) {
           {cta}
         </LinkButton>
       </Card>
+      {number && ctx.kind === 'local' && <PracticeMoney ctx={ctx} part={part} as="contributor" />}
       {number && (
         <History ctx={ctx} part={part} number={number} receiptBase={`/c/${code}/receipt`} />
       )}

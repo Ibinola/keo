@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 155" style="background:#d6f4de" aria-label="A layered birthday cake under bunting beneath the palms">
+<circle cx="280" cy="60" r="44" fill="#ffb64b"/>
+<path fill="#96d9ac" d="M0 88Q80 35 197 95T380 66V155H0"/>
+<path fill="#238461" d="M0 98Q86 68 165 110T380 75V155H0"/>
+<defs><g fill="#10543d" id="palm"><path d="M41 129Q54 85 35 45Q65 76 55 130M35 45Q-1 37 0 70Q9 54 35 45Q7 66 28 91Q24 64 35 45Q58 53 74 76Q75 47 35 45Q61 31 84 45Q63 18 35 45Q36 17 2 10Q29 31 35 45"/></g></defs>
+<use href="#palm"/><use href="#palm" transform="translate(378 34) scale(-.73 .73)"/>
+<path d="M0 132Q160 109 380 127V155H0" fill="#10543d"/>
+<path d="M54 -4Q188 59 351 -7" fill="none" stroke="#104a37" stroke-width="2"/>
+<path d="M79 7l18 6-14 15M186 24h19l-9 18M294 12l19-5-5 21" fill="#ff7462"/><path d="M114 17l18 3-13 18M223 23l18-2-6 19" fill="#ffb726"/><path d="M150 22l18 2-12 17M259 19l18-3-6 20" fill="#137158"/>
+<g stroke="#103d32" stroke-width="2.5" stroke-linejoin="round">
+<ellipse cx="190" cy="131" rx="70" ry="6" fill="#137158"/>
+<rect x="146" y="104" width="88" height="26" rx="5" fill="#ff7462"/>
+<path d="M146 104h88v4h-88z" fill="#ffb726"/>
+<rect x="160" y="74" width="60" height="30" rx="5" fill="#fff9e6"/>
+<path d="M160 82Q166 72 172 82Q178 72 184 82Q190 72 196 82Q202 72 208 82Q214 72 220 82V90H160Z" fill="#ff9069"/>
+<rect x="172" y="56" width="6" height="18" fill="#ffbf39"/>
+<rect x="186" y="56" width="6" height="18" fill="#ffbf39"/>
+<rect x="200" y="56" width="6" height="18" fill="#ffbf39"/>
+<path d="M175 56Q169 48 175 40Q181 48 175 56Z" fill="#ff7462"/>
+<path d="M189 56Q183 48 189 40Q195 48 189 56Z" fill="#ff7462"/>
+<path d="M203 56Q197 48 203 40Q209 48 203 56Z" fill="#ff7462"/>
+</g>
+<g fill="#fff9e6" stroke="#103d32" stroke-width="1.5">
+<circle cx="120" cy="88" r="3"/><circle cx="264" cy="98" r="3"/><circle cx="108" cy="102" r="2.5"/>
+</g>
+<g fill="#ffb726"><circle cx="118" cy="66" r="3"/><circle cx="262" cy="74" r="3"/></g>
+<g fill="#ff7462"><circle cx="252" cy="112" r="2.5"/><circle cx="128" cy="116" r="2.5"/></g>
+<path stroke="#fff8cf" stroke-linecap="round" stroke-width="3" fill="none" d="M74 113h10M300 120h18M312 106h10"/>
+</svg>

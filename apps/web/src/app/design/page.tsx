@@ -254,15 +254,15 @@ export default function DesignPreview() {
         <Section
           id="type"
           title="Typography"
-          lead="Bricolage Grotesque for headings, Figtree for body, controls and money. Both bundled locally under the SIL Open Font License; no font service is contacted."
+          lead="Manrope for headings, Figtree for body, controls and money. Both bundled locally under the SIL Open Font License; no font service is contacted."
         >
           <Card>
             <div className="k-type-row">
-              <span className="k-design__label">Heading 1 · Bricolage Grotesque 700 · 30/36</span>
+              <span className="k-design__label">Heading 1 · Manrope 700 · 30/36</span>
               <h2 style={{ fontSize: 'var(--text-3xl)' }}>Giving together.</h2>
             </div>
             <div className="k-type-row">
-              <span className="k-design__label">Heading 2 · Bricolage Grotesque 700 · 20</span>
+              <span className="k-design__label">Heading 2 · Manrope 700 · 20</span>
               <h2>Who has paid</h2>
             </div>
             <div className="k-type-row">
@@ -274,9 +274,7 @@ export default function DesignPreview() {
               <p className="k-small k-muted">Estimates use a labelled demo rate.</p>
             </div>
             <div className="k-type-row">
-              <span className="k-design__label">
-                Figures · Bricolage Grotesque 800, tabular numerals
-              </span>
+              <span className="k-design__label">Figures · Manrope 800, tabular numerals</span>
               <p className="k-amount-display__value k-num" style={{ fontSize: 'var(--text-3xl)' }}>
                 {DISPLAY_CURRENCIES.map((c) => org.collectedEstimates[c]).join(' · ')}
               </p>

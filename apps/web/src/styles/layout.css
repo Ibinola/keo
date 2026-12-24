@@ -674,3 +674,36 @@
     max-width: none;
   }
 }
+
+/* ---------- Warm redesign: navigation and desktop polish ---------- */
+/* Bottom tabs: the active tab gets a sun-tinted pill, distinct from the brand create tab. */
+.k-shell__tab[aria-current='page'] .k-shell__tab-icon {
+  background: var(--palette-sun-100);
+  box-shadow: inset 0 0 0 1px rgb(227 165 59 / 0.45);
+}
+.k-shell__tab--create[aria-current='page'] .k-shell__tab-icon {
+  background: var(--palette-forest);
+  box-shadow: inset 0 0 0 1px var(--palette-sun);
+}
+/* Sidebar links: a soft sun wash on the current page keeps the warm accent consistent. */
+.k-shell__link[aria-current='page'] {
+  background: var(--palette-sun-100);
+}
+.k-shell__link[aria-current='page']::before {
+  background: var(--palette-sun);
+}
+/* Desktop: a wider, airier reading column for the main content. */
+@container shell (min-width: 900px) {
+  .k-shell__content {
+    max-width: 76rem;
+    padding: var(--space-10) var(--space-12) var(--space-16);
+  }
+}
+/* Press feedback on controls is a transform; keep it off for reduced-motion users. */
+@media (prefers-reduced-motion: reduce) {
+  .k-shell__link,
+  .k-shell__tab-icon,
+  .k-shell__create {
+    transition: none;
+  }
+}

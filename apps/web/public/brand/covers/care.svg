@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 155" style="background:#d6f4de" aria-label="A coral heart marked with a medical cross, with a stethoscope and heartbeat line">
+<circle cx="280" cy="60" r="44" fill="#ffb64b"/>
+<path fill="#96d9ac" d="M0 88Q80 35 197 95T380 66V155H0"/>
+<path fill="#238461" d="M0 98Q86 68 165 110T380 75V155H0"/>
+<defs><g fill="#10543d" id="palm"><path d="M41 129Q54 85 35 45Q65 76 55 130M35 45Q-1 37 0 70Q9 54 35 45Q7 66 28 91Q24 64 35 45Q58 53 74 76Q75 47 35 45Q61 31 84 45Q63 18 35 45Q36 17 2 10Q29 31 35 45"/></g></defs>
+<use href="#palm"/><use href="#palm" transform="translate(378 34) scale(-.73 .73)"/>
+<path d="M0 132Q160 109 380 127V155H0" fill="#10543d"/>
+<path stroke="#fff8cf" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" fill="none" d="M70 124H128L140 106L152 136L164 124H216L228 106L240 136L252 124H310"/>
+<g stroke="#103d32" stroke-width="2.5" stroke-linejoin="round">
+<path fill="#ff7462" d="M190 112C160 92 150 80 150 66C150 54 160 46 172 46C180 46 187 51 190 58C193 51 200 46 208 46C220 46 230 54 230 66C230 80 220 92 190 112Z"/>
+<rect x="184" y="60" width="12" height="24" fill="#fff9e6" stroke="none"/>
+<rect x="178" y="66" width="24" height="12" fill="#fff9e6" stroke="none"/>
+<path fill="none" stroke-width="3" d="M118 40Q110 84 140 96"/>
+<circle cx="140" cy="100" r="7" fill="#ffbf39"/>
+<circle cx="262" cy="84" r="6" fill="#ffb726"/>
+<path fill="#238461" d="M262 96Q250 88 248 74Q262 80 262 96Z"/>
+<path fill="#137158" d="M262 96Q274 88 276 74Q262 80 262 96Z"/>
+</g>
+<g fill="#fff9e6"><circle cx="330" cy="104" r="3"/><circle cx="58" cy="86" r="2.5"/></g>
+</svg>

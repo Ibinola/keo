@@ -4,6 +4,7 @@
 import 'server-only';
 import type { NextRequest } from 'next/server';
 import {
+  cancelCollection,
   cancelRecipientInvitation,
   getAttemptByRequest,
   getChainRequest,
@@ -13,13 +14,17 @@ import {
   readRecipientInvitation,
   latestRecipientInvitation,
   respondToRecipientInvitation,
+  setContributionsPaused,
 } from '@keo/db';
 import { KeoError } from '@keo/shared';
 import { getDb } from '../db';
 import { clientKey, getAuthConfig } from '../auth/http';
-import { getChainDeps } from './deps';
+import { getEnv } from '../env';
+import { nairaEstimate } from '../estimates';
+import { forgetAffordability, walletAffordability, withTimeout } from './affordability';
+import { getAffordabilityDeps, getChainDeps } from './deps';
 import { deployWallet, walletStatus, type WalletView } from './wallet';
-import { grantStatus, requestGrant, reconcileGrant, type GrantView } from './grants';
+import { tokenBalance, grantStatus, requestGrant, reconcileGrant, type GrantView } from './grants';
 import {
   approve,
   cancelApproval,
@@ -60,24 +65,41 @@ const locked = <T>(deps: ChainDeps, name: string, fn: () => Promise<T>) =>
 export const INVITE_TTL_SECONDS = 7 * 86_400;
 
 export interface WalletPayload {
+  balanceBase: string | null;
   configured: boolean;
+  /** D57: new sponsored steps are switched off (said even where no sponsor is configured). */
+  paused: boolean;
   wallet: WalletView | null;
   grant: GrantView | null;
 }
 
+/** The balance shown on the wallet card is a convenience: past this it is left out, not waited for. */
+export const BALANCE_WAIT_MS = 5_000;
+
 export async function walletPayload(accountId: string): Promise<WalletPayload> {
+  const paused = getEnv().KEO_SPONSORSHIP === 'off';
   let deps;
   try {
     deps = await getChainDeps();
   } catch (e) {
     if (e instanceof KeoError && e.code === 'CHAIN_NOT_CONFIGURED')
-      return { configured: false, wallet: null, grant: null };
+      return { configured: false, paused, balanceBase: null, wallet: null, grant: null };
     throw e;
   }
   const wallet = await walletStatus(deps, accountId);
   const grant = deps.config.treasury ? await grantStatus(deps, accountId) : null;
-  return { configured: true, wallet, grant };
+  // A failed or slow balance read must not turn a successful setup or grant into a failed action.
+  const balanceBase =
+    wallet.status === 'deployed' && wallet.address
+      ? await withTimeout(BALANCE_WAIT_MS, tokenBalance(deps, wallet.address))
+          .then((n) => n.toString())
+          .catch(() => null)
+      : null;
+  return { configured: true, paused, wallet, grant, balanceBase };
 }
+
+export const affordabilityPayload = async (accountId: string) =>
+  walletAffordability(await getAffordabilityDeps(), accountId);
 
 export async function walletAction(req: NextRequest, accountId: string, action: unknown) {
   const deps = await getChainDeps();
@@ -86,7 +108,11 @@ export async function walletAction(req: NextRequest, accountId: string, action: 
     if (deps.config.treasury) await reconcileGrant(deps, accountId);
   } else if (action === 'deploy') {
     assertActive(deps, 'sponsorship');
-    await locked(deps, `wallet:${accountId}`, () => deployWallet(deps, accountId));
+    try {
+      await locked(deps, `wallet:${accountId}`, () => deployWallet(deps, accountId));
+    } finally {
+      forgetAffordability(accountId);
+    }
   } else if (action === 'grant') await requestGrant(deps, { accountId, clientKey: clientKey(req) });
   else throw new KeoError('REQUEST_REFUSED', 'action');
   return walletPayload(accountId);
@@ -112,23 +138,45 @@ export async function collectionAction(
       const collection = await getChainCollection(db, collectionId);
       if (collection.organizerId !== accountId) throw new KeoError('NOT_FOUND');
       if (collection.state === 'accepted') await expireIfDue(await getChainDeps(), collectionId);
-      const r = await inviteRecipient(db, {
-        collectionId,
-        organizerId: accountId,
-        ttlSeconds: INVITE_TTL_SECONDS,
-      });
+      const r = await serialised(db, `collection:${collectionId}`, () =>
+        inviteRecipient(db, {
+          collectionId,
+          organizerId: accountId,
+          ttlSeconds: INVITE_TTL_SECONDS,
+        }),
+      );
       // The token is returned once, to the organizer, to share privately. Never logged.
       return { token: r.token, expiresAt: r.expiresAt.toISOString() };
     }
     case 'cancel-invite':
-      await cancelRecipientInvitation(db, { collectionId, organizerId: accountId });
+      await serialised(db, `collection:${collectionId}`, () =>
+        cancelRecipientInvitation(db, { collectionId, organizerId: accountId }),
+      );
       return { ok: true };
+    case 'cancel-collection': {
+      // Works without a network connection: nothing is sent. An acceptance that ran out is first
+      // recorded as such, so it does not hold the collection open.
+      const collection = await getChainCollection(db, collectionId);
+      if (collection.organizerId !== accountId) throw new KeoError('NOT_FOUND');
+      return serialised(db, `collection:${collectionId}`, async () => {
+        if (collection.state === 'accepted') await expireIfDue(await getChainDeps(), collectionId);
+        return cancelCollection(db, { collectionId, organizerId: accountId });
+      });
+    }
+    // Nothing is sent and no network is needed. The row lock inside puts it in order with payments.
+    case 'pause-contributions':
+    case 'resume-contributions':
+      return setContributionsPaused(db, {
+        collectionId,
+        organizerId: accountId,
+        paused: body.action === 'pause-contributions',
+      });
     case 'prepare': {
       const op = OPS[String(body.operation)];
       if (!op) throw new KeoError('REQUEST_REFUSED', 'operation');
       const deps = await getChainDeps();
       assertActive(deps, 'sponsorship');
-      return locked(deps, `collection:${collectionId}`, () =>
+      const prepared = await locked(deps, `collection:${collectionId}`, () =>
         prepareApproval(deps, {
           accountId,
           collectionId,
@@ -136,6 +184,8 @@ export async function collectionAction(
           rpId: getAuthConfig().rpId,
         }),
       );
+      // Shown beside the exact amount; never part of what is signed.
+      return { ...prepared, estimate: await nairaEstimate(prepared.terms.amountBase) };
     }
     case 'issue-code': {
       const deps = await getChainDeps();
@@ -231,6 +281,7 @@ async function invitationView(accountId: string, token: string) {
       ? {
           type: t.type ?? '',
           amountBase: t.amount_base ?? '0',
+          estimate: await nairaEstimate(t.amount_base ?? '0'),
           goalBase: t.goal_base ?? '0',
           deadlineUnix: Number(t.deadline ?? 0),
           expectedMembers: t.expected_members ?? '',
@@ -273,6 +324,10 @@ export async function contributionAction(
   const mine = <T>(fn: () => Promise<T>) =>
     locked(deps, `contribution:${collectionId}:${accountId}`, fn);
   switch (body.action) {
+    // Automatic reads may update verification and accounting, never recover or submit a transaction.
+    case 'verify':
+      await checkCollection(deps, accountId, collectionId);
+      return fullView(deps, accountId, collectionId);
     case 'check':
       await checkCollection(deps, accountId, collectionId);
       // Also settles any participant's unfinished release by its hash (never re-signs), so a

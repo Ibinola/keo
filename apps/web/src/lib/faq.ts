@@ -29,7 +29,7 @@ export const FAQ: readonly FaqItem[] = [
       'Keo helps a group collect money for someone. One person sets up a collection, shares a link, and everyone can see contributions come in. When it is time, the money goes to the person it was collected for, and only to them.',
     ],
     more: [
-      'This is an early test version on the Stellar test network. You can explore a demonstration without an account, or create an account with a passkey and run a real test collection with test money.',
+      'This is an early test version on the Stellar test network. You can explore a demonstration without an account, or create an account with a passkey. On a Keo server connected to the test network, that account can run a collection with test money.',
     ],
   },
   {
@@ -63,7 +63,15 @@ export const FAQ: readonly FaqItem[] = [
     group: 'money',
     q: 'What happens if someone gives below the minimum?',
     a: [
-      'Their payment is kept and counted in the total. They are shown as below the minimum until their payments add up to it; they can add more at any time before the collection closes.',
+      'Their payment is kept and counted in the total. They are shown as below the minimum until their payments add up to it; they can add more at any time before the collection closes, except while the organizer has paused contributions.',
+    ],
+  },
+  {
+    id: 'paused',
+    group: 'money',
+    q: 'What does “Contributions paused” mean?',
+    a: [
+      'The organizer has stopped new payments through Keo for a while and can resume them before the closing date. Payments already submitted can still arrive and count, and so does test USDC someone sends straight to the collection’s account, which Keo cannot stop. The recipient, the closing date and who can send the money stay the same.',
     ],
   },
   {
@@ -80,7 +88,7 @@ export const FAQ: readonly FaqItem[] = [
     home: true,
     q: 'Can I contribute from another country?',
     a: [
-      'Yes, that is part of the point. Everyone contributes to the same collection, and each person can view amounts in naira, pounds, dollars or euros. Those local figures are estimates at an example rate; the exact amount is always shown alongside.',
+      'People can join the same online collection from different countries. Each person sees the agreed test USDC amount, with optional local currency estimates. In a collection in your account, those estimates use a daily reference rate and show its date and source. The examples on the homepage and in the demo use fixed, illustrative rates. None of them are bank transfers, cash-outs or an offer to exchange money.',
     ],
   },
   {
@@ -132,7 +140,7 @@ export const FAQ: readonly FaqItem[] = [
       'Stellar is a public payment network. Keo uses it to hold each collection and to make sure the money can only be sent to the agreed recipient. You do not need to know anything about it to use Keo.',
     ],
     more: [
-      'This version runs on the Stellar test network, which works like the real one but uses money with no value. Each real collection and payment has a public record that can be opened as proof; the demonstration on this site is made-up data, so it has none.',
+      'This version runs on the Stellar test network, which works like the real one but uses money with no value. Each collection and payment made there has a public record that can be opened as proof; the demonstration on this site is made-up data, so it has none.',
     ],
   },
   {

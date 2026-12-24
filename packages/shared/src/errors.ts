@@ -18,6 +18,8 @@ export const ERROR_CODES = {
   RECIPIENT_LOCKED: 'The recipient cannot be changed once the collection is active.',
   INVITATION_EXPIRED: 'This invitation has expired. Ask the organizer for a new one.',
   INVITATION_INVALID: 'This invitation link is not valid.',
+  DEADLINE_PASSED:
+    'The closing date has passed, so this collection can no longer open. Nothing was sent or signed.',
   FORBIDDEN: 'You do not have access to that.',
   NOT_FOUND: 'We could not find that.',
   CONFLICT: 'That conflicts with something that already exists.',
@@ -37,7 +39,7 @@ export const ERROR_CODES = {
   AUTH_FAILED: 'We could not confirm that passkey. Please try again.',
   AUTH_EXPIRED: 'That attempt took too long or was already used. Please start again.',
   CREDENTIAL_EXISTS: 'This passkey already belongs to a Keo account. Sign in with it instead.',
-  RATE_LIMITED: 'Too many attempts. Please wait a minute and try again.',
+  RATE_LIMITED: 'Too many attempts. Please wait before trying again.',
   REQUEST_REFUSED: 'This request was refused. Reload the page and try again.',
   CHAIN_NOT_CONFIGURED:
     'Stellar test network actions are not set up on this server. Nothing was sent or signed.',
@@ -50,7 +52,7 @@ export const ERROR_CODES = {
   APPROVAL_EXPIRED: 'That approval expired before it was used. Nothing was sent. Start again.',
   CHECK_CODE_INVALID: 'That check code does not match. Ask the recipient to read it to you again.',
   CHECK_CODE_LOCKED:
-    'Too many wrong check codes. Cancel this invitation and invite the recipient again.',
+    'Too many wrong check codes. The recipient has to take back their acceptance before you can invite them again.',
   POT_UNVERIFIED:
     'We could not confirm this collection on the Stellar test network just now, so payments are paused. Nothing was sent.',
   NOT_RECONCILED:
@@ -58,11 +60,25 @@ export const ERROR_CODES = {
   INSUFFICIENT_FUNDS:
     'Your wallet does not hold enough test USDC for that amount. Nothing was sent.',
   COLLECTION_CLOSED:
-    'This collection’s deadline has passed, so Keo no longer guides payments to it.',
+    'This collection’s closing date has passed, so Keo takes no new payments for it. Nothing was sent.',
+  CONTRIBUTIONS_PAUSED:
+    'The organizer has paused contributions, so Keo did not start a new payment. There is no need to try again now.',
   RELEASE_NOT_ALLOWED:
     'Before the closing date, only the organizer can send the money to the recipient. Nothing was sent.',
   PAUSED:
     'Keo has paused this test network action for now. Nothing was sent or signed. Please try again later.',
+  CANCEL_ACCEPTED:
+    'The recipient’s approval is still valid on the test network, so this collection cannot be cancelled yet. It has to be withdrawn first, or run out by itself.',
+  CANCEL_OPEN:
+    'This collection has already opened, so it can no longer be cancelled. It closes on its closing date.',
+  ARCHIVE_REFUSED:
+    'This collection still has something to finish, so it stays in Active. Nothing was changed.',
+  BALANCE_UNCONFIRMED:
+    'We could not confirm on the test network that no money is left here, so this collection was not archived. Nothing was changed. Try again in a few minutes.',
+  RATE_UNAVAILABLE:
+    'Estimate unavailable. Keo could not get a recent exchange rate, so nothing was converted. What you typed is unchanged. Please try again shortly.',
+  RATE_REVIEW:
+    'Nothing was locked. The exchange rate behind these figures has to be looked at again. Check the test USDC amounts, then confirm once more. If they do not appear, reload the page.',
   NOTHING_TO_RELEASE:
     'There is no test USDC in this collection to send right now. Nothing was sent.',
 } as const;
@@ -77,9 +93,14 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   TRANSACTION_UNCERTAIN: 409,
   TRANSACTION_STATE: 409,
   INVALID_TRANSITION: 409,
+  CANCEL_ACCEPTED: 409,
+  CANCEL_OPEN: 409,
+  ARCHIVE_REFUSED: 409,
+  BALANCE_UNCONFIRMED: 409,
   TERMS_LOCKED: 409,
   RECIPIENT_LOCKED: 409,
   INVITATION_EXPIRED: 410,
+  DEADLINE_PASSED: 409,
   CURSOR_CONFLICT: 409,
   GRANT_REFUSED: 409,
   CONFIG_INVALID: 500,
@@ -103,9 +124,16 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   NOT_RECONCILED: 409,
   INSUFFICIENT_FUNDS: 409,
   COLLECTION_CLOSED: 409,
+  CONTRIBUTIONS_PAUSED: 409,
   RELEASE_NOT_ALLOWED: 403,
+  RATE_UNAVAILABLE: 503,
+  RATE_REVIEW: 409,
   NOTHING_TO_RELEASE: 409,
 };
+
+export interface ErrorBody {
+  error: { code: ErrorCode; message: string; limit?: RateLimit; retryAfterSeconds?: number };
+}
 
 export class KeoError extends Error {
   readonly code: ErrorCode;
@@ -123,18 +151,56 @@ export class KeoError extends Error {
     this.detail = detail;
   }
 
-  toJSON() {
+  toJSON(): ErrorBody {
     return { error: { code: this.code, message: this.userMessage } };
+  }
+}
+
+/**
+ * short: requests from one connection within a minute. account and everyone: network steps Keo
+ * paid for in the last 24 hours, for one person and in total (D35).
+ */
+export type RateLimit = 'short' | 'account' | 'everyone';
+
+/** A refusal that says which limit was reached and when it next opens. Nothing was carried out. */
+export class RateLimitError extends KeoError {
+  override readonly userMessage: string;
+
+  constructor(
+    readonly limit: RateLimit,
+    /** When the next request can pass, as far as stored facts show. */
+    readonly retryAt: Date,
+    max: number,
+  ) {
+    super('RATE_LIMITED', `${limit} limit of ${max}`);
+    this.userMessage = {
+      short: 'Too many requests in a short time, so Keo did not carry this one out.',
+      account: `Keo pays the network fee for up to ${max} steps per person in 24 hours, such as paying, accepting or sending, and you have used yours. Nothing was sent. Signing in again does not change this.`,
+      everyone: `Keo pays the network fee for up to ${max} steps in 24 hours across everyone, and they are all used. Nothing was sent.`,
+    }[limit];
+  }
+
+  /** Whole seconds from now, never less than one. A length of time, so a wrong clock on the phone does no harm. */
+  get retryAfterSeconds(): number {
+    return Math.max(1, Math.ceil((this.retryAt.getTime() - Date.now()) / 1000));
+  }
+
+  override toJSON() {
+    return {
+      error: {
+        code: this.code,
+        message: this.userMessage,
+        limit: this.limit,
+        retryAfterSeconds: this.retryAfterSeconds,
+      },
+    };
   }
 }
 
 export const isKeoError = (e: unknown): e is KeoError => e instanceof KeoError;
 
 /** Safe response body for any thrown value: unknown errors collapse to INTERNAL. */
-export function toErrorBody(e: unknown): {
-  status: number;
-  body: { error: { code: ErrorCode; message: string } };
-} {
+export function toErrorBody(e: unknown): { status: number; body: ErrorBody } {
   const err = isKeoError(e) ? e : new KeoError('INTERNAL');
   return { status: err.status, body: err.toJSON() };
 }

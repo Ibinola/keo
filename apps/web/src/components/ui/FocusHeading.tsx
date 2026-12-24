@@ -8,15 +8,17 @@ import { useEffect, useRef, type ReactNode } from 'react';
  */
 export function FocusHeading({
   as: H = 'h3',
+  className,
   children,
 }: {
-  as?: 'h2' | 'h3';
+  as?: 'h1' | 'h2' | 'h3';
+  className?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => ref.current?.focus(), []);
   return (
-    <H ref={ref} tabIndex={-1}>
+    <H ref={ref} tabIndex={-1} className={className}>
       {children}
     </H>
   );

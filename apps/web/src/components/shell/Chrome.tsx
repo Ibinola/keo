@@ -10,8 +10,8 @@ const REPOSITORY_URL = 'https://github.com/Ibinola/keo';
 import { TestnetBanner } from '../ui/Keo';
 import { AppShell } from './AppShell';
 import { PublicHeader } from './PublicHeader';
-import { ROLE_VIEWER } from '../../lib/viewers';
 import { useAccount } from '../../lib/account';
+import { REVIEW_NAV } from '../../lib/navigation';
 
 /** Public layout: header, page, honest footer. */
 export function PublicChrome({ children }: { children: ReactNode }) {
@@ -32,8 +32,13 @@ export function PublicChrome({ children }: { children: ReactNode }) {
           <nav aria-label="Footer" className="k-footer__nav">
             <Link href="/how-it-works">How it works</Link>
             <Link href="/faq">FAQ</Link>
-            <Link href="/demo">Try the demo</Link>
+            <Link href="/start">Try the demo</Link>
             <Link href="/sign-in">Sign in</Link>
+            {REVIEW_NAV.map((i) => (
+              <Link key={i.href} href={i.href}>
+                {i.label}
+              </Link>
+            ))}
           </nav>
           <div className="k-footer__notes">
             <p>
@@ -54,10 +59,7 @@ export function PublicChrome({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * App layout. Signed in: the server-verified account. Signed out: the labelled demonstration
- * organizer (Dorcas), whose data lives only in this browser.
- */
+/** Only a verified account supplies an avatar outside the demo. */
 export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const account = useAccount();
@@ -65,7 +67,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
     <AppShell
       pathname={pathname}
       banner={<TestnetBanner />}
-      viewer={account ? { name: account.displayName, role: 'Account' } : ROLE_VIEWER.organizer}
+      viewer={account ? { name: account.displayName, role: 'Account' } : null}
       signedIn={account !== null}
     >
       {children}
