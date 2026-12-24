@@ -6,7 +6,6 @@ import {
   CIRCLE_TESTNET_USDC,
   crossMinor,
   dailyRate,
-  CURRENCY_SYMBOL,
   demoRate,
   displayMinorFromBase,
   formatDecimal,
@@ -264,10 +263,10 @@ function parseEntry(
   } catch (e) {
     return { ok: false, message: amountErrorMessage(e instanceof KeoError ? e.code : '') };
   }
-  if (minor > MAX_ENTERED_MAJOR * 100n)
+  if (minor > MAX_ENTRY_MINOR)
     return {
       ok: false,
-      message: `${what} is too large. Keep it under ${CURRENCY_SYMBOL[currency]}1,000,000,000.`,
+      message: `${what} is too large. Keep it under ${maxEntryText(currency)}.`,
     };
   return { ok: true, minor };
 }
@@ -473,27 +472,61 @@ export function estimateIn(base: bigint, currency: DisplayCurrency): string {
   return formatMinor(displayMinorFromBase(base, practiceRate(currency), ASSET.decimals), currency);
 }
 
+/** Why an entry has no converted amount: unreadable, below one minor unit, or above Keo's maximum. */
+export type ConversionProblem = 'invalid' | 'small' | 'large';
+export interface Converted {
+  /** The proposed entries: '' for an empty one, null for one with a problem. */
+  amount: string | null;
+  goal: string | null;
+  problems: { amount?: ConversionProblem; goal?: ConversionProblem };
+}
+
+/** The most Keo accepts as an entry, in minor units. A converted amount is held to it as well. */
+const MAX_ENTRY_MINOR = MAX_ENTERED_MAJOR * 100n;
+export const maxEntryText = (c: DisplayCurrency): string => formatMinor(MAX_ENTRY_MINOR, c);
+
+/** An entry Keo can read and accept. Checked again before a proposed amount is shown or applied. */
+export function entryFits(text: string): boolean {
+  try {
+    return parseMinor(text) <= MAX_ENTRY_MINOR;
+  } catch {
+    return false;
+  }
+}
+
+/** Both entries in another currency, from one snapshot. What was typed is never changed here. */
+export function convertEntries(
+  i: Pick<DraftInput, 'amount' | 'goal' | 'currency'>,
+  fx: Pick<FxObservation, 'perUsdMicro'>,
+  to: DisplayCurrency,
+): Converted {
+  const problems: Converted['problems'] = {};
+  const conv = (k: 'amount' | 'goal'): string | null => {
+    const no = (why: ConversionProblem) => ((problems[k] = why), null);
+    if (i[k].trim() === '') return '';
+    let minor: bigint;
+    try {
+      minor = parseMinor(i[k]);
+    } catch (e) {
+      return no(e instanceof KeoError && e.code === 'AMOUNT_OUT_OF_RANGE' ? 'large' : 'invalid');
+    }
+    const out = crossMinor(minor, fx, i.currency, to);
+    if (out > MAX_ENTRY_MINOR) return no('large');
+    return out === 0n ? no('small') : formatDecimal(out, 2, 0);
+  };
+  return { amount: conv('amount'), goal: conv('goal'), problems };
+}
+
 /**
  * Practice only: switching entry currency keeps the same value at the labelled demo rate, rounded
  * once to the new currency's minor unit, or the person clears and re-enters. The text is never
  * silently reinterpreted (₦2,000 does not become £2,000). Account drafts ask the server (D73).
  */
-export function convertEntry(i: DraftInput, to: DisplayCurrency): { amount: string; goal: string } {
+export function convertEntry(i: DraftInput, to: DisplayCurrency): Converted {
   const perUsdMicro = Object.fromEntries(
     [i.currency, to].map((c) => [c, practiceRate(c).perUnitMicro]),
   ) as FxObservation['perUsdMicro'];
-  const conv = (text: string): string => {
-    if (text.trim() === '') return '';
-    let minor: bigint;
-    try {
-      minor = parseMinor(text);
-    } catch {
-      return '';
-    }
-    const out = crossMinor(minor, { perUsdMicro }, i.currency, to);
-    return out <= 0n ? '' : formatDecimal(out, 2, 0);
-  };
-  return { amount: conv(i.amount), goal: conv(i.goal) };
+  return convertEntries(i, { perUsdMicro }, to);
 }
 
 // ------------------------------------------------------------------------------ draft record

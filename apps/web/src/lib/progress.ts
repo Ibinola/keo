@@ -1,15 +1,8 @@
 // The organizer's progress message (K16, D70), built on the server from the very projection the
 // collection page shows. The browser receives only the finished text, never the figures behind it.
 import type { AccountCollectionDetail, AccountCollectionSummary } from '@keo/db';
-import {
-  CIRCLE_TESTNET_USDC,
-  dailyRate,
-  totalNamesOnePayer,
-  whatsappSummary,
-  type FxObservation,
-} from '@keo/shared';
+import { CIRCLE_TESTNET_USDC, totalNamesOnePayer, whatsappSummary } from '@keo/shared';
 import { lagosTime } from './collections';
-import { rateDay } from './estimates';
 
 export type ProgressShare =
   | { ready: true; text: string; notes: string[] }
@@ -21,8 +14,6 @@ export function progressShare(
   c: AccountCollectionDetail,
   facts: Pick<AccountCollectionSummary, 'check' | 'unmatched' | 'heldBase'>,
   closed: boolean,
-  /** Without a recent rate the message gives test USDC only. */
-  fx: FxObservation | null,
 ): ProgressShare | null {
   const { accounting } = c.view;
   if (!c.view.roles.organizer || c.state !== 'active' || !accounting) return null;
@@ -59,8 +50,6 @@ export function progressShare(
       title: c.title,
       accounting,
       asset: CIRCLE_TESTNET_USDC,
-      rate: fx && dailyRate(fx, 'NGN'),
-      rateDay: fx && rateDay(fx.updatedAt),
       recipientName: c.recipientName,
       closes: lagosTime(new Date(c.deadlineUnix * 1000).toISOString()),
       closed,

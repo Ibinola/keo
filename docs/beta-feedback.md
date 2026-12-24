@@ -83,9 +83,8 @@ A true early close needs a new contract version and terms that say so. It could 
 
 **Built on `feat/daily-rates` (D73):** the founder chose ExchangeRate-API's daily rates. How it works: [architecture](architecture.md#daily-reference-rates). Migration `0013_fx_snapshots.sql` adds two tables. Still open:
 
-- The 48-hour limit is a proposal.
 - The provider does not say whether its naira rate is the official or the market rate. Keo calls it a daily reference rate, never a live or market one.
-- Its terms ask for a link on pages that use the rates, and forbid passing the rates on. Pages carry the link and no rate leaves the server. The WhatsApp progress message has one converted total and names the source, without a link (D70). Whether the provider would call that passing on is not settled.
+- Its terms ask for a link on pages that use the rates, and forbid passing the rates on. Pages carry the link and no rate leaves the server. The WhatsApp progress message leaves local currency out for now and gives test USDC only, so the question whether a converted total there is passing on does not come up.
 
 The research before that decision, unchanged:
 

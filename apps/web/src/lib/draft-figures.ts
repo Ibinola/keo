@@ -1,3 +1,5 @@
+import type { Converted } from './draft';
+
 /** What the server answers about a draft's money (D73). No exchange rate is included. */
 export interface DraftFigures {
   /** The stored snapshot used and its date; null when nothing had to be converted. */
@@ -6,8 +8,8 @@ export interface DraftFigures {
   amountBase: string | null;
   goalBase: string | null;
   errors: { amount?: string; goal?: string };
-  /** When asked to switch currency: the proposed entries. Null for one that cannot be read or is too small there. */
-  converted: { amount: string | null; goal: string | null } | null;
+  /** When asked to switch currency: the proposed entries, or why there is none. */
+  converted: Converted | null;
 }
 
 /** What the organizer saw when they pressed the button. The server locks nothing else. */

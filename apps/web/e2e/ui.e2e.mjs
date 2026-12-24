@@ -676,8 +676,8 @@ await withCleanup(async (own) => {
     const card = await p.page.locator('#overview .k-total').innerText();
     assert.match(card, /4\.125 test USDC/);
     assert.match(card, /About ₦6,600\s+Rate of/);
-    assert.match(text, /Total collected: 4\.125 test USDC \(about ₦6,600, an estimate\)/);
-    assert.match(text, /Estimate: rate of .+ \(WAT\)\. Rates By Exchange Rate API\./);
+    assert.match(text, /^Total collected: 4\.125 test USDC\.$/m);
+    assert.ok(!/[₦£€$]|estimate|rate|www\./i.test(text), text);
     assert.match(card, /3\.125 test USDC already sent to Nafiu/);
     assert.match(text, /Already sent to Nafiu: 3\.125 test USDC\./);
     assert.match(text, /2 members have contributed so far, out of 4 expected\./);
@@ -1023,6 +1023,45 @@ await withCleanup(async (own) => {
     await reviewAndApprove(p.page);
     await p.page.getByText('Checking payment status').waitFor(); // it was sent on for payment
     assert.equal(p.log.filter((b) => b.action === 'approve').length, 1);
+    await p.context.close();
+  });
+
+  await step('an estimate past its 48 hours never comes back, also not in the review', async () => {
+    const p = await paymentPage({});
+    const old = p.page.getByText(/^About ₦/);
+    const answered = p.page.waitForResponse('**/api/collections/*/estimates');
+    await p.page.goto(`/c/${c.fixed.code}`);
+    assert.ok((await (await answered).json()).estimate.text.startsWith('₦'));
+    await p.page.getByText('Working out an estimate…').waitFor({ state: 'detached' });
+    const before = await old.count();
+    const open = p.page.getByRole('button', { name: 'Review payment' });
+    const dialog = p.page.getByRole('dialog');
+    // From here the server gives no estimates.
+    await p.page.route('**/api/collections/*/estimates', (route) => route.abort());
+    // Two days later on the same open page, before any timer has run: the review is opened.
+    await p.page.evaluate(() => {
+      const now = Date.now;
+      Date.now = () => now() + 48 * 3_600_000;
+      window.seenOld = [];
+      const look = () => {
+        const t = document.querySelector('dialog')?.textContent ?? '';
+        if (t.includes('About ₦')) window.seenOld.push(t);
+      };
+      new window.MutationObserver(look).observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    });
+    await open.click();
+    await dialog.getByText('Estimate unavailable').waitFor();
+    assert.deepEqual(await p.page.evaluate(() => window.seenOld), []);
+    assert.match(await dialog.innerText(), /test USDC/);
+    // The figure already on the page goes too, as soon as the page is looked at again.
+    await p.page.evaluate(() => document.dispatchEvent(new window.Event('visibilitychange')));
+    await p.page.getByText('Estimate unavailable').nth(1).waitFor();
+    assert.equal(await old.count(), before - 1);
+    await dialog.getByRole('button', { name: 'Approve with passkey' }).waitFor();
     await p.context.close();
   });
 

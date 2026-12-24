@@ -92,7 +92,7 @@ export function AccountCollection({
   const active = c.state === 'active';
   const summary = summaryFromAccountCollection(facts, closed);
   const { status } = summary;
-  const progress = progressShare(c, facts, closed, fx);
+  const progress = progressShare(c, facts, closed);
   const setback = v.roles.organizer && !c.selfCollection && accountSetback(facts) !== null;
   const steps = (v.roles.organizer || v.roles.recipient) && (
     <CollectionSteps

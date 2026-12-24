@@ -156,8 +156,9 @@ F16, D73. Code: `packages/shared/src/rates.ts` (reading and arithmetic), `packag
 - **Asking.** One request to `open.er-api.com`, without a key or anything about Keo's users, when the provider's next update is due. A stored snapshot answers meanwhile. After a failure Keo waits 10 minutes (2 when nothing usable is stored), after "too many requests" 30, and after a repeated old answer an hour.
 - **Cross rates.** Euro to naira is worked out inside one snapshot and rounded once, to the kobo. Required test USDC amounts are then rounded up to the next base unit.
 - **Drafts.** `rateId` in the draft names the snapshot. A draft without one (made before daily rates, or a copy) or with one older than 48 hours gets new figures, a notice, and has to be confirmed again. What was typed never changes.
+- **Maximum.** `convertEntries` in `lib/draft.ts` serves account drafts and practice. A result above one billion in its currency is refused with a reason for that entry, also for an entry the chosen type does not use, and the page checks again before it shows or applies one.
 - **Lock.** Needs no provider. Error `RATE_REVIEW` means nothing was locked and the figures must be looked at again.
-- **Estimates.** Worked out when a page or step is read, never stored. Without a usable snapshot they say "Estimate unavailable" and everything else goes on.
+- **Estimates.** Worked out when a page or step is read, never stored. The payment review reuses an estimate the browser already has (`lib/estimate-cache.ts`); the server says how much of the 48 hours is left, and after that it is dropped and asked for again. Without a usable snapshot they say "Estimate unavailable" and everything else goes on.
 
 ## Sponsor, treasury and grants
 

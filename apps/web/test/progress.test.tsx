@@ -34,7 +34,7 @@ async function group(w: World, type: 'fixed' | 'minimum' | 'flexible') {
     const c = await getAccountCollection(w.db, a.id, who.id);
     const facts = await accountCollectionSummary(w.db, a.id, who.id);
     const fx = await seedFx(w.db, RATED, MONDAY);
-    return { c, facts, fx, share: progressShare(c, facts, closed, fx) };
+    return { c, facts, fx, share: progressShare(c, facts, closed) };
   };
   return { ...a, people, publicCode, pay, check, read };
 }
@@ -47,7 +47,7 @@ for (const type of ['fixed', 'minimum', 'flexible'] as const)
     g.pay(1n, U); // the same person again
     g.pay(2n, U / 2n); // part of what Fixed and Minimum ask
     await g.check();
-    const { c, facts, fx, share } = await g.read();
+    const { c, fx, share } = await g.read();
     assert.ok(share?.ready);
     const text = share.text;
     const a = c.view.accounting!;
@@ -55,19 +55,17 @@ for (const type of ['fixed', 'minimum', 'flexible'] as const)
     // The same words appear in the page's own progress card.
     const page = html(<CollectionProgress c={c} fx={fx} />);
     assert.ok(page.includes(settle(a.collectedBase)) && text.includes(settle(a.collectedBase)));
-    // The same estimate, day and source on both. The message names the source without a link.
+    // The page has an estimate with its day and source. The message has test USDC only: nothing
+    // worked out from the provider's rate, not its name, and no link of any kind.
     const estimate = /About (₦[\d,.]+)</.exec(page)![1]!;
     assert.equal(estimate, '₦3,751.25');
-    assert.ok(text.includes(`(about ${estimate}, an estimate)`), text);
+    assert.ok(text.includes(`Total collected: ${settle(a.collectedBase)}.\n`), text);
+    assert.ok(!/[₦£€$]|about|estimate|rate|exchange/i.test(text), text);
+    assert.ok(!/:\/\/|www\.|\.(com|co|org|net)\b/i.test(text), text);
     assert.match(
       page,
       /Rate of 24 Dec 2026 \(WAT\).*href="https:\/\/www\.exchangerate-api\.com"[^>]*>Rates By Exchange Rate API</,
     );
-    assert.match(text, /^Estimate: rate of 24 Dec 2026 \(WAT\)\. Rates By Exchange Rate API\.$/m);
-    // Without a recent rate the exact figure stays and the estimate goes, on both.
-    const none = progressShare(c, facts, false, null);
-    assert.ok(none?.ready && none.text.includes(settle(a.collectedBase)));
-    assert.ok(!/₦|estimate|rate/i.test(none.text), none.text);
     assert.match(html(<CollectionProgress c={c} fx={null} />), /Estimate unavailable/);
     assert.match(text, /^2 members have contributed so far, out of 20 expected\.$/m);
     if (type !== 'flexible') assert.match(text, /^1 member has (paid in full|reached the min)/m);
@@ -102,7 +100,6 @@ test('only the organizer of an open collection is offered it', async () => {
       await getAccountCollection(w.db, locked, g.organizer.id),
       await accountCollectionSummary(w.db, locked, g.organizer.id),
       false,
-      null,
     ),
     null,
   );
@@ -122,8 +119,7 @@ test('unchecked, mismatched or moving figures are not offered; old ones say so',
   assert.match(empty.share.text, /No contributions yet\. 20 members expected\./);
 
   const { c, facts } = empty;
-  const with_ = (over: Partial<typeof facts>) =>
-    progressShare(c, { ...facts, ...over }, false, null);
+  const with_ = (over: Partial<typeof facts>) => progressShare(c, { ...facts, ...over }, false);
   for (const over of [{ unmatched: true }, { heldBase: 5n }]) {
     const r = with_(over);
     assert.ok(r && !r.ready);

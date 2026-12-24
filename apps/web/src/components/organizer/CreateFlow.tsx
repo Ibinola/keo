@@ -37,6 +37,10 @@ import {
   apply,
   computeEconomics,
   convertEntry,
+  entryFits,
+  maxEntryText,
+  type ConversionProblem,
+  type Converted,
   economicsWith,
   emptyInput,
   expectedMembersOf,
@@ -955,6 +959,13 @@ function RateUnavailable({ retry }: { retry: () => void }) {
   );
 }
 
+const conversionProblem = (why: ConversionProblem, to: DisplayCurrency): string =>
+  why === 'large'
+    ? `too large in ${to}. The most Keo accepts is ${maxEntryText(to)}.`
+    : why === 'small'
+      ? `too small to show in ${to}.`
+      : 'not a valid amount.';
+
 /** Asks before a switch of currency, and shows every converted amount before it is applied. */
 function CurrencySwitch({
   input,
@@ -969,17 +980,23 @@ function CurrencySwitch({
 }) {
   const { asked, retry } = useConversion(input, practice ? null : to);
   const from = input.currency;
-  const shown = [
-    ...(input.type !== 'flexible' ? (['amount'] as const) : []),
-    ...(input.type !== 'fixed' ? (['goal'] as const) : []),
-  ].filter((k) => input[k].trim() !== '');
-  const proposed: { amount: string | null; goal: string | null } | null = practice
+  const inUse = { amount: input.type !== 'flexible', goal: input.type !== 'fixed' };
+  // An entry kept from another contribution type counts too: a switch must not drop it unseen.
+  const typedIn = (['amount', 'goal'] as const).filter((k) => input[k].trim() !== '');
+  const proposed: Converted | null = practice
     ? convertEntry(input, to)
     : asked.status === 'ready'
       ? asked.figures.converted
       : null;
   const rate = asked.status === 'ready' ? asked.figures.rate : null;
-  const usable = proposed !== null && shown.every((k) => proposed[k]);
+  const problems = proposed
+    ? typedIn.flatMap((k) => {
+        const text = proposed[k];
+        const why = proposed.problems[k] ?? (text && entryFits(text) ? null : 'large');
+        return why ? [{ k, why }] : [];
+      })
+    : [];
+  const usable = proposed !== null && problems.length === 0;
   const read = (text: string) => {
     try {
       return formatMinor(parseMinor(text), from);
@@ -1024,9 +1041,10 @@ function CurrencySwitch({
     >
       {usable ? (
         <>
-          {shown.map((k) => (
+          {typedIn.map((k) => (
             <span key={k} className="k-convert k-num">
-              {k === 'amount' ? 'Amount' : 'Goal'}: {read(input[k])} becomes{' '}
+              {k === 'amount' ? 'Amount' : 'Goal'}
+              {inUse[k] ? '' : ' (not used by this type)'}: {read(input[k])} becomes{' '}
               <strong>{formatMinor(parseMinor(proposed[k]!), to)}</strong>
             </span>
           ))}
@@ -1044,7 +1062,15 @@ function CurrencySwitch({
       ) : asked.status === 'loading' ? (
         'Working out the new amounts…'
       ) : (
-        `Keo cannot convert what is typed: it is not a valid amount, or it is too small to show in ${to}. Correct it first, or clear it.`
+        <>
+          {problems.map(({ k, why }) => (
+            <span key={k} className="k-convert">
+              {k === 'amount' ? 'Amount' : 'Goal'}
+              {inUse[k] ? '' : ' (not used by this type)'}: {conversionProblem(why, to)}
+            </span>
+          ))}
+          What you typed has not changed. Correct it first, keep {from}, or clear it.
+        </>
       )}
     </Notice>
   );

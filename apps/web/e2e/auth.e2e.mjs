@@ -603,6 +603,29 @@ await withCleanup(async (own) => {
       await shoot(page, 'rates-switch');
       await page.getByRole('button', { name: 'Keep EUR' }).click();
       assert.equal(await amount.inputValue(), '10');
+
+      // Too large in naira: said for that entry, nothing can be applied, and nothing typed is lost.
+      // The second goal would not even fit the database once converted.
+      for (const large of ['900000000', '90000000000000']) {
+        await goal.fill(large);
+        await pick();
+        await page
+          .getByText('Goal: too large in NGN. The most Keo accepts is ₦1,000,000,000.')
+          .waitFor();
+        assert.equal(await page.getByRole('button', { name: 'Convert my amounts' }).count(), 0);
+        assert.deepEqual([await amount.inputValue(), await goal.inputValue()], ['10', large]);
+        if (large.length < 10) await shoot(page, 'rates-too-large');
+        await page.getByRole('button', { name: 'Keep EUR' }).click();
+        assert.deepEqual([await amount.inputValue(), await goal.inputValue()], ['10', large]);
+      }
+      // A goal kept from another type is not dropped by a switch either.
+      await page.locator('label').filter({ hasText: 'Fixed' }).first().click();
+      await pick();
+      await page.getByText('Goal (not used by this type): too large in NGN.').waitFor();
+      await page.getByRole('button', { name: 'Keep EUR' }).click();
+      await page.locator('label').filter({ hasText: 'Minimum' }).first().click();
+      assert.equal(await goal.inputValue(), '90000000000000');
+      await goal.fill('450.50');
       await pick();
       await page.getByRole('button', { name: 'Convert my amounts' }).click();
       assert.deepEqual(

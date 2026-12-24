@@ -21,6 +21,8 @@ Branch `feat/daily-rates`, from `staging` at `6c56a51`, for Codex to review. Loc
 - Tests use a local stand-in with made-up numbers. The real provider was read once, on 24 Dec, to confirm the shape of its answer. The app itself has not yet asked it.
 - Undoing seven rules one at a time in copies made the tests fail each time.
 - Results on 24 Dec, one Mac, on Node 24.7: `npm run check` and build; unit, script and replay tests 457 passed, 11 skipped; PostgreSQL 16 467 passed, 1 skipped; account suite 20 on PGlite and on PostgreSQL, interface 47, judge journey 19, experiments 42, deployment 19. On Node 22.13.0: the same 457 and 11.
+- After Codex's review of `42dcbef`: a converted amount above the maximum is refused with its reason and nothing typed is lost; a payment estimate kept in the browser ends with the rate's 48 hours, also when the review is opened; the WhatsApp progress message has test USDC only. The 48-hour limit is confirmed. Undoing each fix in a copy made the new tests fail. On 24 Dec: `npm run check` and build; unit, script and replay tests 459 passed, 11 skipped on Node 24.7 and on 22.13.0; PostgreSQL 16 469 passed, 1 skipped; account suite 20 on PGlite and on PostgreSQL, interface 48, judge journey 19, experiments 42, deployment 19. One interrupt test of the browser suites (`ui: SIGTERM`) failed once under heavy load and passed in every later run.
+- Known: an estimate the server wrote into a page keeps its date but does not end by itself in a tab left open for days; the payment amounts and the review do.
 - Not run: contract tests (contracts unchanged), CI, a real phone or passkey, the hosted beta, anything on Testnet.
 
 ## Pause contributions · 24 December 2026

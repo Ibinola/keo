@@ -2,19 +2,14 @@
 // Minimum and Flexible summaries never contain names or individual amounts. Because the total IS one
 // person's amount while only one person has paid, it is held back until a second person contributes.
 // Fixed summaries name joined members who still owe (names only, no amounts).
+// Test USDC only: no local currency estimate, and no link (D70, D73).
 import type { Accounting } from './accounting';
 import { assetLabel, formatDecimal, groupDigits, type Asset } from './money';
-import { formatMinor, displayMinorFromBase, type RateSnapshot } from './currency';
-import { RATE_PROVIDER } from './rates';
 
 export interface SummaryInput {
   title: string;
   accounting: Accounting;
   asset: Asset;
-  /** For the estimate beside the total. Null leaves the estimate out. */
-  rate: RateSnapshot | null;
-  /** The day of a provider's rate, as the page shows it. The demo rate has none. */
-  rateDay?: string | null;
   recipientName: string | null;
   /** The closing date as the page shows it, with its time zone. */
   closes: string;
@@ -96,15 +91,7 @@ export function whatsappSummary(i: SummaryInput): string {
       'The total is not shown while only one member has contributed, to keep that amount private.',
     );
   else {
-    const { rate } = i;
-    const est =
-      rate &&
-      `about ${formatMinor(displayMinorFromBase(a.collectedBase, rate, i.asset.decimals), rate.currency)}`;
-    const note = rate?.source === 'demo' ? ' at a demo rate' : ', an estimate';
-    figures.push(`Total collected: ${money(a.collectedBase)}${est ? ` (${est}${note})` : ''}.`);
-    // The source by name only: this message never carries a link (D70).
-    if (rate?.source === 'live' && i.rateDay)
-      figures.push(`Estimate: rate of ${i.rateDay} (WAT). ${RATE_PROVIDER.attribution}.`);
+    figures.push(`Total collected: ${money(a.collectedBase)}.`);
     if (a.releasedBase > 0n)
       figures.push(
         `Already sent to ${plain(i.recipientName ?? '', 'the recipient')}: ${money(a.releasedBase)}.`,

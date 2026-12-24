@@ -22,8 +22,18 @@ import {
   WEDDING_CAPTURED_AT,
 } from '@keo/shared';
 import { randomHex32 } from '@keo/shared/server';
-import { ASSET, computeEconomics, copyInput, parseDraft, type DraftInput } from '../src/lib/draft';
-import { estimateOf, rateDay } from '../src/lib/estimates';
+import {
+  ASSET,
+  computeEconomics,
+  copyInput,
+  entryFits,
+  maxEntryText,
+  parseDraft,
+  validateStep,
+  type DraftInput,
+} from '../src/lib/draft';
+import { estimateCache, stillValid } from '../src/lib/estimate-cache';
+import { estimateAnswer, estimateOf, rateDay } from '../src/lib/estimates';
 import { EstimateLine } from '../src/components/ui/Estimate';
 import { AskedEstimate, enteredItem } from '../src/components/contribute/CollectionTerms';
 import { draftFigures } from '../src/server/draft-figures';
@@ -193,7 +203,7 @@ test('a currency switch shows its converted amounts first, and they stay through
     'NGN',
   );
   // €10 × 1500.5 / 0.9 and €450.50 × 1500.5 / 0.9, each rounded once to a kobo.
-  assert.deepEqual(preview.converted, { amount: '16672.22', goal: '751083.61' });
+  assert.deepEqual(preview.converted, { amount: '16672.22', goal: '751083.61', problems: {} });
   assert.equal(preview.rate!.asOf, '21 Dec 2026');
   assert.equal(preview.amountBase, null, 'a preview decides nothing');
   assert.ok(!/1500|perUsd|micro/i.test(JSON.stringify(preview)), 'no rate leaves the server');
@@ -247,6 +257,83 @@ test('entries that cannot be converted say so, and strange requests are refused'
     assert.notEqual(await code(() => ask(s.deps, bad as never)), null, JSON.stringify(bad));
   assert.notEqual(await code(() => ask(s.deps, { amount: '2000' }, 'JPY')), null);
   await s.db.close();
+});
+
+test('a converted amount is held to the maximum an organizer may type', async () => {
+  const s = await setup([providerAnswer(DAY1)]);
+  const usd = (amount: string, goal = '') =>
+    ask(s.deps, { type: 'minimum', currency: 'USD', amount, goal }, 'NGN').then(
+      (f) => f.converted!,
+    );
+  // At 1500.5 the last dollar amount that fits is $666,444.51: ₦999,999,987.26 (₦1bn / 1500.5).
+  assert.deepEqual(await usd('666444.51'), { amount: '999999987.26', goal: '', problems: {} });
+  assert.deepEqual(await usd('666444.52'), {
+    amount: null,
+    goal: '',
+    problems: { amount: 'large' },
+  });
+  // One that fits does not carry the other along, and each says why.
+  assert.deepEqual(await usd('5', '999999999'), {
+    amount: '7502.5',
+    goal: null,
+    problems: { goal: 'large' },
+  });
+  // Results and entries beyond 64 and 128 bits: an answer, never an error or an amount.
+  for (const huge of ['90000000000000', '90000000000000000', '9'.repeat(40)])
+    assert.deepEqual((await usd(huge)).problems, { amount: 'large' }, huge);
+  const other = await ask(s.deps, { amount: 'ten', goal: '0.01' }, 'GBP');
+  assert.deepEqual(other.converted!.problems, { amount: 'invalid', goal: 'small' });
+
+  // What is proposed is always something the next step accepts, and exactly the maximum fits.
+  assert.equal(entryFits('1000000000'), true);
+  assert.equal(entryFits('1000000000.01'), false);
+  assert.equal(entryFits('9'.repeat(40)), false);
+  assert.equal(maxEntryText('NGN'), '₦1,000,000,000');
+  const at = (amount: string) => validateStep(2, input({ amount }), 0, null).amount;
+  assert.equal(at('1000000000'), undefined);
+  assert.match(at('1000000000.01')!, /too large\. Keep it under ₦1,000,000,000\./);
+  await s.db.close();
+});
+
+test('a payment estimate kept in the browser ends with its rate, 48 hours after the provider’s time', async () => {
+  const db = await openTestDatabase();
+  await migrate(db);
+  const fx = await seedFx(db, DAY1, MONDAY);
+  assert.equal(FX_MAX_AGE_MS, 48 * 3_600_000, 'the limit stays 48 hours');
+  const end = DAY1.getTime() + FX_MAX_AGE_MS;
+  const base = 12_500_000n;
+
+  // The server says what is left, and answers nothing once that is used up.
+  const last = estimateAnswer(fx, base, 'NGN', new Date(end - 5_000));
+  assert.deepEqual([last.estimate!.text, last.validForMs], ['₦1,875.63', 5_000]);
+  assert.ok(estimateAnswer(fx, base, 'NGN', new Date(end)).estimate);
+  const none = { estimate: null, validForMs: null };
+  assert.deepEqual(estimateAnswer(fx, base, 'NGN', new Date(end + 1)), none);
+  assert.deepEqual(estimateAnswer(null, base, 'NGN', new Date(end)), none);
+  const usd = estimateAnswer(null, base, 'USD', new Date(end + 1));
+  assert.deepEqual([usd.estimate!.text, usd.validForMs], ['$1.25', null]);
+
+  // The device's clock is three days wrong: only the time since the question counts.
+  const askedAt = end + 3 * 24 * HOUR;
+  const kept = { ...last, key: 'NGN:1', askedAt };
+  const cache = estimateCache();
+  cache.put(kept, askedAt + 1_000);
+  assert.equal(cache.get('NGN:1', askedAt + 5_000)!.estimate!.text, '₦1,875.63');
+  assert.equal(cache.get('NGN:2', askedAt), null);
+  assert.equal(cache.get('NGN:1', askedAt + 5_001), null, 'opening the review later');
+  assert.equal(cache.get('NGN:1', askedAt + 1_000), null, 'gone for good, not hidden');
+  // A clock set back does not make it last longer.
+  assert.equal(stillValid(kept, askedAt - 1), false);
+  // An answer that took too long to arrive is never kept, and a refusal removes an earlier one.
+  cache.put(kept, askedAt + 5_001);
+  assert.equal(cache.get('NGN:1', askedAt), null);
+  cache.put(kept, askedAt);
+  cache.put({ ...none, key: 'NGN:1', askedAt }, askedAt);
+  assert.equal(cache.get('NGN:1', askedAt), null);
+  // Dollars use no rate, so there is nothing to end.
+  cache.put({ ...usd, key: 'USD:1', askedAt }, askedAt);
+  assert.ok(cache.get('USD:1', askedAt + 365 * 24 * HOUR));
+  await db.close();
 });
 
 test('older drafts open unchanged, and a copy never carries a rate', () => {

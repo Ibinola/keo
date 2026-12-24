@@ -4,6 +4,7 @@ import {
   CIRCLE_TESTNET_USDC,
   dailyRate,
   displayMinorFromBase,
+  FX_MAX_AGE_MS,
   formatMinor,
   usdConvention,
   type DisplayCurrency,
@@ -38,6 +39,27 @@ export function estimateOf(
     text: formatMinor(displayMinorFromBase(base, rate, CIRCLE_TESTNET_USDC.decimals), currency),
     asOf: currency === 'USD' ? null : rateDay(fx!.updatedAt),
   };
+}
+
+/** An estimate a browser may keep for a while, and for how much longer. */
+export interface EstimateAnswer {
+  estimate: Estimate | null;
+  /** Milliseconds left of the rate's 48 hours when the server answered. Null: nothing to expire. */
+  validForMs: number | null;
+}
+
+/** The answer for a payment amount. A rate past its 48 hours gives no estimate. */
+export function estimateAnswer(
+  fx: FxObservation | null,
+  base: bigint,
+  currency: DisplayCurrency,
+  now: Date,
+): EstimateAnswer {
+  if (currency === 'USD') return { estimate: estimateOf(null, base, 'USD'), validForMs: null };
+  const left = fx ? Date.parse(fx.updatedAt) + FX_MAX_AGE_MS - now.getTime() : -1;
+  return left < 0
+    ? { estimate: null, validForMs: null }
+    : { estimate: estimateOf(fx, base, currency), validForMs: left };
 }
 
 export const ESTIMATE_UNAVAILABLE = 'Estimate unavailable';
