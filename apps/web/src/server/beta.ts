@@ -97,7 +97,7 @@ export async function betaAccess(req: NextRequest, canonical: URL | null) {
     // Chat apps read a link without a cookie, and skip any answer that is not a success. They get
     // the same code prompt as everyone else, whatever the link, and the one public picture.
     if (read && path === SHARE_CARD.image) return NextResponse.next();
-    if (read && SHARED_LINK.test(path)) return prompt({ status: 200 });
+    if (read && (path === '/' || SHARED_LINK.test(path))) return prompt({ status: 200 });
     if (
       req.method === 'GET' &&
       req.headers.get('accept')?.includes('text/html') &&

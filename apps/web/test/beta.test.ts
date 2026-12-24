@@ -18,7 +18,7 @@ test('chat apps get one generic preview for shared links, and nothing else opens
     process.env.KEO_BETA_INVITES = '0'.repeat(64);
     const code = 'k3x9secretcode77';
     const bodies = new Set<string>();
-    for (const path of [`/c/${code}`, '/c/doesnotexist1', '/invite', `/invite?x=${code}`]) {
+    for (const path of ['/', `/c/${code}`, '/c/doesnotexist1', '/invite', `/invite?x=${code}`]) {
       const r = await get(path);
       assert.equal(r.status, 200, path);
       assert.equal(r.headers.get('x-robots-tag'), 'noindex, nofollow');
@@ -80,14 +80,12 @@ test('beta access requires a current invitation and keeps passkey authentication
     assert.equal((await call('/')).status, 503);
     process.env.KEO_BETA_INVITES = createHash('sha256').update(code).digest('hex');
     assert.equal((await call('/api/health/ready')).status, 200);
-    for (const path of [
-      '/',
-      '/profile',
-      '/invite/sample',
-      '/api/health/client',
-      '/api/auth/session',
-    ])
+    for (const path of ['/profile', '/invite/sample', '/api/health/client', '/api/auth/session'])
       assert.equal((await call(path)).status, 403);
+    const home = await call('/');
+    assert.equal(home.status, 200);
+    assert.equal(home.headers.get('set-cookie'), null);
+    assert.match(await home.text(), /Your invitation code/);
     assert.equal((await call('/beta-access', '', 'https://example.com')).status, 403);
     const result = await call('/beta-access');
     assert.equal(result.status, 303);
