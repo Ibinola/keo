@@ -209,6 +209,23 @@ await withCleanup(async (own) => {
     await page.evaluate(() => document.fonts.ready.then(() => null));
   };
 
+  // Opened now, before its closing date, and looked at again at the end of this run, after it: one
+  // page of the organizer's and one of somebody about to join. The server's own clock decides.
+  const beforeClosing = await open('closingOrganizer', { viewport: { width: 375, height: 812 } });
+  const openAcross = await beforeClosing.newPage();
+  const visitorAcross = await open('newcomer', { viewport: { width: 375, height: 812 } });
+  const joinAcross = await visitorAcross.newPage();
+  await step('before the closing date: sharing, pausing and joining are offered', async () => {
+    assert.ok(Date.now() < c.closing.closesAt * 1000, 'the run started too slowly for this check');
+    await settle(openAcross, `/collections/${c.closing.id}`);
+    await openAcross.getByRole('button', { name: 'Share link' }).waitFor();
+    await openAcross.getByRole('button', { name: 'Pause contributions' }).waitFor();
+    await openAcross.getByText('Share the contribution link to start.').waitFor();
+    await settle(joinAcross, `/c/${c.closing.code}`);
+    await joinAcross.getByRole('button', { name: 'Join this collection' }).waitFor();
+    assert.ok(Date.now() < c.closing.closesAt * 1000, 'the pages opened too slowly');
+  });
+
   // Three pages at a time keeps the run short without crowding a small CI machine.
   const found = { layout: [], zoom: [], contrast: [] };
   const queue = [...PAGES];
@@ -865,8 +882,13 @@ await withCleanup(async (own) => {
     let base = null;
     const view = () => ({
       ...base,
-      open: !state.paused,
-      paused: state.paused ?? false,
+      open: !state.paused && !state.closed,
+      paused: (state.paused && !state.closed) ?? false,
+      release: base.release && {
+        ...base.release,
+        deadlineUnix: state.deadlineUnix ?? base.release.deadlineUnix,
+        deadlinePassed: state.closed ?? base.release.deadlinePassed,
+      },
       walletReady: script.walletReady ?? base.walletReady,
       verification: { ...base.verification, status: 'verified', checkedAt: now },
       reconciliation: {
@@ -1183,6 +1205,117 @@ await withCleanup(async (own) => {
       await p.context.close();
     },
   );
+
+  // ---- The closing date passes while a page is open. The page's clock is moved by the test, and the
+  // scripted server closes at the same moment.
+  const closingPage = async (script) => {
+    const p = await paymentPage(script);
+    await p.page.clock.install({ time: new Date() });
+    p.state.deadlineUnix = Math.floor(Date.now() / 1000) + 3_600;
+    p.refreshes = 0;
+    p.page.on('request', (r) => {
+      if (r.headers().rsc && r.url().includes(`/c/${c.fixed.code}`)) p.refreshes++;
+    });
+    p.close = async () => {
+      p.state.closed = true;
+      await p.page.clock.fastForward(3_605_000);
+    };
+    p.hide = (hidden) =>
+      p.page.evaluate((h) => {
+        Object.defineProperty(document, 'hidden', { value: h, configurable: true });
+        document.dispatchEvent(new window.Event('visibilitychange'));
+      }, hidden);
+    p.nothingToPay = async () => {
+      for (const name of ['Review payment', 'Approve with passkey', 'Review the same payment'])
+        assert.equal(await p.page.getByRole('button', { name }).count(), 0, name);
+      assert.equal(await p.page.getByText('Left to pay').count(), 0);
+      assert.equal(await p.page.getByText(/pay at least/i).count(), 0);
+    };
+    await p.page.goto(`/c/${c.fixed.code}`);
+    await p.page.getByRole('button', { name: 'Review payment' }).waitFor();
+    return p;
+  };
+
+  await step(
+    'closing with a review open: it goes, says why, and the page is refreshed',
+    async () => {
+      const p = await closingPage({});
+      await p.page.getByText('Left to pay').waitFor();
+      await p.page.getByRole('button', { name: 'Review payment' }).click();
+      await p.page.getByRole('button', { name: 'Approve with passkey' }).waitFor();
+      const refreshes = p.refreshes;
+      await p.close();
+      await p.page.getByText('This collection has closed').waitFor();
+      await p.page.getByText('The collection closed before you approved this payment.').waitFor();
+      await p.nothingToPay();
+      await p.page.waitForTimeout(500);
+      assert.equal(p.refreshes, refreshes + 1, 'the page around it once, with no balance change');
+      assert.equal(p.log.filter((b) => b.action === 'approve').length, 0);
+      assert.deepEqual(await p.page.evaluate(inspect), []);
+      await shot(p.page, 'closed-while-reviewing');
+      await p.context.close();
+    },
+  );
+
+  await step('closing with a payment on its way: it stays listed and is credited', async () => {
+    const p = await closingPage({
+      approve: (route, state, attempt) => {
+        state.attempts = [attempt('submitted')];
+        return route.fulfill({ json: { requestId: 'r1', state: 'submitted' } });
+      },
+      refresh: (state, attempt) => {
+        if (state.arrived) state.attempts = [attempt('credited')];
+      },
+    });
+    await reviewAndApprove(p.page);
+    await p.page.getByText('Sent, waiting for the network').waitFor();
+    // The page is in the background when the date passes, and looked at again later.
+    await p.hide(true);
+    const loads = p.state.loads;
+    await p.close();
+    assert.equal(p.state.loads, loads, 'a hidden page asks nothing');
+    await p.hide(false);
+    await p.page.getByText('This collection has closed').waitFor();
+    await p.page.getByText('Sent, waiting for the network').waitFor();
+    await p.nothingToPay();
+    p.state.arrived = true;
+    await p.page.getByRole('button', { name: 'Check payment status' }).first().click();
+    await p.page.getByText('Sent, waiting for the network').waitFor({ state: 'detached' });
+    assert.equal(p.log.filter((b) => b.action === 'approve').length, 1);
+    await p.context.close();
+  });
+
+  await step(
+    'closing with an approval unanswered: its status stays, a retry does not',
+    async () => {
+      const p = await closingPage({ approve: (route) => route.abort('internetdisconnected') });
+      await reviewAndApprove(p.page);
+      await p.page.getByText('Checking payment status').waitFor();
+      await p.page.getByRole('button', { name: 'Check payment status' }).click();
+      await p.page.getByRole('button', { name: 'Review the same payment' }).waitFor();
+      await p.close();
+      await p.page.getByText('This collection has closed', { exact: true }).waitFor();
+      await p.page.getByText('Keo has no record of approval yet').waitFor();
+      await p.nothingToPay();
+      await p.page.getByRole('button', { name: 'Check payment status' }).waitFor();
+      assert.deepEqual(await p.page.evaluate(inspect), []);
+      await shot(p.page, 'closed-unanswered');
+      await p.context.close();
+    },
+  );
+
+  await step('a device clock that runs ahead asks again, and closes when Keo does', async () => {
+    const p = await closingPage({});
+    const loads = p.state.loads;
+    await p.page.clock.fastForward(3_605_000);
+    await p.page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+    await p.page.getByRole('button', { name: 'Review payment' }).waitFor();
+    assert.equal(p.state.loads, loads + 1);
+    p.state.closed = true;
+    await p.page.clock.fastForward(10_000);
+    await p.page.getByText('This collection has closed').waitFor();
+    await p.context.close();
+  });
 
   await step('a cancelled passkey sends nothing and leaves the review open', async () => {
     const p = await paymentPage({ approve: (route) => route.abort() });
@@ -1569,6 +1702,25 @@ await withCleanup(async (own) => {
       await p.context.close();
     },
   );
+
+  await step('across the closing date: the open pages stop offering what has ended', async () => {
+    const left = c.closing.closesAt * 1000 - Date.now();
+    if (left > 0) await openAcross.waitForTimeout(left);
+    // Nobody touches the organizer's page and no money moved: it follows by itself.
+    await openAcross.getByText('Nobody joined before this collection closed.').waitFor();
+    for (const name of ['Share link', 'Pause contributions'])
+      assert.equal(await openAcross.getByRole('button', { name }).count(), 0, name);
+    await openAcross.getByText('Closed', { exact: true }).first().waitFor();
+    assert.equal(await openAcross.getByText('Share the contribution link to start').count(), 0);
+    assert.deepEqual(await openAcross.evaluate(inspect), []);
+    await shot(openAcross, 'closed-while-open');
+    await joinAcross.getByRole('button', { name: 'Join this collection' }).click();
+    await joinAcross.getByText('you were not added. Nothing was paid.').waitFor();
+    assert.equal(await joinAcross.getByRole('button', { name: 'Join this collection' }).count(), 0);
+    await shot(joinAcross, 'closed-while-joining');
+    await beforeClosing.close();
+    await visitorAcross.close();
+  });
 });
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

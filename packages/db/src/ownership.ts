@@ -310,6 +310,11 @@ export interface AccountCollectionSummary {
   check: BalanceCheck | null;
   /** The organizer paused new payments through Keo. Says nothing once the closing date passed. */
   paused: boolean;
+  /**
+   * The amount rule still lets this account pay something: false for a Fixed member who has paid in
+   * full. Null for someone who has not joined. Closing, pausing and the checks are separate.
+   */
+  mayPay: boolean | null;
   /** This account's own preference; nobody else sees it. */
   archived: boolean;
   /** The latest recipient invitation. Organizer only. */
@@ -327,8 +332,8 @@ export async function listAccountCollections(
 ): Promise<AccountCollectionSummary[]> {
   const rows = await db.query<Raw>(
     `select c.id, c.title, c.state, c.type, c.public_code, c.deadline_unix, c.organizer_id, c.recipient_id,
-            m.member_number, o.display_name as organizer_name, r.display_name as recipient_name,
-            money.held::text as held, money.payouts, ar.archived_at,
+            m.member_number, c.settlement_amount_base::text as asked, o.display_name as organizer_name, r.display_name as recipient_name,
+            money.held::text as held, money.payouts, money.mine::text as mine, ar.archived_at,
             exists (select 1 from contribution_pauses cp where cp.collection_id = c.id) as paused,
             (select rr.outcome from reconciliation_runs rr
               where rr.collection_id = c.id and rr.outcome in ('reconciled','mismatch','history_gap')
@@ -369,7 +374,8 @@ export async function listAccountCollections(
           where rr.collection_id = c.id and rr.outcome = 'reconciled') good on true
        cross join lateral (
          select coalesce(sum(case e.name when 'transfer' then e.amount else -e.amount end), 0) as held,
-                count(*) filter (where e.name = 'released' and e.amount > 0) as payouts
+                count(*) filter (where e.name = 'released' and e.amount > 0) as payouts,
+                coalesce(sum(e.amount) filter (where e.name = 'transfer' and e.muxed_id = m.member_number), 0) as mine
            from chain_events e
           where e.collection_id = c.id and e.token_contract_id = a.contract_id) money
       where not c.is_synthetic and (c.organizer_id = $1 or c.recipient_id = $1 or m.user_id = $1)
@@ -413,6 +419,10 @@ export async function listAccountCollections(
             at: r.confirmed_at ? new Date(r.confirmed_at as string).toISOString() : null,
           },
     paused: r.paused === true,
+    mayPay:
+      r.member_number === null || r.member_number === undefined
+        ? null
+        : r.type !== 'fixed' || BigInt(String(r.mine)) < BigInt(String(r.asked)),
     archived: r.archived_at !== null,
     invitation: (r.invitation as InvitationStatus | null) ?? null,
   }));
@@ -602,6 +612,7 @@ function hasControlOrAngle(s: string): boolean {
 export async function joinCollection(
   db: Db,
   p: { code: string; accountId: string; displayName?: string | null },
+  now: () => Date = () => new Date(),
 ): Promise<{ collectionId: string; memberNumber: number; created: boolean }> {
   if (!CODE_RE.test(p.code)) throw new KeoError('NOT_FOUND');
   // An optional name for this collection only; the account's own name otherwise.
@@ -611,7 +622,7 @@ export async function joinCollection(
   return db.transaction(async (tx) => {
     const r = (
       await tx.query<Raw>(
-        'select id, state from collections where public_code = $1 and not is_synthetic for update',
+        'select id, state, deadline_unix from collections where public_code = $1 and not is_synthetic for update',
         [p.code],
       )
     )[0];
@@ -621,6 +632,10 @@ export async function joinCollection(
       if (!hasAnyRole(roles)) throw new KeoError('NOT_FOUND');
       throw new KeoError('INVALID_TRANSITION', 'collection is not open for contributions');
     }
+    // Nobody new once it has closed (D77), by the time read after the row is locked. Someone who
+    // already joined still gets the same member back.
+    if (roles.memberNumber === null && now().getTime() >= num(r.deadline_unix) * 1000)
+      throw new KeoError('COLLECTION_CLOSED');
     const name = one(
       await tx.query<{ display_name: string }>(
         'select display_name from users where id = $1 and webauthn_user_handle is not null',

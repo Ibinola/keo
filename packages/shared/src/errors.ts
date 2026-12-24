@@ -60,7 +60,7 @@ export const ERROR_CODES = {
   INSUFFICIENT_FUNDS:
     'Your wallet does not hold enough test USDC for that amount. Nothing was sent.',
   COLLECTION_CLOSED:
-    'This collection’s deadline has passed, so Keo no longer guides payments to it.',
+    'This collection’s closing date has passed, so Keo takes no new payments for it. Nothing was sent.',
   CONTRIBUTIONS_PAUSED:
     'The organizer has paused contributions, so Keo did not start a new payment. There is no need to try again now.',
   RELEASE_NOT_ALLOWED:

@@ -122,8 +122,10 @@ export default function Home() {
             lead={
               <>
                 People contributing from Nigeria or abroad see the same collection total and agreed
-                contribution. Keo collects test USDC. Naira and other currency figures are optional
-                examples at fixed rates, not local bank or cash payments.
+                contribution. Keo collects test USDC. The naira and other currency figures on this
+                page are illustrative, at fixed example rates. A collection in your account shows
+                estimates at a daily rate, with its date and source. Neither is a bank or cash
+                payment.
               </>
             }
           />

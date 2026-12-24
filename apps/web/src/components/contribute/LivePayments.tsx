@@ -99,7 +99,12 @@ interface View {
   open: boolean;
   paused: boolean;
   member: { memberNumber: string; destination: string | null; paidBase: string } | null;
-  bounds: { minBase: string; maxBase: string | null; allowed: boolean } | null;
+  bounds: {
+    minBase: string;
+    maxBase: string | null;
+    allowed: boolean;
+    outstandingBase: string | null;
+  } | null;
   attempts: Attempt[];
   receipts: Receipt[];
   exceptions: {
@@ -223,20 +228,37 @@ export function visibleAttempts<T extends { state: PaymentState; requestId?: str
 }
 
 const paymentsWord = (n: number) => `${n} ${n === 1 ? 'payment' : 'payments'}`;
+const CLOSED_REVIEW =
+  'The collection closed before you approved this payment. It was not started, and nothing was sent.';
 const WAITING = 'Waiting for the test network’s answer. You can leave this page open.';
 const PENDING: PaymentState[] = ['submitted', 'uncertain', 'confirmed_awaiting_indexing'];
 
-function boundsText(type: CollectionType, b: NonNullable<View['bounds']>, paid: bigint): string {
-  if (!b.allowed)
-    return type === 'fixed'
-      ? 'You have paid the full amount. Nothing more is needed.'
-      : 'Payments are not possible right now.';
-  if (type === 'fixed') return 'Everyone pays the same amount.';
-  if (type === 'minimum')
-    return paid === 0n
-      ? `Pay at least ${usdc(b.minBase)}. You can add more later.`
-      : `Optional top-up, from ${usdc(b.minBase)}.`;
-  return `Any amount you choose, from ${usdc(b.minBase)}.`;
+/**
+ * What is asked of this member now. Whether the amount is met comes from what is outstanding, never
+ * from the smallest next payment. While paused it states the facts and asks for nothing.
+ */
+export function boundsText(
+  type: CollectionType,
+  b: NonNullable<View['bounds']>,
+  paid: bigint,
+  paused: boolean,
+): string | null {
+  if (type === 'fixed')
+    return b.allowed
+      ? 'Everyone pays the same amount.'
+      : 'You have paid the full amount. Nothing more is needed.';
+  if (!b.allowed) return 'Payments are not possible right now.';
+  if (type === 'flexible') return paused ? null : `Any amount you choose, from ${usdc(b.minBase)}.`;
+  const short = BigInt(b.outstandingBase ?? '0');
+  if (short === 0n)
+    return `You have reached the minimum.${paused ? '' : ` Optional top-up, from ${usdc(b.minBase)}.`}`;
+  if (paid === 0n)
+    return paused
+      ? `The minimum is ${usdc(short)}.`
+      : `Pay at least ${usdc(b.minBase)}. You can add more later.`;
+  return paused
+    ? `You are ${usdc(short)} short of the minimum.`
+    : `You are ${usdc(short)} short of the minimum. Pay at least ${usdc(b.minBase)} to reach it.`;
 }
 
 /**
@@ -273,6 +295,7 @@ export function LivePayments({
   youReceive = false,
   youOrganize = false,
   checked = null,
+  pageClosed = false,
 }: {
   collectionId: string;
   type: CollectionType;
@@ -287,6 +310,8 @@ export function LivePayments({
    * resuming happen outside this panel, so a change here makes it read again.
    */
   checked?: string | null;
+  /** The page around this panel was rendered after the closing date. */
+  pageClosed?: boolean;
 }) {
   const [view, setViewState] = useState<View | { configured: false } | null>(null);
   const [error, setError] = useState<{ text: string; code: string | null } | null>(null);
@@ -386,7 +411,11 @@ export function LivePayments({
   };
 
   const v = view && view.configured ? view : null;
-  const shownAttempts = v ? visibleAttempts(v.attempts, prep?.requestId) : [];
+  const deadlinePassed = v?.release?.deadlinePassed ?? false;
+  // A review that was open when the collection closed cannot be approved any more. A payment already
+  // approved is not a review: it stays listed, or in the question about its missing answer.
+  const openReview = deadlinePassed ? null : prep;
+  const shownAttempts = v ? visibleAttempts(v.attempts, openReview?.requestId) : [];
   // The status and totals above this panel are rendered by the server: refresh them when a receipt
   // appears, or when a check changes what is known about the balance (late money, a failed check).
   const known = v
@@ -396,13 +425,17 @@ export function LivePayments({
         v.reconciliation?.outcome,
         v.reconciliation?.onChainBalanceBase,
         v.paused,
+        v.release?.deadlinePassed,
       ].join()
     : null;
+  // Closing changes the page even when no money moves: the link, the pause control and the status go.
+  const pageBehind = deadlinePassed && !pageClosed;
   useEffect(() => {
     if (known === null) return;
-    if (seen.current !== null && known !== seen.current) router.refresh();
+    // The first answer can already be ahead of a page that was rendered just before closing.
+    if (seen.current === null ? pageBehind : known !== seen.current) router.refresh();
     seen.current = known;
-  }, [known, router]);
+  }, [known, pageBehind, router]);
   const shownCheck = useRef(checked);
   useEffect(() => {
     if (shownCheck.current === checked) return;
@@ -444,12 +477,12 @@ export function LivePayments({
     return () => window.removeEventListener('online', resume);
   }, [watching]);
 
-  // One guarded verification on entry when stored facts are stale or incomplete.
-  // Re-read at the deadline or when returning to an old tab. No recurring RPC loop.
+  // One guarded verification on entry when stored facts are stale or incomplete, and again when
+  // returning to an old tab. No recurring RPC loop.
   const deadline = v?.release?.deadlineUnix;
   const paused = v?.paused ?? false;
   const [releaseReview, setReleaseReview] = useState(false);
-  const activeReview = !!prep || releaseReview;
+  const activeReview = !!openReview || releaseReview;
   const entered = useRef('');
   const lastRead = useRef(0);
   useEffect(() => {
@@ -469,20 +502,34 @@ export function LivePayments({
         void read(paused); // it may have been resumed meanwhile
       }
     };
-    const delay = deadline ? deadline * 1000 - Date.now() + 1200 : 0;
-    const timer =
-      delay > 0 && delay < 2147483647
-        ? setTimeout(() => {
-            lastRead.current = 0;
-            void read(true);
-          }, delay)
-        : undefined;
     document.addEventListener('visibilitychange', resume);
+    return () => document.removeEventListener('visibilitychange', resume);
+  }, [path, lock, readCollection, activeReview, watching, paused]);
+
+  // The closing date passes while the page is open. It is read once the running action has ended, or
+  // when the tab is looked at again, also with a review open or a payment on its way; then only the
+  // stored facts are read. If this device's clock is ahead of Keo's, it asks again, ever more rarely.
+  const looks = useRef(0);
+  useEffect(() => {
+    if (!deadline || deadlinePassed || busy !== null) return;
+    const look = () => {
+      if (document.hidden || Date.now() < deadline * 1000) return;
+      looks.current += 1;
+      void lock.run('check', async () => {
+        await (activeReview || watching ? load() : readCollection());
+      });
+    };
+    const delay = Math.max(
+      deadline * 1000 + 1200 - Date.now(),
+      looks.current === 0 ? 0 : Math.min(1200 * 2 ** looks.current, 600_000),
+    );
+    const timer = delay < 2147483647 ? setTimeout(look, delay) : undefined;
+    document.addEventListener('visibilitychange', look);
     return () => {
       clearTimeout(timer);
-      document.removeEventListener('visibilitychange', resume);
+      document.removeEventListener('visibilitychange', look);
     };
-  }, [path, deadline, lock, readCollection, activeReview, watching, paused]);
+  }, [deadline, deadlinePassed, busy, lock, load, readCollection, activeReview, watching]);
   if (!view)
     return error ? (
       <Card>
@@ -509,7 +556,8 @@ export function LivePayments({
     );
 
   const check = CHECK[v.verification.status];
-  const closed = v.release?.deadlinePassed ?? false;
+  const asked = v.bounds && boundsText(type, v.bounds, BigInt(v.member?.paidBase ?? '0'), v.paused);
+  const closed = deadlinePassed;
   const reconciled = v.reconciliation?.outcome === 'reconciled';
   const fresh = v.verification.status === 'verified' && reconciled;
   // One place to check from: at the top while something needs it, otherwise in the check card.
@@ -620,7 +668,11 @@ export function LivePayments({
 
   // One steady sentence while waiting, so the regular background checks do not keep announcing.
   const waiting = watching && lastSentAt !== null ? WAITING : null;
-  const status = (busy === 'sync' ? null : busyText(busy)) ?? waiting ?? note;
+  const status =
+    (busy === 'sync' ? null : busyText(busy)) ??
+    waiting ??
+    note ??
+    (prep && !openReview ? CLOSED_REVIEW : null);
   const paymentUnsure = unsure?.kind === 'payment' ? unsure : null;
   const checkButton = (
     <Button
@@ -707,7 +759,7 @@ export function LivePayments({
                 term: 'Paid so far',
                 detail: `${usdc(paid)} (member ${v.member.memberNumber})`,
               },
-              ...(type === 'fixed' && v.bounds?.allowed
+              ...(type === 'fixed' && v.bounds?.allowed && !closed
                 ? [
                     {
                       term: 'Left to pay',
@@ -737,7 +789,7 @@ export function LivePayments({
                   refused={refusedByPause}
                 />
               )}
-              {v.bounds && <p>{boundsText(type, v.bounds, paid)}</p>}
+              {asked && <p>{asked}</p>}
             </>
           )}
 
@@ -750,7 +802,7 @@ export function LivePayments({
               }
               action={
                 <div className="k-row">
-                  {paymentUnsure.checked && !paused && (
+                  {paymentUnsure.checked && !paused && !closed && (
                     <Button
                       variant="secondary"
                       disabled={blocked('review')}
@@ -772,11 +824,13 @@ export function LivePayments({
                 </div>
               }
             >
-              {paymentUnsure.checked && paused
-                ? 'Keo has no record of approval yet, and contributions are paused now. If the original approval arrives while they are paused, Keo does not start the payment.'
-                : paymentUnsure.checked
-                  ? 'Keo has no record of approval yet. Review the same payment to try again. If the original approval arrives late, Keo sends the payment only once.'
-                  : 'Your payment may already be on its way. Do not start another one. Keo checks what happened as soon as you are back online and never sends the same payment twice.'}
+              {paymentUnsure.checked && closed
+                ? 'Keo has no record of approval yet, and this collection has closed. If the original approval arrives now, Keo does not start the payment.'
+                : paymentUnsure.checked && paused
+                  ? 'Keo has no record of approval yet, and contributions are paused now. If the original approval arrives while they are paused, Keo does not start the payment.'
+                  : paymentUnsure.checked
+                    ? 'Keo has no record of approval yet. Review the same payment to try again. If the original approval arrives late, Keo sends the payment only once.'
+                    : 'Your payment may already be on its way. Do not start another one. Keo checks what happened as soon as you are back online and never sends the same payment twice.'}
             </Notice>
           )}
 
@@ -790,7 +844,7 @@ export function LivePayments({
             fresh &&
             v.open &&
             v.bounds?.allowed &&
-            !prep &&
+            !openReview &&
             !pending &&
             !paymentUnsure && (
               <div className="k-stack">
@@ -833,7 +887,7 @@ export function LivePayments({
             <p className="k-small k-muted">You can contribute once Keo confirms the balance.</p>
           )}
 
-          {prep && (
+          {openReview && (
             <ReviewSheet cancel={cancel} busy={busy !== null}>
               {busy && <p role="status">{busyText(busy)}</p>}
               {problem}
@@ -843,20 +897,22 @@ export function LivePayments({
                     term: 'You pay',
                     detail: (
                       <>
-                        {usdc(prep.review.amountBase)}
-                        <span className="k-summary__sub">{estimate(prep.review.amountBase)}</span>
+                        {usdc(openReview.review.amountBase)}
+                        <span className="k-summary__sub">
+                          {estimate(openReview.review.amountBase)}
+                        </span>
                       </>
                     ),
                     emphasis: true,
                   },
                   { term: 'Collection', detail: title },
-                  { term: 'Credited to', detail: `You, member ${prep.review.memberNumber}` },
+                  { term: 'Credited to', detail: `You, member ${openReview.review.memberNumber}` },
                   {
                     term: 'Recipient',
                     detail: (
                       <ReviewWallet
                         name={youReceive ? 'You' : recipientName}
-                        address={prep.review.recipient}
+                        address={openReview.review.recipient}
                       />
                     ),
                   },
@@ -866,12 +922,12 @@ export function LivePayments({
               <Disclosure summary="Technical details">
                 <SummaryList
                   items={[
-                    { term: 'Asset', detail: prep.review.asset },
-                    { term: 'Exact amount (base units)', detail: prep.review.amountBase },
-                    { term: 'From (your wallet)', detail: prep.review.payer },
-                    { term: 'To (your member address)', detail: prep.review.destination },
-                    { term: 'Collection account', detail: prep.review.pot },
-                    { term: 'Recipient', detail: prep.review.recipient },
+                    { term: 'Asset', detail: openReview.review.asset },
+                    { term: 'Exact amount (base units)', detail: openReview.review.amountBase },
+                    { term: 'From (your wallet)', detail: openReview.review.payer },
+                    { term: 'To (your member address)', detail: openReview.review.destination },
+                    { term: 'Collection account', detail: openReview.review.pot },
+                    { term: 'Recipient', detail: openReview.review.recipient },
                   ]}
                 />
               </Disclosure>
@@ -896,7 +952,7 @@ export function LivePayments({
             </ReviewSheet>
           )}
 
-          {!prep && problem}
+          {!openReview && problem}
 
           {shownAttempts.length > 0 && (
             <ul className="k-stack k-plain-list" aria-label="Your payments from Keo">

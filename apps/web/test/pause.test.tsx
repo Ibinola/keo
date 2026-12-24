@@ -30,7 +30,10 @@ import {
 import { ManageCollection } from '../src/components/organizer/ManageCollection';
 import { AccountCollection } from '../src/components/organizer/AccountCollection';
 import { AccountLink } from '../src/components/contribute/AccountLink';
+import { ClosingNote } from '../src/components/contribute/ClosingNote';
+import { boundsText } from '../src/components/contribute/LivePayments';
 import { summaryFromAccountCollection } from '../src/lib/collections';
+import { FAQ } from '../src/lib/faq';
 import { progressShare } from '../src/lib/progress';
 import { inviteText } from '../src/lib/share';
 import {
@@ -711,3 +714,196 @@ for (const [row, held] of [
       }
     },
   );
+
+async function closedWithNoMembers() {
+  const w = await newWorld();
+  opened.push(w);
+  const today = w.chain.now;
+  const made = (today - 3 * 86_400) * 1000;
+  w.chain.now = made / 1000;
+  const a = await activeCollection(
+    w,
+    { deadlineLocal: new Date(made + 2 * 86_400_000).toISOString().slice(0, 16) },
+    made,
+  );
+  w.chain.now = today;
+  await checkCollection(w.deps, a.organizer.id, a.id);
+  const c = await getAccountCollection(w.db, a.id, a.organizer.id);
+  assert.ok(c.deadlineUnix < today);
+  return { w, a, c };
+}
+
+test('PR9: stale join page cannot create a new membership after closing', async () => {
+  const { w, c } = await closedWithNoMembers();
+  const person = await w.person('Bola', false);
+  const result = await code(() =>
+    joinCollection(w.db, { code: c.publicCode!, accountId: person.id }),
+  );
+  assert.equal(result, 'COLLECTION_CLOSED');
+  assert.equal((await loadAccounting(w.db, c.id)).registeredMembers, 0);
+});
+
+test('PR9: an empty closed collection does not prompt the organizer to share a link', async () => {
+  const { w, a, c } = await closedWithNoMembers();
+  const facts = await accountCollectionSummary(w.db, a.id, a.organizer.id);
+  const router = {} as ComponentProps<typeof AppRouterContext.Provider>['value'];
+  const page = html(
+    <AppRouterContext.Provider value={router}>
+      <AccountCollection c={c} facts={facts} origin={null} closed live fx={null} />
+    </AppRouterContext.Provider>,
+  );
+  assert.ok(!page.includes('Share the contribution link to start'));
+  assert.ok(page.includes('Nobody joined before this collection closed.'));
+});
+
+test('PR9: a fully paid fixed member is not prompted to contribute after resume', async () => {
+  const g = await group(undefined, { type: 'fixed', amount: '1600' });
+  await g.approve(await g.prepare());
+  await checkCollection(g.w.deps, g.ada.id, g.id);
+  await g.set(true);
+  await g.set(false);
+  assert.equal((await g.view()).bounds?.allowed, false);
+  const facts = await accountCollectionSummary(g.w.db, g.id, g.ada.id);
+  assert.notEqual(summaryFromAccountCollection(facts, false).next.label, 'View and contribute');
+});
+
+// --------------------------------------------------------- joining and the closing date (D77)
+
+test('joining ends at the closing date: refused without a trace; members keep their number', async () => {
+  const g = await group();
+  const at = (unix: number) => () => new Date(unix * 1000);
+  const trace = async () =>
+    JSON.stringify([
+      await g.w.db.query('select next_member_number from collections where id = $1', [g.id]),
+      await g.w.db.query('select member_number, user_id from members where collection_id = $1', [
+        g.id,
+      ]),
+      await g.w.db.query('select count(*)::int as n from audit_log'),
+    ]);
+  const join = (p: Person, unix: number) =>
+    joinCollection(g.w.db, { code: g.publicCode, accountId: p.id }, at(unix));
+  const [bola, chidi] = [await g.w.person('Bola', false), await g.w.person('Chidi', false)];
+  // A pause does not stop anyone from joining, up to the last second.
+  await g.set(true);
+  assert.deepEqual(
+    [(await join(bola, g.deadlineUnix - 1)).memberNumber, (await g.view()).paused],
+    [2, true],
+  );
+  const before = await trace();
+  for (const unix of [g.deadlineUnix, g.deadlineUnix + 86_400])
+    for (const who of [chidi, g.organizer, g.recipient])
+      assert.equal(await code(() => join(who, unix)), 'COLLECTION_CLOSED');
+  assert.equal(await trace(), before, 'no number used, no member, nothing audited');
+  const again = await join(bola, g.deadlineUnix + 1);
+  assert.deepEqual([again.memberNumber, again.created], [2, false]);
+});
+
+test('a join that waits for the lock past the closing date is refused', { skip: !PG }, async () => {
+  for (const crosses of [true, false]) {
+    const g = await group();
+    const bola = await g.w.person('Bola', false);
+    const peer = await openPeerDatabase(g.w.db as SqlClient);
+    let clock = g.deadlineUnix * 1000 - 1;
+    let request: Promise<string | null> | undefined;
+    await peer.transaction(async (tx) => {
+      await tx.query('select 1 from collections where id = $1 for update', [g.id]);
+      request = code(() =>
+        joinCollection(g.w.db, { code: g.publicCode, accountId: bola.id }, () => new Date(clock)),
+      );
+      for (let i = 0; ; i++) {
+        const waiting = await tx.query(
+          `select 1 from pg_locks
+              where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`,
+        );
+        if (waiting.length > 0) break;
+        assert.ok(i < 500, 'the request never waited for the lock');
+        await sleep(10);
+      }
+      if (crosses) clock += 1;
+    });
+    assert.equal(await request, crosses ? 'COLLECTION_CLOSED' : null);
+    assert.equal((await loadAccounting(g.w.db, g.id)).registeredMembers, crosses ? 1 : 2);
+    await peer.close();
+  }
+});
+
+// ------------------------------------------------------------ what each member is asked for
+
+test('the next step offers paying only while the amount rule is known to allow it', async () => {
+  const label = async (g: Awaited<ReturnType<typeof group>>, p: Person) => {
+    const facts = await accountCollectionSummary(g.w.db, g.id, p.id);
+    return [facts.mayPay, summaryFromAccountCollection(facts, false).next.label];
+  };
+  const pay = async (g: Awaited<ReturnType<typeof group>>, amount: bigint) => {
+    g.w.chain.externalPayment(g.pot, amount, nativeToScVal(1n, { type: 'u64' }));
+    await checkCollection(g.w.deps, g.ada.id, g.id);
+  };
+  const fixed = await group(undefined, { type: 'fixed', amount: '1600' }); // 1 test USDC
+  assert.deepEqual(await label(fixed, fixed.ada), [true, 'View and contribute']);
+  await pay(fixed, USDC / 2n);
+  assert.deepEqual(await label(fixed, fixed.ada), [true, 'View and contribute']);
+  await fixed.set(true);
+  assert.deepEqual(await label(fixed, fixed.ada), [true, 'View collection']);
+  await fixed.set(false);
+  await pay(fixed, USDC); // half of it more than asked
+  assert.deepEqual(await label(fixed, fixed.ada), [false, 'View collection']);
+  assert.deepEqual(await label(fixed, fixed.recipient), [null, 'View collection']);
+  // Late money after a payout is still everyone's to send on.
+  await fixed.release(fixed.organizer, 'pr9-next-release-01');
+  await pay(fixed, USDC);
+  assert.deepEqual(await label(fixed, fixed.ada), [false, 'Send the money on']);
+  // Reaching a minimum never ends top-ups, and Flexible has no amount to reach.
+  for (const terms of [
+    { type: 'minimum', amount: '1600' },
+    { type: 'flexible', amount: '' },
+  ]) {
+    const g = await group(undefined, terms);
+    await pay(g, 5n * USDC);
+    assert.deepEqual(await label(g, g.ada), [true, 'View and contribute']);
+  }
+});
+
+test('below a minimum the shortfall is asked for, not an optional top-up', async () => {
+  const g = await group(undefined, { type: 'minimum', amount: '2000' }); // 1.25 test USDC
+  const says = async (paused = false) => {
+    const v = await g.view();
+    return boundsText('minimum', v.bounds!, BigInt(v.member!.paidBase), paused);
+  };
+  assert.equal(await says(), 'Pay at least 1.25 test USDC. You can add more later.');
+  assert.equal(await says(true), 'The minimum is 1.25 test USDC.');
+  const pay = async (amount: bigint) => {
+    g.w.chain.externalPayment(g.pot, amount, nativeToScVal(1n, { type: 'u64' }));
+    await checkCollection(g.w.deps, g.ada.id, g.id);
+  };
+  await pay(USDC);
+  assert.equal((await g.view()).bounds!.outstandingBase, '2500000');
+  assert.equal(
+    await says(),
+    'You are 0.25 test USDC short of the minimum. Pay at least 0.25 test USDC to reach it.',
+  );
+  assert.equal(await says(true), 'You are 0.25 test USDC short of the minimum.');
+  // Even the smallest shortfall is one, and only that is asked for.
+  await pay(USDC / 4n - 1n);
+  assert.equal(
+    await says(),
+    'You are 0.0000001 test USDC short of the minimum. Pay at least 0.0000001 test USDC to reach it.',
+  );
+  await pay(1n);
+  assert.equal(await says(), 'You have reached the minimum. Optional top-up, from 0.01 test USDC.');
+  assert.equal(await says(true), 'You have reached the minimum.');
+  const fixed = { minBase: '0', maxBase: '0', allowed: false, outstandingBase: '0' };
+  assert.match(boundsText('fixed', fixed, USDC, true)!, /^You have paid the full amount/);
+  const flexible = { minBase: '100000', maxBase: null, allowed: true, outstandingBase: null };
+  assert.equal(boundsText('flexible', flexible, 0n, true), null);
+  assert.match(boundsText('flexible', flexible, USDC, false)!, /^Any amount you choose/);
+});
+
+test('words: paying after a payout and below the minimum depends on the pause', () => {
+  const open = html(<ClosingNote recipient="Nafiu" closed={false} />);
+  assert.match(open, /keep paying after one, except while the organizer has paused contributions/);
+  const closed = html(<ClosingNote recipient="Nafiu" closed />);
+  assert.ok(!/keep paying/.test(closed));
+  const answer = (id: string) => FAQ.find((f) => f.id === id)!.a.join(' ');
+  assert.match(answer('below-minimum'), /except while the organizer has paused contributions/);
+  assert.match(answer('abroad'), /homepage and in the demo use fixed, illustrative rates/);
+});

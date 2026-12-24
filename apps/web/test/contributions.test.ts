@@ -424,7 +424,7 @@ test('fixed: exact outstanding only, sponsored, credited once from its own event
   assert.equal(v.receipts[0]!.guided, true);
   assert.equal(v.receipts[0]!.txHash, done.txHash);
   assert.equal(v.member!.paidBase, String(amount));
-  assert.deepEqual(v.bounds, { minBase: '0', maxBase: '0', allowed: false });
+  assert.deepEqual(v.bounds, { minBase: '0', maxBase: '0', allowed: false, outstandingBase: '0' });
 });
 
 test('minimum and flexible: shortfall first, top-ups from 0.01; flexible from 0.01, no debt', async () => {
@@ -443,7 +443,12 @@ test('minimum and flexible: shortfall first, top-ups from 0.01; flexible from 0.
   assert.equal(await code(() => prepare(f.w, f.ada, f.id, 99_999n)), 'CONTRIBUTION_TOO_LOW');
   await pay(f.w, f.ada, await prepare(f.w, f.ada, f.id, 100_000n));
   const v = await contributionsView(f.w.deps, f.ada.id, f.id);
-  assert.deepEqual(v.bounds, { minBase: '100000', maxBase: null, allowed: true });
+  assert.deepEqual(v.bounds, {
+    minBase: '100000',
+    maxBase: null,
+    allowed: true,
+    outstandingBase: null,
+  });
 });
 
 test('roles, organizer participation, funds, deadline and isolation', async () => {

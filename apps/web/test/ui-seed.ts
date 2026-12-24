@@ -205,6 +205,22 @@ async function main() {
   w.chain.now = today;
   await checkCollection(w.deps, over.organizer.id, over.id);
 
+  // Closes for real while the browser test runs: at the first whole minute at least 75 seconds away.
+  const closesAt = Math.ceil((Date.now() + 75_000) / 60_000) * 60;
+  const earlier = (closesAt - 2 * 3_600) * 1000;
+  w.chain.now = earlier / 1000;
+  const closing = await activeCollection(
+    w,
+    {
+      title: 'Exam hall refreshments',
+      // Lagos is one hour ahead of UTC all year.
+      deadlineLocal: new Date((closesAt + 3_600) * 1000).toISOString().slice(0, 16),
+    },
+    earlier,
+  );
+  w.chain.now = Math.floor(Date.now() / 1000);
+  await checkCollection(w.deps, closing.organizer.id, closing.id);
+
   const out = {
     people: {
       organizer: await session(min.organizer),
@@ -217,6 +233,7 @@ async function main() {
       waitingRecipient: await session(ngozi),
       closedOrganizer: await session(over.organizer),
       closedRecipient: await session(over.recipient),
+      closingOrganizer: await session(closing.organizer),
       progressOrganizer: await session(progress.organizer),
       progressRecipient: await session(progress.recipient),
       crowdOrganizer: await session(crowd.organizer),
@@ -234,6 +251,7 @@ async function main() {
       uninvited: { id: uninvited },
       cancelled: { id: cancelled },
       closed: { id: over.id },
+      closing: { id: closing.id, code: await codeOf(closing.id), closesAt },
       progress: { id: progress.id, code: await codeOf(progress.id) },
       crowd: { id: crowd.id, code: await codeOf(crowd.id) },
     },

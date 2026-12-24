@@ -39,7 +39,7 @@ export function rolesLabel(r: AccountCollectionDetail['view']['roles']): string 
 }
 
 /** Organizer only: each member's credited total, from the same accounting as the totals above. */
-function Contributors({ c }: { c: AccountCollectionDetail }) {
+function Contributors({ c, closed }: { c: AccountCollectionDetail; closed: boolean }) {
   const acc = c.view.accounting;
   if (!acc) return null;
   return (
@@ -57,7 +57,11 @@ function Contributors({ c }: { c: AccountCollectionDetail }) {
         </p>
       )}
       {acc.members.length === 0 ? (
-        <p className="k-muted">Nobody has joined yet. Share the contribution link to start.</p>
+        <p className="k-muted">
+          {closed
+            ? 'Nobody joined before this collection closed.'
+            : 'Nobody has joined yet. Share the contribution link to start.'}
+        </p>
       ) : (
         <ContributorList type={c.type} acc={acc} />
       )}
@@ -204,8 +208,9 @@ export function AccountCollection({
               youReceive={v.roles.recipient}
               youOrganize={v.roles.organizer}
               checked={`${facts.check?.state} ${facts.check?.at} ${c.paused}`}
+              pageClosed={closed}
             />
-            <Contributors c={c} />
+            <Contributors c={c} closed={closed} />
             {steps}
           </div>
         )}

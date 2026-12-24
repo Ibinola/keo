@@ -124,6 +124,7 @@ export function AccountLink({
             youReceive={v.roles.recipient}
             youOrganize={v.roles.organizer}
             checked={String(c.paused)}
+            pageClosed={closed}
           />
           {terms}
         </>

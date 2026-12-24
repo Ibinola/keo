@@ -119,6 +119,7 @@ test('a closed collection says so, and names the people involved', () => {
     payouts: 0,
     pending: false,
     unmatched: false,
+    mayPay: true,
     archived: false,
     invitation: null,
   };
@@ -127,5 +128,11 @@ test('a closed collection says so, and names the people involved', () => {
   const after = summaryFromAccountCollection(facts, true);
   assert.deepEqual([before.closed, before.next.label], [false, 'View and contribute']);
   assert.deepEqual([after.closed, after.next.label], [true, 'See the result']);
+  // Not known whether this member may still pay: nothing is promised.
+  for (const mayPay of [undefined, null, false])
+    assert.equal(
+      summaryFromAccountCollection({ ...facts, mayPay }, false).next.label,
+      'View collection',
+    );
   assert.deepEqual([after.organizer, after.recipient], ['Dorcas', 'Nafiu']);
 });

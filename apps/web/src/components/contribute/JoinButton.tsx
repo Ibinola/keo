@@ -10,6 +10,7 @@ import { TextField } from '../ui/Field';
 export function JoinButton({ code }: { code: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [closed, setClosed] = useState(false);
   const [name, setName] = useState('');
   const join = async () => {
     if (busy) return;
@@ -22,10 +23,18 @@ export function JoinButton({ code }: { code: string }) {
       });
       window.location.reload();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'You were not added. Try again.');
+      if (e instanceof ApiError && e.code === 'COLLECTION_CLOSED') setClosed(true);
+      else setError(e instanceof ApiError ? e.message : 'You were not added. Try again.');
       setBusy(false);
     }
   };
+  // The page was opened before the closing date. Trying again cannot work, so nothing is offered.
+  if (closed)
+    return (
+      <Notice tone="neutral" title="This collection has closed" live>
+        The closing date passed before you joined, so you were not added. Nothing was paid.
+      </Notice>
+    );
   return (
     <div className="k-stack">
       <TextField

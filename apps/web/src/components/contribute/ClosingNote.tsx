@@ -20,8 +20,9 @@ export function ClosingNote({ recipient, closed }: { recipient: string; closed: 
           can take a while.
         </li>
         <li>
-          A payout does not close a collection. Until the closing date, people can keep paying after
-          one.
+          {closed
+            ? 'A payout does not close a collection. Only the closing date does.'
+            : 'A payout does not close a collection. Until the closing date, people can keep paying after one, except while the organizer has paused contributions.'}
         </li>
       </ul>
     </Disclosure>

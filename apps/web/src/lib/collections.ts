@@ -612,6 +612,8 @@ export interface AccountCollectionFacts {
   check?: BalanceCheck | null;
   /** The organizer paused new payments through Keo. */
   paused?: boolean;
+  /** The amount rule still lets this member pay something. Missing or null: not known. */
+  mayPay?: boolean | null;
   archived: boolean;
   /** Organizer only: the latest recipient invitation. */
   invitation: 'open' | 'used' | 'declined' | 'revoked' | 'expired' | null;
@@ -695,10 +697,7 @@ function accountNext(c: AccountCollectionFacts, href: string, closed: boolean): 
   if (money) return money;
   if (c.state === 'active') {
     if (organizer) return step('Share and view', false);
-    return step(
-      c.roles.memberNumber !== null && !c.paused ? 'View and contribute' : 'View collection',
-      false,
-    );
+    return step(c.mayPay === true && !c.paused ? 'View and contribute' : 'View collection', false);
   }
   switch (c.state) {
     case 'draft':

@@ -4,7 +4,7 @@ Handoff for a fresh session. Update after each meaningful task. Evidence and det
 
 ## Submission release · 24 December 2026
 
-Branch `release/full-orbit`, from `staging` at `a95bb17`, for a pull request to `main`. Wording, the heading typeface and what an organizer shares during a pause: no contract, payment, database, rate, limit or hosting change.
+Branch `release/full-orbit`, from `staging` at `a95bb17`, for a pull request to `main`. Wording, the heading typeface, what an organizer shares during a pause, and stricter handling of the closing date: no contract, payout, database schema, rate, limit or hosting change.
 
 - The pitch, homepage and `/start` headlines now lead with the fixed recipient, and say "the recipient who accepted" instead of "the person you agreed on": contributors do not approve the receiving wallet.
 - The README and the recorded evidence name Protocol 30 (muxed contract addresses, CAP-84). The README also states that there is no refund function, and adds a prior-work line.
@@ -12,8 +12,9 @@ Branch `release/full-orbit`, from `staging` at `a95bb17`, for a pull request to 
 - The prototype's date is settled: created 15 December 2026, 21:30:08 WAT, updated 22:24:07 WAT. Codex read this from the artifact's own metadata. The README says so.
 - After Codex's review of `5faf726`: while contributions are paused, the invitation asks people to join and says that payments through Keo are paused, and the WhatsApp progress message says the same and names nobody as still to pay. Resuming restores both; after closing, the pause is not mentioned (F15, K16, D75).
 - After Codex's review of `00a8fea`: the organizer's and recipient's network card says only that the collection was opened on the network with its locked terms and recipient. It no longer says that members can pay, which was wrong while paused and after closing.
+- After Codex's extended review of `2e4027a`: a guided payment is refused at the closing date where it is stored (D76); joining ends then too, and the wording for closed, paused, paid-in-full and below-minimum states follows the facts (D77). A page left open across the closing date refreshes itself.
 - The README says where payments are matched: in Keo's indexer, from the token contract's event. The collection contract keeps no member list.
-- Results on 24 Dec, one Mac, on Node 24.7: `npm run check` and build; unit, script and replay tests 462 passed, 11 skipped; account suite 20 on PGlite, interface 49, judge journey 19; experiments 42 and deployment 19 on the commit before the network card change. Making either sharing surface ignore the pause made the new test fail. Not run locally: contract tests (contracts unchanged) and PostgreSQL.
+- Results on 24 Dec for this last change, one Mac, on Node 24.7: `npm run check` and build; unit, script and replay tests on PGlite 472 passed, 14 skipped; the package, web and script tests again on a local PostgreSQL 16, 479 passed, none skipped; interface 55, account suite 20, judge journey 19; experiments 42, deployment 19. Reading the clock before the locks instead of after them made the new PostgreSQL tests fail. Not run locally: contract tests (contracts unchanged).
 - **Open:** a judge invitation code and a treasury top-up for the beta.
 
 ## Current state · 23 December 2026

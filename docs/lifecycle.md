@@ -57,6 +57,8 @@ Cancelling takes the collection's row lock, the lock every submission takes befo
 ## After the closing date
 
 - Keo takes no new guided payments. There is no reopening and no new date.
+- Nobody new can join (D77). The time is read once the collection is locked, and a refusal leaves no member, number or audit entry. Someone who joined earlier stays a member. During a pause before the closing date, joining stays open.
+- A page that is open when the date passes reads the collection again and refreshes itself: sharing, pausing, joining and paying go. A review that was open ends unsent. A payment already submitted, or an approval still without an answer, stays listed and can be checked.
 - Nothing is sent or returned automatically. Money stays in the collection until someone sends it, and it can only go to the recipient. After the closing date anyone in the collection can do that (D04).
 - A direct transfer cannot be refused by Keo or the contract. It is found by the indexer (D51), counted, and can be sent to the recipient in the same way.
 - A collection that never opened before its closing date can no longer open. It can be duplicated with a later date.

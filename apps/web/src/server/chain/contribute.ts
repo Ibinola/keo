@@ -47,6 +47,7 @@ import {
   TERMINAL,
   computeAccounting,
   guidedContributionBounds,
+  outstandingBase,
   validateGuidedContribution,
   type Accounting,
   type AccountingTerms,
@@ -669,7 +670,13 @@ export interface ContributionsView {
   /** The organizer paused new payments (D72). False once the closing date passed: closed wins. */
   paused: boolean;
   member: { memberNumber: string; destination: string | null; paidBase: string } | null;
-  bounds: { minBase: string; maxBase: string | null; allowed: boolean } | null;
+  bounds: {
+    minBase: string;
+    maxBase: string | null;
+    allowed: boolean;
+    /** Still missing from the agreed amount or the minimum; 0 once it is met, null for Flexible. */
+    outstandingBase: string | null;
+  } | null;
   attempts: ContributionState[];
   receipts: (Omit<PaymentReceipt, 'amountBase'> & { amountBase: string })[];
   /** Organizer only: payments that credit nobody, and other assets (D16), never shown to others. */
@@ -746,6 +753,7 @@ export async function contributionsView(
           minBase: b.minBase.toString(),
           maxBase: b.maxBase?.toString() ?? null,
           allowed: b.allowed,
+          outstandingBase: outstandingBase(input.terms, mine?.paidBase ?? 0n)?.toString() ?? null,
         }
       : null,
     attempts,

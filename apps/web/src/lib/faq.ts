@@ -63,7 +63,7 @@ export const FAQ: readonly FaqItem[] = [
     group: 'money',
     q: 'What happens if someone gives below the minimum?',
     a: [
-      'Their payment is kept and counted in the total. They are shown as below the minimum until their payments add up to it; they can add more at any time before the collection closes.',
+      'Their payment is kept and counted in the total. They are shown as below the minimum until their payments add up to it; they can add more at any time before the collection closes, except while the organizer has paused contributions.',
     ],
   },
   {
@@ -88,7 +88,7 @@ export const FAQ: readonly FaqItem[] = [
     home: true,
     q: 'Can I contribute from another country?',
     a: [
-      'People can join the same online collection from different countries. Each person sees the agreed test USDC amount, with optional local currency estimates. Those estimates use a daily reference rate and show its date and source. They are not bank transfers, cash-outs or an offer to exchange money.',
+      'People can join the same online collection from different countries. Each person sees the agreed test USDC amount, with optional local currency estimates. In a collection in your account, those estimates use a daily reference rate and show its date and source. The examples on the homepage and in the demo use fixed, illustrative rates. None of them are bank transfers, cash-outs or an offer to exchange money.',
     ],
   },
   {
