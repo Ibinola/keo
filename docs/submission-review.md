@@ -1,5 +1,7 @@
 # Submission review (23 Dec 2026)
 
+> A dated record. All branches below were merged into `staging` by 24 December; the release to `main` is described in [progress](progress.md).
+
 Internal, AI-assisted review by Claude Code of branch `submission-integration`. **It is not a professional security audit.** The contracts and the wallet kit are unaudited, and everything is Testnet only. Next reviewer: Codex. Official rules and checklists: [hackathon.md](hackathon.md). Status per requirement: [requirements.md](requirements.md).
 
 ## Integration

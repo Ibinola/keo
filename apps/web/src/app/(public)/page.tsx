@@ -22,10 +22,11 @@ import { homeData } from '../../lib/home';
 export const metadata: Metadata = {
   title: { absolute: 'Keo: giving together' },
   description:
-    'Collect money together and keep everyone in the loop. Share one link, see contributions come in, and send the money to the person it is meant for. Test version on the Stellar test network.',
+    'Collect together for a group gift. Share one link, see contributions come in, and pay out only to the recipient who accepted. Test version on the Stellar test network.',
   openGraph: {
     title: 'Keo: giving together',
-    description: 'Collect money together. Keep everyone in the loop. Test version, no real money.',
+    description:
+      'Collect together. Only the person who accepted gets paid. Test version, no real money.',
     type: 'website',
   },
 };
@@ -39,14 +40,14 @@ export default function Home() {
           <div className="k-hero__copy">
             <p className="k-mk-eyebrow">Giving together.</p>
             <h1 id="hero-title" className="k-hero__title">
-              Collect money together.{' '}
+              Collect together.{' '}
               <span className="k-hero__title-line">
-                Keep everyone <span className="k-mark">in the loop.</span>
+                Only the person who accepted <span className="k-mark">gets paid.</span>
               </span>
             </h1>
             <p className="k-hero__lead">
-              Create a group collection, share one link and see contributions come in. When
-              you&apos;re ready, send the money to the person it&apos;s meant for.
+              Create a group collection, share one link and see contributions come in. The recipient
+              accepts before it opens, and the payout can go to nobody else.
             </p>
             <div className="k-row k-hero__actions">
               <LinkButton href="/start" iconEnd={ArrowRight}>

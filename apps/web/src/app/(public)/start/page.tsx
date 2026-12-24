@@ -22,7 +22,7 @@ export default function Start() {
     <div className="k-mk-page">
       <section className="k-mk-hero" aria-labelledby="start-title">
         <div className="k-container">
-          <h1 id="start-title">Collect together. Pay out only to the person you agreed on.</h1>
+          <h1 id="start-title">Collect together. Only the person who accepted gets paid.</h1>
           <p>
             Keo is for groups who collect money for someone, such as a wedding or a burial. The
             recipient accepts first, and a Stellar contract then makes sure nobody else can be paid.

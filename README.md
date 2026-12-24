@@ -1,6 +1,6 @@
 # Keo
 
-**Giving together.** Keo helps a group collect money for someone, and makes sure the money can only go to that person.
+**Keo gives every contributor their own Stellar payment address for a group gift, and the contract can only pay the recipient who accepted before the collection opened.**
 
 One person sets up a collection. The recipient accepts it before anyone pays. Everyone uses one link, payments are matched to members automatically, and a Stellar smart contract pays out only to the recipient who accepted. Keo runs on the **Stellar test network**: no real money moves.
 
@@ -55,7 +55,7 @@ Everything in the app carries one of these labels. Simulated steps never show a 
 
 - **Wallet costs on Testnet can change sharply.** For part of 22 December one new wallet was quoted at about 34 test XLM, far above Keo's 0.11 safety cap, and Keo refused. The network's storage limit was then raised and wallets work again: that evening the private beta created a passkey wallet from an iPhone for 0.046 test XLM ([transaction](https://stellar.expert/explorer/testnet/tx/d3626ee3b51a32f0ffdfa825da5c720e312d5694e7cef1d1daa0ab2cc22c815c)). If the price rises again, Keo refuses rather than overpays; this copy explains why before asking for a passkey ([D64, D65](docs/decisions.md)).
 - The contract enforces **who** is paid and **when** a payout may be sent. How much each member should pay is an app rule: the contract cannot refuse a transfer of another size.
-- Accepting proves that a wallet agreed to the terms, not who holds it.
+- Accepting proves that a wallet agreed to the terms, not who holds it. The organizer and the recipient agree on that wallet; contributors see the recipient's name but do not approve the wallet. There is no refund function.
 - Payments on Stellar are public. Keo keeps names off the network but does not promise anonymity.
 - Test networks are reset from time to time. After the next Testnet reset, the explorer links stop working; only the saved copy can then be checked (`npm run verify:replay -- --offline`), which cannot prove that the network once included it.
 - The hosted beta at <https://beta.givewithkeo.com> needs an invitation and has little test USDC to give out. Please use `npm run demo`.
@@ -107,11 +107,11 @@ flowchart LR
 ```
 
 - **Recipient first.** The factory opens a collection only if the recipient's wallet approved exactly the same terms. Recipient, asset and closing date are then fixed.
-- **Personal payment addresses.** Each member pays an address that carries their member number (a multiplexed contract address), so one contract can tell payments apart without a deposit function.
+- **Personal payment addresses (new in Protocol 30).** Each member pays their own `W…` address: the collection contract's address with their member number inside it. These muxed contract addresses ([CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)) reached Testnet with Protocol 30 in November 2026. One contract can tell payments apart with no memo, no receipt and no deposit function. Built in [contribute.ts](apps/web/src/server/chain/contribute.ts) and read back from the transfer event's `to_muxed_id` in [indexer.ts](apps/web/src/server/chain/indexer.ts). See it in [this late payment](https://stellar.expert/explorer/testnet/tx/9cc0ece1932e93c747f8f9920f0c541e1955e37db79234ec7fd3a0b852cd8826), sent to member 2's address.
 - **No destination to choose.** `release` has no recipient or amount parameter. Before closing, only the organizer can send the first payout; after closing, or after that first payout, anyone can trigger one, and the money still only goes to the recipient. An absent organizer cannot trap it.
 - **Passkeys instead of seed phrases.** Members approve with fingerprint, face or device PIN, and Keo pays the network fee within fixed caps.
 
-**Why Stellar:** one contract can give every member a separate payment address, passkeys can control a wallet, someone else can pay the fee, and test USDC already exists there. Each was tried in an experiment before the design relied on it ([docs/experiments.md](docs/experiments.md)).
+**Why Stellar:** since Protocol 30 one contract can give every member a separate payment address, passkeys can control a wallet, someone else can pay the fee, and test USDC already exists there. Each was tried in an experiment before the design relied on it ([docs/experiments.md](docs/experiments.md)).
 
 ```text
 apps/web        Next.js app: screens, server routes, passkeys, fee sponsor, indexer (runs in the server)
@@ -161,6 +161,8 @@ For live browser tests, export the test credentials in the test process. Leave t
 ## AI assistance
 
 Keo is built with AI tools under one maintainer's direction. **Claude Code** and **Codex** produced the code, tests, documents and interface. Codex also prepared the recorded transactions and their checker in `evidence/replay`. Automated tests use a virtual passkey and made-up data; they are not reported as real-device tests.
+
+**Prior work:** a simulated clickable prototype, also made with Claude, came before the code and is linked from the first commit. It is a design reference only and no part of it is counted as implementation. Every commit in this repository is dated 15 December 2026 or later.
 
 ## Licence
 

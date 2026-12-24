@@ -54,7 +54,7 @@ const SCRIPT = [
     0,
     'A · Contribution',
     'Tunde contributes',
-    'A personal payment address identifies Tunde as member 1. The transfer event includes that number, so Keo can match the payment.',
+    'A personal payment address identifies Tunde as member 1. These addresses are new in Stellar’s Protocol 30. The transfer event includes that number, so Keo can match the payment.',
     'Tunde to Wedding Support',
   ],
   [
