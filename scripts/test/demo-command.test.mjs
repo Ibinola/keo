@@ -36,7 +36,7 @@ require('node:http').createServer((q, r) => r.end('ok')).listen(process.argv[4],
 async function setup(t, mode) {
   const root = mkdtempSync(join(tmpdir(), 'keo-demo-cmd-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const port = await freePort(null, 48_000 + Math.floor(Math.random() * 1_000));
+  const port = await freePort(null, 28_000 + Math.floor(Math.random() * 1_000));
   const bin = join(root, 'node_modules/next/dist/bin');
   for (const d of [bin, join(root, 'apps/web'), join(root, 'scripts')])
     mkdirSync(d, { recursive: true });

@@ -58,8 +58,11 @@ const mode = readFileSync(process.cwd() + '/mode', 'utf8');
 export const chromium = {
   async launch() {
     // Only once the server runs, so that there is something to leave behind.
-    while (!(await fetch(process.env.SERVER).then((r) => r.ok, () => false)))
+    const until = Date.now() + 20_000;
+    while (!(await fetch(process.env.SERVER).then((r) => r.ok, () => false))) {
+      if (Date.now() > until) throw new Error('stand-in: the server never answered');
       await new Promise((r) => setTimeout(r, 50));
+    }
     console.log('launching');
     if (mode === 'browser-fails') throw new Error('browser did not start');
     if (mode === 'stray-error') setTimeout(() => { throw new Error('stray'); });
@@ -79,10 +82,16 @@ const alive = (pid) => {
   }
 };
 
+// The cases run side by side, and a suite binds its port well after checking it. So each case has its
+// own 50 ports to look through, below 32768, from where Linux picks ports for everybody else.
+let nextPorts = 20_000 + Math.floor(Math.random() * 100) * 50;
+
 async function setup(t, mode) {
   const root = mkdtempSync(join(tmpdir(), 'keo-suites-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const port = await freePort(null, 47_000 + Math.floor(Math.random() * 900));
+  const first = nextPorts;
+  nextPorts += 50;
+  const port = await freePort(null, first);
   const put = (path, text, options) => {
     mkdirSync(join(root, path, '..'), { recursive: true });
     writeFileSync(join(root, path), text, options);
