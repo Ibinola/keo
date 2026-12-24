@@ -4,15 +4,17 @@
 // it opens, or put it away for themselves. The same screens serve a real account collection and a
 // simulated one; only what the buttons call is different. Nothing here signs or sends anything.
 import { useState, type ReactNode } from 'react';
-import { Archive, ArchiveRestore, Copy, Send, XCircle } from 'lucide-react';
+import { Archive, ArchiveRestore, Copy, Pause, Play, Send, XCircle } from 'lucide-react';
 import { cancelCheck, type CollectionState } from '@keo/shared';
 import type { RecipientSetback } from '../../lib/collections';
+import { formatDeadline } from '../../lib/draft';
 import { Button } from '../ui/Button';
 import { Card, Notice } from '../ui/Display';
 import { FocusHeading } from '../ui/FocusHeading';
 import { Sheet } from '../ui/Interactive';
 
-export type CollectionActionName = 'duplicate' | 'cancel' | 'archive' | 'restore';
+export type CollectionActionName =
+  'duplicate' | 'cancel' | 'archive' | 'restore' | 'pause' | 'resume';
 
 export interface CollectionActions {
   busy: string | null;
@@ -58,6 +60,90 @@ function DuplicateChoice({ actions, primary }: { actions: CollectionActions; pri
     >
       Start a new draft with the same details. You can change anything, pick a new closing date, and
       choose someone else or yourself to receive the money. This collection stays as it is.
+    </Choice>
+  );
+}
+
+/** Pausing asks first, because it does not stop everything. Resuming needs no question. */
+function PauseChoice({
+  paused,
+  deadlineUnix,
+  actions,
+}: {
+  paused: boolean;
+  deadlineUnix: number;
+  actions: CollectionActions;
+}) {
+  const [ask, setAsk] = useState(false);
+  const closes = formatDeadline(deadlineUnix * 1000, 'Africa/Lagos');
+  // One button in one place for both, so keyboard focus stays on it when the page updates.
+  return (
+    <Choice
+      title={paused ? 'Contributions are paused' : 'Pause contributions'}
+      button={
+        <>
+          <Button
+            variant={paused ? 'primary' : 'outline'}
+            icon={paused ? Play : Pause}
+            loading={actions.busy === 'resume'}
+            disabled={actions.busy !== null}
+            onClick={() => (paused ? void actions.run('resume') : setAsk(true))}
+          >
+            {paused ? 'Resume contributions' : 'Pause contributions'}
+          </Button>
+          <Sheet
+            open={ask && !paused}
+            onClose={() => setAsk(false)}
+            title="Pause contributions?"
+            description="Keo stops taking new payments for this collection until you resume."
+            footer={
+              <>
+                <Button
+                  loading={actions.busy === 'pause'}
+                  onClick={async () => {
+                    await actions.run('pause');
+                    setAsk(false);
+                  }}
+                >
+                  Yes, pause
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={actions.busy === 'pause'}
+                  onClick={() => setAsk(false)}
+                >
+                  Keep taking payments
+                </Button>
+              </>
+            }
+          >
+            <ul className="k-ul">
+              <li>Payments already submitted can still arrive and count.</li>
+              <li>
+                Keo cannot stop someone from sending test USDC straight to the collection&rsquo;s
+                account. That still counts too.
+              </li>
+              <li>
+                The collection still closes on {closes}. The recipient and who can send the money
+                stay the same.
+              </li>
+              <li>Everyone who opens the collection sees that contributions are paused.</li>
+            </ul>
+          </Sheet>
+        </>
+      }
+    >
+      {paused ? (
+        <>
+          Keo takes no new payments until you resume. You can do that until the collection closes on{' '}
+          {closes}. Receipts and sending the money work as before.
+        </>
+      ) : (
+        <>
+          Stop new payments through Keo for a while, for example to check your guest list. You can
+          resume until the collection closes on {closes}.
+        </>
+      )}
     </Choice>
   );
 }
@@ -235,6 +321,7 @@ export function ManageCollection({
   archived,
   mayArchive,
   choicesShown,
+  contributions = null,
   actions,
 }: {
   state: CollectionState;
@@ -244,6 +331,8 @@ export function ManageCollection({
   archived: boolean;
   mayArchive: boolean;
   choicesShown: boolean;
+  /** Organizer of a real, open collection before its closing date: pause or resume (F15). */
+  contributions?: { paused: boolean; deadlineUnix: number } | null;
   actions: CollectionActions;
 }) {
   const offer = organizer && !choicesShown;
@@ -253,6 +342,7 @@ export function ManageCollection({
     <Card className="k-stack">
       <h2 className="k-card-title">Manage this collection</h2>
       <ul className="k-choices">
+        {contributions && <PauseChoice {...contributions} actions={actions} />}
         {offer && <DuplicateChoice actions={actions} />}
         {offer && cancelCheck(state) === 'ok' && <CancelChoice actions={actions} />}
         {(archived || mayArchive) && (

@@ -13,11 +13,20 @@ Handoff for a fresh session. Update after each meaningful task. Evidence and det
 
 The sections below are a log. Each describes its own day.
 
+## Pause contributions · 24 December 2026
+
+Branch `feat/pause-contributions`, from `staging` at `476a7ea`, for Codex to review. Local, not pushed, merged or deployed. F15, D72; how it works and what happens to a payment being submitted: [lifecycle](lifecycle.md#pausing-contributions).
+
+- Migration `0012_contribution_pauses.sql` adds one table and changes no existing row. It ran only on disposable test databases. No contract, limit, recipient, closing date or payout rule change.
+- Both orders of a pause and a payment are tested with two PostgreSQL connections, and eight times with approvals and pauses overlapping. Undoing six rules one at a time in a copy made the tests fail each time.
+- Results on 24 Dec, one Mac, on Node 24.7: `npm run check` and build; unit, script and replay tests 437 passed, 10 skipped; PostgreSQL 16 446 passed, 1 skipped; account suite 19 on PGlite and on PostgreSQL, interface 46, judge journey 19, experiments 42, deployment 19. On Node 22.13.0: build, the unit, script and replay tests, interface 46.
+- Not run: contract tests (contracts unchanged), CI, a real phone or passkey, a pause against a real Testnet payment. The chain in these tests is an in-memory stand-in.
+
 ## Beta feedback · 23 December 2026
 
 Branch `fix/beta-feedback`, from `staging` at `8a16abf`, for Codex to review. Not pushed, merged or deployed. What each item became, the recovery of the paused collection and the open decisions are in [beta feedback](beta-feedback.md) (D71).
 
-- Fixed: F01 to F14 and F17. Not built, waiting for the founder: F15 (pause payments early) and F16 (live rates).
+- Fixed: F01 to F14 and F17. Not built, waiting for the founder: F15 (pause payments early; built since, see above) and F16 (live rates).
 - No migration, contract, limit size or release rule change. No live data was read or changed.
 - Results on 23 Dec, one Mac, on Node 24.7: `npm run check` and build; unit, script and replay tests 427 passed, 7 skipped; PostgreSQL 16 433 passed, 1 skipped; account suite 19 on PGlite and on PostgreSQL, interface 44, judge journey 19, experiments 42, deployment 19. On Node 22.13.0: build, the same 427 and 7, interface 44.
 - Not run: contract tests (contracts unchanged), CI, a real phone, a real passkey, a real chat app, anything on Testnet beyond public reads.

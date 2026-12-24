@@ -40,12 +40,13 @@ Money can be sent straight to an opened collection at any time. Keo knows only a
 
 ## Actions
 
-| Action             | Who                      | When                                                                                           | What changes                                                                                            |
-| ------------------ | ------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Cancel invitation  | Organizer                | Invitation not accepted on the network yet                                                     | The link stops working. The collection stays and can invite again.                                      |
-| Cancel collection  | Organizer                | Not opened, no live acceptance, no step being confirmed                                        | Permanent (`abandoned`). Links stop working, unsigned approvals are withdrawn. Every record stays.      |
-| Duplicate and edit | Organizer                | Any locked collection                                                                          | A new draft with the typed details. Closing date, recipient and the final confirmation are asked again. |
-| Archive, restore   | Anyone in the collection | Closed or cancelled, with nothing unfinished; if it opened, a balance confirmed at that moment | Only that person's own list.                                                                            |
+| Action                        | Who                      | When                                                                                           | What changes                                                                                            |
+| ----------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Cancel invitation             | Organizer                | Invitation not accepted on the network yet                                                     | The link stops working. The collection stays and can invite again.                                      |
+| Cancel collection             | Organizer                | Not opened, no live acceptance, no step being confirmed                                        | Permanent (`abandoned`). Links stop working, unsigned approvals are withdrawn. Every record stays.      |
+| Pause or resume contributions | Organizer                | Open, before the closing date                                                                  | New payments through Keo stop or start again. Status, terms, closing date and payouts stay as they are. |
+| Duplicate and edit            | Organizer                | Any locked collection                                                                          | A new draft with the typed details. Closing date, recipient and the final confirmation are asked again. |
+| Archive, restore              | Anyone in the collection | Closed or cancelled, with nothing unfinished; if it opened, a balance confirmed at that moment | Only that person's own list.                                                                            |
 
 The browser picks the new draft's id and repeats it when it retries. That id stands for one copy of one collection: the draft and its audit entry are written together or not at all, a retry returns the same draft with any edits, and the id of any other draft is refused.
 
@@ -61,6 +62,24 @@ Cancelling takes the collection's row lock, the lock every submission takes befo
 - A collection that never opened before its closing date can no longer open. It can be duplicated with a later date.
 - A recipient invitation ends at the closing date at the latest, even if its seven days run longer. Accepting or opening after it is refused; the recipient can still take an acceptance back (D71).
 
+## Pausing contributions
+
+The organizer can stop and restart new payments **through Keo** while a collection is open (F15, D72). It is not a lifecycle state: the collection stays Active, also after a payout.
+
+- It stops new reviews, and approval of reviews that were already open. It does not stop payouts, receipts, balance checks or joining.
+- It cannot stop test USDC sent straight to the collection's account. That is still found and counted.
+- At the closing date "Closed" replaces it, and it can no longer be changed.
+- Everyone who opens the collection sees that it is paused. Who changed it and when is in the audit log, not on the page.
+
+**A pause while a payment is being submitted.** A payment counts as submitted once Keo has stored its signed transaction, which happens just before the first send. Storing it and pausing lock the same collection row, so one always comes first:
+
+| First to commit    | The payment                                                                                                                                                                                                                |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The pause          | Refused with `CONTRIBUTIONS_PAUSED`. The request is cancelled, no signed transaction is kept and nothing is sent. Paying after a resume needs a new review and approval.                                                   |
+| The stored payment | Continues, and counts once. Status checks and recovery look it up by its hash and may send the identical transaction again, also during the pause. If it expires unsent it is over, and a new one is refused while paused. |
+
+The line is drawn at storing, not at sending, because recovery finishes whatever is stored: after a restart Keo cannot tell whether a stored payment had left. On a page opened before the pause, the passkey prompt can still appear; the refusal follows it.
+
 ## Closing early: not built
 
 There is no manual early close. It looks like a small switch and is not:
@@ -69,9 +88,5 @@ There is no manual early close. It looks like a small switch and is not:
 - The contract decides who may send the money from that date. If Keo said "closed" early, the contract would still let only the organizer send the first payout. The screen and the contract would disagree about rights.
 - Keo cannot stop transfers. An "early closed" collection would keep receiving money.
 - Payments being confirmed at that moment would still arrive and must still count.
-
-What is recommended and what the founder has to decide: [beta feedback, F15](beta-feedback.md#f15-stopping-payments-early).
-
-**Suggested first step: "Pause new payments", in Keo only.** The organizer pauses and resumes; everyone in the collection sees who did it and when. The server refuses new guided payments while paused, and payments already sent finish and count. The collection keeps its Active status, closing date and payout rights, and the page says that direct transfers can still arrive. It needs one additive table, an audit entry, the check at both payment preparation and approval, and tests for a payment in flight. No contract change.
 
 **A real early close needs a new contract version.** It would be a function only the organizer can authorize, that moves the closing date earlier and never later, changes nothing about the recipient, and records an event. The accepted terms would have to state that the organizer can do it. It would apply only to collections created by the new version, and needs its own review and deployment.

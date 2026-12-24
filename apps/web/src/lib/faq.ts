@@ -67,6 +67,14 @@ export const FAQ: readonly FaqItem[] = [
     ],
   },
   {
+    id: 'paused',
+    group: 'money',
+    q: 'What does “Contributions paused” mean?',
+    a: [
+      'The organizer has stopped new payments through Keo for a while and can resume them before the closing date. Payments already submitted can still arrive and count, and so does test USDC someone sends straight to the collection’s account, which Keo cannot stop. The recipient, the closing date and who can send the money stay the same.',
+    ],
+  },
+  {
     id: 'goal-exceeded',
     group: 'money',
     q: 'What happens when a goal is exceeded?',

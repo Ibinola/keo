@@ -12,7 +12,7 @@ export const copiedDraftHref = (draftId: string): string =>
   `/create?draft=${draftId}&step=1&copied=1`;
 
 /**
- * Cancel, copy, archive and restore for a real account collection. One at a time: a second tap is
+ * Cancel, copy, archive, restore, pause and resume for a real account collection. One at a time: a second tap is
  * ignored while the first is on its way. The server decides everything again; when it refuses (an
  * old tab, a step that started meanwhile) the page is refreshed and the reason stays on screen.
  */
@@ -42,6 +42,9 @@ export function useCollectionActions(collectionId: string): CollectionActions {
       } else if (name === 'cancel') {
         await post('chain', { action: 'cancel-collection' });
         toast('Collection cancelled. You can find it in History.');
+      } else if (name === 'pause' || name === 'resume') {
+        await post('chain', { action: `${name}-contributions` });
+        toast(name === 'pause' ? 'Contributions paused.' : 'Contributions resumed.');
       } else {
         await post('archive', { archived: name === 'archive' });
         toast(name === 'archive' ? 'Archived. You can find it in History.' : 'Restored.');

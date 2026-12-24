@@ -174,6 +174,7 @@ test('migrations: fresh, repeated (no-op) and upgrade from the Prompt 12B schema
     '0009_coordination.sql',
     '0010_archives.sql',
     '0011_approval_retry.sql',
+    '0012_contribution_pauses.sql',
   ]);
   const w = await old.query<{ status: string }>('select status from wallets');
   assert.equal(w[0]!.status, 'deployed', 'an existing wallet with an address keeps its meaning');

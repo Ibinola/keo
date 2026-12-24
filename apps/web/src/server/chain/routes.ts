@@ -14,6 +14,7 @@ import {
   readRecipientInvitation,
   latestRecipientInvitation,
   respondToRecipientInvitation,
+  setContributionsPaused,
 } from '@keo/db';
 import { KeoError } from '@keo/shared';
 import { getDb } from '../db';
@@ -161,6 +162,14 @@ export async function collectionAction(
         return cancelCollection(db, { collectionId, organizerId: accountId });
       });
     }
+    // Nothing is sent and no network is needed. The row lock inside puts it in order with payments.
+    case 'pause-contributions':
+    case 'resume-contributions':
+      return setContributionsPaused(db, {
+        collectionId,
+        organizerId: accountId,
+        paused: body.action === 'pause-contributions',
+      });
     case 'prepare': {
       const op = OPS[String(body.operation)];
       if (!op) throw new KeoError('REQUEST_REFUSED', 'operation');

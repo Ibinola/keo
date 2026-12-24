@@ -98,6 +98,9 @@ const SETBACK: Record<RecipientSetback, { tag: Tag; detail: (r: string) => strin
   },
 };
 
+/** Paused collections stay Active: closing date, recipient and payouts are as agreed (D72). */
+const PAUSED_WORDS = 'Contributions are paused for now';
+
 /** The lifecycle in everyday words. One short label per stage, the same for every viewer. */
 export function statusView(
   state: CollectionState,
@@ -108,6 +111,8 @@ export function statusView(
     setback?: RecipientSetback | null;
     /** The closing date has passed. */
     closed?: boolean;
+    /** The organizer paused new payments through Keo. */
+    paused?: boolean;
   },
 ): StatusView {
   const r = opts.recipient;
@@ -120,7 +125,11 @@ export function statusView(
   if (state === 'active')
     return opts.closed
       ? { label: 'Closed', tone: 'neutral', detail: 'The closing date has passed.' }
-      : { label: 'Active', tone: 'success', detail: 'Open for contributions.' };
+      : {
+          label: 'Active',
+          tone: 'success',
+          detail: opts.paused ? `${PAUSED_WORDS}.` : 'Open for contributions.',
+        };
   if (opts.closed && state !== 'activation_pending')
     return {
       label: 'Closed',
@@ -219,6 +228,7 @@ function balanceNote(s: Standing): { tag: Tag; text: string } | null {
 export function moneyTags(s: Standing): Tag[] {
   const tags: Tag[] = [];
   if (s.state === 'active') {
+    if (s.paused && !s.closed) tags.push({ label: 'Contributions paused', tone: 'warning' });
     if (s.payouts > 0) tags.push({ label: 'Paid out', tone: 'success' });
     if (s.heldBase > 0n && (s.closed || s.payouts > 0))
       tags.push({ label: `${settle(s.heldBase)} to send`, tone: 'warning' });
@@ -251,6 +261,10 @@ function moneyFact(s: Standing, recipient: string): string | null {
       ? `The closing date has passed and everything collected was sent to ${recipient}.`
       : 'The closing date has passed and nothing was collected.';
   }
+  if (s.payouts > 0 && s.paused)
+    return s.heldBase > 0n
+      ? `${PAUSED_WORDS}. ${held} arrived after the last payout and can still be sent to ${recipient}.`
+      : `${PAUSED_WORDS}. Everything so far was sent to ${recipient}.`;
   if (s.payouts > 0)
     return s.heldBase > 0n
       ? `Still open. ${held} arrived after the last payout and can be sent to ${recipient}.`
@@ -596,6 +610,8 @@ export interface AccountCollectionFacts {
   pending: boolean;
   unmatched: boolean;
   check?: BalanceCheck | null;
+  /** The organizer paused new payments through Keo. */
+  paused?: boolean;
   archived: boolean;
   /** Organizer only: the latest recipient invitation. */
   invitation: 'open' | 'used' | 'declined' | 'revoked' | 'expired' | null;
@@ -622,7 +638,7 @@ export function accountStatus(c: AccountCollectionFacts, closed: boolean): Statu
   const self = c.roles.organizer && c.roles.recipient;
   const recipient = self || c.roles.recipient ? 'you' : (c.recipientName ?? 'The recipient');
   const setback = accountSetback(c);
-  const plain = statusView(c.state, { self, recipient, setback, closed });
+  const plain = statusView(c.state, { self, recipient, setback, closed, paused: c.paused });
   const money = moneyDetail(
     { ...c, closed },
     c.roles.recipient ? 'you' : (c.recipientName ?? 'the recipient'),
@@ -679,7 +695,10 @@ function accountNext(c: AccountCollectionFacts, href: string, closed: boolean): 
   if (money) return money;
   if (c.state === 'active') {
     if (organizer) return step('Share and view', false);
-    return step(c.roles.memberNumber !== null ? 'View and contribute' : 'View collection', false);
+    return step(
+      c.roles.memberNumber !== null && !c.paused ? 'View and contribute' : 'View collection',
+      false,
+    );
   }
   switch (c.state) {
     case 'draft':

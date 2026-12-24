@@ -17,7 +17,9 @@ import {
   type Account,
 } from '@stellar/stellar-sdk';
 import {
+  CONTRIBUTION_OPERATION,
   applyEvent,
+  contributionsPaused,
   createAttempt,
   createRequest,
   creditAttempts,
@@ -66,7 +68,7 @@ import { refuseCertainOverrun } from './fee-floor';
 import { checkSponsorLimits, recover, submit, type ChainDeps } from './sponsor';
 import { verificationView, verifyCollectionPot, type VerificationView } from './verify';
 
-export const CONTRIBUTION_OPERATION = 'contribution.transfer';
+export { CONTRIBUTION_OPERATION };
 /** Payment fee cap (stroops), D52. D18/E5 set 1,100,000; a second member's wallet simulated at about 1,640,000. */
 export const CONTRIBUTION_MAX_FEE = 2_000_000;
 /** Upper bound of one guided Testnet payment: 10,000 test USDC (D51). */
@@ -209,8 +211,8 @@ interface Guarded {
 }
 
 /**
- * Everything that must hold right now for a guided payment: role, active collection, deadline,
- * the account's own deployed wallet, a freshly verified pot (D22) and a reconciled balance.
+ * Everything that must hold right now for a guided payment: role, active collection, deadline, no
+ * pause by the organizer (checked again when the signed payment is stored, D72), the account's own deployed wallet, a freshly verified pot (D22) and a reconciled balance.
  */
 async function guard(deps: ChainDeps, accountId: string, collectionId: string): Promise<Guarded> {
   const c = await getChainCollection(deps.db, collectionId).catch(() => {
@@ -224,6 +226,7 @@ async function guard(deps: ChainDeps, accountId: string, collectionId: string): 
   }
   if (c.state !== 'active') throw new KeoError('INVALID_TRANSITION', c.state);
   if (deps.now() >= c.deadlineUnix) throw new KeoError('COLLECTION_CLOSED');
+  if (await contributionsPaused(deps.db, c.id)) throw new KeoError('CONTRIBUTIONS_PAUSED');
   const wallet = await getAccountWallet(deps.db, accountId);
   if (!wallet?.credential || wallet.status !== 'deployed' || !wallet.address)
     throw new KeoError('WALLET_REQUIRED');
@@ -662,6 +665,8 @@ export interface ContributionsView {
   index: { coveredLedger: number | null; historyGap: boolean; startLedger: number | null } | null;
   /** Payments can be prepared right now, as far as stored facts show (the server re-checks). */
   open: boolean;
+  /** The organizer paused new payments (D72). False once the closing date passed: closed wins. */
+  paused: boolean;
   member: { memberNumber: string; destination: string | null; paidBase: string } | null;
   bounds: { minBase: string; maxBase: string | null; allowed: boolean } | null;
   attempts: ContributionState[];
@@ -703,9 +708,11 @@ export async function contributionsView(
     : [];
   const receipts = member ? await memberReceipts(deps.db, c.id, member.memberNumber) : [];
   const b = member ? guidedContributionBounds(input.terms, mine?.paidBase ?? 0n) : null;
+  const running = c.state === 'active' && deps.now() < c.deadlineUnix;
+  const paused = running && (await contributionsPaused(deps.db, c.id));
   const open =
-    c.state === 'active' &&
-    deps.now() < c.deadlineUnix &&
+    running &&
+    !paused &&
     verification.status === 'verified' &&
     reconciliation?.outcome === 'reconciled';
   return {
@@ -725,6 +732,7 @@ export async function contributionsView(
         }
       : null,
     open,
+    paused,
     member: member
       ? {
           memberNumber: String(member.memberNumber),

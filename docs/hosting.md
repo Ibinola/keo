@@ -67,7 +67,7 @@ Do these in order. Stop at the first failure and use [Rollback](#rollback-and-re
 1. Create a Render account, Hobby workspace, and connect GitHub with access to `Ibinola/keo` only.
 2. New, Blueprint, pick `Ibinola/keo`, branch `main`. Render reads [render.yaml](../render.yaml) and lists `keo-web` (Frankfurt, `0.5c-512mb`) and `keo-db` (Frankfurt, `0.1c-256mb`, PostgreSQL 18, 1 GB). Check both plans and regions before applying.
 3. Enter `FEE_SPONSOR_SECRET`, `TEST_FUNDS_TREASURY_SECRET` and `KEO_ENVELOPE_KEY` when prompted. Apply. Render creates the database first, then builds, runs `npm run db:migrate:hosted` and starts the service.
-4. Wait for the deploy to show Live. The pre-deploy log must say `applied: 0001_core.sql, …, 0010_archives.sql`.
+4. Wait for the deploy to show Live. The pre-deploy log must say `applied: 0001_core.sql, …, 0012_contribution_pauses.sql`.
 
 At this point the app answers only on `https://keo-web.onrender.com` (or the name Render assigned) and redirects every page to `https://givewithkeo.com`, which is not yet connected. That is expected.
 
