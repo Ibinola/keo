@@ -912,7 +912,7 @@ await withCleanup(async (own) => {
         await org.page.getByLabel('Check code').fill(code);
         await org.page.getByRole('button', { name: 'Confirm code' }).click();
         await passkeyStep(org, live, 'Review and open', 'Open with passkey');
-        await org.page.getByText('Open on the test network').waitFor({ timeout: T });
+        await org.page.getByText('Opened on the test network').waitFor({ timeout: T });
         const p = await progress(org, live);
         assert.equal(p.state, 'active');
         evidence.push(['pot', p.potAddress, p.createdTxHash]);
@@ -931,7 +931,7 @@ await withCleanup(async (own) => {
             await p.page.setViewportSize({ width, height: 1000 });
             await p.page.goto(path);
             await p.page
-              .getByText(path === '/profile' ? 'Ready' : 'Open on the test network')
+              .getByText(path === '/profile' ? 'Ready' : 'Opened on the test network')
               .first()
               .waitFor({ timeout: T });
             const name = path === '/profile' ? 'profile' : 'active';
@@ -961,7 +961,7 @@ await withCleanup(async (own) => {
       await passkeyStep(org, id, 'Review and accept', 'Approve with passkey');
       await org.page.getByRole('button', { name: 'Review and open' }).waitFor({ timeout: T });
       await passkeyStep(org, id, 'Review and open', 'Open with passkey');
-      await org.page.getByText('Open on the test network').waitFor({ timeout: T });
+      await org.page.getByText('Opened on the test network').waitFor({ timeout: T });
       const p = await progress(org, id);
       assert.equal(p.state, 'active');
       const accepted = p.requests.find(

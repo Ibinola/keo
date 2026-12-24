@@ -496,6 +496,29 @@ await withCleanup(async (own) => {
     await context.close();
   });
 
+  /** The network card states what the network holds, and nothing about paying: the same words always. */
+  const confirmed = async (page, when) => {
+    const notice = page.locator('.k-notice', { hasText: 'Opened on the test network' });
+    await notice.waitFor();
+    assert.equal(
+      (await notice.innerText()).replace(/\s+/g, ' ').trim(),
+      'Opened on the test network The collection exists on the network with these locked terms and this recipient.',
+      when,
+    );
+    assert.equal(await page.getByText(/can now pay/i).count(), 0, when);
+  };
+
+  await step('closed: the network confirmation does not say that members can pay', async () => {
+    for (const who of ['closedOrganizer', 'closedRecipient']) {
+      const context = await open(who, onPhone);
+      const page = await context.newPage();
+      await settle(page, `/collections/${c.closed.id}`);
+      await page.getByText('Closed', { exact: true }).first().waitFor();
+      await confirmed(page, who);
+      await context.close();
+    }
+  });
+
   await step('pause and resume: asks first, everyone sees it, the way to pay is gone', async () => {
     const context = await open('crowdOrganizer', onPhone);
     const page = await context.newPage();
@@ -518,6 +541,11 @@ await withCleanup(async (own) => {
     };
     await page.getByRole('heading', { name: 'Invite people to contribute' }).waitFor();
     const before = await sharing();
+    await confirmed(page, 'organizer, active');
+    const recipient = await open('crowdRecipient', onPhone);
+    const theirs = await recipient.newPage();
+    await settle(theirs, `/collections/${c.crowd.id}`);
+    await confirmed(theirs, 'recipient, active');
     assert.match(before.invitation, /^Contribute to Office farewell lunch on Keo/);
     assert.ok(!/paused/i.test(before.progress));
     await toggle.click();
@@ -542,6 +570,7 @@ await withCleanup(async (own) => {
     );
     await page.getByRole('heading', { name: 'Invite people to join' }).waitFor();
     assert.equal(await page.getByText('Invite people to contribute').count(), 0);
+    await confirmed(page, 'organizer, paused');
     const during = await sharing();
     assert.match(
       during.invitation,
@@ -568,10 +597,9 @@ await withCleanup(async (own) => {
     assert.deepEqual(await link.evaluate(inspect), []);
     assert.deepEqual(await link.evaluate(contrast), []);
     await shot(link, 'paused-visitor');
-    const recipient = await open('crowdRecipient', onPhone);
-    const theirs = await recipient.newPage();
-    await settle(theirs, `/collections/${c.crowd.id}`);
+    await theirs.reload({ waitUntil: 'networkidle' });
     await theirs.getByText('The organizer has paused new payments through Keo').waitFor();
+    await confirmed(theirs, 'recipient, paused');
     assert.equal(await theirs.getByRole('button', { name: /contributions$/ }).count(), 0);
     const refused = await theirs.evaluate(async (id) => {
       const r = await fetch(`/api/collections/${id}/chain`, {
@@ -614,6 +642,9 @@ await withCleanup(async (own) => {
     assert.equal(await page.getByText('Contributions paused', { exact: true }).count(), 0);
     await page.getByRole('heading', { name: 'Invite people to contribute' }).waitFor();
     assert.deepEqual(await sharing(), before, 'a resume restores both messages');
+    await confirmed(page, 'organizer, resumed');
+    await theirs.reload({ waitUntil: 'networkidle' });
+    await confirmed(theirs, 'recipient, resumed');
     await link.reload({ waitUntil: 'networkidle' });
     assert.equal(await link.getByText('Contributions paused').count(), 0);
     for (const x of [context, visitor, recipient, paidUp]) await x.close();

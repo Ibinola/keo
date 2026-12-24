@@ -714,9 +714,10 @@ export function CollectionSteps({
 
       {s === 'active' && (
         <div className="k-stack">
-          <Notice tone="success" title="Open on the test network">
-            The collection exists on the network with these locked terms and this recipient. Members
-            can now pay in test USDC from their Keo wallet.
+          {/* What the network holds, in every later state. Whether payments are taken right now (paused,
+              closed) is said beside the payment itself. */}
+          <Notice tone="success" title="Opened on the test network">
+            The collection exists on the network with these locked terms and this recipient.
           </Notice>
           <SummaryList
             items={[

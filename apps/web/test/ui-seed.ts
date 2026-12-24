@@ -216,6 +216,7 @@ async function main() {
       recipientNoWallet: await session(bola),
       waitingRecipient: await session(ngozi),
       closedOrganizer: await session(over.organizer),
+      closedRecipient: await session(over.recipient),
       progressOrganizer: await session(progress.organizer),
       progressRecipient: await session(progress.recipient),
       crowdOrganizer: await session(crowd.organizer),
