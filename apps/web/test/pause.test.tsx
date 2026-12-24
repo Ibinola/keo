@@ -55,11 +55,11 @@ afterEach(async () => {
   for (const w of opened.splice(0)) await (w.db as SqlClient).close();
 });
 
-/** An open flexible collection; Ada has joined and holds test money. */
-async function group(on?: World) {
+/** An open collection, flexible unless said otherwise; Ada has joined and holds test money. */
+async function group(on?: World, terms = { type: 'flexible', amount: '' }) {
   const w = on ?? (await newWorld());
   opened.push(w);
-  const a = await activeCollection(w, { type: 'flexible', amount: '' });
+  const a = await activeCollection(w, terms as Parameters<typeof activeCollection>[1]);
   const publicCode = (await getAccountCollection(w.db, a.id, a.organizer.id)).publicCode!;
   const ada = await w.person('Ada');
   await joinCollection(w.db, { code: publicCode, accountId: ada.id });
@@ -67,7 +67,7 @@ async function group(on?: World) {
   await checkCollection(w.deps, a.organizer.id, a.id);
   const now = () => new Date(w.chain.now * 1000);
   const set = (paused: boolean, by: Person = a.organizer) =>
-    setContributionsPaused(w.db, { collectionId: a.id, organizerId: by.id, paused }, now());
+    setContributionsPaused(w.db, { collectionId: a.id, organizerId: by.id, paused }, now);
   let n = 0;
   const prepare = (amount = USDC, key = `pause-test-key-${String(++n).padStart(4, '0')}`) =>
     prepareContribution(w.deps, {
@@ -307,6 +307,19 @@ test('the closing date wins over a pause: closed, not resumable, and anyone may 
   assert.equal(g.w.chain.balances.get(g.recipient.wallet!), USDC);
 });
 
+test('a member who paid in full is told about the pause too, until the closing date', async () => {
+  const g = await group(undefined, { type: 'fixed', amount: '1600' });
+  await g.approve(await g.prepare()); // 1 USDC at the demo rate: the whole amount
+  await g.set(true);
+  const v = await g.view();
+  assert.deepEqual([v.paused, v.open, v.bounds?.allowed], [true, false, false]);
+  const passed = async () => (await releaseView(g.w.deps, g.ada.id, g.id)).deadlinePassed;
+  assert.equal(await passed(), false);
+  g.w.chain.now = g.deadlineUnix;
+  const after = await g.view();
+  assert.deepEqual([after.paused, after.open, await passed()], [false, false, true]);
+});
+
 test('screens: the link explains the pause to a visitor; only the organizer gets the controls', async () => {
   const g = await group();
   await g.set(true);
@@ -387,7 +400,7 @@ test(
       await setContributionsPaused(
         { ...nested, query: tx.query.bind(tx) } as never,
         { collectionId: g.id, organizerId: g.organizer.id, paused: true },
-        new Date(g.w.chain.now * 1000),
+        () => new Date(g.w.chain.now * 1000),
       );
       store = code(() => applyEvent(g.w.db, review.requestId, signed(g))).finally(() => {
         done = true;
@@ -429,6 +442,47 @@ test(
 );
 
 test(
+  'a request that waits for the lock past the closing date is refused as closed',
+  { skip: !PG },
+  async () => {
+    for (const paused of [false, true]) {
+      const g = await group();
+      if (!paused) await g.set(true); // resuming needs a pause to lift
+      const before = await audits(g.w, g.id);
+      const peer = await openPeerDatabase(g.w.db as SqlClient);
+      const closes = g.deadlineUnix * 1000;
+      let clock = closes - 1;
+      let request: Promise<string | null> | undefined;
+      await peer.transaction(async (tx) => {
+        await tx.query('select 1 from collections where id = $1 for update', [g.id]);
+        request = code(() =>
+          setContributionsPaused(
+            g.w.db,
+            { collectionId: g.id, organizerId: g.organizer.id, paused },
+            () => new Date(clock),
+          ),
+        );
+        // PostgreSQL itself says that the request is waiting for this very transaction.
+        for (let i = 0; ; i++) {
+          const waiting = await tx.query(
+            `select 1 from pg_locks
+              where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`,
+          );
+          if (waiting.length > 0) break;
+          assert.ok(i < 500, 'the request never waited for the lock');
+          await sleep(10);
+        }
+        clock = closes;
+      });
+      assert.equal(await request, 'COLLECTION_CLOSED');
+      assert.equal(await contributionsPaused(g.w.db, g.id), !paused, 'nothing changed');
+      assert.deepEqual(await audits(g.w, g.id), before, 'and nothing was audited');
+      await peer.close();
+    }
+  },
+);
+
+test(
   'many pauses and approvals at once: every payment is refused unsent or counted once',
   { skip: !PG },
   async () => {
@@ -445,7 +499,7 @@ test(
           setContributionsPaused(
             peer,
             { collectionId: g.id, organizerId: g.organizer.id, paused: true },
-            new Date(g.w.chain.now * 1000),
+            () => new Date(g.w.chain.now * 1000),
           ),
         ),
       ]);

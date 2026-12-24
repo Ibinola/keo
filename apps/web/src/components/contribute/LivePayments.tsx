@@ -631,9 +631,9 @@ export function LivePayments({
       {needsCheck ? 'Try again' : 'Check now'}
     </Button>
   );
-  // The pause notice carries its own refusal, so it is not said twice.
-  const pauseShown = paused && v.member !== null && v.bounds?.allowed === true;
-  const refusedByPause = pauseShown && error?.code === 'CONTRIBUTIONS_PAUSED';
+  // Every member sees the pause, also one who has nothing left to pay. The notice carries its own
+  // refusal, so that is not said twice.
+  const refusedByPause = paused && v.member !== null && error?.code === 'CONTRIBUTIONS_PAUSED';
   const problem = error && !refusedByPause && (
     <Notice tone="danger" live>
       {error.text}{' '}
@@ -728,7 +728,7 @@ export function LivePayments({
             </Notice>
           ) : (
             <>
-              {pauseShown && v.release && (
+              {paused && v.release && (
                 <PausedNotice
                   deadlineUnix={v.release.deadlineUnix}
                   youOrganize={youOrganize}

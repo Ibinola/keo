@@ -20,6 +20,7 @@ Branch `feat/pause-contributions`, from `staging` at `476a7ea`, for Codex to rev
 - Migration `0012_contribution_pauses.sql` adds one table and changes no existing row. It ran only on disposable test databases. No contract, limit, recipient, closing date or payout rule change.
 - Both orders of a pause and a payment are tested with two PostgreSQL connections, and eight times with approvals and pauses overlapping. Undoing six rules one at a time in a copy made the tests fail each time.
 - Results on 24 Dec, one Mac, on Node 24.7: `npm run check` and build; unit, script and replay tests 437 passed, 10 skipped; PostgreSQL 16 446 passed, 1 skipped; account suite 19 on PGlite and on PostgreSQL, interface 46, judge journey 19, experiments 42, deployment 19. On Node 22.13.0: build, the unit, script and replay tests, interface 46.
+- After Codex's review of `2e43d34`: the closing date is checked with the time read after the collection is locked, and members who paid in full see the pause too. Each has a regression test that fails without the fix. On Node 24.7: `npm run check` and build; unit, script and replay tests 438 passed, 11 skipped; PostgreSQL 16 448 passed, 1 skipped; account suite 19 on PGlite, interface 46. The other suites were not repeated.
 - Not run: contract tests (contracts unchanged), CI, a real phone or passkey, a pause against a real Testnet payment. The chain in these tests is an in-memory stand-in.
 
 ## Beta feedback · 23 December 2026

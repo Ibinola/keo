@@ -547,13 +547,38 @@ await withCleanup(async (own) => {
     }, c.crowd.id);
     assert.deepEqual(refused, [404, 'NOT_FOUND'], 'nor by asking the server directly');
 
+    // A member who paid the full amount, on the shared link: both facts, once, and nothing to pay.
+    const paidUp = await open('crowdMember', onPhone);
+    const paid = await paidUp.newPage();
+    const paidInFull = paid.getByText('You have paid the full amount. Nothing more is needed.');
+    const pausedNotice = paid.getByText('Contributions paused');
+    const pay = paid.getByRole('button', { name: /review payment|approve with passkey/i });
+    await settle(paid, `/c/${c.crowd.code}`);
+    await paidInFull.waitFor();
+    assert.equal(await pausedNotice.count(), 1, 'the pause is said once');
+    assert.equal(await pay.count(), 0);
+    assert.deepEqual(await paid.evaluate(inspect), []);
+    await shot(paid, 'paused-paid-in-full');
+    // The closing date passes: closed is all it says, even if an answer still mentioned the pause.
+    await paid.route(`**/api/collections/${c.crowd.id}/contributions`, async (route) => {
+      const r = await route.fetch();
+      const v = await r.json();
+      if (v.release) v.release.deadlinePassed = true;
+      assert.equal(v.paused, true);
+      return route.fulfill({ response: r, json: v });
+    });
+    await paid.reload({ waitUntil: 'networkidle' });
+    await paid.getByText('This collection has closed').waitFor();
+    assert.equal(await pausedNotice.count(), 0, 'closed wins');
+    assert.equal(await pay.count(), 0);
+
     await toggle.click();
     await page.getByRole('button', { name: 'Pause contributions' }).waitFor();
     await page.getByRole('link', { name: 'Contribute to this collection' }).waitFor();
     assert.equal(await page.getByText('Contributions paused', { exact: true }).count(), 0);
     await link.reload({ waitUntil: 'networkidle' });
     assert.equal(await link.getByText('Contributions paused').count(), 0);
-    for (const x of [context, visitor, recipient]) await x.close();
+    for (const x of [context, visitor, recipient, paidUp]) await x.close();
   });
 
   await step('payout review: the reason is a left-aligned line under its label', async () => {

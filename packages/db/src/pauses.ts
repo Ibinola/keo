@@ -22,18 +22,19 @@ export async function contributionsPaused(db: Db, collectionId: string): Promise
 /**
  * Pauses or resumes new payments: organizer only, open collections only, before the closing date.
  * Says what to be, not what to flip, so a repeated request changes nothing and is audited once.
+ * The clock is read once the row is locked: a request that waited past the closing date is refused.
  */
 export async function setContributionsPaused(
   db: Db,
   p: { collectionId: string; organizerId: string; paused: boolean },
-  now = new Date(),
+  now: () => Date = () => new Date(),
 ): Promise<{ paused: boolean; changed: boolean }> {
   if (!UUID_RE.test(p.collectionId)) throw new KeoError('NOT_FOUND');
   return db.transaction(async (tx) => {
     const c = await getCollection(tx, p.collectionId, true);
     if (c.organizerId !== p.organizerId || c.demoSessionId) throw new KeoError('NOT_FOUND');
     if (c.state !== 'active') throw new KeoError('INVALID_TRANSITION', c.state);
-    if (now.getTime() >= c.deadlineUnix * 1000) throw new KeoError('COLLECTION_CLOSED');
+    if (now().getTime() >= c.deadlineUnix * 1000) throw new KeoError('COLLECTION_CLOSED');
     const rows = await tx.query(
       p.paused
         ? `insert into contribution_pauses(collection_id) values ($1)
