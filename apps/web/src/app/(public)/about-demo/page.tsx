@@ -10,7 +10,7 @@ import { RECORDED_FACTORY } from '../../../lib/replay';
 export const metadata: Metadata = {
   title: 'About this demo',
   description:
-    'What is real, simulated, recorded or not built in the Keo demo, its limits, and how AI tools were used.',
+    'What is real, simulated, recorded or not built in the Keo demo, its limits, and how it was built.',
 };
 
 export default function AboutDemo() {
@@ -69,11 +69,11 @@ export default function AboutDemo() {
               </p>
             </article>
             <article className="k-mk-fact">
-              <h3>Built with AI tools</h3>
+              <h3>How Keo was built</h3>
               <p>
-                Code, tests, documents and design were produced with Claude Code and Codex, directed
-                by one maintainer. Codex prepared the recorded replay. Names and stories in the
-                simulated parts are invented.
+                One maintainer set the direction. The AI coding tools Claude Code and Codex wrote
+                the code, tests, documents and design. Codex prepared the recorded replay. Names and
+                stories in the simulated parts are invented.
               </p>
             </article>
           </div>
