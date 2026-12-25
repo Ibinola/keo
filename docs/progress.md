@@ -2,6 +2,13 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Submitted · 25 December 2026
+
+- Keo is submitted to Stellar Hacks: Full Orbit: [Build 56449](https://dorahacks.io/build/56449), under review. Source: the DoraHacks confirmation the maintainer shared, which says the Build can still be edited before judging.
+- The Build page was not publicly visible when checked on 25 December.
+- Its text was written from the README as of [PR 10](https://github.com/Ibinola/keo/pull/10). A later change to a public claim there may need the same edit on the Build page.
+- [PR 9](https://github.com/Ibinola/keo/pull/9), the release described below, and PR 10, the "How Keo was built" wording, are merged to `main`. `staging` has PR 9, not PR 10.
+
 ## Submission release · 24 December 2026
 
 Branch `release/full-orbit`, from `staging` at `a95bb17`, for a pull request to `main`. Wording, the heading typeface, what an organizer shares during a pause, and stricter handling of the closing date: no contract, payout, database schema, rate, limit or hosting change.
