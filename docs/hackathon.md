@@ -22,7 +22,7 @@ Rules were last updated 9 Dec 2026. Rules and Details were last read in the brow
 ## Internal decisions (ours, not official)
 
 - Internal submission target 29 Dec, 18:00 WAT, a 3-hour buffer.
-- AI-assistance disclosure in the README and submission text. The rules do not require it; we state it because misrepresentation is grounds for disqualification and honesty is a project principle.
+- A "How Keo was built" statement, naming the AI coding tools, in the README and submission text. The rules do not require it; we state it because misrepresentation is grounds for disqualification and honesty is a project principle.
 - Testnet only; MIT licence; a "What is real" table; one-command fresh-clone demo without maintainer credentials; hosted link in addition.
 
 ## Judging
@@ -82,7 +82,7 @@ Each claim needs evidence a judge can reproduce. Experiment evidence (E1 to E7) 
 - [x] README with a "What is real" table.
 - [x] `.env.example` without values; secret scan clean on 23 Dec (repeat on the final commit).
 - [x] README "How to run": setup steps, environment variable names, the one demo command.
-- [ ] AI-assistance disclosure in the README (done) and the submission text.
+- [ ] "How Keo was built" statement in the README (done) and the submission text.
 - [x] One documented demo command that works from a fresh clone on Node 22.13.
 - [ ] Hosted testnet link: works, but needs an invitation. Judge access is undecided.
 - [ ] Fresh-clone run by a second person.

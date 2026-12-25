@@ -67,8 +67,8 @@ export default function Start() {
         <section className="k-start__side" aria-labelledby="about-title">
           <h2 id="about-title">About this demo</h2>
           <p>
-            What is real, what is simulated, what is not built yet, and how AI tools were used to
-            make it.
+            What is real, what is simulated, what is not built yet, and how AI coding tools were
+            used to make it.
           </p>
           <LinkButton href="/about-demo" variant="outline">
             Read about this demo

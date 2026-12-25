@@ -46,7 +46,7 @@ export function PublicChrome({ children }: { children: ReactNode }) {
               uses made-up data. Keo does not process bank transfers or pay out naira.
             </p>
             <p>
-              Built on Stellar. Built with AI assistance (Claude Code and Codex).{' '}
+              Built on Stellar. Developed with Claude Code and Codex.{' '}
               <a href={REPOSITORY_URL} rel="noopener">
                 Source code on GitHub
               </a>

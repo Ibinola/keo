@@ -158,9 +158,9 @@ Use **Check again** to recover an unfinished network operation. Viewing status a
 
 For live browser tests, export the test credentials in the test process. Leave the treasury unset to check disabled grants. With a treasury, set `KEO_E2E_GRANT=refused` for an underfunded account or `KEO_E2E_GRANT=confirmed` to send **5 test USDC** and verify a duplicate returns the same transaction. A network outage fails either test. `KEO_E2E_DATABASE_URL=postgres://…` runs the browser tests with the app on PostgreSQL (a throwaway database is created and dropped).
 
-## AI assistance
+## How Keo was built
 
-Keo is built with AI tools under one maintainer's direction. **Claude Code** and **Codex** produced the code, tests, documents and interface. Codex also prepared the recorded transactions and their checker in `evidence/replay`. Automated tests use a virtual passkey and made-up data; they are not reported as real-device tests.
+One maintainer set the direction and made the product decisions, working with two AI coding tools. **Claude Code** and **Codex** wrote the code, tests, documents and interface under that direction. Codex also prepared the recorded transactions and their checker in `evidence/replay`. Automated tests use a virtual passkey and made-up data; they are not reported as real-device tests.
 
 **Prototype and prior work:** before the code there was a [simulated clickable prototype](https://claude.ai/artifact/5gETUFDUivKeYrnw9fPp5s), also made with Claude. It was created on 15 December 2026 at 21:30 WAT and last updated at 22:24 WAT the same evening, after the hackathon began on 14 December. The first commit here followed at 23:08 WAT and links to it. The prototype is a simulation with pretend money and a design reference only: the app, contracts and indexer in this repository are the implementation, and nothing in the prototype is counted as part of it.
 
