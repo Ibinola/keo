@@ -128,6 +128,13 @@ test('the contribution link is for the organizer of an open collection, and show
   assert.match(markup, /\/c\/c51ywanh6egev0z2/);
   assert.match(markup, />Copy</);
   assert.match(markup, /Share link/);
+  // One filled button at a time (D83): once money waits to be sent, sharing steps back.
+  assert.match(markup, /k-btn--primary/);
+  const waiting = html(
+    <ContributionLink code="c51ywanh6egev0z2" title="Ward fund" paused={false} toSend />,
+  );
+  assert.match(waiting, /Share link/);
+  assert.doesNotMatch(waiting, /k-btn--primary/);
 });
 
 test('cancelled payment attempts are shown only while they are the latest', () => {

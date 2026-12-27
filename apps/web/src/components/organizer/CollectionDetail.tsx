@@ -50,6 +50,7 @@ import { InvitationChoices, ManageCollection, type CollectionActions } from './M
 import { copiedDraftHref } from './useCollectionActions';
 import { useOrigin } from './useOrigin';
 import { ctxForDraft, partOf } from '../../lib/participation';
+import { balanceOf } from '../../lib/practice';
 import { useParticipation } from '../../lib/participation-store';
 import { ClosingNote } from '../contribute/ClosingNote';
 import { OrganizerContributeCard } from '../contribute/Organizer';
@@ -662,6 +663,10 @@ function InvitationPanel({
 }
 
 function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) {
+  const data = useParticipation();
+  const ctx = ctxForDraft(draft);
+  // Once money is waiting, sending it is the next step and sharing is not.
+  const toSend = ctx && data ? balanceOf(ctx, partOf(data, ctx.code)) > 0n : false;
   const code = publicCode(draft);
   const url = origin ? buildShareUrl(code, origin) : sharePath(code);
   const rule =
@@ -695,6 +700,7 @@ function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) 
             url={url}
             title={draft.input.title.trim()}
             label="Share collection"
+            variant={toSend ? 'secondary' : 'primary'}
           />
           <a
             className="k-btn k-btn--secondary k-btn--md"

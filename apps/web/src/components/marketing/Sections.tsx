@@ -272,8 +272,8 @@ export function NameStory() {
       <div className="k-container">
         <h2 id="origin-title">Three languages. One shared idea.</h2>
         <p>
-          These are the words for gift in Hausa, Yorùbá and Igbo. Keo begins with all three. Say it
-          KEH-oh.
+          These are the words for gift in Hausa, Yorùbá and Igbo. Their first letters spell Keo. Say
+          it KEH-oh.
         </p>
         <dl>
           {NAMES.map((n) => (

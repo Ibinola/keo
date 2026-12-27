@@ -249,6 +249,10 @@
   margin-right: var(--space-2);
 }
 @media (max-width: 759px) {
+  .k-compare__heads {
+    display: flex;
+    flex-wrap: wrap;
+  }
   /* Each answer hangs under its question. */
   .k-compare__pair > dd {
     margin-left: var(--space-4);

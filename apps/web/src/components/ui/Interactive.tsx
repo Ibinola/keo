@@ -289,16 +289,19 @@ export function ShareButton({
   url,
   title,
   label = 'Share',
+  variant = 'primary',
 }: {
   text: string;
   url: string;
   title: string;
   label?: string;
+  /** Secondary when sharing is not the next step (D83). */
+  variant?: 'primary' | 'secondary';
 }) {
   const toast = useToast();
   return (
     <Button
-      variant="primary"
+      variant={variant}
       icon={Share2}
       onClick={async () => {
         if (typeof navigator.share === 'function') {

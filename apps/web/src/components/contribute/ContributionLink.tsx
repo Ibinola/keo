@@ -11,11 +11,14 @@ export function ContributionLink({
   code,
   title,
   paused,
+  toSend = false,
 }: {
   code: string;
   title: string;
   /** New payments through Keo are paused. Joining is not. */
   paused: boolean;
+  /** Money is waiting to be sent, so sending it is the next step and sharing is not. */
+  toSend?: boolean;
 }) {
   const [origin, setOrigin] = useState<string | null>(null);
   useEffect(() => setOrigin(window.location.origin), []);
@@ -32,7 +35,13 @@ export function ContributionLink({
       </p>
       <CopyField label="Contribution link" value={url} testId="contribution-link" />
       <div className="k-row">
-        <ShareButton title={title} text={inviteText(title, paused)} url={url} label="Share link" />
+        <ShareButton
+          title={title}
+          text={inviteText(title, paused)}
+          url={url}
+          label="Share link"
+          variant={toSend ? 'secondary' : 'primary'}
+        />
       </div>
       {origin !== null && isDeviceLocal(origin) && (
         <p className="k-small k-muted">{LOCAL_LINK_NOTE}</p>

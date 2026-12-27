@@ -4,7 +4,7 @@
 // or screen-lock check; Keo receives only a signed answer. Nothing here authorizes a payment.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Fingerprint, KeyRound } from 'lucide-react';
+import { Fingerprint } from 'lucide-react';
 import {
   browserSupportsWebAuthn,
   startAuthentication,
@@ -209,7 +209,7 @@ export function SignInPanel({
               <Button
                 type="submit"
                 block
-                icon={creating ? KeyRound : Fingerprint}
+                icon={Fingerprint}
                 loading={busy}
                 loadingLabel="Waiting for your device"
                 disabled={supported === null}

@@ -44,7 +44,12 @@ export function OrganizerContributeCard({ id }: { id: string }) {
           : 'You can contribute to your own collection too. It is optional, follows the same rules as everyone else, and does not change who receives the money.'}
       </p>
       <div className="k-row">
-        <LinkButton href={`/collections/${id}/contribute`} icon={HandCoins} iconEnd={ArrowRight}>
+        <LinkButton
+          href={`/collections/${id}/contribute`}
+          variant="secondary"
+          icon={HandCoins}
+          iconEnd={ArrowRight}
+        >
           {paid > 0n || count > 0 ? 'Contribute again' : 'Make my contribution'}
         </LinkButton>
       </div>
