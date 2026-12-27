@@ -192,8 +192,9 @@ async function journey(demo) {
       await page.getByLabel(/name/i).fill('Kemi');
       await page.locator('form button[type="submit"]').click();
       await shot('pay');
-      await page.locator('[name="amount"], input[inputmode="decimal"]').first().fill('5000');
-      await button(/review/i).click();
+      const amount = page.getByLabel('Amount in NGN');
+      await amount.fill('5000');
+      await amount.press('Enter'); // the Go key on a phone keyboard
       await button('Confirm contribution').click();
       const receipt = page.getByRole('link', { name: /receipt/i }).first();
       await receipt.waitFor();

@@ -741,129 +741,133 @@ export function PayFlow({
           Thank you. You contributed {settle(paid)}. Your receipts stay on the collection page.
         </StatePanel>
       ) : (
-        <Card className="k-stack">
-          {ctx.terms.type !== 'flexible' && minBase !== null && (
-            <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-1)' }}>
-              <p className="k-eyebrow">{fixed ? 'Set amount' : 'Minimum contribution'}</p>
-              <p className="k-j-big k-num">
-                {ctx.enteredMinor !== null && formatMinor(ctx.enteredMinor, ctx.entryCurrency)}
-                <span className="k-small k-muted"> · {settle(minBase)}</span>
-              </p>
-              {paid > 0n && outstanding !== null && (
-                <p className="k-small k-num">
-                  You have paid {settle(paid)}.{' '}
-                  {outstanding > 0n
-                    ? `${settle(outstanding)} more ${fixed ? 'completes your payment' : 'reaches the minimum'}.`
-                    : 'You have reached the minimum. Adding more is welcome.'}
-                </p>
-              )}
-            </div>
-          )}
-          {ctx.terms.type === 'flexible' && (
-            <p className="k-muted">
-              There is no minimum. Any amount from {settle(smallest())} helps.
-            </p>
-          )}
-
-          <Segmented
-            legend="Show amounts in"
-            hideLegend={false}
-            value={cur}
-            name="currency"
-            size="sm"
-            onChange={(c) => {
-              patch({
-                currency: c,
-                text: work.kind === 'typed' ? convertTyped(work.text, cur, c) : work.text,
-              });
+        <Card>
+          <form
+            className="k-stack"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!plan.ok) {
+                setFieldError(plan.message);
+                return;
+              }
               setFieldError(null);
+              patch({ stage: 'review' });
             }}
-            options={CURRENCIES.map((c) => ({ value: c, label: `${CURRENCY_SYMBOL[c]} ${c}` }))}
-          />
-          <p className="k-xs k-muted">
-            You always pay in test USDC. This only changes how amounts are shown.
-          </p>
+          >
+            {ctx.terms.type !== 'flexible' && minBase !== null && (
+              <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-1)' }}>
+                <p className="k-eyebrow">{fixed ? 'Set amount' : 'Minimum contribution'}</p>
+                <p className="k-j-big k-num">
+                  {ctx.enteredMinor !== null && formatMinor(ctx.enteredMinor, ctx.entryCurrency)}
+                  <span className="k-small k-muted"> · {settle(minBase)}</span>
+                </p>
+                {paid > 0n && outstanding !== null && (
+                  <p className="k-small k-num">
+                    You have paid {settle(paid)}.{' '}
+                    {outstanding > 0n
+                      ? `${settle(outstanding)} more ${fixed ? 'completes your payment' : 'reaches the minimum'}.`
+                      : 'You have reached the minimum. Adding more is welcome.'}
+                  </p>
+                )}
+              </div>
+            )}
+            {ctx.terms.type === 'flexible' && (
+              <p className="k-muted">
+                There is no minimum. Any amount from {settle(smallest())} helps.
+              </p>
+            )}
 
-          {ctx.terms.type === 'minimum' && exactOk && (
             <Segmented
-              legend="Amount"
+              legend="Show amounts in"
               hideLegend={false}
-              name="mode"
-              value={work.kind}
-              onChange={(k) => {
-                patch({ kind: k });
+              value={cur}
+              name="currency"
+              size="sm"
+              onChange={(c) => {
+                patch({
+                  currency: c,
+                  text: work.kind === 'typed' ? convertTyped(work.text, cur, c) : work.text,
+                });
                 setFieldError(null);
               }}
-              options={[
-                { value: 'exact', label: 'Pay the minimum' },
-                { value: 'typed', label: 'Choose an amount' },
-              ]}
+              options={CURRENCIES.map((c) => ({ value: c, label: `${CURRENCY_SYMBOL[c]} ${c}` }))}
             />
-          )}
+            <p className="k-xs k-muted">
+              You always pay in test USDC. This only changes how amounts are shown.
+            </p>
 
-          {!fixed && (work.kind === 'typed' || !exactOk) && (
-            <div className="k-stack">
-              <TextField
-                label={`Amount in ${cur}`}
-                name="amount"
-                inputMode="decimal"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder={`${CURRENCY_SYMBOL[cur]}0`}
-                value={work.text}
-                onChange={(e) => {
-                  patch({ text: e.target.value, kind: 'typed' });
+            {ctx.terms.type === 'minimum' && exactOk && (
+              <Segmented
+                legend="Amount"
+                hideLegend={false}
+                name="mode"
+                value={work.kind}
+                onChange={(k) => {
+                  patch({ kind: k });
                   setFieldError(null);
                 }}
-                error={fieldError}
-                required={false}
-                aria-required="true"
-                className="k-input--short k-num"
+                options={[
+                  { value: 'exact', label: 'Pay the minimum' },
+                  { value: 'typed', label: 'Choose an amount' },
+                ]}
               />
-              {ctx.terms.type === 'flexible' && (
-                <div className="k-row k-j-chips" role="group" aria-label="Quick amounts">
-                  {AMOUNT_SUGGESTIONS[cur].map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      className="k-j-chip"
-                      onClick={() => {
-                        patch({ text: s, kind: 'typed' });
-                        setFieldError(null);
-                      }}
-                    >
-                      {CURRENCY_SYMBOL[cur]}
-                      {Number(s).toLocaleString('en-GB')}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {ctx.terms.type === 'flexible' && (
-                <p className="k-xs k-muted">Quick amounts are only ideas. Any amount works.</p>
-              )}
-            </div>
-          )}
+            )}
 
-          <p className="k-small k-num" aria-live="polite">
-            {preview
-              ? `You will pay ${settle(preview.base)} (about ${estimateText(preview.base, cur)}).`
-              : ''}
-          </p>
-          <div className="k-row">
-            <Button
-              iconEnd={ArrowRight}
-              onClick={() => {
-                if (!plan.ok) {
-                  setFieldError(plan.message);
-                  return;
-                }
-                setFieldError(null);
-                patch({ stage: 'review' });
-              }}
-            >
-              Review
-            </Button>
-          </div>
+            {!fixed && (work.kind === 'typed' || !exactOk) && (
+              <div className="k-stack">
+                <TextField
+                  label={`Amount in ${cur}`}
+                  name="amount"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={`${CURRENCY_SYMBOL[cur]}0`}
+                  value={work.text}
+                  onChange={(e) => {
+                    patch({ text: e.target.value, kind: 'typed' });
+                    setFieldError(null);
+                  }}
+                  error={fieldError}
+                  required={false}
+                  aria-required="true"
+                  className="k-input--short k-num"
+                />
+                {ctx.terms.type === 'flexible' && (
+                  <div className="k-row k-j-chips" role="group" aria-label="Quick amounts">
+                    {AMOUNT_SUGGESTIONS[cur].map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        className="k-j-chip"
+                        onClick={() => {
+                          patch({ text: s, kind: 'typed' });
+                          setFieldError(null);
+                        }}
+                      >
+                        {CURRENCY_SYMBOL[cur]}
+                        {Number(s).toLocaleString('en-GB')}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {ctx.terms.type === 'flexible' && (
+                  <p className="k-xs k-muted">Quick amounts are only ideas. Any amount works.</p>
+                )}
+              </div>
+            )}
+
+            <p className="k-small k-num" aria-live="polite">
+              {preview
+                ? `You will pay ${settle(preview.base)} (about ${estimateText(preview.base, cur)}).`
+                : ''}
+            </p>
+            <div className="k-row">
+              <Button type="submit" iconEnd={ArrowRight}>
+                Review
+              </Button>
+            </div>
+          </form>
         </Card>
       )}
       {attemptsOf(part, number).length > 0 && (
