@@ -93,15 +93,18 @@ const SETBACK: Record<RecipientSetback, { tag: Tag; detail: (r: string) => strin
     detail: () => 'The invitation ran out before the collection opened.',
   },
   withdrawn: {
-    tag: { label: 'Approval withdrawn', tone: 'danger' },
-    detail: (r) => `${r} took back their approval before the collection opened.`,
+    tag: { label: 'Acceptance taken back', tone: 'danger' },
+    detail: (r) => `${r} took back their acceptance before the collection opened.`,
   },
 };
 
-/** Paused collections stay Active: closing date, recipient and payouts are as agreed (D72). */
+/** Paused collections stay open: closing date, recipient and payouts are as agreed (D72). */
 const PAUSED_WORDS = 'Contributions are paused for now';
 
-/** The lifecycle in everyday words. One short label per stage, the same for every viewer. */
+/**
+ * The lifecycle in everyday words (D82). One short label per stage, the same for every viewer: the
+ * recipient accepts, the organizer opens, and a collection is open once the network confirms it.
+ */
 export function statusView(
   state: CollectionState,
   opts: {
@@ -126,9 +129,11 @@ export function statusView(
     return opts.closed
       ? { label: 'Closed', tone: 'neutral', detail: 'The closing date has passed.' }
       : {
-          label: 'Active',
+          label: 'Open',
           tone: 'success',
-          detail: opts.paused ? `${PAUSED_WORDS}.` : 'Open for contributions.',
+          detail: opts.paused
+            ? `${PAUSED_WORDS}.`
+            : 'People can contribute until the closing date.',
         };
   if (opts.closed && state !== 'activation_pending')
     return {
@@ -137,7 +142,8 @@ export function statusView(
       detail:
         'The closing date passed before this collection opened, so it can no longer open. Nothing was collected.',
     };
-  const waiting = opts.self ? 'Awaiting activation' : 'Awaiting recipient';
+  const waiting = opts.self ? 'Not open yet' : 'Awaiting recipient';
+  const ready = opts.self || opts.codeConfirmed === true;
   switch (state) {
     case 'draft':
       return {
@@ -159,40 +165,39 @@ export function statusView(
       };
     case 'accepted':
       return {
-        label: 'Awaiting activation',
+        label: ready ? 'Ready to open' : 'Accepted',
         tone: 'info',
-        detail:
-          opts.self || opts.codeConfirmed
-            ? 'Everything is agreed. Activate to open it.'
-            : `${r} accepted. Confirm the check code to continue.`,
+        detail: ready
+          ? 'Everything is agreed. You can open it now.'
+          : `${r} accepted. Confirm the check code to continue.`,
       };
     case 'approval_expired':
       return {
         label: waiting,
         tone: 'warning',
         detail: opts.self
-          ? 'Your approval ran out before the collection opened. You can approve it again.'
+          ? 'Your acceptance ran out before the collection opened. You can accept again.'
           : SETBACK.expired.detail(r),
       };
     case 'revocation_pending':
       return {
         label: 'Awaiting recipient',
         tone: 'warning',
-        detail: 'The approval stays valid until its withdrawal is confirmed.',
+        detail: 'Taking the acceptance back is not confirmed yet, so it still counts.',
       };
     case 'revoked':
       return {
         label: waiting,
         tone: 'warning',
         detail: opts.self
-          ? 'You took back your approval. You can cancel the collection or copy it into a new draft.'
+          ? 'You took back your acceptance. You can cancel the collection or copy it into a new draft.'
           : SETBACK.withdrawn.detail(r),
       };
     case 'activation_pending':
       return {
-        label: 'Awaiting activation',
+        label: 'Opening',
         tone: 'warning',
-        detail: 'Waiting for the collection to open.',
+        detail: 'Waiting for confirmation that it is open.',
       };
   }
 }
@@ -280,7 +285,8 @@ function place(
   const tag =
     setback !== null
       ? SETBACK[setback].tag
-      : s.state === 'approval_expired' && ({ label: 'Approval expired', tone: 'danger' } as const);
+      : s.state === 'approval_expired' &&
+        ({ label: 'Acceptance expired', tone: 'danger' } as const);
   return {
     tags: [
       ...(tag && !s.closed ? [tag] : []),
@@ -299,7 +305,7 @@ function moneyNext(s: Standing, href: string, mine: boolean): NextAction | null 
     return s.closed ? { label: 'View collection', href, attention: false } : null;
   if (s.pending || s.unmatched) return { label: 'See status', href, attention: s.pending };
   if (s.heldBase > 0n && (s.closed || s.payouts > 0))
-    return { label: 'Send the money on', href, attention: mine };
+    return { label: 'Send the money', href, attention: mine };
   return s.closed ? { label: 'See the result', href, attention: false } : null;
 }
 
@@ -320,7 +326,7 @@ function nextFor(d: Draft, href: string): NextAction {
       return { label: 'See status', href, attention: false };
     case 'accepted':
       return {
-        label: self || d.codeConfirmed ? 'Activate' : 'Confirm check code',
+        label: self || d.codeConfirmed ? 'Open the collection' : 'Confirm check code',
         href,
         attention: true,
       };
@@ -462,7 +468,7 @@ export function seedSummaries(): CollectionSummary[] {
       organizer: 'Dorcas',
       typeLabel: TYPE_COPY[s.type].name,
       status: { ...status, detail: moneyDetail(standing, s.recipient) ?? status.detail },
-      ...place(standing, null),
+      ...place(standing, s.state === 'approval_expired' ? 'expired' : null),
       mayArchive: false, // examples are read-only
       local: false,
       ...rest,
@@ -650,9 +656,10 @@ export function accountStatus(c: AccountCollectionFacts, closed: boolean): Statu
   if (closed || c.state === 'active' || c.state === 'abandoned') return plain;
   if (self && c.state === 'draft')
     return {
-      label: 'Awaiting activation',
+      label: 'Not open yet',
       tone: 'info',
-      detail: 'The terms are saved. Approve twice with your passkey to open the collection.',
+      detail:
+        'The terms are saved. Accept as the recipient, then open it as the organizer. Each step uses your passkey.',
     };
   if (c.state === 'invitation_pending' && !setback)
     return {
@@ -676,8 +683,8 @@ export function accountStatus(c: AccountCollectionFacts, closed: boolean): Statu
       ...plain,
       detail:
         c.state === 'revoked'
-          ? 'You took back your approval. The organizer can send you a new invitation.'
-          : 'Your approval ran out before it opened. The organizer can send you a new invitation.',
+          ? 'You took back your acceptance. The organizer can send you a new invitation.'
+          : 'Your acceptance ran out before it opened. The organizer can send you a new invitation.',
     };
   // This summary has no check-code status. The live panel shows the current step.
   if (c.roles.organizer && !self && c.state === 'accepted')
@@ -702,7 +709,7 @@ function accountNext(c: AccountCollectionFacts, href: string, closed: boolean): 
   }
   switch (c.state) {
     case 'draft':
-      return self ? step('Approve and open') : step('View collection', false);
+      return self ? step('Accept and open') : step('View collection', false);
     case 'invitation_pending':
       if (recipient) return step('Review and accept');
       if (!organizer || c.recipientName !== null) return step('View collection', false);
@@ -716,7 +723,7 @@ function accountNext(c: AccountCollectionFacts, href: string, closed: boolean): 
     case 'revoked':
     case 'approval_expired':
       return organizer
-        ? step(self && c.state === 'approval_expired' ? 'Approve again' : 'Choose what to do next')
+        ? step(self && c.state === 'approval_expired' ? 'Accept again' : 'Choose what to do next')
         : step('View collection', false);
     case 'abandoned':
       return step('View collection', false);

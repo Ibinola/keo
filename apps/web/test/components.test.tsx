@@ -196,7 +196,7 @@ test('release panel disables its actions while another panel action runs', async
       run={run}
     />,
   );
-  assert.match(busy, /<button[^>]*disabled=""[^>]*>.*Review sending/s);
+  assert.match(busy, /<button[^>]*disabled=""[^>]*>.*Review payout/s);
   const idle = html(
     <ReleasePanel
       path="/x"
@@ -270,8 +270,8 @@ test('recipient sees the deadline rule and no stale approval prompt', async () =
       />,
     );
   assert.match(render(false), /only the organizer/);
-  assert.doesNotMatch(render(false), /Review sending|Waiting for your approval/);
-  assert.match(render(true), /Review sending/);
+  assert.doesNotMatch(render(false), /Review payout|Waiting for your approval/);
+  assert.match(render(true), /Review payout/);
   assert.match(render(true), /Ada.*CAAAAA…AAAAAA/s);
 });
 

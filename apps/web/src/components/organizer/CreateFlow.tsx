@@ -1313,9 +1313,9 @@ function StepRecipient({ input, errors, update }: StepProps) {
             aria-required="true"
           />
           <Notice tone="info" title="They have to agree first">
-            After you send the invitation, {input.recipientName.trim() || 'they'} reviews the
-            collection and accepts it. Nobody can contribute until they do. You never need a wallet
-            address or any technical details.
+            You send {input.recipientName.trim() || 'them'} a private invitation to review and
+            accept. Nobody can contribute until they do. You never need a wallet address or any
+            technical details.
           </Notice>
         </div>
       ) : (
@@ -1327,9 +1327,8 @@ function StepRecipient({ input, errors, update }: StepProps) {
             </p>
           </Card>
           <Notice tone="info" title="You do both roles, but in two steps">
-            There is no separate invitation and no check code. You still accept the collection as
-            the recipient first, and then, as organizer, you open it. Keo does not describe this as
-            approved by someone independent.
+            There is no invitation and no check code. You accept the collection as the recipient
+            first, and then, as organizer, you open it. Contributors can see that you are both.
           </Notice>
         </div>
       )}
@@ -1396,7 +1395,7 @@ function StepReview({
               : []),
             ...(input.occasion ? [{ term: 'Occasion', detail: input.occasion }] : []),
             { term: 'Organizer', detail: `${organizerName} (you)` },
-            { term: 'Expected contributors', detail: String(members ?? '') },
+            { term: 'Contributors expected', detail: String(members ?? '') },
             {
               term: 'Closes',
               detail: deadline === null ? '' : formatDeadline(deadline, input.timeZone),
@@ -1482,7 +1481,7 @@ function StepReview({
         <p className="k-small k-muted">
           Locking saves these terms to your Keo account.{' '}
           {self
-            ? 'Next, you approve twice with your passkey: once to receive the money and once to open the collection.'
+            ? 'Next, you use your passkey twice: once to accept as the recipient and once to open the collection.'
             : 'Next, you send the recipient a private invitation. Once they accept, you open the collection.'}{' '}
           Only test money is involved.
         </p>

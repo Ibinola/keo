@@ -1281,18 +1281,13 @@
 .k-estimate--xl .k-estimate__value {
   font-size: clamp(2.25rem, 9cqi, 3rem);
 }
-.k-estimate__label {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--color-text);
-}
 .k-estimate__exact {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 2px;
   font-size: var(--text-sm);
   color: var(--color-text-muted);
+}
+.k-estimate__exact strong {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
 }
 .k-estimate__why {
   display: inline-flex;

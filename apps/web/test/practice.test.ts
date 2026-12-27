@@ -177,12 +177,12 @@ test('simulated money decides the tab: closed with a balance, paid out, archived
     return [s.status.label, s.tab, s.tags.map((t) => t.label), s.mayArchive];
   };
   const paid = friendPays(ctx, emptyPart(), 'one', iso);
-  assert.deepEqual(show(paid), ['Active', 'active', [], false]);
+  assert.deepEqual(show(paid), ['Open', 'active', [], false]);
   const held = show({ ...paid, closed: true });
   assert.deepEqual([held[0], held[1], held[3]], ['Closed', 'active', false]);
   assert.match(String((held[2] as string[])[0]), /to send$/);
   const out = payOut(ctx, paid, 'organizer', 'p1', new Date(NOW));
-  assert.deepEqual(show(out), ['Active', 'active', ['Paid out'], false]);
+  assert.deepEqual(show(out), ['Open', 'active', ['Paid out'], false]);
   const done = { ...out, closed: true };
   assert.deepEqual(show(done), ['Closed', 'history', ['Paid out'], true]);
   assert.deepEqual(show(done, { archivedAt: iso }), [

@@ -42,7 +42,7 @@ import { TYPE_COPY } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { CopyField, ShareButton, useToast } from '../ui/Interactive';
-import { LockedTerms } from '../ui/Keo';
+import { Disclosure, LockedTerms } from '../ui/Keo';
 import { DemoControls } from '../ui/DemoControls';
 import { LoadingCard, StatePanel } from '../ui/States';
 import { TextField } from '../ui/Field';
@@ -210,10 +210,15 @@ function Detail({ draft }: { draft: Draft }) {
         ]}
       />
       {draft.frozen && (
-        <p className="k-xs k-muted k-num" title={draft.frozen.termsHash}>
-          Demonstration terms fingerprint: {draft.frozen.termsHash.slice(0, 12)}… (derived from the
-          Terms V2 rules; not an on-chain commitment)
-        </p>
+        <Disclosure summary="Technical details">
+          <p>
+            Terms fingerprint: <span className="k-num k-break">{draft.frozen.termsHash}</span>
+          </p>
+          <p>
+            Worked out from the terms above, so any change to them would give a different one. In
+            this demo it stays in your browser and is not recorded on the network.
+          </p>
+        </Disclosure>
       )}
     </Card>
   );
@@ -308,7 +313,12 @@ function Detail({ draft }: { draft: Draft }) {
     );
   } else if (draft.state === 'revoked' || draft.state === 'approval_expired') {
     body = (
-      <Notice tone="neutral" title="You took back your approval">
+      <Notice
+        tone="neutral"
+        title={
+          draft.state === 'revoked' ? 'You took back your acceptance' : 'Your acceptance ran out'
+        }
+      >
         This collection cannot open. Duplicate it below to change the details or the recipient, or
         cancel it.
       </Notice>
@@ -373,7 +383,8 @@ function Detail({ draft }: { draft: Draft }) {
           There is no separate invitation or check code for a collection you receive yourself.
         </p>
         <Notice tone="info">
-          Because you are both organizer and recipient, this was not independently approved.
+          You are both the organizer and the recipient, so nobody else has agreed to these terms.
+          Contributors can see that.
         </Notice>
         <ActivateRow
           onActivate={() =>
@@ -384,7 +395,7 @@ function Detail({ draft }: { draft: Draft }) {
           expired={deadlineMs !== null && deadlineMs <= Date.now()}
         />
         <p className="k-small k-muted">
-          Changed your mind? Take back your approval first. Then you can cancel this collection or
+          Changed your mind? Take back your acceptance first. Then you can cancel this collection or
           copy it into a new draft.
         </p>
         <div>
@@ -396,7 +407,7 @@ function Detail({ draft }: { draft: Draft }) {
               }))
             }
           >
-            Take back my approval
+            Take back my acceptance
           </Button>
         </div>
       </Card>

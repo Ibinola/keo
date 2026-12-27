@@ -56,7 +56,7 @@ export default async function Page() {
                     { term: 'Last used', detail: when(p.lastUsedAt) },
                     {
                       term: 'Works at',
-                      detail: p.rpId === 'localhost' ? 'localhost (local test address)' : p.rpId,
+                      detail: p.rpId === 'localhost' ? 'This computer only' : p.rpId,
                     },
                   ]}
                 />

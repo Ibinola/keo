@@ -62,6 +62,7 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
         settlement={settle(acc.heldBase)}
         currency={cur}
         size="lg"
+        explain={as !== 'contributor'}
       />
       {notice && (
         <Notice tone="warning" live>

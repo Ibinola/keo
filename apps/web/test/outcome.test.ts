@@ -83,12 +83,12 @@ test('a finished check says what it found: only a match reads as a success (F13)
   const said = (outcome: R | null, status: 'verified' | 'mismatch' | 'unavailable' = 'verified') =>
     checkResult({ verification: { status }, reconciliation: outcome ? { outcome } : null });
   assert.equal(said('reconciled'), 'Checked. The collection matches the network.');
-  assert.match(said('history_gap'), /payment history is missing\. Payments stay paused/);
-  assert.match(said('mismatch'), /balance does not match\. Payments stay paused/);
+  assert.match(said('history_gap'), /payment history is missing\. Payments stay on hold/);
+  assert.match(said('mismatch'), /balance does not match\. Payments stay on hold/);
   assert.match(said('lag'), /^Not confirmed yet/);
   assert.match(said('reconciled', 'mismatch'), /does not match the agreed terms/);
   for (const s of [said('unavailable'), said(null), said('reconciled', 'unavailable')])
-    assert.match(s, /could not be completed\. Payments stay paused/);
+    assert.match(s, /could not be completed\. Payments stay on hold/);
 });
 
 test('an unanswered approval is settled only by a server view of that same request', () => {

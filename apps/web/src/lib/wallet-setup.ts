@@ -56,8 +56,8 @@ export const SETUP_COPY: Partial<Record<AffordabilityState, { title: string; tex
     text: 'So Keo does not know the current cost of setting up a wallet. Nothing was sent. Check again in a minute.',
   },
   'not-configured': {
-    title: 'Wallets are not available on this server',
-    text: 'This Keo server is not connected to the Stellar test network. Nothing was sent.',
+    title: 'Wallets are not available here',
+    text: 'This copy of Keo is not connected to the Stellar test network. Nothing was sent.',
   },
   paused: {
     title: 'Wallet setup is paused',

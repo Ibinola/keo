@@ -190,8 +190,9 @@ export function parseLocalDeadline(local: string, timeZone: string): number | nu
   return guess;
 }
 
+/** "Fri, 1 Jan 2027, 18:00 WAT". Lagos time is named the way Nigerians name it, not as an offset. */
 export function formatDeadline(unixMs: number, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
+  const text = new Intl.DateTimeFormat('en-GB', {
     timeZone,
     weekday: 'short',
     day: 'numeric',
@@ -201,6 +202,7 @@ export function formatDeadline(unixMs: number, timeZone: string): string {
     minute: '2-digit',
     timeZoneName: 'short',
   }).format(new Date(unixMs));
+  return timeZone === 'Africa/Lagos' ? text.replace('GMT+1', 'WAT') : text;
 }
 
 export function formatDay(unixMs: number, timeZone = 'Africa/Lagos'): string {

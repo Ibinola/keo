@@ -96,8 +96,8 @@ export function CollectionOverview({
           {role === 'contributor' && <OwnCard own={view.own ?? null} currency={currency} />}
           {role === 'recipient' && (
             <Notice tone="success" title={`This collection is for you, ${data.recipient}`}>
-              When the funds are sent, they go straight to the account you accepted with. Nobody can
-              send them anywhere else.
+              When the money is sent, it goes straight to the account you accepted with. Nobody can
+              send it anywhere else.
             </Notice>
           )}
           {role === 'public' && <PublicCard view={view} data={data} />}
@@ -132,7 +132,7 @@ export function CollectionOverview({
               </Button>
               {role === 'organizer' && (
                 <Button variant="secondary" icon={Send} onClick={() => setReleaseOpen(true)}>
-                  Send funds to {data.recipient}
+                  Send the money to {data.recipient}
                 </Button>
               )}
             </div>
@@ -191,7 +191,7 @@ export function CollectionOverview({
       <Sheet
         open={releaseOpen}
         onClose={() => setReleaseOpen(false)}
-        title={`Send funds to ${data.recipient}?`}
+        title={`Send the money to ${data.recipient}?`}
         description="Money can only go to the recipient who accepted this collection."
         footer={
           <>
@@ -204,7 +204,7 @@ export function CollectionOverview({
                 toast('Simulated. Nothing was sent.', 'info');
               }}
             >
-              Send funds (simulated)
+              Send it (simulated)
             </Button>
           </>
         }
@@ -313,6 +313,7 @@ function OwnCard({ own, currency }: { own: MemberRow | null; currency: DisplayCu
           settlement={own.paid}
           currency={currency}
           size="md"
+          explain={false}
         />
         <StatusBadge tone={own.tone}>{own.status}</StatusBadge>
       </div>

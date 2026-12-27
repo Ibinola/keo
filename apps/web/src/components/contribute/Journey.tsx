@@ -59,7 +59,7 @@ import { DemoControls } from '../ui/DemoControls';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { SelectField, TextField } from '../ui/Field';
 import { writeClipboard } from '../ui/Interactive';
-import { ContributionProgress, Disclosure, LockedTerms } from '../ui/Keo';
+import { ContributionProgress, LockedTerms } from '../ui/Keo';
 import { EstimatedAmount } from '../ui/Money';
 import { LoadingCard, Spinner, StatePanel } from '../ui/States';
 import { PracticeMoney } from '../practice/PracticeMoney';
@@ -156,8 +156,8 @@ export function Progress({
       )}
       {t.goalBase !== null && (
         <p className="k-small k-muted k-num">
-          Goal {estimateText(t.goalBase, cur)} ({settle(t.goalBase)}). The goal is for information:
-          it never stops the money being released.
+          Goal {estimateText(t.goalBase, cur)} ({settle(t.goalBase)}). It is only for information
+          and never holds the money back.
         </p>
       )}
     </div>
@@ -311,12 +311,12 @@ export function Landing({ code }: { code: string }) {
           <Link href={`/collections/${code.replace(/^new-/, '')}`}>your collection page</Link>.
         </Notice>
       )}
-      <Notice tone="neutral" title="Demonstration page">
+      <p className="k-small k-muted">
         {ctx.kind === 'demo'
           ? 'This is example data. '
-          : 'This page was made from a collection created in this browser, so the link only works here. '}
-        Payments are simulated. No money moves and nothing is recorded on the Stellar network.
-      </Notice>
+          : 'This collection was made in this browser, so its link only works here. '}
+        Payments are simulated and nothing is recorded on the Stellar network.
+      </p>
     </div>
   );
 }
@@ -660,8 +660,9 @@ export function PayFlow({
         </h1>
         <Card className="k-stack">
           <EstimatedAmount
-            caption="You are contributing"
+            caption="You are contributing about"
             estimate={estimateText(plan.base, cur)}
+            exactLabel="You pay exactly"
             settlement={settle(plan.base)}
             currency={cur}
             size="lg"
@@ -669,23 +670,10 @@ export function PayFlow({
           <SummaryList
             items={[
               { term: 'Money goes to', detail: ctx.recipient },
-              { term: 'Exact amount', detail: settle(plan.base), emphasis: true },
-              { term: 'Paid in', detail: 'Test USDC (Circle’s test network dollar)' },
               { term: 'Credited to', detail: `${display}, member ${number}` },
               { term: 'Your total after this', detail: `${settle(after)} · ${afterStatus}` },
             ]}
           />
-          <Notice tone="neutral" title="Credited to your member number">
-            Your member number shows where this payment is credited. It does not prove who paid.
-          </Notice>
-          <Disclosure summary="About test USDC">
-            <p>
-              Test USDC is a practice version of a digital dollar on the Stellar test network. It
-              has no real value and no real money moves. It is not KEOTEST, Keo’s separate practice
-              token. The naira, pound, dollar or euro figure is an estimate and does not change what
-              you pay.
-            </p>
-          </Disclosure>
           {notice && (
             <Notice tone="warning" live>
               {notice}
@@ -794,8 +782,7 @@ export function PayFlow({
             options={CURRENCIES.map((c) => ({ value: c, label: `${CURRENCY_SYMBOL[c]} ${c}` }))}
           />
           <p className="k-xs k-muted">
-            Only the display changes. You always pay in test USDC, and switching currency never
-            changes an amount you have already chosen.
+            You always pay in test USDC. This only changes how amounts are shown.
           </p>
 
           {ctx.terms.type === 'minimum' && exactOk && (
@@ -1133,9 +1120,6 @@ export function ReceiptView({
         <Button variant="outline" onClick={() => window.print()}>
           Print or save
         </Button>
-        <LinkButton href={home} variant="ghost">
-          Back to the collection
-        </LinkButton>
       </div>
       <p className="k-small k-muted" role="status">
         {copied ? 'Receipt copied to your clipboard.' : ''}

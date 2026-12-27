@@ -318,7 +318,7 @@ async function journey(demo) {
       await page.waitForURL(/\/collections\//);
       await button('Simulate the network confirming').click();
       await button('Open the collection').click();
-      await page.getByText('Active', { exact: true }).first().waitFor();
+      await page.getByText('Open', { exact: true }).first().waitFor();
       await shot('own-collection');
     });
 

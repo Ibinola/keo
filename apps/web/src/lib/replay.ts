@@ -30,8 +30,8 @@ export const RECORDED_FACTORY = RECORDS[0]!.contract;
 
 export const STORIES = [
   { title: 'Wedding', about: 'Agree, collect and pay out before closing' },
-  { title: 'After closing', about: 'The recipient can trigger the payout' },
-  { title: 'Late funds', about: 'Anyone can send later money, to the same person' },
+  { title: 'After closing', about: 'The recipient can send the payout' },
+  { title: 'Late money', about: 'Anyone can send later money, to the same person' },
 ] as const;
 
 /** [story, record name, title, what happened, where the money or approval went] */
@@ -40,7 +40,7 @@ const SCRIPT = [
     0,
     'A · Acceptance',
     'Nafiu accepts',
-    'Dorcas chose Nafiu to receive the wedding collection. Nafiu’s wallet approved the terms before Dorcas could open it.',
+    'Dorcas chose Nafiu to receive the wedding collection. Nafiu accepted the terms with a passkey before Dorcas could open it.',
     'Agreed recipient: Nafiu',
   ],
   [
@@ -67,15 +67,15 @@ const SCRIPT = [
   [
     1,
     'B1 · Contribution',
-    'Dorcas funds a second collection',
-    'This is a separate collection. Before its noon deadline, an unsigned check rejected Nafiu’s early payout attempt. That check has no transaction hash.',
+    'Dorcas pays into a second collection',
+    'This is a separate collection. Before it closed at noon, an unsigned check rejected Nafiu’s early payout attempt. That check has no transaction hash.',
     'Dorcas to Live test pot 2',
   ],
   [
     1,
     'B2 · First payout',
-    'Nafiu releases the funds',
-    'After the deadline on 22 December, Nafiu authorized the first payout. The collection emptied and Nafiu’s recorded balance rose from 1.00 to 2.00 test USDC.',
+    'Nafiu sends the money',
+    'After it closed on 22 December, Nafiu approved the first payout. The collection emptied and Nafiu’s recorded balance rose from 1.00 to 2.00 test USDC.',
     'Live test pot 2 to Nafiu',
   ],
   [
@@ -88,8 +88,8 @@ const SCRIPT = [
   [
     2,
     'C · Second payout',
-    'Tunde triggers a second payout',
-    'The first payout had already unlocked later releases. Tunde could trigger the transfer, but only Dorcas could receive it. Total released reached 3.50 test USDC.',
+    'Tunde sends a second payout',
+    'After the first payout, anyone can send later money. Tunde sent it, but only Dorcas could receive it. The total sent reached 3.50 test USDC.',
     'Live minimum pot to Dorcas',
   ],
 ] as const;

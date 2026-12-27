@@ -142,15 +142,17 @@ export default async function Evidence({
         </div>
         <h2 id="check-title">Check it yourself</h2>
         <p>
-          The explorer links open Stellar Expert, a public service that has no connection to Keo.
-          From a copy of the repository, this command asks the test network about all eight again.
-          It needs internet but no keys, and it never sends anything:
+          Every transaction above opens in Stellar Expert, a public explorer that has no connection
+          to Keo. So does the contract that created these collections, Keo’s factory:{' '}
+          <ContractLink id={RECORDED_FACTORY} />.
         </p>
-        <pre className="k-replay__cmd">npm run verify:replay</pre>
-        <p className="k-muted">
-          It says which records were confirmed live, when, and by which service. If the network
-          cannot be reached it reports them as unavailable, not as confirmed. Keo’s factory{' '}
-          <ContractLink id={RECORDED_FACTORY} /> has its own check: npm run verify:deployment.
+        <p>
+          To check all eight at once, use the read-only commands in the{' '}
+          <a href="https://github.com/Ibinola/keo#how-to-run" rel="noopener">
+            README, under How to run
+          </a>
+          . They need internet but no keys and never send anything. If the network cannot be
+          reached, they say so and confirm nothing.
         </p>
         <Notice tone="neutral" title="How long the evidence lasts">
           Stellar resets its test network from time to time, which removes all transactions. After

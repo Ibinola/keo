@@ -25,7 +25,7 @@ import { Notice, StatusBadge } from '../ui/Display';
 
 export const codeOf = (id: string): string => (id === DEMO_LINK_CODE ? id : `new-${id}`);
 
-/** Card on the organizer's collection page. Shown only once the collection is active. */
+/** Card on the organizer's collection page. Shown only once the collection is open. */
 export function OrganizerContributeCard({ id }: { id: string }) {
   const code = codeOf(id);
   const ctx = useCtx(code);
@@ -81,9 +81,9 @@ export function WeddingOrganizer() {
       <DemoLabel>Simulated · made-up data</DemoLabel>
       <div className="k-row k-between">
         <h1 className="k-detail__title">{ctx.title}</h1>
-        <StatusBadge tone="success">Active</StatusBadge>
+        <StatusBadge tone="success">Open</StatusBadge>
       </div>
-      <p className="k-muted">Open for contributions. You organize this and also contributed.</p>
+      <p className="k-muted">You organize this and have also contributed.</p>
       <Card className="k-stack">
         <Progress ctx={ctx} part={part} number={number} organizer />
         <div className="k-row">

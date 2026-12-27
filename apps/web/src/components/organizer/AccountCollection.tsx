@@ -130,7 +130,7 @@ export function AccountCollection({
           <nav className="k-jumps" aria-label="Collection sections">
             <a href="#overview">Overview</a>
             <a className="k-tap" href="#collection-actions">
-              {v.roles.memberNumber !== null ? 'Payments & payout' : 'View payout'}
+              {v.roles.memberNumber !== null ? 'Payments and payout' : 'Payout'}
             </a>
             <DetailsLink />
           </nav>

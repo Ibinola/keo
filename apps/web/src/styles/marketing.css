@@ -892,18 +892,14 @@
   gap: var(--space-3);
   justify-content: space-between;
 }
-.k-replay__events,
-.k-replay__cmd {
+.k-replay__events {
   margin: 0;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
   background: var(--color-surface-sunken);
-  font-size: var(--text-sm);
-  overflow: auto;
-}
-.k-replay__events {
   max-height: 20rem;
   font-size: var(--text-xs);
+  overflow: auto;
 }
 .k-break {
   overflow-wrap: anywhere;

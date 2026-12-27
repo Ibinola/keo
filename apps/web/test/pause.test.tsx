@@ -283,7 +283,7 @@ test('direct transfers, receipts and payouts go on; a top-up after a payout wait
   );
   assert.deepEqual(
     [s.status.label, s.tags.map((t) => t.label), s.tab, s.next.label],
-    ['Active', ['Contributions paused', 'Paid out'], 'active', 'View collection'],
+    ['Open', ['Contributions paused', 'Paid out'], 'active', 'View collection'],
   );
   assert.match(s.status.detail, /^Contributions are paused for now\. Everything so far was sent/);
   assert.equal(await code(() => g.prepare()), 'CONTRIBUTIONS_PAUSED');
@@ -851,7 +851,7 @@ test('the next step offers paying only while the amount rule is known to allow i
   // Late money after a payout is still everyone's to send on.
   await fixed.release(fixed.organizer, 'pr9-next-release-01');
   await pay(fixed, USDC);
-  assert.deepEqual(await label(fixed, fixed.ada), [false, 'Send the money on']);
+  assert.deepEqual(await label(fixed, fixed.ada), [false, 'Send the money']);
   // Reaching a minimum never ends top-ups, and Flexible has no amount to reach.
   for (const terms of [
     { type: 'minimum', amount: '1600' },

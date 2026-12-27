@@ -48,9 +48,9 @@ export default function AboutDemo() {
             <article className="k-mk-fact">
               <h3>Why the demo cannot send transactions</h3>
               <p>
-                Keo pays network fees from its own sponsor account, which needs a secret key. The
-                demo command starts without any keys, so anyone can run it safely. Screens that need
-                the network say they are not available.
+                Keo pays the network fees from its own account, which needs a secret key. The local
+                demo starts without any keys, so anyone can run it safely. Screens that need the
+                network say they are not available.
               </p>
             </article>
             <article className="k-mk-fact">

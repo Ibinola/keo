@@ -724,9 +724,9 @@ await withCleanup(async (own) => {
     });
     await settle(page, `/collections/${c.crowd.id}`);
     await page.getByText('payout 2', { exact: true }).waitFor();
-    assert.equal(await page.getByRole('list', { name: 'Your sending requests' }).count(), 0);
+    assert.equal(await page.getByRole('list', { name: 'Your payout requests' }).count(), 0);
     await shot(page, 'payouts');
-    await page.getByRole('button', { name: /^Review sending/ }).click();
+    await page.getByRole('button', { name: /^Review payout/ }).click();
     const row = page.getByRole('dialog').locator('.k-summary__row--stacked');
     await row.waitFor();
     for (const width of [320, 375, 1440]) {
@@ -1688,7 +1688,7 @@ await withCleanup(async (own) => {
     const p = await visit('recipientNoWallet', `/c/${c.flexible.code}`);
     await p.page.getByText('Sending needs your test wallet').waitFor();
     await p.page.getByText('The money stays safely in the collection').waitFor();
-    assert.equal(await p.button(/Review sending/).count(), 0);
+    assert.equal(await p.button(/Review payout/).count(), 0);
     await toWallet(p.page, 'Sending needs your test wallet');
     await p.context.close();
   });
@@ -1705,9 +1705,9 @@ await withCleanup(async (own) => {
         }),
       );
       assert.equal(await p.page.getByText('Sending needs your test wallet').count(), 0);
-      await p.button(/Review sending/).click();
+      await p.button(/Review payout/).click();
       await p.page.getByText('The test network fee is higher').first().waitFor();
-      await p.button(/Review sending/).waitFor();
+      await p.button(/Review payout/).waitFor();
       assert.equal(await p.prompts(), 0);
       assert.deepEqual(actions, ['release-prepare']);
       await p.context.close();

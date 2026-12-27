@@ -577,20 +577,20 @@ test('funded, paid out, closed and archived: money is never out of sight', async
   assert.equal(await code(() => cancel(w, id, organizer)), 'CANCEL_OPEN');
   assert.equal(await code(() => archive(organizer)), 'ARCHIVE_REFUSED');
   let s = await view(w, id, organizer);
-  assert.deepEqual([s.status.label, s.tab, labels(s)], ['Active', 'active', []]);
+  assert.deepEqual([s.status.label, s.tab, labels(s)], ['Open', 'active', []]);
 
   // The closing date passed with money inside: closed, still in Active, and it can be sent.
   s = await view(w, id, organizer, true);
   assert.deepEqual(
     [s.status.label, s.tab, labels(s), s.next.label],
-    ['Closed', 'active', ['3.00 test USDC to send'], 'Send the money on'],
+    ['Closed', 'active', ['3.00 test USDC to send'], 'Send the money'],
   );
   assert.equal(await code(() => archive(organizer, after)), 'ARCHIVE_REFUSED');
 
   // A payout does not close it.
   await release(organizer, 'lifecycle-release-01');
   s = await view(w, id, organizer);
-  assert.deepEqual([s.status.label, s.tab, labels(s)], ['Active', 'active', ['Paid out']]);
+  assert.deepEqual([s.status.label, s.tab, labels(s)], ['Open', 'active', ['Paid out']]);
   assert.match(s.status.detail, /Still open/);
   assert.equal(await code(() => archive(organizer)), 'ARCHIVE_REFUSED', 'it is still open');
 
@@ -609,7 +609,7 @@ test('funded, paid out, closed and archived: money is never out of sight', async
     s = await view(w, id, who, true);
     assert.equal(s.tab, 'active');
     assert.ok(labels(s).includes('2.00 test USDC to send'), labels(s).join());
-    assert.equal(s.next.label, 'Send the money on');
+    assert.equal(s.next.label, 'Send the money');
   }
   // Archiving gave up no rights: anyone in it can send late money, only to the recipient.
   await release(ada, 'lifecycle-release-02');

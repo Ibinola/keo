@@ -143,7 +143,7 @@ export function RecipientInvite({ code }: { code: string }) {
       return (
         <Done
           draft={draft}
-          title="You took back your approval"
+          title="You took back your acceptance"
           tone="neutral"
           text={`Nothing will be collected for you unless ${ORGANIZER} sends a new invitation and you accept it.`}
         />
@@ -172,7 +172,7 @@ export function RecipientInvite({ code }: { code: string }) {
           draft={draft}
           title="Opening the collection"
           tone="info"
-          text="You accepted and the organizer is opening it. Your approval can no longer be taken back."
+          text="You accepted and the organizer is opening it. Your acceptance can no longer be taken back."
         />
       );
     case 'active':
@@ -225,7 +225,7 @@ function Terms({ draft }: { draft: Draft }) {
         { term: 'Purpose', detail: ctx.description || ctx.title },
         { term: TYPE_COPY[t.type].name, detail: rule },
         { term: 'Closes', detail: formatDeadline(ctx.deadlineMs, ctx.timeZone) },
-        { term: 'Expected contributors', detail: String(t.expectedMembers) },
+        { term: 'Contributors expected', detail: String(t.expectedMembers) },
         ...(t.goalBase !== null
           ? [
               {
@@ -279,7 +279,7 @@ function Review({ draft, name, who, act, notice }: P) {
           <p>{RELEASE_UNLOCK_NOTE}</p>
           <p>
             In the full version a Stellar smart contract enforces who the money goes to, that the
-            terms cannot change and who can release it. Keo’s app checks the contribution amounts,
+            terms cannot change and who can send it. Keo’s app checks the contribution amounts,
             because the contract does not enforce Fixed, Minimum or Flexible rules.
           </p>
           <p>
@@ -444,20 +444,20 @@ function Accepted({ draft, act, notice }: P) {
       <Card className="k-stack">
         <h2 className="k-card-title">Changed your mind?</h2>
         <p className="k-small">
-          You can take back your approval until the collection opens. After that the recipient
+          You can take back your acceptance until the collection opens. After that the recipient
           cannot change.
         </p>
         {!ask ? (
           <div>
             <Button variant="outline" onClick={() => setAsk(true)}>
-              Take back my approval
+              Take back my acceptance
             </Button>
           </div>
         ) : (
           <Notice
             tone="warning"
             live
-            title="Take back your approval?"
+            title="Take back your acceptance?"
             action={
               <div className="k-row">
                 <Button
@@ -467,7 +467,7 @@ function Accepted({ draft, act, notice }: P) {
                     act(['submit_revocation'], () => ({ revokedAt: new Date().toISOString() }))
                   }
                 >
-                  Take back approval
+                  Take it back
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => setAsk(false)}>
                   Keep it
@@ -475,8 +475,8 @@ function Accepted({ draft, act, notice }: P) {
               </div>
             }
           >
-            Your approval stays valid until this is confirmed. If {ORGANIZER} opens the collection
-            first, it opens with you as the recipient.
+            Your acceptance still counts until this is confirmed. If {ORGANIZER} opens the
+            collection first, it opens with you as the recipient.
           </Notice>
         )}
       </Card>
@@ -489,9 +489,9 @@ function Revoking({ draft, act }: P) {
     <Shell>
       <Head draft={draft} status={<StatusBadge tone="warning">Taking back</StatusBadge>} />
       <Card className="k-stack">
-        <h2 className="k-card-title">Taking back your approval</h2>
+        <h2 className="k-card-title">Taking back your acceptance</h2>
         <p>
-          Your approval stays valid until this is confirmed. If the collection opens in the
+          Your acceptance still counts until this is confirmed. If the collection opens in the
           meantime, it opens with you as the recipient.
         </p>
         <DemoControls>
