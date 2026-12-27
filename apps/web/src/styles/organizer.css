@@ -611,61 +611,39 @@ main :is(h1, h2, h3, p)[tabindex='-1']:focus {
   }
 }
 
-/* Sign-in and account creation: illustration beside the passkey panel on wide screens. */
+/* Sign-in and account creation. The button comes first and the picture last, so nothing pushes the
+   button down a phone. Wide screens put the picture on the left. */
 .k-auth {
   display: grid;
-  gap: var(--space-5);
-  align-items: start;
-  justify-items: center;
+  grid-template-columns: minmax(0, var(--content-narrow));
+  justify-content: center;
+  gap: var(--space-8);
 }
-.k-auth > :not(.k-auth__aside) {
-  justify-self: stretch;
-  width: 100%;
-  max-width: var(--content-narrow);
-}
-.k-auth__aside {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: center;
-  text-align: center;
-  max-width: 20rem;
+.k-auth__main .k-field {
+  margin-top: var(--space-1);
 }
 .k-auth__art {
   width: 100%;
+  max-width: 18rem;
   height: auto;
-  max-width: 16rem;
-}
-.k-auth__tagline {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  max-width: 22rem;
+  justify-self: center;
 }
 @media (min-width: 900px) {
   .k-auth {
     max-width: 61rem;
     grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
-    gap: var(--space-10);
-    justify-items: stretch;
-    padding-top: var(--space-6);
+    gap: var(--space-12);
+    align-items: start;
+    padding-top: var(--space-8);
   }
-  .k-auth > :not(.k-auth__aside) {
+  .k-auth__main {
     grid-column: 2;
-    max-width: none;
-    justify-self: stretch;
-  }
-  .k-auth__aside {
-    grid-column: 1;
-    grid-row: 1;
-    justify-items: start;
-    text-align: left;
-    max-width: none;
-    /* Keep the illustration anchored as disclosures and alerts change the form height. */
-    align-self: start;
-    padding-top: var(--space-10);
   }
   .k-auth__art {
-    max-width: 24rem;
+    grid-column: 1;
+    grid-row: 1;
+    max-width: 26rem;
+    justify-self: start;
   }
 }
 

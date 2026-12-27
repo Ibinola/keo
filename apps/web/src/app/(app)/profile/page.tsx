@@ -63,12 +63,12 @@ export default async function Page() {
               </li>
             ))}
           </ul>
-          <Disclosure summary="What happens if I lose my passkey?">
+          <Disclosure summary="What if I lose my passkey?">
             <p>
-              Keo cannot recover an account whose passkey is gone in this test version: there is no
-              email, phone or support reset yet. A passkey backed up by your password manager can
-              come back on a new device; one kept only on this device cannot. Adding a second
-              passkey is not available yet.
+              Keo cannot recover a lost passkey yet: there is no email, phone or support reset, so
+              you would need a new account. A passkey backed up by your password manager can come
+              back on a new device. One kept only on this device cannot. Adding a second passkey is
+              not available yet.
             </p>
           </Disclosure>
         </Card>

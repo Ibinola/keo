@@ -137,7 +137,6 @@ export function GatheringArt({
       className={className}
       viewBox="0 0 400 240"
       width="100%"
-      height="auto"
       role={labelled ? 'img' : undefined}
       aria-hidden={labelled ? undefined : true}
       focusable="false"

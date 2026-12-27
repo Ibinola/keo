@@ -966,11 +966,14 @@ await withCleanup(async (own) => {
     await page.getByRole('button', { name: 'Approve with passkey' }).click();
   };
 
-  for (const width of [375, 1440]) {
+  for (const [width, height] of [
+    [375, 667],
+    [1440, 900],
+  ]) {
     await step(
-      `sign-in art stays anchored through FAQ and passkey cancellation at ${width}px`,
+      `sign-in shows the passkey button on the first screen and keeps it in place at ${width}px`,
       async () => {
-        const context = await open(null, { viewport: { width, height: 900 } });
+        const context = await open(null, { viewport: { width, height } });
         try {
           const page = await context.newPage();
           await page.addInitScript(() => {
@@ -979,18 +982,28 @@ await withCleanup(async (own) => {
             };
           });
           await settle(page, '/sign-in');
-          const top = () =>
-            page
-              .locator('.k-auth__art')
-              .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
-          const start = await top();
-          const faq = page.locator('.k-auth summary').first();
-          await faq.click();
-          assert.equal(await top(), start);
-          await faq.click();
-          await page.locator('button[type=submit]').click();
+          const button = page.locator('.k-auth button[type=submit]');
+          const place = () =>
+            button.evaluate((el) => {
+              const r = el.getBoundingClientRect();
+              return [r.top + window.scrollY, r.bottom + window.scrollY];
+            });
+          const start = await place();
+          assert.ok(start[1] <= height, `the button ends at ${start[1]}px of ${height}px`);
+          const question = page.locator('.k-auth summary');
+          assert.equal(await question.count(), 1, 'one question');
+          await question.click();
+          await page.getByText('If you lose it.').waitFor();
+          assert.deepEqual(await place(), start, 'reading the answer moves nothing above it');
+          await question.click();
+          await button.click();
           await page.getByText('Sign-in was cancelled or timed out').waitFor();
-          assert.equal(await top(), start);
+          assert.deepEqual(await place(), start, 'cancelling the prompt keeps the button there');
+          await page.getByRole('button', { name: 'Create your Keo account' }).click();
+          const limit = await page
+            .getByText('Keo cannot recover a lost passkey yet')
+            .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+          assert.ok(limit < (await place())[0], 'the recovery limit is read before the button');
         } finally {
           await context.close();
         }
