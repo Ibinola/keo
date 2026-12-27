@@ -10,7 +10,11 @@ import { useAccount } from '../../lib/account';
 import { isSelf, ORGANIZER, recipientWho } from '../../lib/draft';
 import { clearAllDrafts, useDraft } from '../../lib/draft-store';
 import { partOf, type Player } from '../../lib/participation';
-import { clearParticipation, useParticipation } from '../../lib/participation-store';
+import {
+  clearParticipation,
+  useParticipation,
+  usePracticeDeadline,
+} from '../../lib/participation-store';
 import { guideFor, othersTurn, screenFor, STAGES } from '../../lib/practice';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Display';
@@ -78,6 +82,7 @@ export function PracticeGuide({ id, as }: { id: string | null; as: Player }) {
   const account = useAccount();
   const router = useRouter();
   const draft = useDraft(id ?? '');
+  usePracticeDeadline(draft?.frozen ? draft.frozen.deadlineUnix * 1000 : undefined);
   const data = useParticipation();
   if (account || (id && (!draft || data === undefined))) return null;
   const guide = guideFor(draft ?? null, partOf(data, `new-${id}`));

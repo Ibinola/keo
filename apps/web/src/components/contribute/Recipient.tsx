@@ -427,6 +427,9 @@ function Accepted({ draft, act, notice }: P) {
           You have already used this invitation. It cannot be used again.
         </p>
         <CheckCode draft={draft} />
+        <LinkButton variant="secondary" href={`/collections/${draft.id}`}>
+          Continue as {ORGANIZER}
+        </LinkButton>
         <div className="k-stack k-small">
           <strong>What happens next</strong>
           <ol className="k-ol">

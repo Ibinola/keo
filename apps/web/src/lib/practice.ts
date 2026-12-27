@@ -29,6 +29,7 @@ import {
   ASSET,
   ctxForDraft,
   nextMemberNumber,
+  practiceClosed,
   type Attempt,
   type Ctx,
   type Part,
@@ -144,7 +145,7 @@ export function screenFor(draft: Draft, who: Player): string | null {
   return who === 'recipient' ? `/invite/${inviteCode(draft)}` : `/c/new-${draft.id}`;
 }
 
-export function guideFor(draft: Draft | null, part: Part): Guide {
+export function guideFor(draft: Draft | null, part: Part, nowMs = Date.now()): Guide {
   const turn = (done: number, who: Player, text: string, next = text): Guide => ({
     done,
     who,
@@ -213,6 +214,15 @@ export function guideFor(draft: Draft | null, part: Part): Guide {
   const ctx = ctxForDraft(draft);
   const paid = part.payouts?.length ?? 0;
   const held = ctx ? balanceOf(ctx, part) : 0n;
+  if (ctx && practiceClosed(ctx, part, nowMs)) {
+    if (held > 0n)
+      return turn(
+        paid ? 5 : 4,
+        'organizer',
+        'The collection is closed. Anyone can send the balance to the agreed recipient.',
+      );
+    return turn(5, 'organizer', 'The collection is closed. There is no money left to send.');
+  }
   if (paid === 0 && held === 0n)
     return turn(
       3,

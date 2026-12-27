@@ -10,6 +10,8 @@ import {
   accountingFor,
   attemptsOf,
   paidBy,
+  practiceClosed,
+  openAttempt,
   partOf,
   resolveIdentity,
 } from '../../lib/participation';
@@ -35,6 +37,25 @@ export function OrganizerContributeCard({ id }: { id: string }) {
   const number = resolveIdentity(ctx, part, 'organizer');
   const paid = number ? paidBy(accountingFor(ctx, part), number) : 0n;
   const count = number ? attemptsOf(part, number).length : 0;
+  if (practiceClosed(ctx, part, Date.now())) {
+    if (!number || !count) return null;
+    return (
+      <Card className="k-stack">
+        {openAttempt(part, number) && (
+          <LinkButton href={`/collections/${id}/contribute`} variant="secondary">
+            Check my payment
+          </LinkButton>
+        )}
+        <History
+          ctx={ctx}
+          part={part}
+          number={number}
+          receiptBase={`/c/${code}/receipt`}
+          suffix="?as=organizer"
+        />
+      </Card>
+    );
+  }
   return (
     <Card className="k-stack">
       <h2 className="k-card-title">Your own contribution</h2>

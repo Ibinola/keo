@@ -4,9 +4,10 @@
 // the shared mirror of the contract's; the payout itself is a change in this browser only.
 import { useState } from 'react';
 import { CalendarClock, HandCoins, Send } from 'lucide-react';
-import { newAttemptId, updatePart } from '../../lib/participation-store';
+import { newAttemptId, updatePart, usePracticeDeadline } from '../../lib/participation-store';
 import {
   accountingFor,
+  practiceClosed,
   estimateText,
   type Ctx,
   type Part,
@@ -30,6 +31,8 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
   const [review, setReview] = useState(false);
   const [sent, setSent] = useState<bigint | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  usePracticeDeadline(ctx.deadlineMs);
+  const closed = practiceClosed(ctx, part, Date.now());
   const acc = accountingFor(ctx, part);
   const decision = payoutDecision(ctx, part, as, Date.now());
   const payouts = part.payouts ?? [];
@@ -136,7 +139,7 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
           <ContributorList type={ctx.terms.type} acc={acc} />
         </div>
       )}
-      {(friend || !part.closed) && (
+      {(friend || !closed) && (
         <DemoControls>
           {friend && (
             <Button
@@ -146,10 +149,10 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
                 change((p) => friendPays(ctx, p, newAttemptId(), new Date().toISOString()))
               }
             >
-              Let {friend} {part.closed ? 'send money late' : 'pay'}
+              Let {friend} {closed ? 'send money late' : 'pay'}
             </Button>
           )}
-          {!part.closed && (
+          {!closed && (
             <Button
               variant="secondary"
               icon={CalendarClock}

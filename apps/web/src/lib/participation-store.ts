@@ -6,7 +6,7 @@
 // and shape-checked on read. It holds display names, member numbers and amounts only: no keys,
 // secrets, invitation tokens or transaction hashes (none exist). Replace with @keo/db and the
 // indexer when sign-in lands; `Part` in participation.ts is the integration boundary.
-import { useSyncExternalStore } from 'react';
+import { useEffect, useReducer, useSyncExternalStore } from 'react';
 import { KeoError } from '@keo/shared';
 import {
   emptyData,
@@ -141,6 +141,23 @@ function subscribe(cb: () => void): () => void {
     listeners.delete(cb);
     window.removeEventListener('storage', onStorage);
   };
+}
+
+// Refresh a mounted practice screen when its real closing date arrives. The store also
+// checks the current time on each write, including when the browser delays this timer.
+export function usePracticeDeadline(deadlineMs?: number) {
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (deadlineMs === undefined || !Number.isFinite(deadlineMs)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    function schedule(end: number) {
+      const left = end - Date.now();
+      if (left <= 0) refresh();
+      else timer = setTimeout(() => schedule(end), Math.min(left, 2147483647));
+    }
+    schedule(deadlineMs);
+    return () => clearTimeout(timer);
+  }, [deadlineMs]);
 }
 
 /** `undefined` until the browser has loaded the store. */

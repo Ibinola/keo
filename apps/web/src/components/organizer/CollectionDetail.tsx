@@ -38,7 +38,7 @@ import { TextField } from '../ui/Field';
 import { InvitationChoices, ManageCollection, type CollectionActions } from './ManageCollection';
 import { copiedDraftHref } from './useCollectionActions';
 import { ctxForDraft, partOf } from '../../lib/participation';
-import { useParticipation } from '../../lib/participation-store';
+import { useParticipation, usePracticeDeadline } from '../../lib/participation-store';
 import { ClosingNote } from '../contribute/ClosingNote';
 import { OrganizerContributeCard } from '../contribute/Organizer';
 import { PracticeGuide } from '../practice/PracticeGuide';
@@ -75,6 +75,11 @@ function Detail({ draft }: { draft: Draft }) {
   const self = isSelf(draft);
   const recipient = recipientLabel(draft.input);
   const { who: firstName, Who: FirstName } = recipientWho(draft.input);
+  usePracticeDeadline(draft.frozen ? draft.frozen.deadlineUnix * 1000 : undefined);
+  const changeCode = (value: string) => {
+    setCodeError(null);
+    setCode(value);
+  };
   const plain = summaryFromDraft(draft);
   const summary = data === undefined ? plain : withLiveProgress(plain, draft, data);
   const setback = self ? null : draftSetback(draft);
@@ -427,7 +432,7 @@ function Detail({ draft }: { draft: Draft }) {
               autoComplete="one-time-code"
               maxLength={6}
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              onChange={(e) => changeCode(e.target.value.replace(/\D/g, ''))}
               error={codeError}
               className="k-input--short k-num"
               required={false}
@@ -461,7 +466,7 @@ function Detail({ draft }: { draft: Draft }) {
           }
         >
           {!draft.codeConfirmed && (
-            <Button variant="secondary" icon={Phone} onClick={() => setCode(expected)}>
+            <Button variant="secondary" icon={Phone} onClick={() => changeCode(expected)}>
               Get the code from {firstName}
             </Button>
           )}
@@ -474,6 +479,13 @@ function Detail({ draft }: { draft: Draft }) {
   } else if (draft.state === 'active') {
     body = (
       <>
+        {summary.closed ? null : (
+          <div>
+            <LinkButton href={`/c/${publicCode(draft)}`} variant="secondary" iconEnd={ArrowRight}>
+              Try contributing
+            </LinkButton>
+          </div>
+        )}
         <ActiveMoney draft={draft} />
         {summary.closed ? null : <ContributionPreview draft={draft} />}
         <OrganizerContributeCard id={draft.id} />
@@ -620,7 +632,6 @@ function InvitationPanel({
 }
 
 function ContributionPreview({ draft }: { draft: Draft }) {
-  const code = publicCode(draft);
   const rule =
     draft.input.type === 'flexible'
       ? 'Everyone chooses how much to contribute'
@@ -643,20 +654,12 @@ function ContributionPreview({ draft }: { draft: Draft }) {
   return (
     <div className="k-stack">
       <Card className="k-stack">
-        <h2 className="k-card-title">Try contributing</h2>
-        <p>
-          Switch to Contributor in the practice guide to try a payment. This collection only works
-          in this browser.
-        </p>
+        <h2 className="k-card-title">Contribution message</h2>
+        <p>This collection only works in this browser.</p>
         <Disclosure summary="Preview contribution message">
           <pre className="k-wa">{message}</pre>
         </Disclosure>
       </Card>
-      <div className="k-row">
-        <LinkButton href={`/c/${code}`} variant="secondary" iconEnd={ArrowRight}>
-          View collection page
-        </LinkButton>
-      </div>
     </div>
   );
 }

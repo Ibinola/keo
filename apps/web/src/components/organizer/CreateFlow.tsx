@@ -1367,7 +1367,10 @@ function StepReview({
   const section = (title: string, items: { term: string; detail: ReactNode }[], n: StepNumber) => (
     <section className="k-lastlook__part">
       <div className="k-row k-between">
-        <h3 className="k-card-title">{title}</h3>
+        <div className="k-row">
+          {n === 1 && <CoverArt data={input} />}
+          <h3 className="k-card-title">{title}</h3>
+        </div>
         <Button
           variant="ghost"
           size="sm"
@@ -1392,7 +1395,6 @@ function StepReview({
       {rateChange && <RateChanged change={rateChange} />}
       {money.status === 'unavailable' && <RateUnavailable retry={money.retry} />}
       <Card className="k-lastlook" pad={false}>
-        <CoverArt data={input} />
         {section(
           'Collection',
           [

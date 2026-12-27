@@ -12,8 +12,8 @@
 }
 /* The last look before locking: one card in parts, not a card for each. */
 .k-lastlook .k-art {
-  max-width: none;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  width: clamp(4rem, 18vw, 7rem);
+  border-radius: var(--radius-sm);
 }
 .k-lastlook__part {
   padding: var(--space-3) var(--space-5) 0;
@@ -22,7 +22,7 @@
   border-top: 1px solid var(--color-border);
 }
 .k-lastlook__part .k-summary__row {
-  padding-block: 10px;
+  padding-block: var(--space-2);
 }
 .k-create__heading {
   font-size: var(--text-xl);

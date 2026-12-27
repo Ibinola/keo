@@ -153,8 +153,10 @@ test('the guide always names a person who has a screen for the next step', () =>
     [paidBy(ctx, 1), 4, 'organizer'],
     [payOut(ctx, paidBy(ctx, 1), 'organizer', 'p', new Date(NOW)), 5, 'contributor'],
   ];
+  assert.equal(guideFor(d, emptyPart(), ctx.deadlineMs).done, 5);
+  assert.equal(guideFor(d, { ...paidBy(ctx, 1), closed: true }, NOW).done, 4);
   for (const [part, done, who] of steps) {
-    const g = guideFor(d, part);
+    const g = guideFor(d, part, NOW);
     assert.deepEqual([g.done, g.who], [done, who]);
   }
 });
