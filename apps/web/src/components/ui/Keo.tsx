@@ -21,7 +21,9 @@ export function TestnetBanner() {
     <div className="k-testnet" role="note" aria-label="Test network notice">
       <FlaskConical aria-hidden size={16} />
       <span>
-        <strong>Test version.</strong> Keo runs on the Stellar test network. No real money moves.
+        <strong>Test version.</strong>{' '}
+        <span className="k-testnet__where">Keo runs on the Stellar test network.</span> No real
+        money moves.
       </span>
     </div>
   );

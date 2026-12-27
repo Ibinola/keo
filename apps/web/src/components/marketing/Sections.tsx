@@ -1,28 +1,14 @@
 // Server-rendered homepage and How it works sections. Visuals are small, real UI fragments built
 // from the design system, not illustrations. Figures come from lib/home.ts (synthetic fixture).
 import type { ReactNode } from 'react';
-import Link from 'next/link';
-import {
-  ArrowDown,
-  ArrowRight,
-  Cake,
-  Check,
-  Gem,
-  Gift,
-  Hammer,
-  House,
-  Link2,
-  Lock,
-  Send,
-  Stethoscope,
-  X,
-} from 'lucide-react';
-import { contributedText, progressBps } from '@keo/shared';
+import { ArrowRight, Check, Lock, MessageCircle, X } from 'lucide-react';
+import { contributedText } from '@keo/shared';
 import type { HomeData } from '../../lib/home';
 import { FAQ, type FaqItem } from '../../lib/faq';
+import { KeoSymbol } from '../brand/Logo';
 import { LinkButton } from '../ui/Button';
-import { Avatar, ProgressBar, StatusBadge } from '../ui/Display';
-import { Disclosure } from '../ui/Keo';
+import { Avatar, StatusBadge } from '../ui/Display';
+import { DemoLabel, Disclosure } from '../ui/Keo';
 
 export function SectionHead({
   title,
@@ -43,45 +29,140 @@ export function SectionHead({
   );
 }
 
-/** Three steps, each with a small real-UI fragment. `detail` adds the longer How it works copy. */
+/**
+ * What the group asks in its chat, beside what the organizer reads in Keo. One list of questions
+ * and answers: two columns on a wide screen, each answer under its question on a phone.
+ */
+export function ChatCompare({ data }: { data: HomeData }) {
+  const { organizer: o, recipient: r } = data;
+  const paid = data.tracked.find((t) => t.name === 'Benard');
+  const left = data.tracked.filter((t) => t.tone !== 'success');
+  const rows: { name: string; text: string; answer: ReactNode }[] = [
+    {
+      name: o,
+      text: 'Has everyone paid?',
+      answer: (
+        <>
+          Not yet. <strong className="k-num">{contributedText(data.contributors)}</strong> and{' '}
+          <span className="k-num">{data.meeting}</span> reached the minimum.
+        </>
+      ),
+    },
+    {
+      name: 'Benard',
+      text: 'I sent mine yesterday.',
+      answer: paid && (
+        <span className="k-compare__person">
+          {paid.name} <StatusBadge tone={paid.tone}>{paid.status}</StatusBadge>
+        </span>
+      ),
+    },
+    {
+      name: 'Assad',
+      text: 'Who is still outstanding?',
+      answer: left.map((t) => (
+        <span key={t.name} className="k-compare__person">
+          {t.name} <StatusBadge tone={t.tone}>{t.status}</StatusBadge>
+        </span>
+      )),
+    },
+    {
+      name: 'Yusuf',
+      text: 'How much have we collected?',
+      answer: (
+        <>
+          <strong className="k-num">{data.collected.estimates.NGN}</strong>, estimated from{' '}
+          <span className="k-num">{data.collected.exact}</span>.
+        </>
+      ),
+    },
+  ];
+  return (
+    <figure className="k-compare">
+      <div className="k-compare__board">
+        <div className="k-compare__pair k-compare__heads">
+          <p>
+            <MessageCircle aria-hidden size={18} /> In the group chat
+          </p>
+          <p>
+            <KeoSymbol height={18} title={null} /> In Keo, as {o} sees it
+          </p>
+        </div>
+        <dl>
+          {rows.map((m) => (
+            <div key={m.text} className="k-compare__pair">
+              <dt className={`k-compare__ask${m.name === o ? ' k-compare__ask--me' : ''}`}>
+                <span className="k-compare__name">{m.name}</span>
+                {m.text}
+              </dt>
+              <dd>{m.answer}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="k-compare__pair k-compare__feet">
+          <p>Screenshots, scrolling and a list kept by hand. Nobody is sure.</p>
+          <p>
+            <Lock aria-hidden size={16} /> The money can only go to {r}.
+          </p>
+        </div>
+      </div>
+      <figcaption>
+        <DemoLabel>Simulated · made-up data</DemoLabel> In a real collection, only the organizer
+        sees who has paid what.
+      </figcaption>
+    </figure>
+  );
+}
+
+/**
+ * Three steps over one picture: two people agree, the group pays into one place, one person can
+ * receive it. `detail` adds the longer How it works copy.
+ */
 export function HowSteps({ data, detail = false }: { data: HomeData; detail?: boolean }) {
-  const r = data.recipient;
+  const { organizer: o, recipient: r } = data;
+  const { NGN, GBP, USD, EUR } = data.collected.estimates;
   return (
     <ol className="k-steps">
       <li className="k-step">
-        <span className="k-step__n" aria-hidden>
-          1
-        </span>
-        <h3 className="k-step__title">Create a collection and agree who receives it</h3>
+        <div className="k-step__scene" aria-hidden>
+          <span className="k-step__person">
+            <Avatar name={o} size="sm" decorative /> <strong>{o}</strong> <span>Organizer</span>
+          </span>
+          <span className="k-step__person">
+            <Avatar name={r} size="sm" decorative /> <strong>{r}</strong>{' '}
+            <StatusBadge tone="success">Accepted</StatusBadge>
+          </span>
+        </div>
+        <h3 className="k-step__title">
+          <span aria-hidden>1. </span>Agree who it is for
+        </h3>
         <p className="k-step__text">
-          {data.organizer} sets the occasion, the closing date and how people contribute, and names{' '}
-          {r} as the recipient. {r} accepts on their own phone before the collection opens.
+          {o} sets up the collection and names {r}, who accepts before anyone can pay in. Ask for a
+          fixed amount, a minimum, or whatever people choose to give.
         </p>
         {detail && (
           <p className="k-step__text">
-            Acceptance confirms that {r} controls the receiving account. It does not verify legal
-            identity. Once the collection opens, the recipient and the rules are locked.
+            {r} accepts on their own phone, and {o} confirms a check code. That shows {r} controls
+            the account that will be paid. It does not verify legal identity.
           </p>
         )}
-        <div className="k-step__ui" aria-hidden>
-          <span className="k-step__person">
-            <Avatar name={r} size="sm" decorative />
-            <span>
-              <strong>{r}</strong>
-              <span className="k-step__meta">Recipient</span>
-            </span>
-          </span>
-          <StatusBadge tone="success">Accepted</StatusBadge>
-        </div>
       </li>
       <li className="k-step">
-        <span className="k-step__n" aria-hidden>
-          2
-        </span>
-        <h3 className="k-step__title">Share one link and watch contributions arrive</h3>
+        <div className="k-step__scene k-step__scene--pot" aria-hidden>
+          <span className="k-step__pot">
+            <Lock size={14} /> {data.title}
+          </span>
+          <strong className="k-step__total k-num">{NGN}</strong>
+          <span className="k-num">
+            {GBP} · {USD} · {EUR}
+          </span>
+        </div>
+        <h3 className="k-step__title">
+          <span aria-hidden>2. </span>Share one link
+        </h3>
         <p className="k-step__text">
-          Post the link in your group chat. People see what the collection is for before they join.
-          Each payment is matched to the right person automatically.
+          Everyone sees the same total, and each payment is matched to the right person
+          automatically. Family abroad can read it in pounds, dollars or euros.
         </p>
         {detail && (
           <p className="k-step__text">
@@ -89,150 +170,121 @@ export function HowSteps({ data, detail = false }: { data: HomeData; detail?: bo
             received each payment without anyone posting a screenshot.
           </p>
         )}
-        <div className="k-step__ui k-step__ui--stack" aria-hidden>
-          <span className="k-step__link">
-            <Link2 size={16} /> /c/demo-wedding
-          </span>
-          <ProgressBar
-            bps={progressBps(data.facts)}
-            label="Reached the minimum"
-            valueText={`${data.meeting} people`}
-          />
-          <span className="k-step__meta k-num">{contributedText(data.contributors)}</span>
-        </div>
       </li>
       <li className="k-step">
-        <span className="k-step__n" aria-hidden>
-          3
-        </span>
+        <div className="k-step__scene" aria-hidden>
+          <span className="k-step__person">
+            <Avatar name={r} size="sm" decorative /> <strong>{r}</strong>{' '}
+            <span className="k-step__ok">
+              <Check size={16} /> Receives it
+            </span>
+          </span>
+          <span className="k-step__person k-step__person--no">
+            <Avatar name={o} size="sm" decorative /> <strong>{o}</strong>{' '}
+            <span>
+              <X size={16} /> Cannot be paid
+            </span>
+          </span>
+        </div>
         <h3 className="k-step__title">
-          Send the money to {r}, and only {r}
+          <span aria-hidden>3. </span>Send it to {r}
         </h3>
         <p className="k-step__text">
-          When it is time, the collected funds go to the agreed recipient. There is no option to
-          send them anywhere else.
+          The collection itself holds the money, not {o}, and it can only ever pay {r}. A contract
+          on the Stellar network enforces that, so not even Keo can change it.
         </p>
         {detail && (
           <p className="k-step__text">
             Payments that arrive later stay in the collection and can be sent on to {r} afterwards.
           </p>
         )}
-        <div className="k-step__ui" aria-hidden>
-          <span className="k-step__send">
-            <Send size={16} /> Send funds to {r}
-          </span>
-          <span className="k-step__meta">
-            <Lock size={13} /> Only {r}
-          </span>
-        </div>
       </li>
     </ol>
   );
 }
 
-/** Who does what, and the one route the money can take. Consistent with D04. */
-export function RecipientProtection({ data }: { data: HomeData }) {
+/** What is locked and who can send the money, for How it works. Consistent with D04. */
+export function PayoutRules({ data }: { data: HomeData }) {
   const { organizer: o, recipient: r } = data;
   return (
-    <div className="k-protect">
-      <div
-        className="k-protect__flow"
-        role="img"
-        aria-label={`${o} organizes. The collection is set up for ${r}. The money can go only to ${r}; it cannot be redirected to ${o}.`}
-      >
-        <div className="k-protect__node">
-          <Avatar name={o} decorative />
-          <strong>{o}</strong>
-          <span>Organizes</span>
+    <div className="k-rules">
+      <dl>
+        <div>
+          <dt>Once the collection opens</dt>
+          <dd>
+            The recipient, the closing date and the contribution rule are locked. Nobody can change
+            them, including {o}.
+          </dd>
         </div>
-        <span className="k-protect__arrow">
-          <ArrowRight className="k-protect__h" size={20} />
-          <ArrowDown className="k-protect__v" size={20} />
-        </span>
-        <div className="k-protect__node k-protect__node--pot">
-          <Lock size={18} />
-          <strong>{data.title}</strong>
-          <span>Locked to {r}</span>
+        <div>
+          <dt>Before the closing date</dt>
+          <dd>Only {o} can send the first payout.</dd>
         </div>
-        <span className="k-protect__arrow k-protect__arrow--ok">
-          <ArrowRight className="k-protect__h" size={20} />
-          <ArrowDown className="k-protect__v" size={20} />
-        </span>
-        <div className="k-protect__node k-protect__node--ok">
-          <Avatar name={r} decorative />
-          <strong>{r}</strong>
-          <span>
-            <Check size={14} /> Receives
-          </span>
+        <div>
+          <dt>After the first payout or the closing date</dt>
+          <dd>
+            Anyone can send what is left, so late money does not wait for one person. It still goes
+            to {r}.
+          </dd>
         </div>
-        <div className="k-protect__blocked">
-          <X size={16} /> Back to {o}: not possible
-        </div>
-      </div>
-      <ul className="k-protect__points">
-        <li>
-          <strong>{o} organizes the collection.</strong> {o} sets it up and shares the link.
-        </li>
-        <li>
-          <strong>{r} agrees to receive it.</strong> {r} accepts before anyone can contribute.
-        </li>
-        <li>
-          <strong>The collection is set up for {r}.</strong> The recipient is fixed when it opens
-          and cannot be changed.
-        </li>
-        <li>
-          <strong>{o} cannot redirect the funds to herself.</strong> Whoever sends a payout, the
-          money can only go to {r}.
-        </li>
-      </ul>
-      <p className="k-protect__fine">
-        <strong>Who can send the money.</strong> Before the closing date, only {o} can send the
-        first payout to {r}. After the first payout or the closing date, anyone can send the
-        remaining contributions to {r}. Only a successful payout of more than zero unlocks that:
-        sending with nothing collected, or a failed payout, unlocks nothing.
-      </p>
-      <p className="k-protect__fine">
-        Keo is a test version: this describes how the contract on the Stellar test network behaves,
-        not a guarantee, insurance or a regulated service.
+      </dl>
+      <p>
+        Only a successful payout of more than zero opens sending to everyone early: sending with
+        nothing collected, or a payout that fails, changes nothing. This is how the contract behaves
+        on the Stellar test network. It is not a guarantee, insurance or a regulated service.
       </p>
     </div>
   );
 }
 
-const USES: { icon: typeof Gem; title: string; text: string }[] = [
-  { icon: Gem, title: 'Weddings', text: 'One link for the whole family, at home and abroad.' },
-  { icon: Cake, title: 'Birthdays', text: 'A surprise gift without one person chasing everyone.' },
-  {
-    icon: House,
-    title: 'Family support',
-    text: 'Rent, school fees or a hard month, shared openly.',
-  },
-  { icon: Hammer, title: 'Community projects', text: 'A borehole, a hall repair, a street light.' },
-  {
-    icon: Stethoscope,
-    title: 'Medical support',
-    text: 'Bills gathered quickly, paid to the right person.',
-  },
-  {
-    icon: Gift,
-    title: 'Group gifts',
-    text: 'A send-off for a colleague or a thank-you for a teacher.',
-  },
+const USES: { title: string; text: string }[] = [
+  { title: 'Weddings', text: 'One link for the whole family, at home and abroad.' },
+  { title: 'Birthdays', text: 'One gift from everyone, without the chasing.' },
+  { title: 'Family support', text: 'Rent, school fees or a hard month, shared openly.' },
+  { title: 'Medical bills', text: 'Help gathered quickly, in the open.' },
+  { title: 'Community projects', text: 'A borehole, a hall repair, a street light.' },
+  { title: 'Group gifts', text: 'A send-off for a colleague, a thank-you for a teacher.' },
 ];
 
 export function UseCases() {
   return (
     <ul className="k-uses">
-      {USES.map(({ icon: Icon, title, text }) => (
-        <li key={title} className="k-uses__item">
-          <Icon aria-hidden size={22} className="k-uses__icon" />
-          <span>
-            <strong>{title}</strong>
-            <span className="k-uses__text">{text}</span>
-          </span>
+      {USES.map(({ title, text }) => (
+        <li key={title}>
+          <strong>{title}</strong>
+          <span>{text}</span>
         </li>
       ))}
     </ul>
+  );
+}
+
+const NAMES: { word: string; language: string; lang: string }[] = [
+  { word: 'Kyauta', language: 'Hausa', lang: 'ha' },
+  { word: 'Ẹ̀bùn', language: 'Yorùbá', lang: 'yo' },
+  { word: 'Onyinye', language: 'Igbo', lang: 'ig' },
+];
+
+/** Where the name comes from (docs/product.md). The three initials carry the gold. */
+export function NameStory() {
+  return (
+    <section className="k-origin k-on-brand" aria-labelledby="origin-title">
+      <div className="k-container">
+        <h2 id="origin-title">Three languages. One shared idea.</h2>
+        <p>
+          These are the words for gift in Hausa, Yorùbá and Igbo. Keo begins with all three. Say it
+          KEH-oh.
+        </p>
+        <dl>
+          {NAMES.map((n) => (
+            <div key={n.word}>
+              <dt lang={n.lang}>{n.word}</dt>
+              <dd>{n.language}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
   );
 }
 
@@ -274,27 +326,21 @@ export function FaqList({
   );
 }
 
+/** The last thing on each public page: one button, to the hands-on run. */
 export function FinalCta() {
   return (
-    <section className="k-mk-cta k-on-brand" aria-labelledby="cta-title">
-      <div className="k-container k-mk-cta__inner">
-        <div>
-          <h2 id="cta-title" className="k-mk-cta__title">
-            See a collection from every side.
-          </h2>
-          <p className="k-mk-cta__lead">
-            Open Nafiu&apos;s wedding as Dorcas the organizer, Nafiu the recipient, Yusuf a
-            contributor, or a visitor with a link. Demo data only; nothing is sent.
-          </p>
-        </div>
-        <div className="k-row">
-          <LinkButton href="/demo" iconEnd={ArrowRight} className="k-btn--on-brand">
-            Compare the views
-          </LinkButton>
-          <Link href="/how-it-works" className="k-mk-cta__link">
-            How it works
-          </Link>
-        </div>
+    <section className="k-mk-cta" aria-labelledby="cta-title">
+      <div className="k-container">
+        <h2 id="cta-title" className="k-mk-title">
+          Run a birthday collection from start to finish.
+        </h2>
+        <p className="k-mk-lead">
+          Play the organizer, the recipient and the friends paying in. It is simulated in your
+          browser, so nothing is sent.
+        </p>
+        <LinkButton href="/start" iconEnd={ArrowRight}>
+          Try the demo
+        </LinkButton>
       </div>
     </section>
   );

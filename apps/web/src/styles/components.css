@@ -844,22 +844,26 @@
   justify-content: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
-  background: var(--palette-amber-100);
-  color: #5c3c06;
+  background: var(--color-surface-brand);
+  color: var(--color-text-on-brand);
   font-size: var(--text-xs);
   line-height: 1.4;
   text-align: left;
-  border-bottom: 1px solid #f1dcb4;
+}
+/* One line on a phone; the footer names the network. */
+@media (max-width: 479px) {
+  .k-testnet__where {
+    display: none;
+  }
 }
 .k-demo-label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 2px var(--space-2);
-  border: 1px dashed #c9933a;
+  border: 1px dashed var(--color-border-control);
   border-radius: var(--radius-sm);
-  color: #5c3c06;
-  background: var(--palette-amber-100);
+  color: var(--color-text);
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
   white-space: nowrap;

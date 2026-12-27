@@ -70,7 +70,7 @@ export function PublicHeader({ pathname, framed = false }: { pathname: string; f
             <LinkButton
               href={DEMO.href}
               size="sm"
-              className="k-pubhead__create"
+              variant="secondary"
               aria-label={DEMO.label}
               aria-current={isActive(pathname, DEMO) ? 'page' : undefined}
             >
@@ -110,9 +110,6 @@ export function PublicHeader({ pathname, framed = false }: { pathname: string; f
             </li>
           ))}
         </ul>
-        <LinkButton href={DEMO.href} block onClick={() => setOpen(false)}>
-          {DEMO.label}
-        </LinkButton>
       </nav>
     </div>
   );
