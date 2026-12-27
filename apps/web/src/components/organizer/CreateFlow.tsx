@@ -1208,7 +1208,14 @@ function StepContributions({
                       type === 'fixed'
                         ? 'Expected total'
                         : 'Expected if everyone gives the minimum',
-                    detail: `${formatMinor(eco.expectedTotalMinor, currency)} (${members} × ${formatMinor(eco.enteredMinor, currency)})`,
+                    detail: (
+                      <>
+                        {formatMinor(eco.expectedTotalMinor, currency)}
+                        <span className="k-summary__sub">
+                          {members} × {formatMinor(eco.enteredMinor, currency)}
+                        </span>
+                      </>
+                    ),
                     emphasis: true,
                   },
                   {

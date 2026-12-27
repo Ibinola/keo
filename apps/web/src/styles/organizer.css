@@ -422,9 +422,10 @@ button.k-create-progress__btn {
   border: 1.5px solid var(--color-brand);
   border-radius: var(--radius-md);
 }
+/* The name keeps room for a long word; a long amount wraps before "test USDC", not inside it. */
 .k-person {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(7.25rem, 1fr) minmax(0, auto);
   gap: var(--space-1) var(--space-3);
   align-items: start;
 }
@@ -438,6 +439,14 @@ button.k-create-progress__btn {
 }
 .k-person .k-badge {
   justify-self: start;
+}
+@media (max-width: 359px) {
+  .k-person {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .k-person__money {
+    text-align: left;
+  }
 }
 
 @media print {

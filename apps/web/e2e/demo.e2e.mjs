@@ -75,6 +75,24 @@ async function journey(demo) {
     page.on('pageerror', (e) => errors.push(e.message));
     let shots = 0;
     let changed = ''; // the collection whose organizer changed their mind
+    /** Amounts a line break cuts in two, such as "98,765,432." above "50". */
+    const splitAmounts = () =>
+      page.evaluate(() => {
+        const split = [];
+        const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) {
+          const text = texts.currentNode;
+          if (!text.parentElement.offsetParent) continue;
+          for (const m of text.data.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?/g)) {
+            const range = document.createRange();
+            range.setStart(text, m.index);
+            range.setEnd(text, m.index + m[0].length);
+            const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+            if (lines.size > 1) split.push(m[0]);
+          }
+        }
+        return split;
+      });
     const shot = async (name) => {
       for (const width of [320, 375]) {
         await page.setViewportSize({ width, height: 812 });
@@ -82,6 +100,7 @@ async function journey(demo) {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         assert.ok(over <= 0, `${name} scrolls sideways at ${width} by ${over}`);
+        assert.deepEqual(await splitAmounts(), [], `${name} splits an amount at ${width}`);
       }
       if (SHOTS)
         await page.screenshot({
@@ -356,6 +375,60 @@ async function journey(demo) {
         await page.goto('/start');
       },
     );
+
+    await step('very large amounts and long names stay whole on a narrow phone', async () => {
+      await button('Start the birthday collection').click();
+      await page.waitForURL(/\/create\?draft=/);
+      const url = new URL(page.url());
+      url.searchParams.set('step', '2');
+      await page.goto(url.href);
+      await page.locator('[name="amount"]').fill('98765432.50');
+      await page.locator('[name="goal"]').fill('987654321');
+      await shot('large-amounts');
+      await button('Continue').click();
+      await page.waitForURL(/step=3/);
+      const long = 'Oluwa'.repeat(12); // one word, as long as a name may be
+      await page.locator('[name="recipientName"]').fill(long);
+      await button('Continue').click();
+      await page.waitForURL(/step=4/);
+      await shot('large-review');
+      await page.getByRole('checkbox').check();
+      await page.locator('form button[type="submit"]').click();
+      await page.waitForURL(/\/collections\//);
+      await guide.getByRole('link', { name: `Switch to ${long}` }).waitFor();
+      await shot('large-invited');
+      await guide.getByRole('link', { name: `Switch to ${long}` }).click();
+      await page.waitForURL(/\/invite\//);
+      await page.getByRole('checkbox').check();
+      await button('Accept and receive').click();
+      await button('Simulate the network confirming').click();
+      await page.getByText('You accepted. You are the recipient.').waitFor();
+      await be('Dorcas');
+      await button(/^Get the code from/).click();
+      await button('Confirm code').click();
+      await button('Open the collection').click();
+      await page.getByText('In the collection now').waitFor();
+      await be('Contributor');
+      await page.waitForURL(/\/c\/new-/);
+      await page.getByRole('link', { name: 'Contribute', exact: true }).click();
+      await page.waitForURL(/\/pay/);
+      await page.getByLabel(/name/i).fill('Oluwatobiloba Nwachukwu-Bamgbose');
+      await page.locator('form button[type="submit"]').click();
+      await page.getByLabel('Amount in NGN').fill('99999999.99');
+      await button('Review').click();
+      await button('Confirm contribution').waitFor();
+      await shot('large-confirm');
+      await button('Confirm contribution').click();
+      await page
+        .getByRole('link', { name: /receipt/i })
+        .first()
+        .waitFor();
+      await be('Dorcas');
+      await button('Let Tunde pay').click();
+      await contributed(2);
+      await shot('large-balance');
+      await page.goto('/start');
+    });
 
     await step('evidence: eight recorded steps, each with its own hash', async () => {
       await page.getByRole('link', { name: 'Explore the transactions' }).click();

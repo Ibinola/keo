@@ -59,6 +59,7 @@
 }
 .k-hero > .k-container {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-10);
 }
 .k-hero__copy {
@@ -175,6 +176,13 @@
   display: grid;
   gap: var(--space-3);
   margin: 0;
+}
+/* Columns that may shrink, so large text wraps instead of pushing the page sideways. */
+.k-compare,
+.k-compare__board,
+.k-compare dl,
+.k-compare__pair {
+  grid-template-columns: minmax(0, 1fr);
 }
 .k-compare__board {
   position: relative;
@@ -434,10 +442,12 @@
 /* ---------- Contribution types ---------- */
 .k-types {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 .k-types__panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   padding: var(--space-5);
   border-radius: var(--radius-lg);
@@ -596,6 +606,7 @@
 }
 .k-mk-hero__split {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
 }
 @media (min-width: 900px) {
@@ -982,6 +993,7 @@
 /* Sits on the page like a strip of its own, so it is not mistaken for part of the app. */
 .k-practice {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin-bottom: var(--space-4);
   padding: var(--space-3) var(--space-4) var(--space-4);
@@ -1021,17 +1033,22 @@
   font-weight: var(--weight-bold);
 }
 .k-practice__people {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
+/* Equal widths, unless a long name needs more: a name is not split if it fits. */
+.k-practice__people li {
+  flex: 1 1 4rem;
+  max-width: 100%;
+}
 .k-practice__person {
-  display: grid;
-  align-content: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   height: 100%;
   min-height: 52px;
   padding: var(--space-1) var(--space-2);
@@ -1045,8 +1062,7 @@
   text-decoration: none;
 }
 .k-practice__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 .k-practice__role {
   color: var(--color-text-muted);
@@ -1084,8 +1100,8 @@
   min-height: var(--target-min);
 }
 @media (min-width: 700px) {
-  .k-practice__people {
-    justify-content: start;
-    grid-auto-columns: minmax(8rem, auto);
+  .k-practice__people li {
+    flex: 0 1 auto;
+    min-width: 8rem;
   }
 }

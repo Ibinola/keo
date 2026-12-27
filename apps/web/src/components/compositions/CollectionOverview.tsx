@@ -79,7 +79,14 @@ export function CollectionOverview({
                   ? [
                       {
                         term: 'Expected if everyone gives the minimum',
-                        detail: `${data.baselineEstimates[currency]} (${data.expected} × ${data.minimumEstimates[currency]})`,
+                        detail: (
+                          <>
+                            {data.baselineEstimates[currency]}
+                            <span className="k-summary__sub">
+                              {data.expected} × {data.minimumEstimates[currency]}
+                            </span>
+                          </>
+                        ),
                       },
                     ]
                   : []),
