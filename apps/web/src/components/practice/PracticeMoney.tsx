@@ -3,7 +3,6 @@
 // The simulated balance and payout, for whoever is looking. The rule that decides who may send is
 // the shared mirror of the contract's; the payout itself is a change in this browser only.
 import { useState } from 'react';
-import { countOfExpected } from '@keo/shared';
 import { CalendarClock, HandCoins, Send } from 'lucide-react';
 import { newAttemptId, updatePart } from '../../lib/participation-store';
 import {
@@ -68,10 +67,8 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
         items={[
           { term: 'Paid in so far', detail: settle(acc.collectedBase) },
           { term: `Sent to ${to}`, detail: settle(acc.releasedBase) },
-          {
-            term: 'People who paid',
-            detail: countOfExpected(acc.contributorCount, ctx.terms.expectedMembers),
-          },
+          { term: 'People who contributed', detail: String(acc.contributorCount) },
+          { term: 'Contributors expected', detail: String(ctx.terms.expectedMembers) },
         ]}
       />
       {notice && (

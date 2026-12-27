@@ -46,9 +46,7 @@ function Contributors({ c, closed }: { c: AccountCollectionDetail; closed: boole
     <Card className="k-stack">
       <div className="k-row k-between">
         <h2>Contributors</h2>
-        <span className="k-small k-muted">
-          {acc.registeredMembers} joined, {c.expectedMembers} expected
-        </span>
+        <span className="k-small k-muted">{acc.registeredMembers} joined</span>
       </div>
       {acc.memberPaymentCount > 0 && (
         <p className="k-small k-num">

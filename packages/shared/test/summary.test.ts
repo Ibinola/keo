@@ -4,8 +4,6 @@ import assert from 'node:assert/strict';
 import {
   CIRCLE_TESTNET_USDC,
   computeAccounting,
-  contributedText,
-  countOfExpected,
   sep11,
   whatsappSummary,
   type CollectionType,
@@ -77,10 +75,11 @@ test('fixed: repeat payments count once per person, a part payment is counted, n
   assert.equal(
     text,
     `*Aso ebi*
-2 members have contributed so far, out of 4 expected.
-1 member has paid in full.
-1 member has paid part.
+2 people have contributed so far.
+1 person has paid in full.
+1 person has paid part.
 Joined and still to pay: Benard, Halima.
+4 contributors expected.
 
 Total collected: 2.50 test USDC.
 Already sent to Nafiu: 2.00 test USDC.
@@ -89,31 +88,55 @@ ${FOOT}`,
   assert.ok(!text.includes('0.50') && !text.includes('1.50'), 'no individual amount');
 });
 
-test('more people than expected is said in words, never as "3 of 2" (F01)', () => {
+test('the expected number is its own line, whether fewer, exactly as many or more paid (D78)', () => {
   const all: [string, bigint][] = [
     ['1', 2n * U],
     ['2', 2n * U],
     ['3', 2n * U],
   ];
-  const line = (expected: number) =>
-    summary('fixed', all, {}, { expected }).split('\n').slice(1, 3);
-  assert.deepEqual(line(4), [
-    '3 members have contributed so far, out of 4 expected.',
-    '3 members have paid in full.',
+  for (const type of ['fixed', 'minimum', 'flexible'] as const)
+    for (const expected of [2, 3, 4]) {
+      const text = summary(type, all, {}, { expected });
+      assert.match(text, /^3 people have contributed so far\.$/m);
+      assert.match(text, new RegExp(`^${expected} contributors expected\\.$`, 'm'));
+      assert.ok(!/\d+ of \d+|out of|more than expected|everyone/i.test(text), text);
+    }
+  assert.match(summary('fixed', all, {}, { expected: 1 }), /^1 contributor expected\.$/m);
+});
+
+test('as many paid as expected, and somebody who joined has not: nothing says all is paid (D78)', () => {
+  const paid: [string, bigint][] = [
+    ['1', 2n * U],
+    ['2', U],
+    ['3', 2n * U],
+  ];
+  const names = ['Yusuf', 'Benard', 'Halima', 'Hauwa'];
+  const lines = (type: CollectionType, over: Partial<SummaryInput> = {}) =>
+    summary(type, paid, over, { expected: 3, names }).split('\n').slice(1, 6);
+  assert.deepEqual(lines('fixed'), [
+    '3 people have contributed so far.',
+    '2 people have paid in full.',
+    '1 person has paid part.',
+    'Joined and still to pay: Benard, Hauwa.',
+    '3 contributors expected.',
   ]);
-  assert.equal(line(3)[0], '3 members have contributed so far, out of 3 expected.');
-  assert.deepEqual(line(2), [
-    '3 members have contributed so far, 1 more than expected.',
-    '3 members have paid in full.',
+  // Minimum and Flexible: no name, and nothing that points at whoever joined and gave nothing.
+  assert.deepEqual(lines('minimum').slice(0, 4), [
+    '3 people have contributed so far.',
+    '2 people have reached the minimum.',
+    '3 contributors expected.',
+    '',
   ]);
-  assert.deepEqual(
-    [countOfExpected(1, 2), countOfExpected(2, 2), countOfExpected(3, 2)],
-    ['1 of 2', '2 of 2', '3, 1 more than expected'],
-  );
-  assert.deepEqual(
-    [contributedText(1, 2), contributedText(2, 2), contributedText(3, 2)],
-    ['1 of 2 contributed', '2 of 2 contributed', '3 contributed, 1 more than expected'],
-  );
+  assert.deepEqual(lines('flexible').slice(0, 3), [
+    '3 people have contributed so far.',
+    '3 contributors expected.',
+    '',
+  ]);
+  for (const type of ['minimum', 'flexible'] as const) {
+    const text = summary(type, paid, {}, { expected: 3, names });
+    for (const n of names) assert.ok(!text.includes(n), text);
+    assert.ok(!/joined|still to pay|\b4\b/i.test(text), text);
+  }
 });
 
 test('minimum: counts and totals, no names, no individual amount', () => {
@@ -128,8 +151,9 @@ test('minimum: counts and totals, no names, no individual amount', () => {
       { goal: 10n * U },
     ),
     `*Aso ebi*
-2 members have contributed so far, out of 4 expected.
-1 member has reached the minimum.
+2 people have contributed so far.
+1 person has reached the minimum.
+4 contributors expected.
 
 Total collected: 3.25 test USDC.
 Goal: 10.00 test USDC (a target, not a requirement).
@@ -144,7 +168,8 @@ test('flexible: counts and totals only', () => {
       ['2', 1n],
     ]),
     `*Aso ebi*
-2 members have contributed so far, out of 4 expected.
+2 people have contributed so far.
+4 contributors expected.
 
 Total collected: 3.0000001 test USDC.
 ${FOOT}`,
@@ -154,8 +179,8 @@ ${FOOT}`,
 test('one contributor to a Minimum or Flexible collection: no figure gives their amount away', () => {
   for (const type of ['minimum', 'flexible'] as const) {
     const text = summary(type, [['1', 37n * U]], {}, { released: 37n * U });
-    assert.match(text, /^1 member has contributed so far, out of 4 expected\.$/m);
-    assert.match(text, /The total is not shown while only one member has contributed/);
+    assert.match(text, /^1 person has contributed so far\.$/m);
+    assert.match(text, /The total is not shown while only one person has contributed/);
     assert.ok(!/37|₦|Already sent|Total collected/.test(text), text);
   }
   // Fixed asks everyone for the same known amount, so its total stays.
@@ -163,15 +188,15 @@ test('one contributor to a Minimum or Flexible collection: no figure gives their
 });
 
 test('empty, closed, stale and uncredited money are each said plainly', () => {
-  assert.match(summary('flexible', []), /^No contributions yet\. 4 members expected\.$/m);
+  assert.match(summary('flexible', []), /^No contributions yet\.\n4 contributors expected\.$/m);
   const closed = summary('fixed', [], { closed: true });
-  assert.match(closed, /^Nobody contributed\. 4 members expected\.$/m);
+  assert.match(closed, /^Nobody contributed\.\n4 contributors expected\.$/m);
   assert.match(closed, /^Collection closed: /m);
   assert.ok(!closed.includes('still to pay'), 'nobody is chased after closing');
   assert.match(summary('minimum', [], { stale: true }), /WAT\. Newer payments may be missing\.$/m);
   // Money nobody can be credited with is in the total, as on the page, and names no one.
   const loose = summary('flexible', [[null, U]]);
-  assert.match(loose, /^0 members have contributed so far/m);
+  assert.match(loose, /^0 people have contributed so far\.$/m);
   assert.match(loose, /Total collected: 1\.00 test USDC/);
 });
 
@@ -186,9 +211,10 @@ test('paused: says so and chases nobody; resumed is as before; closed wins (F15)
   assert.equal(
     summary('fixed', pays, { paused: true }),
     `*Aso ebi*
-2 members have contributed so far, out of 4 expected.
-1 member has paid in full.
-1 member has paid part.
+2 people have contributed so far.
+1 person has paid in full.
+1 person has paid part.
+4 contributors expected.
 Contributions through Keo are paused for now. People can still join.
 
 Total collected: 2.50 test USDC.
@@ -204,7 +230,7 @@ ${FOOT}`,
     );
     const alone = summary(type, [['1', 37n * U]], { paused: true, stale: true });
     assert.match(alone, line);
-    assert.match(alone, /The total is not shown while only one member has contributed/);
+    assert.match(alone, /The total is not shown while only one person has contributed/);
     assert.match(alone, /Newer payments may be missing\.$/m);
     assert.ok(!alone.includes('37'), alone);
   }
@@ -228,10 +254,7 @@ test('titles and names cannot carry links, addresses, hashes, ids or formatting'
   for (const bad of [POT, uuid, hash, 'http', 'evil', '/c/', '/invite', '\u202e'])
     assert.ok(!text.includes(bad), `${bad} in ${text}`);
   assert.ok(text.startsWith('*Party [removed] [removed]*\n'), text);
-  assert.match(
-    text,
-    /pay: Ada \[removed\], \[removed\], Bola \[removed\], \[removed\], a member\./,
-  );
+  assert.match(text, /pay: Ada \[removed\], \[removed\], Bola \[removed\], \[removed\], someone\./);
   assert.match(
     summary('fixed', [], { title: "Dr. Ngozi's 60th & Adé's send-off 🎉 24/7" }),
     /^\*Dr\. Ngozi's 60th & Adé's send-off 🎉 24\/7\*$/m,

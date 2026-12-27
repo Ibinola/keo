@@ -641,26 +641,35 @@
   background: var(--color-brand);
   transition: width var(--duration-slow) var(--ease-standard);
 }
-.k-progress--accent .k-progress__fill {
-  background: var(--color-accent);
-}
 .k-progress--neutral .k-progress__fill {
   background: var(--color-text-muted);
 }
-.k-progress-summary {
-  display: grid;
-  gap: var(--space-4);
-}
-.k-progress-summary__item {
+/* Who contributed, who did what was asked, who joined and how many were expected (D78). */
+.k-people {
   display: grid;
   gap: var(--space-2);
 }
-.k-progress-summary__label {
+.k-people__lead {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+.k-people dl {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
   font-size: var(--text-sm);
+}
+.k-people dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+.k-people dt {
   color: var(--color-text-muted);
 }
-.k-progress-summary__value {
-  font-size: var(--text-sm);
+.k-people dd {
+  margin: 0;
   font-weight: var(--weight-semibold);
 }
 

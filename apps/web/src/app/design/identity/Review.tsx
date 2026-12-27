@@ -213,9 +213,7 @@ function Product({
       <h2>{data.collected.estimates.NGN}</h2>
       <small>Estimated value · {data.collected.exact}</small>
       <progress max={data.expected} value={data.meeting} />
-      <p>
-        {data.meeting} of {data.expected} reached the minimum
-      </p>
+      <p>{data.meeting} people reached the minimum</p>
     </div>
   );
   return (

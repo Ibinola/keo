@@ -7,8 +7,8 @@ import { ArrowRight, Check, Lock, MessageCircle } from 'lucide-react';
 import { DISPLAY_CURRENCIES, type CollectionType, type DisplayCurrency } from '@keo/shared';
 import type { HomeData } from '../../lib/home';
 import { Segmented } from '../ui/Choice';
-import { Avatar, ProgressBar, StatusBadge } from '../ui/Display';
-import { DemoLabel } from '../ui/Keo';
+import { Avatar, StatusBadge } from '../ui/Display';
+import { ContributionProgress, DemoLabel } from '../ui/Keo';
 import { EstimatedAmount } from '../ui/Money';
 
 const CURRENCY_OPTIONS = DISPLAY_CURRENCIES.map((c) => ({ value: c, label: c }));
@@ -46,17 +46,7 @@ export function HeroDemo({ data }: { data: HomeData }) {
           />
         </div>
         <div className="k-hero-demo__progress">
-          <div className="k-row k-between k-small">
-            <span>Reached the minimum</span>
-            <span className="k-num">
-              <strong>{data.meeting}</strong> of {data.expected}
-            </span>
-          </div>
-          <ProgressBar
-            bps={data.ruleCompletionBps}
-            label="People who reached the minimum"
-            valueText={`${data.meeting} of ${data.expected}, ${data.ruleCompletion}`}
-          />
+          <ContributionProgress facts={data.facts} />
         </div>
         <div>
           <h3 className="k-hero-demo__feed-title">Latest contributions</h3>
@@ -138,10 +128,8 @@ export function ChatCompare({ data }: { data: HomeData }) {
               <div className="k-answers__row">
                 <dt>“Has everyone paid?”</dt>
                 <dd>
-                  <strong className="k-num">
-                    {data.meeting} of {data.expected}
-                  </strong>{' '}
-                  reached the minimum · {data.contributors} people contributed
+                  Not yet. <strong className="k-num">{data.contributors} people</strong> contributed
+                  and <span className="k-num">{data.meeting}</span> reached the minimum.
                 </dd>
               </div>
               {benard && (

@@ -97,6 +97,12 @@ async function journey(demo) {
         .getByText(who, { exact: true })
         .click();
     };
+    /** How many people the open page says have contributed: a count of its own (D78). */
+    const contributed = (n) =>
+      page
+        .locator('.k-summary__row', { hasText: 'People who contributed' })
+        .getByText(String(n), { exact: true })
+        .waitFor();
 
     await step('the demo ignores planted credentials and reports a local setup', async () => {
       const health = await (await fetch(`${BASE}/api/health`)).json();
@@ -185,15 +191,15 @@ async function journey(demo) {
         .waitFor();
       await shot('paid');
       await be('Dorcas');
-      await page.getByText('1 of 8', { exact: true }).waitFor();
+      await contributed(1);
       await page.getByText('Kemi').waitFor();
     });
 
     await step('friends pay, then the organizer sends the whole balance', async () => {
       await button('Let Tunde pay').click();
-      await page.getByText('2 of 8', { exact: true }).waitFor();
+      await contributed(2);
       await button('Let Amina pay').click();
-      await page.getByText('3 of 8', { exact: true }).waitFor();
+      await contributed(3);
       await shot('balance');
       await be('Amaka');
       await page.getByText('Only Dorcas can send the first payout for now').waitFor();

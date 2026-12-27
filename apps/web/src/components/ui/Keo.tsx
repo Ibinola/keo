@@ -3,8 +3,15 @@
 import type { ReactNode } from 'react';
 import { ChevronDown, FlaskConical, Hourglass, Lock } from 'lucide-react';
 import { KeoLogo } from '../brand/Logo';
-import { countOfExpected, type TxStatus } from '@keo/shared';
-import { txStatusView } from '../../lib/present';
+import {
+  contributedText,
+  expectedText,
+  notCompleted,
+  progressBps,
+  type ContributorFacts,
+  type TxStatus,
+} from '@keo/shared';
+import { RULE_WORDS, txStatusView } from '../../lib/present';
 import { ProgressBar, StatusBadge, SummaryList } from './Display';
 import { Spinner } from './States';
 
@@ -75,59 +82,54 @@ export function LockedTerms({
   );
 }
 
+/** One count with its own label. Never a ratio (D78). */
+function Fact({ term, n }: { term: string; n: number }) {
+  return (
+    <div>
+      <dt>{term}</dt>
+      <dd className="k-num">{n}</dd>
+    </div>
+  );
+}
+
 /**
- * Minimum-collection progress: minimum completion and participation are different measures and
- * are shown separately. A goal, if any, is informational and never required for release.
+ * How far along a collection is, as separate facts (D78): who contributed, who did what was asked,
+ * who joined and how many the organizer expected. The bar is full only when nobody who joined is
+ * left. A goal, if any, is informational and shown elsewhere.
  */
 export function ContributionProgress({
-  ruleLabel = 'Reached the minimum',
-  meeting,
-  contributors,
-  expected,
-  ruleCompletionBps,
-  ruleCompletion,
-  participationBps,
-  participation,
+  facts: f,
+  organizer = false,
 }: {
-  /** What the first bar counts, in the words of the collection type. */
-  ruleLabel?: string;
-  meeting: number;
-  contributors: number;
-  expected: number;
-  ruleCompletionBps: number;
-  ruleCompletion: string;
-  participationBps: number;
-  participation: string;
+  facts: ContributorFacts;
+  /** The organizer also sees how many who joined have not done what was asked. */
+  organizer?: boolean;
 }) {
+  const rule = RULE_WORDS[f.type];
+  const left = notCompleted(f);
+  const bar = (
+    <ProgressBar
+      bps={progressBps(f)}
+      label={rule?.done ?? 'People who contributed'}
+      valueText={`${f.completed ?? f.contributed} of the ${f.joined} who joined. ${expectedText(f.expected)}`}
+    />
+  );
   return (
-    <div className="k-progress-summary">
-      <div className="k-progress-summary__item">
-        <div className="k-row k-between">
-          <span className="k-progress-summary__label">{ruleLabel}</span>
-          <span className="k-progress-summary__value k-num">
-            {meeting > expected ? `${meeting} people` : countOfExpected(meeting, expected)}
-          </span>
-        </div>
-        <ProgressBar
-          bps={ruleCompletionBps}
-          label={ruleLabel}
-          valueText={`${meeting > expected ? `${meeting} members` : `${countOfExpected(meeting, expected)} members`}, ${ruleCompletion}`}
-        />
-      </div>
-      <div className="k-progress-summary__item">
-        <div className="k-row k-between">
-          <span className="k-progress-summary__label">People who contributed</span>
-          <span className="k-progress-summary__value k-num">
-            {countOfExpected(contributors, expected)}
-          </span>
-        </div>
-        <ProgressBar
-          bps={participationBps}
-          tone="accent"
-          label="People who contributed"
-          valueText={`${countOfExpected(contributors, expected)}, ${participation}`}
-        />
-      </div>
+    <div className="k-people">
+      <p className="k-people__lead k-num">{contributedText(f.contributed)}</p>
+      {rule && f.completed !== null && (
+        <dl>
+          <Fact term={rule.done} n={f.completed} />
+        </dl>
+      )}
+      {bar}
+      <dl>
+        <Fact term="Joined" n={f.joined} />
+        {organizer && rule && left !== null && left > 0 && (
+          <Fact term={`Joined, ${rule.left}`} n={left} />
+        )}
+        <Fact term="Contributors expected" n={f.expected} />
+      </dl>
     </div>
   );
 }

@@ -82,7 +82,7 @@ export function WeddingOrganizer() {
       </div>
       <p className="k-muted">Open for contributions. You organize this and also contributed.</p>
       <Card className="k-stack">
-        <Progress ctx={ctx} part={part} number={number} />
+        <Progress ctx={ctx} part={part} number={number} organizer />
         <div className="k-row">
           <LinkButton href="/demo?as=organizer" variant="secondary">
             Guided demo (fixed figures)

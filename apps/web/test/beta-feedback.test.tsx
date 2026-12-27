@@ -319,35 +319,71 @@ const text = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-test('three people where two were expected: words on the page, not "3 of 2" (F01, F07)', async () => {
+test('contributed, paid in full, joined and expected are separate facts (F01, F07, D78)', async () => {
   const g = await group({ type: 'fixed', amount: '3200', expectedMembers: '2' }, 'Ada', 'Bola');
-  await g.direct(1n, USDC);
-  await g.direct(1n, USDC);
-  const page = async (who: Person) =>
-    getAccountCollection(g.w.db, g.id, who.id).then((c) => ({
+  /** The people part of the page, as this account sees it, and how full its one bar is. */
+  const page = async (who: Person) => {
+    const c = await getAccountCollection(g.w.db, g.id, who.id);
+    const out = html(<CollectionProgress c={c} fx={null} />);
+    assert.ok(!/\d+ of (the )?2\b/.test(text(out)), 'never a count against the expected number');
+    return {
       c,
-      out: text(html(<CollectionProgress c={c} fx={null} />)),
-    }));
-  assert.match((await page(g.organizer)).out, /Paid the full amount 1 of 2 .* contributed 1 of 2/);
-  await g.direct(2n, 2n * USDC);
-  assert.match((await page(g.organizer)).out, /Paid the full amount 2 of 2 .* contributed 2 of 2/);
+      people: /\d+ (?:person|people) contributed.*/.exec(text(out))?.[0],
+      bar: Number(/aria-valuenow="(\d+)"/.exec(out)?.[1]),
+    };
+  };
+  const organizer = async () => {
+    const { people, bar } = await page(g.organizer);
+    return [people, bar];
+  };
+
+  // Fewer than expected have contributed: Ada in two goes, which is still one person.
+  await g.direct(1n, USDC);
+  await g.direct(1n, USDC);
+  assert.deepEqual(await organizer(), [
+    '1 person contributed Paid in full 1 Joined 2 Joined, still to pay in full 1 Contributors expected 2',
+    50,
+  ]);
+  // Exactly as many as expected, but Bola has paid only part.
+  await g.direct(2n, USDC);
+  assert.deepEqual(await organizer(), [
+    '2 people contributed Paid in full 1 Joined 2 Joined, still to pay in full 1 Contributors expected 2',
+    50,
+  ]);
+  await g.direct(2n, USDC);
+  assert.deepEqual(await organizer(), [
+    '2 people contributed Paid in full 2 Joined 2 Contributors expected 2',
+    100,
+  ]);
+  // As many paid as were expected, and Dorcas has now joined without paying: the bar is not full.
   await g.join(g.organizer);
+  assert.deepEqual(await organizer(), [
+    '2 people contributed Paid in full 2 Joined 3 Joined, still to pay in full 1 Contributors expected 2',
+    66,
+  ]);
+  // Everyone else sees the same counts, but not how many are left.
+  for (const who of [g.recipient, g.people[0]!]) {
+    const seen = await page(who);
+    assert.equal(
+      seen.people,
+      '2 people contributed Paid in full 2 Joined 3 Contributors expected 2',
+    );
+    assert.equal(seen.c.view.accounting, null);
+  }
+  // More than expected: nobody is turned away.
   await g.direct(3n, 2n * USDC);
-  const { c, out } = await page(g.organizer);
-  assert.match(out, /Paid the full amount 3 people .* contributed 3, 1 more than expected/);
-  assert.ok(
-    !/3 of 2/.test(html(<CollectionProgress c={c} fx={null} />)),
-    'nor for a screen reader',
-  );
+  assert.deepEqual(await organizer(), [
+    '3 people contributed Paid in full 3 Joined 3 Contributors expected 2',
+    100,
+  ]);
 
   // Payment counts are the organizer's: only their projection carries members at all.
+  const { c } = await page(g.organizer);
   const list = text(html(<ContributorList type="fixed" acc={c.view.accounting!} />));
   assert.match(
     list,
-    /Ada Member 1 2\.00 test USDC 2 payments Paid Bola Member 2 .* 1 payment Paid/,
+    /Ada Member 1 2\.00 test USDC 2 payments Paid Bola Member 2 .* 2 payments Paid Dorcas .* 1 payment Paid/,
   );
-  assert.equal((await page(g.recipient)).c.view.accounting, null);
-  assert.equal((await page(g.people[0]!)).c.view.accounting, null);
 });
 
 const HASH = (n: string) => n.repeat(64);

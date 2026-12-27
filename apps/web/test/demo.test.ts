@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { progressBps } from '@keo/shared';
 import { weddingDemo } from '../src/lib/demo';
 
 test('preview figures are the fixture figures computed by shared accounting', () => {
@@ -10,8 +11,14 @@ test('preview figures are the fixture figures computed by shared accounting', ()
   assert.equal(d.belowMinimum, 1);
   assert.equal(d.awaiting, 1);
   assert.equal(d.payments, 20);
-  assert.equal(d.ruleCompletion, '90%');
-  assert.equal(d.participation, '95%');
+  assert.deepEqual(d.facts, {
+    type: 'minimum',
+    expected: 20,
+    joined: 20,
+    contributed: 19,
+    completed: 18,
+  });
+  assert.equal(progressBps(d.facts), 9000);
   assert.equal(d.minimumEstimates.NGN, '₦2,000');
   const org = d.roles.organizer;
   assert.equal(org.collected, '33.75 test USDC');

@@ -17,6 +17,7 @@ import {
   Stethoscope,
   X,
 } from 'lucide-react';
+import { contributedText, progressBps } from '@keo/shared';
 import type { HomeData } from '../../lib/home';
 import { FAQ, type FaqItem } from '../../lib/faq';
 import { LinkButton } from '../ui/Button';
@@ -93,13 +94,11 @@ export function HowSteps({ data, detail = false }: { data: HomeData; detail?: bo
             <Link2 size={16} /> /c/demo-wedding
           </span>
           <ProgressBar
-            bps={data.ruleCompletionBps}
+            bps={progressBps(data.facts)}
             label="Reached the minimum"
-            valueText={`${data.meeting} of ${data.expected}`}
+            valueText={`${data.meeting} people`}
           />
-          <span className="k-step__meta k-num">
-            {data.meeting} of {data.expected} reached the minimum
-          </span>
+          <span className="k-step__meta k-num">{contributedText(data.contributors)}</span>
         </div>
       </li>
       <li className="k-step">

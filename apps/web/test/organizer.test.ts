@@ -227,7 +227,8 @@ test('I: a fresh active collection has its own link and zero progress', () => {
   };
   assert.equal(publicCode(d), 'new-abc123xyz');
   const s = summaryFromDraft(d);
-  assert.match(s.progress?.people ?? '', /^0 of 20/);
+  assert.equal(s.progress?.people, '0 people contributed');
+  assert.equal(s.progress?.expected, '20 contributors expected');
   assert.match(s.progress?.collected ?? '', /^₦0/);
   assert.equal(s.status.label, 'Active');
 });

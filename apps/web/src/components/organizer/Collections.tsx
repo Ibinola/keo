@@ -93,6 +93,8 @@ export function CollectionCard({ c }: { c: CollectionSummary }) {
           <span className="k-ccard__progress k-small k-num">
             {c.progress.collected && <strong>{c.progress.collected}</strong>}
             <span>{c.progress.people}</span>
+            {c.progress.expected && <span className="k-muted">{c.progress.expected}</span>}
+            {c.progress.left && <span>{c.progress.left}</span>}
           </span>
         )}
       </Link>

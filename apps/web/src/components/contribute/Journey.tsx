@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { KeoLogo } from '../brand/Logo';
 import { ArrowLeft, ArrowRight, Check, LogIn, RotateCcw, ShieldCheck } from 'lucide-react';
 import {
-  contributedText,
+  contributorFacts,
   CURRENCY_SYMBOL,
   formatMinor,
   KeoError,
@@ -56,7 +56,7 @@ import { memberStatusView, releaseRule } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { Segmented } from '../ui/Choice';
 import { DemoControls } from '../ui/DemoControls';
-import { Card, Notice, ProgressBar, StatusBadge, SummaryList } from '../ui/Display';
+import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { SelectField, TextField } from '../ui/Field';
 import { writeClipboard } from '../ui/Interactive';
 import { ContributionProgress, Disclosure, LockedTerms } from '../ui/Keo';
@@ -121,10 +121,13 @@ export function Progress({
   ctx,
   part,
   number,
+  organizer = false,
 }: {
   ctx: Ctx;
   part: Part;
   number: string | undefined;
+  /** The page belongs to the organizer, who may see how many are left. */
+  organizer?: boolean;
 }) {
   const acc = accountingFor(ctx, part);
   const joined = Boolean(number);
@@ -145,34 +148,11 @@ export function Progress({
         {a.transactionCount} {a.transactionCount === 1 ? 'payment' : 'payments'} so far · closes{' '}
         {closesText(ctx)}
       </p>
-      {view.role === 'contributor' && (
-        <>
-          {t.type === 'minimum' &&
-          acc.meetingRuleCount !== null &&
-          acc.ruleCompletionBps !== null ? (
-            <ContributionProgress
-              meeting={acc.meetingRuleCount}
-              contributors={acc.contributorCount}
-              expected={t.expectedMembers}
-              ruleCompletionBps={acc.ruleCompletionBps}
-              ruleCompletion={`${Math.trunc(acc.ruleCompletionBps / 100)}%`}
-              participationBps={acc.participationBps}
-              participation={`${Math.trunc(acc.participationBps / 100)}%`}
-            />
-          ) : (
-            <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
-              <p className="k-small k-num">
-                <strong>{contributedText(acc.contributorCount, t.expectedMembers)}</strong>
-              </p>
-              <ProgressBar
-                bps={acc.participationBps}
-                tone="accent"
-                label="People who contributed"
-                valueText={contributedText(acc.contributorCount, t.expectedMembers)}
-              />
-            </div>
-          )}
-        </>
+      {view.role !== 'public' && (
+        <ContributionProgress
+          facts={contributorFacts({ ...view.aggregate, expectedMembers: t.expectedMembers })}
+          organizer={organizer}
+        />
       )}
       {t.goalBase !== null && (
         <p className="k-small k-muted k-num">

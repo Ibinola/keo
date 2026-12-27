@@ -809,7 +809,7 @@ function StepDetails({ input, errors, update }: StepProps) {
         value={input.expectedMembers}
         onChange={(e) => update({ expectedMembers: e.target.value })}
         error={errors.expectedMembers}
-        hint="Used to plan and to show progress, for example 12 of 20 contributed. It does not stop anyone else from joining. If you plan to contribute too, include yourself in this number."
+        hint="A guess is fine. It never stops anyone else from joining. If you plan to contribute too, count yourself."
         required={false}
         aria-required="true"
         className="k-input--short"

@@ -443,12 +443,16 @@ await withCleanup(async (own) => {
     const context = await open('crowdOrganizer', onPhone);
     const page = await context.newPage();
     await settle(page, `/collections/${c.crowd.id}`);
-    await page.getByText('3, 1 more than expected').waitFor();
+    // Three contributed where two were expected: two facts, each with its own label (F01, D78).
+    const people = await page.locator('#overview .k-people').innerText();
+    assert.match(people, /^3 people contributed\s+Paid in full\s+3\s+Joined\s+3\s+/);
+    assert.match(people, /Contributors expected\s+2$/);
     await page.getByText('3 confirmed payments from 3 people').waitFor();
     assert.equal(await page.getByText('3 of 2').count(), 0);
     await page.getByRole('button', { name: 'Share progress' }).click();
     const text = await page.getByRole('region', { name: 'Message preview' }).innerText();
-    assert.match(text, /3 members have contributed so far, 1 more than expected\./);
+    assert.match(text, /^3 people have contributed so far\.$/m);
+    assert.match(text, /^2 contributors expected\.$/m);
     assert.ok(!/confirmed payment|Tayo|Efe|Musa/.test(text), text);
     assert.ok(
       await page
@@ -758,8 +762,9 @@ await withCleanup(async (own) => {
     assert.ok(!/[₦£€$]|estimate|rate|www\./i.test(text), text);
     assert.match(card, /3\.125 test USDC already sent to Nafiu/);
     assert.match(text, /Already sent to Nafiu: 3\.125 test USDC\./);
-    assert.match(text, /2 members have contributed so far, out of 4 expected\./);
-    assert.match(text, /1 member has paid in full\.\n1 member has paid part\./);
+    assert.match(text, /2 people have contributed so far\./);
+    assert.match(text, /1 person has paid in full\.\n1 person has paid part\./);
+    assert.match(text, /^4 contributors expected\.$/m);
     assert.match(text, /still to pay: Benard, Halima\./);
     assert.ok(!text.includes(c.progress.code) && !text.includes('http'), text);
     for (const width of WIDTHS) {
@@ -829,7 +834,7 @@ await withCleanup(async (own) => {
       const p = await progressPage('flexOrganizer', c.flexible.id);
       await p.ask.click();
       const text = await p.preview.innerText();
-      assert.match(text, /The total is not shown while only one member has contributed/);
+      assert.match(text, /The total is not shown while only one person has contributed/);
       assert.ok(!/123|₦|Ada/.test(text), text);
       await p.context.close();
       for (const [who, id] of [

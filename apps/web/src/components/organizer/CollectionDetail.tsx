@@ -661,11 +661,8 @@ function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) 
   const ctx = ctxForDraft(draft);
   const soFar =
     ctx && data !== undefined
-      ? contributedText(
-          accountingFor(ctx, partOf(data, ctx.code)).contributorCount,
-          ctx.terms.expectedMembers,
-        )
-      : `0 of ${draft.input.expectedMembers} contributed`;
+      ? contributedText(accountingFor(ctx, partOf(data, ctx.code)).contributorCount)
+      : contributedText(0);
   const code = publicCode(draft);
   const url = origin ? buildShareUrl(code, origin) : sharePath(code);
   const deviceOnly = origin ? isDeviceLocal(origin) : false;

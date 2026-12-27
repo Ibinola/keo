@@ -2,7 +2,7 @@
 // locally created drafts. Status words come from the shared lifecycle states; nothing here moves
 // money or invents balances. Seeds are labelled demonstration examples, not Dorcas's real data.
 import type { BalanceCheck, CollectionState, CollectionType, Standing } from '@keo/shared';
-import { canArchive, contributedText, formatMinor, shelfOf } from '@keo/shared';
+import { canArchive, contributedText, expectedText, formatMinor, shelfOf } from '@keo/shared';
 import { DEMO_LINK_CODE, weddingDemo } from './demo';
 import { demoDayText } from './demo-dates';
 import {
@@ -24,7 +24,7 @@ import {
   partOf,
   type ParticipationData,
 } from './participation';
-import { TYPE_COPY, type Tone } from './present';
+import { peopleLine, TYPE_COPY, type PeopleLine, type Tone } from './present';
 
 export type MyRole = 'organizing' | 'contributing' | 'receiving';
 
@@ -68,7 +68,7 @@ export interface CollectionSummary {
   /** The closing date has passed. */
   closed?: boolean;
   /** Active collections only. */
-  progress?: { collected?: string; people: string };
+  progress?: PeopleLine & { collected?: string };
   next: NextAction;
   href: string;
   /** A locally saved draft (can be resumed or discarded). Seeds are read-only examples. */
@@ -425,7 +425,8 @@ export function summaryFromDraft(
     }
     summary.progress = {
       collected: `${formatMinor(0n, d.input.currency)} · ${collected ?? ''}`.replace(/ · $/, ''),
-      people: `0 of ${d.input.expectedMembers} contributed`,
+      people: contributedText(0),
+      expected: expectedText(Number(d.input.expectedMembers)),
     };
   }
   return summary;
@@ -478,7 +479,7 @@ export function seedSummaries(): CollectionSummary[] {
       closes: w.closes,
       progress: {
         collected: `${pub.collectedEstimates.NGN} · ${pub.collected}`,
-        people: contributedText(w.contributors, w.expected),
+        ...peopleLine(w.facts, true),
       },
       next: { label: 'View collection', href: `/collections/${DEMO_LINK_CODE}`, attention: false },
       href: `/collections/${DEMO_LINK_CODE}`,
@@ -514,7 +515,7 @@ export function seedSummaries(): CollectionSummary[] {
       type: 'fixed',
       state: 'active',
       closes: demoDayText(10),
-      progress: { people: '14 of 18 contributed' },
+      progress: { people: contributedText(14), expected: expectedText(18) },
       next: { label: 'View collection', href: '/collections/seed-farewell', attention: false },
       href: '/collections/seed-farewell',
     }),
@@ -527,7 +528,7 @@ export function seedSummaries(): CollectionSummary[] {
       type: 'flexible',
       state: 'active',
       closes: demoDayText(40),
-      progress: { people: '9 people contributed' },
+      progress: { people: contributedText(9), expected: expectedText(12) },
       next: { label: 'View collection', href: '/collections/seed-graduation', attention: false },
       href: '/collections/seed-graduation',
     }),
@@ -541,7 +542,7 @@ export function seedSummaries(): CollectionSummary[] {
       closes: demoDayText(-12),
       closed: true,
       payouts: 1,
-      progress: { people: '16 of 16 contributed' },
+      progress: { people: contributedText(16), expected: expectedText(16) },
       next: { label: 'See the result', href: '/collections/seed-retirement', attention: false },
       href: '/collections/seed-retirement',
     }),

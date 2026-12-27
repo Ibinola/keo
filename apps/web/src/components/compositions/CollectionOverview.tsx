@@ -68,15 +68,7 @@ export function CollectionOverview({
               />
             </div>
             {view.participants ? (
-              <ContributionProgress
-                meeting={data.meeting}
-                contributors={data.contributors}
-                expected={data.expected}
-                ruleCompletionBps={data.ruleCompletionBps}
-                ruleCompletion={data.ruleCompletion}
-                participationBps={data.participationBps}
-                participation={data.participation}
-              />
+              <ContributionProgress facts={view.participants} organizer={role === 'organizer'} />
             ) : null}
             <SummaryList
               items={[
@@ -157,7 +149,7 @@ export function CollectionOverview({
               <h3 className="k-overview__card-title">Members</h3>
               <div className="k-row k-between">
                 <AvatarGroup names={data.memberNames} max={5} />
-                <span className="k-small k-muted k-num">{view.participants.registered} joined</span>
+                <span className="k-small k-muted k-num">{view.participants.joined} joined</span>
               </div>
             </Card>
           )}
