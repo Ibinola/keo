@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Practice deadlines and handoffs
+
+PR #12 reached staging at `f898d97`. Follow-up branch `fix/demo-deadlines-and-handoffs` stops ordinary practice joins and payments at closing, including direct links and stale submissions. Receipts, pending checks and simulated late transfers remain available. The birthday walkthrough links each role to the next, clears stale code warnings and uses a compact review cover. Regression coverage includes the deadline boundary and the guided browser journey. No changes to live payment processing or contracts.
+
 ## Usability pass, phase 1 · 27 December 2026
 
 Branch `feat/usability-phase-1`, from `staging` at `4da64e1` (then the same commit as `main`), for a pull request into `staging` and Codex's review. Not merged or deployed. It follows an outside design review and the maintainer's brief. Decisions D78 to D83 in [decisions.md](decisions.md); the screens are described in the [design system](design-system.md). No contract, payment, payout, sign-in, database, rate, limit or hosting change.

@@ -599,3 +599,35 @@ test('13D.1 release wording follows D04 from each perspective', () => {
     /only you can send the first payout to yourself.*to you\./,
   );
 });
+
+test('practice rejects new joins and payments at closing while preserving earlier attempts', async () => {
+  const { ctx } = await activeCtx();
+  const at = Date.parse('2026-12-17T10:00:00Z');
+  const before = { ...ctx, deadlineMs: at + 1 };
+  const joined = join(before, emptyPart());
+  const pending = pay(before, joined.part, joined.number, 12500000n, 'pending', 'original');
+  for (const simulated of [false, true]) {
+    const target = simulated ? before : { ...ctx, deadlineMs: at };
+    const initial = { ...emptyPart(), closed: simulated };
+    const error = { code: 'COLLECTION_CLOSED' };
+    assert.throws(() => join(target, initial), error);
+    assert.throws(
+      () => joinMember(target, initial, 'organizer', 'Dorcas', new Date(at).toISOString()),
+      error,
+    );
+    assert.equal(initial.members.length, 0);
+    const member = { ...joined.part, closed: simulated };
+    assert.equal(join(target, member).created, false);
+    assert.throws(() => pay(target, member, joined.number, 12500000n), error);
+    assert.equal(member.attempts.length, 0);
+    const held = { ...pending.part, closed: simulated };
+    assert.ok(pay(target, held, joined.number, 12500000n, 'pending', 'original').duplicate);
+    const resolved = resolveAttempt(
+      held,
+      pending.attempt.id,
+      'confirmed',
+      new Date(at + 100).toISOString(),
+    );
+    assert.equal(accountingFor(target, resolved).heldBase, 12500000n);
+  }
+});

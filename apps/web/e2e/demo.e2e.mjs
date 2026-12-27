@@ -184,6 +184,8 @@ async function journey(demo) {
       await page.waitForURL(/\/create\?draft=/);
       await page.getByText('Amaka’s 60th birthday').first().waitFor();
       await shot('review');
+      const cover = await page.locator('.k-lastlook .k-art').boundingBox();
+      assert.ok(cover && cover.height > 0 && cover.height < 64, 'compact review cover');
       const url = new URL(page.url());
       url.searchParams.set('step', '1');
       await page.goto(url.href);
@@ -215,10 +217,21 @@ async function journey(demo) {
 
     await step('the organizer confirms the check code and opens the collection', async () => {
       const code = (await page.locator('.k-j-code').textContent()).replace(/\D/g, '');
-      await be('Dorcas');
+      await page.getByRole('link', { name: 'Continue as Dorcas', exact: true }).click();
+      const field = page.getByRole('textbox', { name: 'Check code' });
+      const wrong = code === '123456' ? '123457' : '123456';
+      const mismatch = page.getByText(/That code does not match/);
+      await field.fill(wrong);
+      await button('Confirm code').click();
+      await mismatch.waitFor();
+      await field.fill(code);
+      await mismatch.waitFor({ state: 'hidden' });
+      await field.fill(wrong);
+      await button('Confirm code').click();
+      await mismatch.waitFor();
       // The demo can fetch the code, as a phone call would; it is the one Amaka's screen shows.
       await button('Get the code from Amaka').click();
-      const field = page.getByRole('textbox', { name: 'Check code' });
+      await mismatch.waitFor({ state: 'hidden' });
       assert.equal((await field.inputValue()).replace(/\D/g, ''), code);
       await field.fill(code);
       await button('Confirm code').click();
@@ -230,7 +243,7 @@ async function journey(demo) {
     });
 
     await step('a contributor joins and pays, and the balance rises', async () => {
-      await guide.getByRole('link', { name: 'Switch to Contributor' }).click();
+      await page.getByRole('link', { name: 'Try contributing' }).click();
       await page.waitForURL(/\/c\/new-/);
       await page.getByRole('link', { name: 'Contribute', exact: true }).click();
       await page.waitForURL(/\/pay/);
@@ -245,6 +258,11 @@ async function journey(demo) {
       await receipt.waitFor();
       await button('Contribute again').waitFor();
       assert.deepEqual(await shot('paid'), ['Switch to Dorcas Organizer']);
+      const payoutLink = page.getByRole('link', { name: 'Continue as Dorcas to pay out' });
+      assert.equal(
+        await payoutLink.getAttribute('href'),
+        await guide.getByRole('link', { name: 'Switch to Dorcas' }).getAttribute('href'),
+      );
       await receipt.click();
       await page.waitForURL(/\/receipt\//);
       await guide.getByText('Next, Dorcas sends the money to Amaka.').waitFor();
@@ -308,6 +326,44 @@ async function journey(demo) {
         if (who !== 'Dorcas') assert.ok(!hash.test(html), `${who}: a hash`);
       }
     });
+
+    await step(
+      'closing stops guided payments but preserves receipts and direct late transfers',
+      async () => {
+        await be('Dorcas');
+        await button('Skip to after the closing date').click();
+        const late = button(/^Let .* send money late$/);
+        await late.waitFor();
+        const organizer = new URL(page.url()).pathname;
+        assert.equal(
+          await page.getByRole('link', { name: /Make my contribution|Try contributing/ }).count(),
+          0,
+        );
+        await be('Contributor');
+        await page.getByText('This collection is closed', { exact: true }).waitFor();
+        const landing = new URL(page.url()).pathname;
+        assert.equal(await page.getByRole('link', { name: /^Contribute( again)?$/ }).count(), 0);
+        await page.getByRole('link', { name: 'Receipt', exact: true }).first().waitFor();
+        // A fresh tab shares the collection but has no saved payment result.
+        const direct = await context.newPage();
+        for (const path of [organizer + '/contribute', landing + '/pay']) {
+          await direct.goto(path);
+          await direct.getByRole('heading', { name: 'This collection is closed' }).waitFor();
+          assert.equal(
+            await direct
+              .getByRole('button', {
+                name: /^(Continue|Review|Confirm contribution|Contribute again)$/,
+              })
+              .count(),
+            0,
+          );
+        }
+        await direct.close();
+        await page.goto(organizer);
+        await late.click();
+        await button(/^Send ₦.* to Amaka$/).waitFor();
+      },
+    );
 
     await step('nothing reached the server: no account, collection or payment there', async () => {
       const session = await (await context.request.get('/api/auth/session')).json();

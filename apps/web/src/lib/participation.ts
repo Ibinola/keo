@@ -249,6 +249,7 @@ export function joinMember(
 ): { part: Part; number: string; created: boolean } {
   const existing = resolveIdentity(ctx, part, kind);
   if (existing) return { part, number: existing, created: false };
+  if (practiceClosed(ctx, part, Date.parse(nowIso))) throw new KeoError('COLLECTION_CLOSED');
   const problem = nameProblem(name);
   if (problem) throw new KeoError('INVALID_TERMS', problem);
   const number = nextMemberNumber(ctx, part);
@@ -490,6 +491,7 @@ export function submitAttempt(
   const dup = part.attempts.find((a) => a.key === i.key);
   if (dup) return { part, attempt: dup, duplicate: true };
   if (!ctx.active) throw new KeoError('INVALID_TRANSITION', 'This collection is not open.');
+  if (practiceClosed(ctx, part, Date.parse(i.nowIso))) throw new KeoError('COLLECTION_CLOSED');
   if (openAttempt(part, i.memberNumber))
     throw new KeoError('INVALID_TRANSITION', 'An earlier payment is still being checked.');
   const paid = paidBy(accountingFor(ctx, part), i.memberNumber);
@@ -534,6 +536,9 @@ export function askLine(ctx: Ctx): string {
 }
 
 export const closesText = (ctx: Ctx): string => formatDeadline(ctx.deadlineMs, ctx.timeZone);
+export const practiceClosed = (ctx: Ctx, part: Part, nowMs: number): boolean =>
+  part.closed === true || deadlinePassed(ctx, nowMs);
+
 export const deadlinePassed = (ctx: Ctx, nowMs: number): boolean => ctx.deadlineMs <= nowMs;
 
 /** Receipt label for an attempt's status; only `confirmed` is a receipt of a payment. */

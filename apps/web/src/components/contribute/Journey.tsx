@@ -30,7 +30,7 @@ import {
   convertTyped,
   ctxForDraft,
   ctxForWedding,
-  deadlinePassed,
+  practiceClosed,
   estimateText,
   exactAvailable,
   joinMember,
@@ -52,7 +52,13 @@ import {
   type Part,
   type Selection,
 } from '../../lib/participation';
-import { getPart, newAttemptId, updatePart, useParticipation } from '../../lib/participation-store';
+import {
+  getPart,
+  newAttemptId,
+  updatePart,
+  useParticipation,
+  usePracticeDeadline,
+} from '../../lib/participation-store';
 import { memberStatusView, releaseRule } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { Segmented } from '../ui/Choice';
@@ -83,6 +89,7 @@ export function useCtx(code: string): Ctx | null | undefined {
 
 function useJourney(code: string, as: Identity) {
   const ctx = useCtx(code);
+  usePracticeDeadline(ctx?.deadlineMs);
   const data = useParticipation();
   const part = partOf(data, code);
   const ready = ctx !== undefined && data !== undefined;
@@ -151,8 +158,8 @@ export function Progress({
         size="lg"
       />
       <p className="k-small k-muted k-num">
-        {a.transactionCount} {a.transactionCount === 1 ? 'payment' : 'payments'} so far · closes{' '}
-        {closesText(ctx)}
+        {a.transactionCount} {a.transactionCount === 1 ? 'payment' : 'payments'} so far ·{' '}
+        {practiceClosed(ctx, part, Date.now()) ? 'Closed' : `closes ${closesText(ctx)}`}
       </p>
       {view.role !== 'public' && (
         <ContributionProgress
@@ -259,13 +266,17 @@ export function Landing({ code }: { code: string }) {
   if (!ready) return <LoadingCard label="Opening the collection" />;
   if (!ctx || !ctx.active) return <Unavailable ctx={ctx ?? null} home="/" />;
   const name = number ? memberName(ctx, part, number) : null;
-  const cta = !number
-    ? 'Contribute'
-    : openAttempt(part, number)
+  const ended = practiceClosed(ctx, part, Date.now());
+  const cta =
+    number && openAttempt(part, number)
       ? 'Check my payment'
-      : acc && !guidedContributionBounds(ctx.terms, paidBy(acc, number)).allowed
+      : ended
         ? null
-        : 'Contribute again';
+        : !number
+          ? 'Contribute'
+          : acc && !guidedContributionBounds(ctx.terms, paidBy(acc, number)).allowed
+            ? null
+            : 'Contribute again';
   // In a practice run, money that waits is sent next, so paying again steps back (D83).
   const toSend = ctx.kind === 'local' && acc && acc.heldBase > 0n;
   const orgOwnPage = orgNumber && ctx.kind === 'local' ? true : false;
@@ -282,25 +293,26 @@ export function Landing({ code }: { code: string }) {
         {ctx.description && <p>{ctx.description}</p>}
       </div>
       <Card className="k-stack">
-        <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-1)' }}>
-          <h2 className="k-invite__ask">{askLine(ctx)}</h2>
-          {ctx.terms.amountBase !== null && (
-            <p className="k-muted">
-              {ctx.terms.type === 'minimum' ? 'You can give more if you’d like. ' : ''}
-              {ctx.terms.type === 'fixed' ? 'Everyone pays the same amount. ' : ''}
-              Exact {ctx.terms.type === 'fixed' ? 'amount' : 'minimum'}:{' '}
-              {settle(ctx.terms.amountBase)}.
-            </p>
-          )}
-          {ctx.terms.type === 'flexible' && (
-            <p className="k-muted">There is no minimum. Give what feels right.</p>
-          )}
-        </div>
-        {(part.closed || deadlinePassed(ctx, Date.now())) && (
-          <Notice tone="warning">
-            The closing date has passed. Late contributions still reach {ctx.recipient}, but they
-            may be sent after the first payout.
+        {ended ? (
+          <Notice tone="info" title="This collection is closed">
+            No new payments are accepted. Any money that arrives late can still go only to{' '}
+            {ctx.recipient}.
           </Notice>
+        ) : (
+          <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-1)' }}>
+            <h2 className="k-invite__ask">{askLine(ctx)}</h2>
+            {ctx.terms.amountBase !== null && (
+              <p className="k-muted">
+                {ctx.terms.type === 'minimum' ? 'You can give more if you’d like. ' : ''}
+                {ctx.terms.type === 'fixed' ? 'Everyone pays the same amount. ' : ''}
+                Exact {ctx.terms.type === 'fixed' ? 'amount' : 'minimum'}:{' '}
+                {settle(ctx.terms.amountBase)}.
+              </p>
+            )}
+            {ctx.terms.type === 'flexible' && (
+              <p className="k-muted">There is no minimum. Give what feels right.</p>
+            )}
+          </div>
         )}
         <Progress ctx={ctx} part={part} number={number} />
         {cta ? (
@@ -312,7 +324,7 @@ export function Landing({ code }: { code: string }) {
           >
             {cta}
           </LinkButton>
-        ) : (
+        ) : ended ? null : (
           <p>You have paid in full. Your receipts are below.</p>
         )}
       </Card>
@@ -434,16 +446,43 @@ export function PayFlow({
   const cur = work.currency;
   const receiptBase = `/c/${code}/receipt`;
 
+  const ended = practiceClosed(ctx, part, Date.now());
+  const open = number ? openAttempt(part, number) : undefined;
+  const shown =
+    open ??
+    (stage === 'result'
+      ? part.attempts.find((a) => a.key === work.key && a.memberNumber === number)
+      : undefined);
+  if (ended && (!shown || shown.status === 'failed')) {
+    return (
+      <StatePanel
+        kind="empty"
+        title="This collection is closed"
+        headingLevel="h1"
+        action={<LinkButton href={home}>Back to the collection</LinkButton>}
+      >
+        No new payments are accepted.{' '}
+        {shown?.status === 'failed'
+          ? 'Your earlier payment did not go through.'
+          : 'Nothing was sent.'}
+      </StatePanel>
+    );
+  }
   // ---------------------------------------------------------------------- join (name only)
   if (!number) {
     if (as === 'organizer') {
       return (
         <OrganizerJoin
           onJoin={() => {
-            updatePart(code, (p) => {
-              const r = joinMember(ctx, p, 'organizer', ORGANIZER, new Date().toISOString());
-              return { part: r.part, result: r.number };
-            });
+            try {
+              updatePart(code, (p) => {
+                const r = joinMember(ctx, p, 'organizer', ORGANIZER, new Date().toISOString());
+                return { part: r.part, result: r.number };
+              });
+            } catch (err) {
+              if (!(err instanceof KeoError && err.code === 'COLLECTION_CLOSED')) throw err;
+              setNotice(err.message);
+            }
           }}
           ctx={ctx}
           home={home}
@@ -529,9 +568,6 @@ export function PayFlow({
   const acc = accountingFor(ctx, part);
   const paid = paidBy(acc, number);
   const display = memberName(ctx, part, number);
-  const open = openAttempt(part, number);
-  const byKey = part.attempts.find((a) => a.key === work.key);
-  const shown: Attempt | undefined = open ?? (stage === 'result' ? byKey : undefined);
   const sel: Selection =
     work.kind === 'exact' ? { kind: 'exact' } : { kind: 'typed', text: work.text };
   const exactOk = exactAvailable(ctx, paid);
@@ -627,7 +663,7 @@ export function PayFlow({
           onCheck={() => setNotice('Still checking. We have not seen a final result yet.')}
           onResolve={(to) => settle1(shown, to)}
           onAnother={
-            guidedContributionBounds(ctx.terms, paid).allowed
+            !ended && guidedContributionBounds(ctx.terms, paid).allowed
               ? () => patch({ stage: 'amount', key: newKey(), text: '', kind: 'typed' })
               : undefined
           }
@@ -992,6 +1028,11 @@ function ResultPanel({
         <p className="k-small k-muted">
           This is a simulation: no money moved and nothing was recorded on the Stellar network.
         </p>
+        {othersNext && ctx.kind === 'local' && as === 'contributor' && (
+          <LinkButton variant="secondary" href={`/collections/${ctx.code.slice(4)}`}>
+            Continue as {ORGANIZER} to pay out
+          </LinkButton>
+        )}
         <div className="k-row">
           <LinkButton
             href={receiptHref}
