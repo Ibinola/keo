@@ -36,6 +36,8 @@ export function PublicHeader({ pathname, framed = false }: { pathname: string; f
   const account = useAccount();
   const me = account ? { ...SIGN_IN, href: '/home', label: 'Your collections' } : SIGN_IN;
   const links = [...PUBLIC_NAV, me];
+  // Not on the page it leads to, nor beside an invitation, where the one thing to do is answer it.
+  const offerDemo = !isActive(pathname, DEMO) && !/^\/invite(\/|$)/.test(pathname);
 
   return (
     <div className={`k-pubhead${framed ? ' k-pubhead--framed' : ''}`}>
@@ -67,20 +69,16 @@ export function PublicHeader({ pathname, framed = false }: { pathname: string; f
             >
               {me.label}
             </Link>
-            <LinkButton
-              href={DEMO.href}
-              size="sm"
-              variant="secondary"
-              aria-label={DEMO.label}
-              aria-current={isActive(pathname, DEMO) ? 'page' : undefined}
-            >
-              <span className="k-pubhead__create-long" aria-hidden>
-                {DEMO.label}
-              </span>
-              <span className="k-pubhead__create-short" aria-hidden>
-                Demo
-              </span>
-            </LinkButton>
+            {offerDemo && (
+              <LinkButton href={DEMO.href} size="sm" variant="secondary" aria-label={DEMO.label}>
+                <span className="k-pubhead__create-long" aria-hidden>
+                  {DEMO.label}
+                </span>
+                <span className="k-pubhead__create-short" aria-hidden>
+                  Demo
+                </span>
+              </LinkButton>
+            )}
             <button
               ref={toggle}
               type="button"

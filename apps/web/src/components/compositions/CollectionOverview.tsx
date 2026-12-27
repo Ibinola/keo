@@ -5,6 +5,7 @@
 // role sees exactly its shared projection (projectCollection), nothing more. A real, signed-in
 // page must receive only the server-authorized projection for its viewer.
 import { useState } from 'react';
+import Link from 'next/link';
 import { Copy, Send, UserRoundPlus } from 'lucide-react';
 import { DISPLAY_CURRENCIES, type DisplayCurrency, type Role } from '@keo/shared';
 import type { DemoCollection, MemberRow, RoleView } from '../../lib/demo';
@@ -14,7 +15,8 @@ import { Avatar, AvatarGroup, Card, Notice, StatusBadge, SummaryList } from '../
 import { Sheet, ShareButton, Tabs, useToast, writeClipboard } from '../ui/Interactive';
 import { EstimatedAmount } from '../ui/Money';
 import { useShareUrl } from '../ui/useShareUrl';
-import { ContributionProgress, DemoLabel, Disclosure, LockedTerms } from '../ui/Keo';
+import { LOCAL_LINK_NOTE } from '../../lib/share';
+import { ContributionProgress, Disclosure, LockedTerms } from '../ui/Keo';
 
 const CURRENCY_OPTIONS = DISPLAY_CURRENCIES.map((c) => ({ value: c, label: c }));
 
@@ -38,10 +40,7 @@ export function CollectionOverview({
   return (
     <div className="k-overview">
       <header className="k-overview__head">
-        <div className="k-row" style={{ ['--gap' as string]: 'var(--space-2)' }}>
-          <StatusBadge tone="brand">{data.type} collection</StatusBadge>
-          <DemoLabel />
-        </div>
+        <StatusBadge tone="brand">{data.type} collection</StatusBadge>
         <h2 className="k-overview__title">{data.title}</h2>
         <p className="k-overview__by">
           Organized by {data.organizer} · Money goes to {data.recipient}
@@ -110,12 +109,7 @@ export function CollectionOverview({
             <p className="k-muted k-small">
               Share the link in your group chat. People can see the collection before they join.
             </p>
-            {share.deviceOnly && (
-              <p className="k-xs k-muted">
-                This preview runs on this computer, so the link only opens here. Other phones and
-                computers cannot reach it until Keo is hosted.
-              </p>
-            )}
+            {share.deviceOnly && <p className="k-xs k-muted">{LOCAL_LINK_NOTE}</p>}
             <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
               <ShareButton
                 title={data.title}
@@ -181,8 +175,9 @@ export function CollectionOverview({
             <LockedTerms recipient={data.recipient} />
             <Disclosure summary="Technical details">
               <p>
-                Network: Stellar test network. Settlement asset: test USDC (Circle testnet). In this
-                preview the collection is synthetic, so there is no contract or transaction to open.
+                Network: Stellar test network. Settlement asset: test USDC (Circle testnet). This
+                collection is made up, so it has no contract or transaction to open. Real ones are
+                on <Link href="/evidence">the recorded transactions page</Link>.
               </p>
               <p>
                 Each member has their own payment address. A payment to it shows which member
@@ -206,10 +201,7 @@ export function CollectionOverview({
             <Button
               onClick={() => {
                 setReleaseOpen(false);
-                toast(
-                  'Simulated only. Nothing was sent. Sending funds arrives in a later build.',
-                  'info',
-                );
+                toast('Simulated. Nothing was sent.', 'info');
               }}
             >
               Send funds (simulated)

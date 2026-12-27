@@ -3,6 +3,7 @@
 // Organizer as contributor (Prompt 13D). Optional, uses the same rules and the same member-number
 // system as everyone else, counts the organizer once and never changes the expected headcount or
 // the recipient. Organizer permissions do not depend on whether they have contributed.
+import Link from 'next/link';
 import { ArrowRight, HandCoins } from 'lucide-react';
 import { DEMO_LINK_CODE } from '../../lib/demo';
 import {
@@ -16,6 +17,7 @@ import { useParticipation } from '../../lib/participation-store';
 import { settle } from '../../lib/draft';
 import { LinkButton } from '../ui/Button';
 import { Card } from '../ui/Display';
+import { PracticeGuideFor } from '../practice/PracticeGuide';
 import { LoadingCard } from '../ui/States';
 import { History, PayFlow, Progress, useCtx } from './Journey';
 import { DemoLabel } from '../ui/Keo';
@@ -55,7 +57,8 @@ export function OrganizerContribute({ id }: { id: string }) {
   const ctx = useCtx(code);
   if (ctx === undefined) return <LoadingCard label="Opening your collection" />;
   return (
-    <div className="k-detail">
+    <div className="k-stack k-detail">
+      <PracticeGuideFor code={code} as="organizer" />
       <PayFlow
         code={code}
         as="organizer"
@@ -84,9 +87,6 @@ export function WeddingOrganizer() {
       <Card className="k-stack">
         <Progress ctx={ctx} part={part} number={number} organizer />
         <div className="k-row">
-          <LinkButton href="/demo?as=organizer" variant="secondary">
-            Guided demo (fixed figures)
-          </LinkButton>
           <LinkButton href={`/c/${DEMO_LINK_CODE}`} variant="outline">
             Open the contribution page
           </LinkButton>
@@ -101,8 +101,9 @@ export function WeddingOrganizer() {
         suffix="?as=organizer"
       />
       <Notice tone="neutral">
-        Example data. Dorcas is member {number} and gave ₦3,000 before. The totals count her once.
-        Payments you add here are simulated and kept only in this browser.
+        Example data. Dorcas is member {number}, had already given ₦3,000 and is counted once.
+        Payments you add are simulated and kept in this browser.{' '}
+        <Link href="/demo">See this collection as four different people</Link>.
       </Notice>
     </div>
   );

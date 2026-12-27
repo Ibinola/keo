@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { KeoLogo } from '../brand/Logo';
-import { ArrowLeft, ArrowRight, Check, LogIn, RotateCcw, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, LogIn, RotateCcw } from 'lucide-react';
 import {
   contributorFacts,
   CURRENCY_SYMBOL,
@@ -1140,9 +1140,8 @@ export function ReceiptView({
       <p className="k-small k-muted" role="status">
         {copied ? 'Receipt copied to your clipboard.' : ''}
       </p>
-      <p className="k-xs k-muted">
-        <ShieldCheck aria-hidden size={14} style={{ verticalAlign: '-2px' }} /> {ctx.organizer}{' '}
-        organizes this collection and cannot redirect the money.
+      <p className="k-small k-muted">
+        {ctx.organizer} organizes this collection and cannot redirect the money.
       </p>
     </div>
   );

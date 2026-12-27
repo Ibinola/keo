@@ -1,7 +1,7 @@
 'use client';
 
-// Shown on every screen of a simulated collection: what stage it is at, whose turn is next, and a
-// switch between the people involved. Never shown to a signed-in account.
+// Shown on every screen of a simulated collection: who you are playing, whose turn is next, how far
+// the run has got, and a switch between the people involved. Never shown to a signed-in account.
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -12,7 +12,7 @@ import { clearAllDrafts, useDraft } from '../../lib/draft-store';
 import { partOf, type Player } from '../../lib/participation';
 import { clearParticipation, useParticipation } from '../../lib/participation-store';
 import { guideFor, screenFor, STAGES } from '../../lib/practice';
-import { Button, LinkButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Notice } from '../ui/Display';
 import { SourceLabel } from '../ui/SourceLabel';
 
@@ -73,9 +73,10 @@ export function PracticeGuide({ id, as }: { id: string | null; as: Player }) {
   if (account || (id && (!draft || data === undefined))) return null;
   const guide = guideFor(draft ?? null, partOf(data, `new-${id}`));
   const self = draft ? isSelf(draft) : false;
+  const { who: recipient, Who: Recipient, name } = draft ? recipientWho(draft.input) : NOBODY;
   const names: Record<Player, string> = {
     organizer: ORGANIZER,
-    recipient: draft ? recipientWho(draft.input).Who : 'The recipient',
+    recipient: Recipient,
     contributor: 'Contributor',
   };
   const roles: Record<Player, string> = {
@@ -83,64 +84,86 @@ export function PracticeGuide({ id, as }: { id: string | null; as: Player }) {
     recipient: 'Recipient',
     contributor: 'With the link',
   };
+  const you: Record<Player, string> = {
+    organizer: self ? `${ORGANIZER}, organizer and recipient` : `${ORGANIZER}, the organizer`,
+    recipient: name ? `${recipient}, the recipient` : recipient,
+    contributor: 'a contributor with the link',
+  };
+  // While the form is being filled in, its own four steps are the only progress shown.
+  const running = draft && draft.state !== 'draft' ? draft : null;
+  const finished = guide.done === STAGES.length;
   const players = (['organizer', 'recipient', 'contributor'] as const).filter(
-    (p) => draft && screenFor(draft, p),
+    (p) => running && screenFor(running, p),
   );
-  const next = draft && guide.who !== as ? screenFor(draft, guide.who) : null;
   return (
     <aside className="k-practice" aria-label="Practice run">
       <div className="k-row k-between">
         <SourceLabel source="simulated" />
         {draft && <StartOver onReset={() => router.push('/start')} />}
       </div>
-      <ol className="k-practice__stages">
-        {STAGES.map((s, i) => (
-          <li
-            key={s}
-            data-state={i < guide.done ? 'done' : i === guide.done ? 'now' : 'later'}
-            aria-current={i === guide.done ? 'step' : undefined}
-          >
-            {s}
-            {i < guide.done && <span className="k-sr-only"> (done)</span>}
-          </li>
-        ))}
-      </ol>
+      {running && (
+        <ol className="k-practice__stages">
+          {STAGES.map((s, i) => (
+            <li
+              key={s}
+              data-state={i < guide.done ? 'done' : i === guide.done ? 'now' : 'later'}
+              aria-current={i === guide.done ? 'step' : undefined}
+            >
+              {s}
+              {i < guide.done && <span className="k-sr-only"> (done)</span>}
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="k-practice__text" aria-live="polite">
+        <strong>You are {you[as]}.</strong> {guide.who === as || finished ? guide.text : guide.next}
+      </p>
       {players.length > 1 && (
         <nav aria-label="Switch person">
           <ul className="k-practice__people">
             {players.map((p) => (
               <li key={p}>
                 <Link
-                  href={screenFor(draft!, p)!}
+                  href={screenFor(running!, p)!}
                   className="k-practice__person"
                   aria-current={p === as ? 'page' : undefined}
+                  data-next={p !== as && p === guide.who && !finished ? '' : undefined}
                 >
-                  <strong>{names[p]}</strong>
-                  <span>{roles[p]}</span>
+                  <span className="k-practice__name">
+                    {p !== as && <span className="k-practice__switch">Switch to </span>}
+                    <strong>{names[p]}</strong>
+                  </span>
+                  <span className="k-practice__role">{roles[p]}</span>
                 </Link>
               </li>
             ))}
           </ul>
         </nav>
       )}
-      <div className="k-practice__next">
-        <p aria-live="polite">
-          {!draft && `You are ${ORGANIZER}, the organizer. `}
-          {guide.text}
-        </p>
-        {next && (
-          <LinkButton href={next} size="sm">
-            Switch to {guide.who === 'contributor' ? 'a contributor' : names[guide.who]}
-          </LinkButton>
-        )}
-      </div>
+      {finished && (
+        <ul className="k-practice__more">
+          <li>
+            <Link href="/demo">See one collection as four different people</Link>
+          </li>
+          <li>
+            <Link href="/evidence">See the transactions recorded on Testnet</Link>
+          </li>
+        </ul>
+      )}
     </aside>
   );
 }
 
+/** Before a draft exists there is no recipient yet. */
+const NOBODY = { name: null, who: 'the recipient', Who: 'The recipient' };
+
 /** The same guide for a contributor's link. The built-in example wedding has no practice run. */
-export function PracticeGuideFor({ code }: { code: string }) {
-  return code.startsWith('new-') ? (
-    <PracticeGuide id={code.slice('new-'.length)} as="contributor" />
-  ) : null;
+export function PracticeGuideFor({
+  code,
+  as = 'contributor',
+}: {
+  code: string;
+  as?: 'contributor' | 'organizer';
+}) {
+  return code.startsWith('new-') ? <PracticeGuide id={code.slice('new-'.length)} as={as} /> : null;
 }

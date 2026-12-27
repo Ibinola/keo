@@ -21,11 +21,11 @@ npm run demo
 
 The command builds the app, starts it on your computer only and opens the **Start** page (it prints the address, normally <http://localhost:3000/start>). After `npm ci` it works without internet. It ignores any keys or `.env` files on your machine, creates a new database for each run and deletes only that one when you press Ctrl+C. To choose a port: `npm run demo -- --port 4567`.
 
-| On the Start page                         | What you get                                                                                                                                                                                    |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Run your own collection**               | Hands-on and **simulated**. Create and customise a collection, accept as the recipient, pay in as a contributor, watch the balance and send the payout. Switch person or start over at any time |
-| **Explore verified Testnet transactions** | Eight transactions **recorded** on Stellar Testnet in earlier tests, each linked to a public explorer                                                                                           |
-| **About this demo**                       | What is real, what is simulated and what is not built                                                                                                                                           |
+| On the Start page                 | What you get                                                                                                                                                                                                                          |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Start the birthday collection** | Hands-on and **simulated**. A filled-in collection you can change: accept as the recipient, pay in as a contributor, watch the balance and send the payout. Switch person or start over at any time, or start from a blank collection |
+| **Explore the transactions**      | Eight transactions **recorded** on Stellar Testnet in earlier tests, each linked to a public explorer                                                                                                                                 |
+| **About this demo**               | What is real, what is simulated and what is not built                                                                                                                                                                                 |
 
 Optional checks that read the live test network (internet needed; no keys, nothing is sent):
 

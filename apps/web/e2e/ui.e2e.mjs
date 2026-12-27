@@ -1009,6 +1009,15 @@ await withCleanup(async (own) => {
       assert.match(await note.innerText(), /Wedding/i);
       await page.locator('[name=occasion]').selectOption({ label: 'Birthday' });
       assert.match(await note.innerText(), /Birthday/);
+      // The choices stay folded away until asked for, and a photo of your own comes first (D80).
+      assert.equal(await page.locator('.k-cover-grid').isVisible(), false);
+      const change = page.getByRole('button', { name: 'Change cover' });
+      assert.equal(await change.getAttribute('aria-expanded'), 'false');
+      await change.click();
+      assert.equal(await change.getAttribute('aria-expanded'), 'true');
+      const above = async (a, b) =>
+        (await page.locator(a).boundingBox()).y < (await page.locator(b).boundingBox()).y;
+      assert.ok(await above('.k-upload', '.k-cover-grid'), 'upload first');
       await page.locator('.k-cover-grid button').filter({ hasText: 'Community' }).click();
       await title.fill('University reunion');
       assert.match(await note.innerText(), /Community/);

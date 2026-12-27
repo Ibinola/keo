@@ -15,7 +15,7 @@ export default async function Invite({ params }: { params: Promise<{ code: strin
   const { code } = await params;
   if (!/^demo-[a-z0-9]{6,24}-\d{1,3}$/.test(code)) notFound();
   return (
-    <div className="k-container k-container--narrow" style={{ paddingBlock: 'var(--space-8)' }}>
+    <div className="k-container k-container--narrow k-invite-page">
       <RecipientInvite code={code} />
     </div>
   );

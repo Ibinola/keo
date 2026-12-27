@@ -238,9 +238,13 @@ html:has(.k-review[open]) {
   font-size: 0.875rem;
 }
 .k-cover-note {
-  justify-content: space-between;
   min-height: 48px;
   flex-wrap: wrap;
+  column-gap: 16px;
+}
+.k-cover-note > [role='status'] {
+  margin-right: auto;
+  color: var(--color-text-muted);
 }
 .k-covers button {
   cursor: pointer;
@@ -284,9 +288,16 @@ html:has(.k-review[open]) {
 }
 .k-covers .k-upload {
   width: 100%;
-  background: #e1f4ea;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-control);
   border-radius: 14px;
-  margin: 16px 0 8px;
+  margin: 4px 0 8px;
+}
+.k-covers button[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.k-covers .k-cover-grid {
+  margin-top: 16px;
 }
 .k-covers button:focus-visible {
   outline: 3px solid #125640;

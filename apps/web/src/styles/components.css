@@ -858,6 +858,7 @@
 }
 .k-demo-label {
   display: inline-flex;
+  justify-self: start;
   align-items: center;
   gap: 6px;
   padding: 2px var(--space-2);
@@ -867,6 +868,9 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
   white-space: nowrap;
+}
+.k-stack > .k-demo-label {
+  align-self: flex-start;
 }
 .k-locked {
   display: flex;

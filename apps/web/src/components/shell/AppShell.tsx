@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { CircleUserRound } from 'lucide-react';
 import { KeoLogo, KeoSymbol } from '../brand/Logo';
 import { Avatar } from '../ui/Display';
 import { APP_NAV, CREATE, isActive, SIGN_IN } from '../../lib/navigation';
@@ -28,8 +27,8 @@ export function AppShell({
   framed?: boolean;
   banner?: ReactNode;
   /**
-   * Demo perspective shown in the profile area (synthetic, labelled). Null: nobody is signed in.
-   * Authentication arrives in a later prompt and must supply only the server-authorized viewer.
+   * Who the profile area names: the server-verified account when `signedIn`, else a made-up demo
+   * person, always labelled as one. Null (a demo visitor): only the way to sign in is shown.
    */
   viewer?: DemoViewer;
   /** True when `viewer` is the server-verified signed-in account (not a demo perspective). */
@@ -37,6 +36,7 @@ export function AppShell({
 }) {
   const rail = APP_NAV.filter((i) => i.href !== CREATE.href);
   const profile = APP_NAV.find((i) => i.href === '/profile')!;
+  const demo = viewer && !signedIn ? viewer : null;
   // Inside a design-preview frame there must be no second <main> or duplicate id on the page.
   const Main = framed ? 'div' : 'main';
   return (
@@ -83,24 +83,21 @@ export function AppShell({
               })}
             </ul>
           </nav>
-          {viewer ? (
-            <Link href={profile.href} className="k-shell__me">
+          {viewer && signedIn ? (
+            <Link href={profile.href} className="k-shell__me k-shell__me--link">
               <Avatar name={viewer.name} size="sm" decorative />
               <span className="k-shell__me-text">
                 <span className="k-shell__me-name">{viewer.name}</span>
-                <span className="k-shell__me-note">
-                  {signedIn ? 'Signed in · Profile' : `${viewer.role} · demo, not signed in`}
-                </span>
+                <span className="k-shell__me-note">Signed in</span>
               </span>
             </Link>
           ) : (
-            <Link href={SIGN_IN.href} className="k-shell__me">
-              <CircleUserRound aria-hidden size={28} />
-              <span className="k-shell__me-text">
-                <span className="k-shell__me-name">Not signed in</span>
-                <span className="k-shell__me-note">Sign in or create an account</span>
-              </span>
-            </Link>
+            <div className="k-shell__me">
+              {demo && <DemoPerson name={demo.name} />}
+              <Link href={SIGN_IN.href} className="k-shell__signin">
+                Sign in
+              </Link>
+            </div>
           )}
         </aside>
 
@@ -110,22 +107,14 @@ export function AppShell({
             <Link href="/home" aria-label="Keo home" className="k-shell__topbar-logo">
               <KeoLogo height={26} title={null} />
             </Link>
-            {viewer ? (
-              <Link
-                href={profile.href}
-                className="k-shell__topbar-me"
-                aria-label={
-                  signedIn
-                    ? `${viewer.name}, signed in. Profile`
-                    : `${viewer.name}, ${viewer.role.toLowerCase()} (demo)`
-                }
-              >
-                <Avatar name={viewer.name} size="sm" decorative />
-              </Link>
-            ) : (
-              <Link href={SIGN_IN.href} className="k-shell__topbar-me" aria-label="Not signed in">
-                <CircleUserRound aria-hidden size={28} />
-              </Link>
+            {/* Signed in, the Profile tab below is the way to the account; it needs no second one. */}
+            {!signedIn && (
+              <div className="k-shell__topbar-me">
+                {demo && <DemoPerson name={demo.name} />}
+                <Link href={SIGN_IN.href} className="k-shell__signin">
+                  Sign in
+                </Link>
+              </div>
             )}
           </header>
           <Main id={framed ? undefined : 'main'} className="k-shell__content" tabIndex={-1}>
@@ -158,6 +147,19 @@ export function AppShell({
         </ul>
       </nav>
     </div>
+  );
+}
+
+/** The made-up person whose app a signed-out visitor is looking at. */
+function DemoPerson({ name }: { name: string }) {
+  return (
+    <span className="k-shell__demo">
+      <Avatar name={name} size="sm" decorative />
+      <span className="k-shell__me-text">
+        <span className="k-shell__me-name">{name}</span>
+        <span className="k-shell__me-note">Demo account</span>
+      </span>
+    </span>
   );
 }
 

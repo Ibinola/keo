@@ -559,13 +559,6 @@
   margin-top: var(--space-2);
 }
 /* On the deep green the main button turns white; it is never gold. */
-.k-btn--on-brand {
-  --btn-bg: var(--color-surface);
-  --btn-fg: var(--color-brand-strong);
-}
-.k-btn--on-brand:is(:hover, :active) {
-  --btn-bg: var(--palette-mint);
-}
 
 /* ---------- Inner pages (How it works, FAQ, demo) ---------- */
 .k-mk-hero {
@@ -684,10 +677,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--palette-amber-100);
-  font-size: var(--text-sm);
+  max-width: 44rem;
 }
 
 @media (min-width: 640px) {
@@ -789,67 +779,85 @@
 /* ---------- Start page ---------- */
 .k-start {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  padding-bottom: var(--space-16);
+  gap: var(--space-8);
 }
-.k-start > section {
+.k-start__actions {
   display: grid;
   gap: var(--space-3);
   justify-items: start;
-  align-content: start;
-  padding: var(--space-5);
-  border-radius: var(--radius-lg);
+  margin-block: var(--space-6);
 }
-.k-start__main {
-  background: var(--color-surface-brand);
-  color: var(--color-text-on-brand);
+.k-start__actions .k-btn {
+  margin-top: 0;
+  white-space: normal;
 }
-.k-start__main h2 {
+.k-start .k-start__terms {
+  margin-top: 0;
+  font-size: var(--text-md);
+}
+.k-start__terms .k-source {
+  margin-right: var(--space-1);
+  vertical-align: 1px;
+}
+.k-start__evidence {
+  display: grid;
+  gap: var(--space-5);
+  justify-items: start;
+}
+.k-start__evidence h2,
+.k-start__more-title {
+  margin-top: var(--space-3);
   font-size: var(--text-2xl);
-  color: inherit;
 }
-.k-start__main p {
-  color: var(--color-text-on-brand-muted);
-}
-.k-start__links {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  width: 100%;
-}
-.k-start__links li {
-  border-top: 1px solid rgb(245 241 232 / 0.18);
-}
-.k-start__links a {
-  display: flex;
-  align-items: center;
-  min-height: 48px;
-  padding-block: var(--space-2);
-  color: var(--color-text-on-brand);
-}
-.k-start__links a:focus-visible {
-  outline-color: var(--palette-sun);
-}
-.k-start__side {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-}
-.k-start__side h2 {
-  font-size: var(--text-xl);
-}
-.k-start__side p {
+.k-start__evidence p {
+  margin-top: var(--space-2);
+  max-width: 38rem;
   color: var(--color-text-muted);
+}
+.k-start__more-title {
+  margin-top: 0;
+}
+.k-start__more {
+  display: grid;
+  gap: 0 var(--space-12);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.k-start__more li {
+  display: grid;
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+.k-start__more a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  justify-self: start;
+  font-weight: var(--weight-semibold);
+}
+.k-start__more span {
+  color: var(--color-text-muted);
+}
+@media (max-width: 599px) {
+  .k-start__actions .k-btn {
+    width: 100%;
+  }
+}
+@media (min-width: 700px) {
+  .k-start__more {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (min-width: 900px) {
   .k-start {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+    gap: var(--space-12);
+    align-items: center;
   }
-  .k-start__main {
-    grid-row: span 2;
-  }
-  .k-start > .k-start__main {
-    padding: var(--space-8);
+  .k-start__evidence {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
   }
 }
 
@@ -949,48 +957,25 @@
   }
 }
 
-.k-start__main p a {
-  color: var(--color-text-on-brand);
-}
-.k-start__actions {
-  display: grid;
-  gap: var(--space-3);
-  width: 100%;
-}
-.k-start__actions .k-btn {
-  white-space: normal;
-}
-.k-btn--quiet-on-brand {
-  --btn-bg: transparent;
-  --btn-fg: var(--color-text-on-brand);
-  border: 1px solid rgb(245 241 232 / 0.45);
-}
-.k-btn--quiet-on-brand:is(:hover, :active) {
-  --btn-bg: rgb(245 241 232 / 0.1);
-}
-.k-start__reset > .k-btn {
-  color: var(--color-text-on-brand);
-}
-@media (min-width: 640px) {
-  .k-start__actions {
-    justify-items: start;
-  }
-}
-
 /* ---------- Practice run ---------- */
+/* Sits on the page like a strip of its own, so it is not mistaken for part of the app. */
 .k-practice {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px dashed var(--palette-amber);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px dashed var(--color-border-control);
+  border-radius: var(--radius-md);
 }
-/* Where it is not in a stack with room of its own. */
-.k-practice + .k-create,
-.k-practice + .k-create__copied,
-.k-practice + .k-eyebrow {
-  margin-top: var(--space-5);
+.k-stack > .k-practice {
+  margin-bottom: var(--space-2);
+}
+.k-practice > .k-between {
+  min-height: 36px;
+}
+/* The button's own padding would push its words off the panel's edge. */
+.k-practice > .k-between .k-btn--ghost {
+  margin-right: calc(-1 * var(--space-3));
 }
 .k-practice__stages {
   display: grid;
@@ -1003,14 +988,14 @@
   color: var(--color-text-muted);
 }
 .k-practice__stages li {
-  padding-top: var(--space-2);
+  padding-top: 6px;
   border-top: 4px solid var(--color-border);
 }
 .k-practice__stages li[data-state='done'] {
   border-color: var(--palette-palm);
 }
 .k-practice__stages li[data-state='now'] {
-  border-color: var(--color-accent);
+  border-color: var(--color-brand-strong);
   color: var(--color-text);
   font-weight: var(--weight-bold);
 }
@@ -1018,45 +1003,68 @@
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 4px;
+  gap: var(--space-2);
   margin: 0;
-  padding: 4px;
+  padding: 0;
   list-style: none;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
 }
 .k-practice__person {
   display: grid;
   align-content: center;
-  min-height: 48px;
+  height: 100%;
+  min-height: 52px;
   padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-control);
   border-radius: var(--radius-sm);
+  background: var(--color-surface);
   color: var(--color-text);
   font-size: var(--text-sm);
-  line-height: 1.25;
+  line-height: 1.3;
   text-align: center;
   text-decoration: none;
 }
-.k-practice__person strong {
+.k-practice__name {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.k-practice__person span {
+.k-practice__role {
+  color: var(--color-text-muted);
   font-size: var(--text-xs);
 }
+/* Said aloud for everyone, written out only for the person whose turn it is. */
+.k-practice__person:not([data-next]) .k-practice__switch {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .k-practice__person[aria-current] {
-  background: var(--color-surface);
-  box-shadow: var(--shadow-1);
-  color: var(--color-text-link);
+  border-color: transparent;
+  background: var(--color-surface-sunken);
 }
-.k-practice__next {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  justify-content: space-between;
+.k-practice__person[data-next] {
+  border-color: transparent;
+  background: var(--color-brand);
+  color: var(--color-text-on-brand);
+}
+.k-practice__person[data-next] .k-practice__role {
+  color: var(--color-text-on-brand-muted);
+}
+.k-practice__more {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-practice__more a {
+  display: inline-flex;
   align-items: center;
+  min-height: var(--target-min);
 }
-.k-practice__next p {
-  flex: 1 1 14rem;
+@media (min-width: 700px) {
+  .k-practice__people {
+    justify-content: start;
+    grid-auto-columns: minmax(8rem, auto);
+  }
 }

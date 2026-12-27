@@ -1,19 +1,37 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { CoverArt } from '../../../components/organizer/CoverArt';
 import { PracticeStart } from '../../../components/practice/PracticeStart';
 import { LinkButton } from '../../../components/ui/Button';
 import { SourceLabel } from '../../../components/ui/SourceLabel';
 
 export const metadata: Metadata = {
-  title: 'Start here',
+  title: 'Try the demo',
   description:
-    'Three ways to look at Keo: try the interactive app, explore recorded Testnet transactions, or read what is real in this demo.',
+    'Run a birthday collection from start to finish. You play the organizer, the recipient and the friends who pay in. Simulated in your browser, no account needed.',
 };
 
 const MORE = [
-  { href: '/c/demo-wedding', label: 'Pay into a wedding that is already running' },
-  { href: '/demo', label: 'See one collection as four different people' },
-  { href: '/home', label: 'Look around the organizer’s app' },
+  {
+    href: '/c/demo-wedding',
+    label: 'Pay into a wedding that is already running',
+    note: 'What someone sees when they open the link in their group chat.',
+  },
+  {
+    href: '/demo',
+    label: 'See one collection as four different people',
+    note: 'The organizer, a contributor, the recipient and a visitor.',
+  },
+  {
+    href: '/home',
+    label: 'Look around the organizer’s app',
+    note: 'Dorcas’s collections, with made-up examples.',
+  },
+  {
+    href: '/about-demo',
+    label: 'About this demo',
+    note: 'What is real, what is not built, and how AI tools were used.',
+  },
 ] as const;
 
 /** Entry point for judges and reviewers. `npm run demo` opens here. */
@@ -21,60 +39,52 @@ export default function Start() {
   return (
     <div className="k-mk-page">
       <section className="k-mk-hero" aria-labelledby="start-title">
-        <div className="k-container">
-          <h1 id="start-title">Collect together. Only the person who accepted gets paid.</h1>
-          <p>
-            Keo is for groups who collect money for someone, such as a wedding or a burial. The
-            recipient accepts first, and a Stellar contract then makes sure nobody else can be paid.
-          </p>
+        <div className="k-container k-start">
+          <div>
+            <h1 id="start-title">Run a birthday collection</h1>
+            <p>
+              Amaka is turning 60 and everyone wants to give one gift. You play all of them: Dorcas,
+              who organizes it, Amaka, who receives it, and the friends who pay in.
+            </p>
+            <PracticeStart />
+            <p className="k-start__terms">
+              <SourceLabel source="simulated" /> No account, wallet or money needed. It all stays in
+              this browser, and no transaction is made.
+            </p>
+          </div>
+          <CoverArt data={{ title: 'birthday', occasion: 'Birthday' }} />
         </div>
       </section>
-      <div className="k-container k-start">
-        <section className="k-start__main k-on-brand" aria-labelledby="try-title">
-          <SourceLabel source="simulated" />
-          <h2 id="try-title">Run your own collection</h2>
-          <p>
-            Set it up, accept as the recipient, pay in as a contributor, watch the balance change
-            and send the payout. You play every person and can switch or start over at any time.
-          </p>
-          <PracticeStart />
-          <p>
-            It takes a few minutes and needs no account, wallet or money. Everything stays in this
-            browser: no transaction is made.
-          </p>
-          <p className="k-start__or" id="try-list">
-            Other things to try:
-          </p>
-          <ul className="k-start__links" aria-labelledby="try-list">
-            {MORE.map((t) => (
-              <li key={t.href}>
-                <Link href={t.href}>{t.label}</Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="k-start__side" aria-labelledby="evidence-title">
-          <SourceLabel source="recorded" />
-          <h2 id="evidence-title">Explore verified Testnet transactions</h2>
-          <p>
-            Separate evidence: eight transactions made on Stellar Testnet in earlier tests. They
-            show the same steps really working. Your run does not create them.
-          </p>
+      <section className="k-mk-section k-mk-section--white" aria-labelledby="evidence-title">
+        <div className="k-container k-start__evidence">
+          <div>
+            <SourceLabel source="recorded" />
+            <h2 id="evidence-title">The same steps on the real test network</h2>
+            <p>
+              Eight transactions from earlier tests on Stellar Testnet, each linked to a public
+              explorer. Your run does not create them.
+            </p>
+          </div>
           <LinkButton href="/evidence" variant="outline">
             Explore the transactions
           </LinkButton>
-        </section>
-        <section className="k-start__side" aria-labelledby="about-title">
-          <h2 id="about-title">About this demo</h2>
-          <p>
-            What is real, what is simulated, what is not built yet, and how AI coding tools were
-            used to make it.
-          </p>
-          <LinkButton href="/about-demo" variant="outline">
-            Read about this demo
-          </LinkButton>
-        </section>
-      </div>
+        </div>
+      </section>
+      <section className="k-mk-section" aria-labelledby="more-title">
+        <div className="k-container">
+          <h2 id="more-title" className="k-start__more-title">
+            More to look at
+          </h2>
+          <ul className="k-start__more">
+            {MORE.map((m) => (
+              <li key={m.href}>
+                <Link href={m.href}>{m.label}</Link>
+                <span>{m.note}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
     </div>
   );
 }

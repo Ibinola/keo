@@ -63,14 +63,6 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
         currency={cur}
         size="lg"
       />
-      <SummaryList
-        items={[
-          { term: 'Paid in so far', detail: settle(acc.collectedBase) },
-          { term: `Sent to ${to}`, detail: settle(acc.releasedBase) },
-          { term: 'People who contributed', detail: String(acc.contributorCount) },
-          { term: 'Contributors expected', detail: String(ctx.terms.expectedMembers) },
-        ]}
-      />
       {notice && (
         <Notice tone="warning" live>
           {notice}
@@ -114,6 +106,14 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
           </Notice>
         )
       )}
+      <SummaryList
+        items={[
+          { term: 'Paid in so far', detail: settle(acc.collectedBase) },
+          { term: `Sent to ${to}`, detail: settle(acc.releasedBase) },
+          { term: 'People who contributed', detail: String(acc.contributorCount) },
+          { term: 'Contributors expected', detail: String(ctx.terms.expectedMembers) },
+        ]}
+      />
       {payouts.length > 0 && (
         <div className="k-stack k-tight">
           <h3 className="k-card-title">Payouts</h3>

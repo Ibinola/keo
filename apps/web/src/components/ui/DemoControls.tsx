@@ -4,7 +4,7 @@ import { DemoLabel } from './Keo';
 /** Stand-ins for another person's device or the network, so one person can try a whole journey. */
 export function DemoControls({
   children,
-  note = 'These stand in for the other person’s device and the network, so you can try the whole journey on your own.',
+  note = 'These stand in for other people and the network, so you can try everything on your own.',
 }: {
   children: ReactNode;
   note?: string;

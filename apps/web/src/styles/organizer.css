@@ -3,6 +3,27 @@
 .k-create {
   max-width: 40rem;
 }
+.k-create__saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+}
+/* The last look before locking: one card in parts, not a card for each. */
+.k-lastlook .k-art {
+  max-width: none;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.k-lastlook__part {
+  padding: var(--space-3) var(--space-5) 0;
+}
+.k-lastlook__part + .k-lastlook__part {
+  border-top: 1px solid var(--color-border);
+}
+.k-lastlook__part .k-summary__row {
+  padding-block: 10px;
+}
 .k-create__heading {
   font-size: var(--text-xl);
   scroll-margin-top: var(--space-6);
@@ -291,8 +312,7 @@ button.k-create-progress__btn {
   min-width: 0;
 }
 .k-demo-controls {
-  border: 1px dashed #c9933a;
-  background: var(--palette-amber-100);
+  border: 1px dashed var(--color-border-control);
   border-radius: var(--radius-md);
   padding: var(--space-4);
   --gap: var(--space-2);
@@ -650,23 +670,6 @@ main :is(h1, h2, h3, p)[tabindex='-1']:focus {
 }
 
 /* Create flow: a clear step cue above a progress track with a warm active edge. */
-.k-create__eyebrow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--color-text-link);
-}
-.k-create__eyebrow-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-full);
-  background: var(--palette-sun);
-  box-shadow: 0 0 0 3px var(--palette-sun-100);
-}
 .k-create-progress__item[data-state='done'] .k-create-progress__dot {
   background: var(--palette-mint);
   border-color: var(--palette-emerald);

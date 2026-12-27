@@ -14,6 +14,7 @@ import {
   Clock,
   FlaskConical,
   MessageCircle,
+  Phone,
   Trash2,
   XCircle,
 } from 'lucide-react';
@@ -36,7 +37,7 @@ import {
 } from '../../lib/draft';
 import { createDraft, discardDraft, getDraft, saveDraft, useDraft } from '../../lib/draft-store';
 import { draftSetback, summaryFromDraft, withLiveProgress } from '../../lib/collections';
-import { buildShareUrl, isDeviceLocal, sharePath } from '../../lib/share';
+import { buildShareUrl, sharePath } from '../../lib/share';
 import { TYPE_COPY } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
@@ -316,13 +317,6 @@ function Detail({ draft }: { draft: Draft }) {
     body = (
       <InvitationPanel draft={draft} firstName={firstName} FirstName={FirstName} origin={origin}>
         <DemoControls>
-          <LinkButton
-            href={`/invite/${inviteCode(draft)}`}
-            variant="secondary"
-            iconEnd={ArrowRight}
-          >
-            Open {firstName}&apos;s screen
-          </LinkButton>
           <Button variant="outline" icon={Clock} onClick={() => act(['approval_expired'])}>
             Simulate the invitation expiring
           </Button>
@@ -410,13 +404,10 @@ function Detail({ draft }: { draft: Draft }) {
       <Card className="k-stack">
         <h2 className="k-card-title">{recipient} accepted</h2>
         <p>
-          Before you open the collection, check that the right person accepted. Ask {firstName} for
-          the 6-digit check code shown on their screen, then enter it here.
+          Check that the right person accepted. Ask {firstName} for the 6-digit check code on their
+          screen and enter it here. It confirms the account that accepted is the one {firstName} is
+          using. It does not prove anyone&apos;s legal identity.
         </p>
-        <Notice tone="info" title="What a check code tells you">
-          It confirms the account that accepted is the one {firstName} is using. It does not prove
-          anyone&apos;s legal identity.
-        </Notice>
         {!draft.codeConfirmed ? (
           <form
             className="k-stack"
@@ -464,16 +455,20 @@ function Detail({ draft }: { draft: Draft }) {
             />
           </>
         )}
-        <DemoControls>
-          <LinkButton
-            href={`/invite/${inviteCode(draft)}`}
-            variant="secondary"
-            iconEnd={ArrowRight}
-          >
-            Open {firstName}&apos;s screen to read the check code
-          </LinkButton>
+        <DemoControls
+          note={
+            draft.codeConfirmed
+              ? undefined
+              : `Outside the demo, ${firstName} reads you the code by phone or message.`
+          }
+        >
+          {!draft.codeConfirmed && (
+            <Button variant="secondary" icon={Phone} onClick={() => setCode(expected)}>
+              Get the code from {firstName}
+            </Button>
+          )}
           <Button variant="outline" icon={Clock} onClick={() => act(['approval_expired'])}>
-            Simulate the approval expiring
+            Simulate the acceptance expiring
           </Button>
         </DemoControls>
       </Card>
@@ -646,10 +641,9 @@ function InvitationPanel({
           <li>You open the collection and get the link to share with your group.</li>
         </ol>
       </div>
-      <p className="k-xs k-muted">
-        In this demonstration the link is not a real secret and only opens in this browser, where
-        the collection is saved. A real private invitation is single-use and is never saved in the
-        browser. Links on localhost only open on this device.
+      <p className="k-small k-muted">
+        This demo link opens only in this browser. A real invitation works once and is never saved
+        in the browser.
       </p>
       {children}
     </Card>
@@ -665,7 +659,6 @@ function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) 
       : contributedText(0);
   const code = publicCode(draft);
   const url = origin ? buildShareUrl(code, origin) : sharePath(code);
-  const deviceOnly = origin ? isDeviceLocal(origin) : false;
   const rule =
     draft.input.type === 'flexible'
       ? 'Everyone chooses how much to contribute'
@@ -722,16 +715,10 @@ function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) 
             <span className="k-btn__label">Send on WhatsApp</span>
           </a>
         </div>
-        {deviceOnly && (
-          <Notice tone="info">
-            This link only opens on this device because it is a localhost address. Other people
-            cannot open it until Keo has a public address.
-          </Notice>
-        )}
-        <Notice tone="warning" title="Demonstration link">
-          Collections made in this test version live only in this browser, so the link works only
-          here. Joining and paying work, but every payment is simulated.
-        </Notice>
+        <p className="k-small k-muted">
+          This demo collection is kept in this browser, so the link opens only here. Joining and
+          paying work, but every payment is simulated.
+        </p>
       </Card>
       <Card className="k-stack">
         <h3 className="k-card-title">WhatsApp message preview</h3>

@@ -3,8 +3,8 @@
 // public totals and, after signing in, join; paying always needs that person's own passkey. While the
 // organizer has paused contributions (F15), it invites people to join and asks nobody to pay.
 import { useEffect, useState } from 'react';
-import { inviteText, isDeviceLocal, sharePath } from '../../lib/share';
-import { Card, Notice } from '../ui/Display';
+import { inviteText, isDeviceLocal, LOCAL_LINK_NOTE, sharePath } from '../../lib/share';
+import { Card } from '../ui/Display';
 import { CopyField, ShareButton } from '../ui/Interactive';
 
 export function ContributionLink({
@@ -35,10 +35,7 @@ export function ContributionLink({
         <ShareButton title={title} text={inviteText(title, paused)} url={url} label="Share link" />
       </div>
       {origin !== null && isDeviceLocal(origin) && (
-        <Notice tone="neutral">
-          This link only opens on this device while Keo runs locally. It will work for others once
-          Keo is hosted.
-        </Notice>
+        <p className="k-small k-muted">{LOCAL_LINK_NOTE}</p>
       )}
     </Card>
   );

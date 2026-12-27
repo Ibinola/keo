@@ -139,9 +139,9 @@ if (!stopping) {
     console.log(`
 Keo is ready:  ${base}/start
 
-  Run your own collection   ${base}/start        hands-on, simulated, no account
-  Recorded transactions     ${base}/evidence     eight, from Stellar Testnet
-  About this demo           ${base}/about-demo   what is real and what is not
+  Run a birthday collection   ${base}/start        hands-on, simulated, no account
+  Recorded transactions       ${base}/evidence     eight, from Stellar Testnet
+  About this demo             ${base}/about-demo   what is real and what is not
 
 No keys are loaded and nothing here can send a transaction.
 Optional read-only checks of the test network, in another terminal, with internet:
