@@ -24,7 +24,7 @@ Manrope for headings and Figtree for body and controls (D74). Inter supplies mis
 
 ## Buttons and emphasis (D83)
 
-- **Primary**: green and filled, the one next step. A page shows at most one; when the main action moves on, the earlier one becomes secondary (`ShareButton variant="secondary"`).
+- **Primary**: green and filled, the one next step. A page shows at most one; when the main action moves on, the earlier one becomes secondary (`ShareButton variant="secondary"`). In a practice run the guide's "Switch to" counts as one: it is filled while the run waits for someone else, and outlined beside a main button of the page's own.
 - **Secondary**: white with a border. **Ghost**: text only. **Destructive**: red, only for what cannot be undone.
 - Amber means a warning. Waiting is neutral or blue. The current page is marked in green.
 - No coloured card edges, gradients, shadows on buttons or cards, or capitals on small labels.

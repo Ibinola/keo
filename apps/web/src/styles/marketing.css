@@ -1088,6 +1088,15 @@
 .k-practice__person[data-next] .k-practice__role {
   color: var(--color-text-on-brand-muted);
 }
+/* One filled button at a time (D83): beside a main button of the page's own, it is outlined. */
+main:has(.k-btn--primary) .k-practice__person[data-next] {
+  border-color: var(--color-brand-strong);
+  background: var(--color-surface);
+  color: var(--color-brand-strong);
+}
+main:has(.k-btn--primary) .k-practice__person[data-next] .k-practice__role {
+  color: var(--color-text-muted);
+}
 .k-practice__more {
   display: grid;
   margin: 0;

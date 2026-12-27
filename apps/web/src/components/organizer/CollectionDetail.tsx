@@ -54,7 +54,7 @@ import { balanceOf } from '../../lib/practice';
 import { useParticipation } from '../../lib/participation-store';
 import { ClosingNote } from '../contribute/ClosingNote';
 import { OrganizerContributeCard } from '../contribute/Organizer';
-import { PracticeGuide } from '../practice/PracticeGuide';
+import { PracticeGuide, useOthersTurn } from '../practice/PracticeGuide';
 import { PracticeMoney } from '../practice/PracticeMoney';
 
 export function CollectionDetail({ id }: { id: string }) {
@@ -593,6 +593,7 @@ function InvitationPanel({
   origin: string | null;
   children: ReactNode;
 }) {
+  const othersNext = useOthersTurn(publicCode(draft), 'organizer');
   const recipient = recipientLabel(draft.input);
   const code = inviteCode(draft);
   const path = `/invite/${code}`;
@@ -617,6 +618,7 @@ function InvitationPanel({
           url={url}
           title={`Invitation for ${recipient}`}
           label="Share invitation"
+          variant={othersNext ? 'secondary' : 'primary'}
         />
         <a
           className="k-btn k-btn--secondary k-btn--md"
@@ -665,6 +667,7 @@ function InvitationPanel({
 function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) {
   const data = useParticipation();
   const ctx = ctxForDraft(draft);
+  const othersNext = useOthersTurn(publicCode(draft), 'organizer');
   // Once money is waiting, sending it is the next step and sharing is not.
   const toSend = ctx && data ? balanceOf(ctx, partOf(data, ctx.code)) > 0n : false;
   const code = publicCode(draft);
@@ -700,7 +703,7 @@ function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) 
             url={url}
             title={draft.input.title.trim()}
             label="Share collection"
-            variant={toSend ? 'secondary' : 'primary'}
+            variant={toSend || othersNext ? 'secondary' : 'primary'}
           />
           <a
             className="k-btn k-btn--secondary k-btn--md"

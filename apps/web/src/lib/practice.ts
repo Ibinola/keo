@@ -130,6 +130,10 @@ export interface Guide {
   next: string;
 }
 
+/** Whether the run waits for someone else, so switching to them is the one next step (D83). */
+export const othersTurn = (guide: Guide, as: Player): boolean =>
+  guide.done < STAGES.length && guide.who !== as;
+
 /** Where a player looks at this collection. Null when that player has no screen of their own. */
 export function screenFor(draft: Draft, who: Player): string | null {
   if (who === 'organizer')

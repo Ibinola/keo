@@ -12,7 +12,7 @@ import { PublicHeader } from '../src/components/shell/PublicHeader';
 import { AccountProvider } from '../src/lib/account';
 import type { Draft, DraftInput } from '../src/lib/draft';
 import { ctxForDraft, emptyPart } from '../src/lib/participation';
-import { exampleInput, friendPays, guideFor, payOut } from '../src/lib/practice';
+import { exampleInput, friendPays, guideFor, othersTurn, payOut } from '../src/lib/practice';
 
 const router = {} as ComponentProps<typeof AppRouterContext.Provider>['value'];
 const render = (
@@ -131,6 +131,15 @@ test('the guide tells one person what to do and everyone else who is next', () =
   ]);
   const out = payOut(ctx, paid, 'organizer', 'p1', new Date(NOW));
   assert.match(says(active, out)[1]!, /^You finished\./);
+  // Switching is the one next step only while the run waits for someone else (D83).
+  const waits = (d: Draft, part = emptyPart()) =>
+    (['organizer', 'recipient', 'contributor'] as const).filter((p) =>
+      othersTurn(guideFor(d, part), p),
+    );
+  assert.deepEqual(waits(draft('invitation_pending')), ['organizer', 'contributor']);
+  assert.deepEqual(waits(active), ['organizer', 'recipient']);
+  assert.deepEqual(waits(active, paid), ['recipient', 'contributor']);
+  assert.deepEqual(waits(active, out), []);
 });
 
 test('nobody is told to do another person’s step', () => {

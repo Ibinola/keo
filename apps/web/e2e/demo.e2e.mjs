@@ -102,14 +102,27 @@ async function journey(demo) {
         assert.ok(over <= 0, `${name} scrolls sideways at ${width} by ${over}`);
         assert.deepEqual(await splitAmounts(), [], `${name} splits an amount at ${width}`);
       }
-      // The filled button is the one next step, so a screen never has two (D83).
-      const filled = await page.locator('main .k-btn--primary:visible').allTextContents();
+      // The filled button is the one next step, so a screen never has two (D83). Judged by colour,
+      // so the guide's switch to the next person counts too.
+      const filled = await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        probe.style.background = 'var(--color-brand)';
+        const brand = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return [...document.querySelectorAll('main a, main button')]
+          .filter((e) => e.checkVisibility())
+          .filter(
+            (e) => e.matches('.k-btn--primary') || getComputedStyle(e).backgroundColor === brand,
+          )
+          .map((e) => e.innerText.replace(/\s+/g, ' ').trim());
+      });
       assert.ok(filled.length <= 1, `${name} has two main buttons: ${filled.join(', ')}`);
       if (SHOTS)
         await page.screenshot({
           path: resolve(SHOTS, `${String(++shots).padStart(2, '0')}-${name}.png`),
           fullPage: true,
         });
+      return filled;
     };
     const guide = page.getByRole('complementary', { name: 'Practice run' });
     const button = (name) => page.getByRole('button', { name });
@@ -178,7 +191,7 @@ async function journey(demo) {
       await page.locator('form button[type="submit"]').click();
       await page.waitForURL(/\/collections\//);
       await guide.getByText('Next, Amaka reads the terms and accepts.').waitFor();
-      await shot('invited');
+      assert.deepEqual(await shot('invited'), ['Switch to Amaka Recipient']);
     });
 
     await step('the recipient reads the terms and accepts', async () => {
@@ -204,6 +217,7 @@ async function journey(demo) {
       await button('Open the collection').click();
       await page.getByText('In the collection now').waitFor();
       await guide.getByText('Next, a contributor pays into the collection.').waitFor();
+      assert.deepEqual(await shot('open'), ['Switch to Contributor With the link']);
     });
 
     await step('a contributor joins and pays, and the balance rises', async () => {
@@ -220,7 +234,7 @@ async function journey(demo) {
       await button('Confirm contribution').click();
       const receipt = page.getByRole('link', { name: /receipt/i }).first();
       await receipt.waitFor();
-      await shot('paid');
+      assert.deepEqual(await shot('paid'), ['Switch to Dorcas Organizer']);
       await receipt.click();
       await page.waitForURL(/\/receipt\//);
       await guide.getByText('Next, Dorcas sends the money to Amaka.').waitFor();
@@ -263,6 +277,8 @@ async function journey(demo) {
       await button(/^Let \w+ pay$/).click();
       await guide.getByText('Late money arrived.').waitFor();
       await be('Contributor');
+      await button(/^Send ₦.* to Amaka$/).waitFor();
+      await shot('late-money');
       await button(/^Send ₦.* to Amaka$/).click();
       await button('Send now').click();
       await page.getByText('Sent by a contributor').waitFor();

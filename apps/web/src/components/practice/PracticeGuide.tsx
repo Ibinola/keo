@@ -11,7 +11,7 @@ import { isSelf, ORGANIZER, recipientWho } from '../../lib/draft';
 import { clearAllDrafts, useDraft } from '../../lib/draft-store';
 import { partOf, type Player } from '../../lib/participation';
 import { clearParticipation, useParticipation } from '../../lib/participation-store';
-import { guideFor, screenFor, STAGES } from '../../lib/practice';
+import { guideFor, othersTurn, screenFor, STAGES } from '../../lib/practice';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Display';
 import { SourceLabel } from '../ui/SourceLabel';
@@ -63,6 +63,15 @@ export function StartOver({ onReset }: { onReset?: () => void }) {
       This removes every simulated collection and payment saved in this browser.
     </Notice>
   );
+}
+
+/** True while this screen's guide points to someone else: the page's own button then steps back. */
+export function useOthersTurn(code: string, as: Player): boolean {
+  const account = useAccount();
+  const draft = useDraft(code.startsWith('new-') ? code.slice('new-'.length) : '');
+  const data = useParticipation();
+  if (account || !draft || data === undefined) return false;
+  return othersTurn(guideFor(draft, partOf(data, code)), as);
 }
 
 export function PracticeGuide({ id, as }: { id: string | null; as: Player }) {
@@ -127,7 +136,7 @@ export function PracticeGuide({ id, as }: { id: string | null; as: Player }) {
                   href={screenFor(running!, p)!}
                   className="k-practice__person"
                   aria-current={p === as ? 'page' : undefined}
-                  data-next={p !== as && p === guide.who && !finished ? '' : undefined}
+                  data-next={p === guide.who && othersTurn(guide, as) ? '' : undefined}
                 >
                   <span className="k-practice__name">
                     {p !== as && <span className="k-practice__switch">Switch to </span>}

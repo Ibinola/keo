@@ -52,6 +52,7 @@ import {
   type Selection,
 } from '../../lib/participation';
 import { getPart, newAttemptId, updatePart, useParticipation } from '../../lib/participation-store';
+import { balanceOf } from '../../lib/practice';
 import { memberStatusView, releaseRule } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { Segmented } from '../ui/Choice';
@@ -62,6 +63,7 @@ import { writeClipboard } from '../ui/Interactive';
 import { ContributionProgress } from '../ui/Keo';
 import { EstimatedAmount } from '../ui/Money';
 import { LoadingCard, Spinner, StatePanel } from '../ui/States';
+import { useOthersTurn } from '../practice/PracticeGuide';
 import { PracticeMoney } from '../practice/PracticeMoney';
 
 const CURRENCIES: DisplayCurrency[] = ['NGN', 'GBP', 'USD', 'EUR'];
@@ -107,7 +109,11 @@ function Unavailable({ ctx, home }: { ctx: Ctx | null; home: string }) {
       kind="empty"
       title={ctx ? 'This collection is not open yet' : 'This link only works where it was made'}
       headingLevel="h1"
-      action={<LinkButton href={home}>Back</LinkButton>}
+      action={
+        <LinkButton href={home} variant="secondary">
+          Back
+        </LinkButton>
+      }
     >
       {ctx
         ? 'Nobody can contribute until the recipient has accepted and the organizer has opened it.'
@@ -258,6 +264,8 @@ export function Landing({ code }: { code: string }) {
     : openAttempt(part, number)
       ? 'Check my payment'
       : 'Contribute again';
+  // In a practice run, money that waits is sent next, so paying again steps back (D83).
+  const toSend = ctx.kind === 'local' && balanceOf(ctx, part) > 0n;
   const orgOwnPage = orgNumber && ctx.kind === 'local' ? true : false;
   return (
     <div className="k-stack">
@@ -293,7 +301,12 @@ export function Landing({ code }: { code: string }) {
           </Notice>
         )}
         <Progress ctx={ctx} part={part} number={number} />
-        <LinkButton href={`/c/${code}/pay`} iconEnd={ArrowRight} className="k-j-cta">
+        <LinkButton
+          href={`/c/${code}/pay`}
+          iconEnd={ArrowRight}
+          className="k-j-cta"
+          variant={toSend && cta === 'Contribute again' ? 'secondary' : 'primary'}
+        >
           {cta}
         </LinkButton>
       </Card>
@@ -598,6 +611,7 @@ export function PayFlow({
         {header}
         <ResultPanel
           ctx={ctx}
+          as={as}
           attempt={shown}
           headingRef={headingRef}
           earlier={open !== undefined && open.key !== work.key}
@@ -923,6 +937,7 @@ function OrganizerJoin({ ctx, onJoin, home }: { ctx: Ctx; onJoin: () => void; ho
 
 function ResultPanel({
   ctx,
+  as,
   attempt,
   headingRef,
   earlier,
@@ -935,6 +950,7 @@ function ResultPanel({
   notice,
 }: {
   ctx: Ctx;
+  as: Identity;
   attempt: Attempt;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   earlier: boolean;
@@ -946,6 +962,7 @@ function ResultPanel({
   onAnother: () => void;
   notice: string | null;
 }) {
+  const othersNext = useOthersTurn(ctx.code, as);
   const amount = settle(BigInt(attempt.base));
   const est = estimateText(BigInt(attempt.base), attempt.currency);
   const noticeEl = notice && (
@@ -966,7 +983,11 @@ function ResultPanel({
           This is a simulation: no money moved and nothing was recorded on the Stellar network.
         </p>
         <div className="k-row">
-          <LinkButton href={receiptHref} iconEnd={ArrowRight}>
+          <LinkButton
+            href={receiptHref}
+            iconEnd={ArrowRight}
+            variant={othersNext ? 'secondary' : 'primary'}
+          >
             View receipt
           </LinkButton>
           <LinkButton href={home} variant="secondary">
