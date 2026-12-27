@@ -341,24 +341,24 @@ test('contributed, paid in full, joined and expected are separate facts (F01, F0
   await g.direct(1n, USDC);
   await g.direct(1n, USDC);
   assert.deepEqual(await organizer(), [
-    '1 person contributed Paid in full 1 Joined 2 Joined, still to pay in full 1 Contributors expected 2',
+    '1 person contributed Paid in full 1 Based on people who joined Joined 2 Joined, still to pay in full 1 Contributors expected 2',
     50,
   ]);
   // Exactly as many as expected, but Bola has paid only part.
   await g.direct(2n, USDC);
   assert.deepEqual(await organizer(), [
-    '2 people contributed Paid in full 1 Joined 2 Joined, still to pay in full 1 Contributors expected 2',
+    '2 people contributed Paid in full 1 Based on people who joined Joined 2 Joined, still to pay in full 1 Contributors expected 2',
     50,
   ]);
   await g.direct(2n, USDC);
   assert.deepEqual(await organizer(), [
-    '2 people contributed Paid in full 2 Joined 2 Contributors expected 2',
+    '2 people contributed Paid in full 2 Based on people who joined Joined 2 Contributors expected 2',
     100,
   ]);
   // As many paid as were expected, and Dorcas has now joined without paying: the bar is not full.
   await g.join(g.organizer);
   assert.deepEqual(await organizer(), [
-    '2 people contributed Paid in full 2 Joined 3 Joined, still to pay in full 1 Contributors expected 2',
+    '2 people contributed Paid in full 2 Based on people who joined Joined 3 Joined, still to pay in full 1 Contributors expected 2',
     66,
   ]);
   // Everyone else sees the same counts, but not how many are left.
@@ -366,14 +366,14 @@ test('contributed, paid in full, joined and expected are separate facts (F01, F0
     const seen = await page(who);
     assert.equal(
       seen.people,
-      '2 people contributed Paid in full 2 Joined 3 Contributors expected 2',
+      '2 people contributed Paid in full 2 Based on people who joined Joined 3 Contributors expected 2',
     );
     assert.equal(seen.c.view.accounting, null);
   }
   // More than expected: nobody is turned away.
   await g.direct(3n, 2n * USDC);
   assert.deepEqual(await organizer(), [
-    '3 people contributed Paid in full 3 Joined 3 Contributors expected 2',
+    '3 people contributed Paid in full 3 Based on people who joined Joined 3 Contributors expected 2',
     100,
   ]);
 

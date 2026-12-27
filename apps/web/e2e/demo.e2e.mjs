@@ -126,6 +126,13 @@ async function journey(demo) {
     };
     const guide = page.getByRole('complementary', { name: 'Practice run' });
     const button = (name) => page.getByRole('button', { name });
+    const previewOnly = async (label) => {
+      await page.getByText(label, { exact: true }).click();
+      await page.locator('main .k-wa').waitFor();
+      assert.equal(await page.locator('a[href*="wa.me"]').count(), 0);
+      assert.equal(await button(/^Share (invitation|collection)$/).count(), 0);
+      await page.getByText(label, { exact: true }).click();
+    };
     const be = async (who) => {
       await guide
         .getByRole('navigation', { name: 'Switch person' })
@@ -191,6 +198,7 @@ async function journey(demo) {
       await page.locator('form button[type="submit"]').click();
       await page.waitForURL(/\/collections\//);
       await guide.getByText('Next, Amaka reads the terms and accepts.').waitFor();
+      await previewOnly('Preview invitation');
       assert.deepEqual(await shot('invited'), ['Switch to Amaka Recipient']);
     });
 
@@ -217,6 +225,7 @@ async function journey(demo) {
       await button('Open the collection').click();
       await page.getByText('In the collection now').waitFor();
       await guide.getByText('Next, a contributor pays into the collection.').waitFor();
+      await previewOnly('Preview contribution message');
       assert.deepEqual(await shot('open'), ['Switch to Contributor With the link']);
     });
 
@@ -234,6 +243,7 @@ async function journey(demo) {
       await button('Confirm contribution').click();
       const receipt = page.getByRole('link', { name: /receipt/i }).first();
       await receipt.waitFor();
+      await button('Contribute again').waitFor();
       assert.deepEqual(await shot('paid'), ['Switch to Dorcas Organizer']);
       await receipt.click();
       await page.waitForURL(/\/receipt\//);
@@ -347,6 +357,8 @@ async function journey(demo) {
       await page.locator('[name="deadlineLocal"]').fill(`${soon}T18:00`);
       await button('Continue').click();
       await page.waitForURL(/step=2/);
+      await page.getByText('Fixed', { exact: true }).click();
+      await page.locator('[name="amount"]').fill('2000');
       await button('Continue').click();
       await page.waitForURL(/step=3/);
       await page.getByText('Myself', { exact: true }).click();
@@ -363,6 +375,18 @@ async function journey(demo) {
         .filter({ hasText: /^Open$/ })
         .waitFor();
       await shot('own-collection');
+      await be('Contributor');
+      await page.getByRole('link', { name: 'Contribute', exact: true }).click();
+      await page.getByLabel(/name/i).fill('Kemi');
+      await page.locator('form button[type="submit"]').click();
+      await page.getByRole('button', { name: 'Review', exact: true }).click();
+      await button('Confirm contribution').click();
+      await page.getByRole('link', { name: 'View receipt' }).waitFor();
+      assert.equal(await button('Contribute again').count(), 0);
+      await page.getByRole('link', { name: 'Back to the collection', exact: true }).last().click();
+      await page.getByText('You have paid in full. Your receipts are below.').waitFor();
+      assert.equal(await page.getByRole('link', { name: 'Contribute again' }).count(), 0);
+      await page.getByRole('link', { name: 'Receipt', exact: true }).waitFor();
     });
 
     await step(

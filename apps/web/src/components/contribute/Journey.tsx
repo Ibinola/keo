@@ -10,6 +10,7 @@ import { KeoLogo } from '../brand/Logo';
 import { ArrowLeft, ArrowRight, Check, LogIn, RotateCcw } from 'lucide-react';
 import {
   contributorFacts,
+  guidedContributionBounds,
   CURRENCY_SYMBOL,
   formatMinor,
   KeoError,
@@ -52,7 +53,6 @@ import {
   type Selection,
 } from '../../lib/participation';
 import { getPart, newAttemptId, updatePart, useParticipation } from '../../lib/participation-store';
-import { balanceOf } from '../../lib/practice';
 import { memberStatusView, releaseRule } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { Segmented } from '../ui/Choice';
@@ -254,7 +254,7 @@ export function History({
 // ---------------------------------------------------------------------------- landing (link)
 
 export function Landing({ code }: { code: string }) {
-  const { ctx, ready, part, number } = useJourney(code, 'contributor');
+  const { ctx, ready, part, number, acc } = useJourney(code, 'contributor');
   const orgNumber = ctx ? resolveIdentity(ctx, part, 'organizer') : undefined;
   if (!ready) return <LoadingCard label="Opening the collection" />;
   if (!ctx || !ctx.active) return <Unavailable ctx={ctx ?? null} home="/" />;
@@ -263,9 +263,11 @@ export function Landing({ code }: { code: string }) {
     ? 'Contribute'
     : openAttempt(part, number)
       ? 'Check my payment'
-      : 'Contribute again';
+      : acc && !guidedContributionBounds(ctx.terms, paidBy(acc, number)).allowed
+        ? null
+        : 'Contribute again';
   // In a practice run, money that waits is sent next, so paying again steps back (D83).
-  const toSend = ctx.kind === 'local' && balanceOf(ctx, part) > 0n;
+  const toSend = ctx.kind === 'local' && acc && acc.heldBase > 0n;
   const orgOwnPage = orgNumber && ctx.kind === 'local' ? true : false;
   return (
     <div className="k-stack">
@@ -301,14 +303,18 @@ export function Landing({ code }: { code: string }) {
           </Notice>
         )}
         <Progress ctx={ctx} part={part} number={number} />
-        <LinkButton
-          href={`/c/${code}/pay`}
-          iconEnd={ArrowRight}
-          className="k-j-cta"
-          variant={toSend && cta === 'Contribute again' ? 'secondary' : 'primary'}
-        >
-          {cta}
-        </LinkButton>
+        {cta ? (
+          <LinkButton
+            href={`/c/${code}/pay`}
+            iconEnd={ArrowRight}
+            className="k-j-cta"
+            variant={toSend && cta === 'Contribute again' ? 'secondary' : 'primary'}
+          >
+            {cta}
+          </LinkButton>
+        ) : (
+          <p>You have paid in full. Your receipts are below.</p>
+        )}
       </Card>
       {number && ctx.kind === 'local' && <PracticeMoney ctx={ctx} part={part} as="contributor" />}
       {number && (
@@ -620,7 +626,11 @@ export function PayFlow({
           onTryAgain={() => patch({ stage: 'review', key: newKey() })}
           onCheck={() => setNotice('Still checking. We have not seen a final result yet.')}
           onResolve={(to) => settle1(shown, to)}
-          onAnother={() => patch({ stage: 'amount', key: newKey(), text: '', kind: 'typed' })}
+          onAnother={
+            guidedContributionBounds(ctx.terms, paid).allowed
+              ? () => patch({ stage: 'amount', key: newKey(), text: '', kind: 'typed' })
+              : undefined
+          }
           notice={notice}
         />
       </div>
@@ -959,7 +969,7 @@ function ResultPanel({
   onTryAgain: () => void;
   onCheck: () => void;
   onResolve: (to: 'confirmed' | 'failed') => void;
-  onAnother: () => void;
+  onAnother?: () => void;
   notice: string | null;
 }) {
   const othersNext = useOthersTurn(ctx.code, as);
@@ -993,9 +1003,11 @@ function ResultPanel({
           <LinkButton href={home} variant="secondary">
             Back to the collection
           </LinkButton>
-          <Button variant="ghost" onClick={onAnother}>
-            Contribute again
-          </Button>
+          {onAnother && (
+            <Button variant="ghost" onClick={onAnother}>
+              Contribute again
+            </Button>
+          )}
         </div>
       </Card>
     );

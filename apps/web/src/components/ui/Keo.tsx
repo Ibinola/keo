@@ -5,7 +5,7 @@ import { ChevronDown, FlaskConical, Hourglass, Lock } from 'lucide-react';
 import { KeoLogo } from '../brand/Logo';
 import {
   contributedText,
-  expectedText,
+  progressTarget,
   notCompleted,
   progressBps,
   type ContributorFacts,
@@ -112,12 +112,18 @@ export function ContributionProgress({
 }) {
   const rule = RULE_WORDS[f.type];
   const left = notCompleted(f);
+  const target = progressTarget(f);
+  const bps = progressBps(f);
+  const caption =
+    f.joined === 0
+      ? 'Nobody has joined yet'
+      : target === f.joined
+        ? 'Based on people who joined'
+        : 'Based on expected contributors';
+  const description =
+    f.joined === 0 ? caption : `${Math.trunc(bps / 100)}%. ${caption} (${target})`;
   const bar = (
-    <ProgressBar
-      bps={progressBps(f)}
-      label={rule?.done ?? 'People who contributed'}
-      valueText={`${f.completed ?? f.contributed} of the ${f.joined} who joined. ${expectedText(f.expected)}`}
-    />
+    <ProgressBar bps={bps} label={rule?.done ?? 'People who contributed'} valueText={description} />
   );
   return (
     <div className="k-people">
@@ -128,6 +134,7 @@ export function ContributionProgress({
         </dl>
       )}
       {bar}
+      <p className="k-xs k-muted">{caption}</p>
       <dl>
         <Fact term="Joined" n={f.joined} />
         {organizer && rule && left !== null && left > 0 && (

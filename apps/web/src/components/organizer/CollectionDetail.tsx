@@ -8,16 +8,7 @@ import { CoverArt } from '../organizer/CoverArt';
 import { useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  ArrowRight,
-  CircleCheck,
-  Clock,
-  FlaskConical,
-  MessageCircle,
-  Phone,
-  Trash2,
-  XCircle,
-} from 'lucide-react';
+import { ArrowRight, CircleCheck, Clock, FlaskConical, Phone, Trash2, XCircle } from 'lucide-react';
 import { cancelCheck, formatMinor, KeoError } from '@keo/shared';
 import {
   apply,
@@ -25,7 +16,6 @@ import {
   copyInput,
   demoCheckCode,
   formatDeadline,
-  inviteCode,
   INVITATION_DAYS,
   isSelf,
   ORGANIZER,
@@ -37,24 +27,21 @@ import {
 } from '../../lib/draft';
 import { createDraft, discardDraft, getDraft, saveDraft, useDraft } from '../../lib/draft-store';
 import { draftSetback, summaryFromDraft, withLiveProgress } from '../../lib/collections';
-import { buildShareUrl, sharePath } from '../../lib/share';
 import { TYPE_COPY } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
-import { CopyField, ShareButton, useToast } from '../ui/Interactive';
+import { useToast } from '../ui/Interactive';
 import { Disclosure, LockedTerms } from '../ui/Keo';
 import { DemoControls } from '../ui/DemoControls';
 import { LoadingCard, StatePanel } from '../ui/States';
 import { TextField } from '../ui/Field';
 import { InvitationChoices, ManageCollection, type CollectionActions } from './ManageCollection';
 import { copiedDraftHref } from './useCollectionActions';
-import { useOrigin } from './useOrigin';
 import { ctxForDraft, partOf } from '../../lib/participation';
-import { balanceOf } from '../../lib/practice';
 import { useParticipation } from '../../lib/participation-store';
 import { ClosingNote } from '../contribute/ClosingNote';
 import { OrganizerContributeCard } from '../contribute/Organizer';
-import { PracticeGuide, useOthersTurn } from '../practice/PracticeGuide';
+import { PracticeGuide } from '../practice/PracticeGuide';
 import { PracticeMoney } from '../practice/PracticeMoney';
 
 export function CollectionDetail({ id }: { id: string }) {
@@ -80,7 +67,6 @@ function Detail({ draft }: { draft: Draft }) {
   const toast = useToast();
   const data = useParticipation();
   const [cancelledNow, setCancelledNow] = useState(false);
-  const origin = useOrigin();
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [code, setCode] = useState('');
@@ -326,7 +312,7 @@ function Detail({ draft }: { draft: Draft }) {
     );
   } else if (draft.state === 'invitation_pending') {
     body = (
-      <InvitationPanel draft={draft} firstName={firstName} FirstName={FirstName} origin={origin}>
+      <InvitationPanel draft={draft} firstName={firstName} FirstName={FirstName}>
         <DemoControls>
           <Button variant="secondary" icon={Clock} onClick={() => act(['approval_expired'])}>
             Simulate the invitation expiring
@@ -489,7 +475,7 @@ function Detail({ draft }: { draft: Draft }) {
     body = (
       <>
         <ActiveMoney draft={draft} />
-        {summary.closed ? null : <SharePanel draft={draft} origin={origin} />}
+        {summary.closed ? null : <ContributionPreview draft={draft} />}
         <OrganizerContributeCard id={draft.id} />
       </>
     );
@@ -584,55 +570,28 @@ function InvitationPanel({
   draft,
   firstName,
   FirstName,
-  origin,
   children,
 }: {
   draft: Draft;
   firstName: string;
   FirstName: string;
-  origin: string | null;
   children: ReactNode;
 }) {
-  const othersNext = useOthersTurn(publicCode(draft), 'organizer');
-  const recipient = recipientLabel(draft.input);
-  const code = inviteCode(draft);
-  const path = `/invite/${code}`;
-  const url = origin ? `${origin}${path}` : path;
   const hello = draft.input.recipientName.trim() ? `Hello ${firstName}, ` : 'Hello, ';
   const text = `${hello}${ORGANIZER} would like you to receive the money collected for "${draft.input.title.trim()}". Please review and accept before anyone can contribute. This invitation is private: only open it yourself.`;
-  const wa = `https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`;
   const inv = draft.invitation;
   return (
     <Card className="k-stack">
       <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-1)' }}>
         <h2 className="k-card-title">Invite {firstName} to accept</h2>
         <p>
-          Only share this private invitation with {firstName}. They need to accept before anyone can
-          contribute.
+          Switch to the recipient in the practice guide to review and accept. This invitation only
+          works in this browser.
         </p>
       </div>
-      <CopyField label="Private invitation (demonstration link)" value={url} />
-      <div className="k-row">
-        <ShareButton
-          text={text}
-          url={url}
-          title={`Invitation for ${recipient}`}
-          label="Share invitation"
-          variant={othersNext ? 'secondary' : 'primary'}
-        />
-        <a
-          className="k-btn k-btn--secondary k-btn--md"
-          href={wa}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <MessageCircle aria-hidden size={18} />
-          <span className="k-btn__label">Send on WhatsApp</span>
-        </a>
-      </div>
-      <p className="k-small k-muted">
-        Nothing has been sent. These buttons open your own phone or WhatsApp, and you press send.
-      </p>
+      <Disclosure summary="Preview invitation">
+        <p className="k-wa">{text}</p>
+      </Disclosure>
       <SummaryList
         items={[
           { term: 'Status', detail: `Waiting for ${firstName} to accept` },
@@ -644,7 +603,7 @@ function InvitationPanel({
                 },
               ]
             : []),
-          { term: 'Contribution link', detail: 'Not available until the collection opens' },
+          { term: 'Contributions', detail: 'Available once the collection opens' },
         ]}
       />
       <div className="k-stack k-small">
@@ -652,26 +611,16 @@ function InvitationPanel({
         <ol className="k-ol">
           <li>{FirstName} opens the invitation and reviews the collection.</li>
           <li>{FirstName} accepts. You then confirm a short check code with them.</li>
-          <li>You open the collection and get the link to share with your group.</li>
+          <li>You open the collection and switch to Contributor to try a payment.</li>
         </ol>
       </div>
-      <p className="k-small k-muted">
-        This demo link opens only in this browser. A real invitation works once and is never saved
-        in the browser.
-      </p>
       {children}
     </Card>
   );
 }
 
-function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) {
-  const data = useParticipation();
-  const ctx = ctxForDraft(draft);
-  const othersNext = useOthersTurn(publicCode(draft), 'organizer');
-  // Once money is waiting, sending it is the next step and sharing is not.
-  const toSend = ctx && data ? balanceOf(ctx, partOf(data, ctx.code)) > 0n : false;
+function ContributionPreview({ draft }: { draft: Draft }) {
   const code = publicCode(draft);
-  const url = origin ? buildShareUrl(code, origin) : sharePath(code);
   const rule =
     draft.input.type === 'flexible'
       ? 'Everyone chooses how much to contribute'
@@ -690,39 +639,18 @@ function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) 
     ? formatDeadline(draft.frozen.deadlineUnix * 1000, draft.input.timeZone)
     : '';
   const recipient = recipientLabel(draft.input).replace(' (you)', '');
-  const message = `*${draft.input.title.trim()}*\nWe are collecting together for ${draft.input.recipientKind === 'self' ? ORGANIZER : recipient}. ${rule}.\nCloses ${closes}.\nAdd your contribution:`;
-  const wa = `https://wa.me/?text=${encodeURIComponent(`${message}\n${url}`)}`;
+  const message = `*${draft.input.title.trim()}*\nWe are collecting together for ${draft.input.recipientKind === 'self' ? ORGANIZER : recipient}. ${rule}.\nCloses ${closes}.\n[Contribution link]`;
   return (
     <div className="k-stack">
       <Card className="k-stack">
-        <h2 className="k-card-title">Share the collection</h2>
-        <CopyField label="Contribution link" value={url} />
-        <div className="k-row">
-          <ShareButton
-            text={message}
-            url={url}
-            title={draft.input.title.trim()}
-            label="Share collection"
-            variant={toSend || othersNext ? 'secondary' : 'primary'}
-          />
-          <a
-            className="k-btn k-btn--secondary k-btn--md"
-            href={wa}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <MessageCircle aria-hidden size={18} />
-            <span className="k-btn__label">Send on WhatsApp</span>
-          </a>
-        </div>
-        <Disclosure summary="See the message">
-          <pre className="k-wa" aria-label="Message to share">{`${message}\n${url}`}</pre>
-          <p>Keo sends nothing. You choose where to share it.</p>
-        </Disclosure>
-        <p className="k-small k-muted">
-          This demo collection is kept in this browser, so the link opens only here. Joining and
-          paying work, but every payment is simulated.
+        <h2 className="k-card-title">Try contributing</h2>
+        <p>
+          Switch to Contributor in the practice guide to try a payment. This collection only works
+          in this browser.
         </p>
+        <Disclosure summary="Preview contribution message">
+          <pre className="k-wa">{message}</pre>
+        </Disclosure>
       </Card>
       <div className="k-row">
         <LinkButton href={`/c/${code}`} variant="secondary" iconEnd={ArrowRight}>

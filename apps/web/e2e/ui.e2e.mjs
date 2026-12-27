@@ -445,7 +445,10 @@ await withCleanup(async (own) => {
     await settle(page, `/collections/${c.crowd.id}`);
     // Three contributed where two were expected: two facts, each with its own label (F01, D78).
     const people = await page.locator('#overview .k-people').innerText();
-    assert.match(people, /^3 people contributed\s+Paid in full\s+3\s+Joined\s+3\s+/);
+    assert.match(
+      people,
+      /^3 people contributed\s+Paid in full\s+3\s+Based on people who joined\s+Joined\s+3\s+/,
+    );
     assert.match(people, /Contributors expected\s+2$/);
     await page.getByText('3 confirmed payments from 3 people').waitFor();
     assert.equal(await page.getByText('3 of 2').count(), 0);

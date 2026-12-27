@@ -73,7 +73,7 @@ test('as many people paid as were expected while one who joined has not: no scre
   );
   assert.match(
     text(organizer),
-    /20 people contributed Reached the minimum 19 Joined 21 Joined, still below the minimum 2 Contributors expected 20/,
+    /20 people contributed Reached the minimum 19 Based on people who joined Joined 21 Joined, still below the minimum 2 Contributors expected 20/,
   );
   assert.equal(bar(organizer), 90);
   assert.match(text(money), /People who contributed 20 Contributors expected 20/);
@@ -81,7 +81,7 @@ test('as many people paid as were expected while one who joined has not: no scre
   // A contributor sees the counts their role allows, without how many are left.
   assert.match(
     text(contributor),
-    /20 people contributed Reached the minimum 19 Joined 21 Contributors expected 20/,
+    /20 people contributed Reached the minimum 19 Based on people who joined Joined 21 Contributors expected 20/,
   );
   // Somebody who only has the link sees totals: no count of people at all (D59).
   assert.ok(!/people contributed|Joined|expected|progressbar/.test(visitor), text(visitor));
@@ -115,6 +115,27 @@ test('Flexible: nobody is described as owing, whoever is looking', () => {
     completed: null,
   };
   const out = html(<ContributionProgress facts={facts} organizer />);
-  assert.equal(text(out), '3 people contributed Joined 4 Contributors expected 3');
+  assert.equal(
+    text(out),
+    '3 people contributed Based on people who joined Joined 4 Contributors expected 3',
+  );
   assert.equal(bar(out), 75, 'and the bar is not full while someone who joined has not given');
+});
+
+test('bar and spoken progress use the same basis, including empty collections', () => {
+  for (const [joined, completed, percent, spoken, caption] of [
+    [0, 0, 0, 'Nobody has joined yet', 'Nobody has joined yet'],
+    [5, 5, 25, '25%. Based on expected contributors (20)', 'Based on expected contributors'],
+    [20, 10, 50, '50%. Based on people who joined (20)', 'Based on people who joined'],
+    [25, 20, 80, '80%. Based on people who joined (25)', 'Based on people who joined'],
+  ] as const) {
+    const out = html(
+      <ContributionProgress
+        facts={{ type: 'fixed', expected: 20, joined, contributed: completed, completed }}
+      />,
+    );
+    assert.equal(bar(out), percent);
+    assert.ok(out.includes(`aria-valuetext="${spoken}"`), out);
+    assert.ok(text(out).includes(caption));
+  }
 });

@@ -52,7 +52,10 @@ export const notCompleted = (f: ContributorFacts): number | null =>
  * for Flexible) out of everyone who joined, or everyone expected if that is more. So it is full only
  * when nobody who joined is left.
  */
+export const progressTarget = (f: ContributorFacts): number => Math.max(f.expected, f.joined);
+
 export function progressBps(f: ContributorFacts): number {
-  const everyone = Math.max(f.expected, f.joined, 1);
+  const everyone = progressTarget(f);
+  if (!everyone) return 0;
   return Math.min(10_000, Math.trunc(((f.completed ?? f.contributed) * 10_000) / everyone));
 }
