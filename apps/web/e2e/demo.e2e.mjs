@@ -318,7 +318,11 @@ async function journey(demo) {
       await page.waitForURL(/\/collections\//);
       await button('Simulate the network confirming').click();
       await button('Open the collection').click();
-      await page.getByText('Open', { exact: true }).first().waitFor();
+      // The practice guide also has a step called "Open", so look at the status badge itself.
+      await page
+        .locator('main .k-badge')
+        .filter({ hasText: /^Open$/ })
+        .waitFor();
       await shot('own-collection');
     });
 

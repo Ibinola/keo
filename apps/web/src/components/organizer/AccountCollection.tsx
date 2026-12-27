@@ -142,8 +142,7 @@ export function AccountCollection({
         <div className="k-stack k-facts" id="overview">
           <Card className="k-stack">
             {active && <CollectionProgress c={c} fx={fx} />}
-            <details id="terms" className="k-terms" open={!active}>
-              <summary>Collection details</summary>
+            <Disclosure id="terms" summary="Collection details" defaultOpen={!active}>
               <SummaryList
                 items={[
                   { term: 'You are', detail: rolesLabel(v.roles) },
@@ -166,7 +165,7 @@ export function AccountCollection({
                 ]}
               />
               {c.state !== 'abandoned' && <ReleaseRuleText c={c} />}
-            </details>
+            </Disclosure>
             {c.state !== 'abandoned' && (active || !closed) && (
               <ClosingNote
                 recipient={v.roles.recipient ? 'you' : (c.recipientName ?? 'the recipient')}

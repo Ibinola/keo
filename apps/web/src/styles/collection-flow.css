@@ -55,15 +55,6 @@
   scroll-margin-top: 5rem;
   min-width: 0;
 }
-.k-terms summary {
-  font-weight: 700;
-  cursor: pointer;
-  padding-block: 14px;
-  border-top: 1px solid var(--color-border);
-}
-.k-terms p {
-  margin-top: 14px;
-}
 .k-live .k-panel-status:empty {
   min-height: 0;
   margin: 0;

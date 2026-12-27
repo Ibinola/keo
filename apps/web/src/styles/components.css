@@ -718,6 +718,10 @@
   font-weight: var(--weight-medium);
   min-width: 0;
 }
+/* Facts stay readable inside an expandable row, whose own text is quieter. */
+.k-disclosure__body .k-summary dd {
+  color: var(--color-text);
+}
 /* Where an estimate's rate comes from (D73). The link stays quiet but keeps a 24px target. */
 .k-rate-source,
 .k-convert {

@@ -485,7 +485,7 @@ await withCleanup(async (own) => {
       });
       assert.equal(r.status, 201);
       await page.goto('/create?draft=e2ewed03&step=4');
-      const reviewCards = page.locator('.k-create .k-review');
+      const reviewCards = page.locator('.k-create .k-lastlook');
       const firstCard = reviewCards.first();
       const cardIdentity = await firstCard.evaluate((el) => el);
       await page.locator('[name="acknowledged"]').check();

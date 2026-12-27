@@ -44,13 +44,16 @@ export function Disclosure({
   summary,
   children,
   defaultOpen = false,
+  id,
 }: {
   summary: ReactNode;
   children: ReactNode;
   defaultOpen?: boolean;
+  /** For a link that opens it. */
+  id?: string;
 }) {
   return (
-    <details className="k-disclosure" open={defaultOpen}>
+    <details id={id} className="k-disclosure" open={defaultOpen}>
       <summary className="k-disclosure__summary">
         <span>{summary}</span>
         <ChevronDown aria-hidden size={20} className="k-disclosure__chevron" />

@@ -35,8 +35,10 @@ export default async function Page() {
             </LinkButton>
           }
         >
-          Demo payments are simulated, so none of them reach the Stellar network.{' '}
-          <Link href="/sign-in?next=/activity">Sign in</Link> to see your own.
+          <p>
+            Demo payments are simulated, so none of them reach the Stellar network.{' '}
+            <Link href="/sign-in?next=/activity">Sign in</Link> to see your own.
+          </p>
         </StatePanel>
       ) : rows.length === 0 ? (
         <StatePanel
