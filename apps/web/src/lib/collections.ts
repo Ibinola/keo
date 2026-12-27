@@ -154,13 +154,13 @@ export function statusView(
     case 'invitation_pending':
       return {
         label: waiting,
-        tone: 'warning',
+        tone: 'neutral',
         detail: opts.setback ? SETBACK[opts.setback].detail(r) : `${r} has not accepted yet.`,
       };
     case 'acceptance_pending':
       return {
         label: waiting,
-        tone: 'warning',
+        tone: 'neutral',
         detail: 'Waiting for the acceptance to be confirmed.',
       };
     case 'accepted':
@@ -174,7 +174,7 @@ export function statusView(
     case 'approval_expired':
       return {
         label: waiting,
-        tone: 'warning',
+        tone: 'neutral',
         detail: opts.self
           ? 'Your acceptance ran out before the collection opened. You can accept again.'
           : SETBACK.expired.detail(r),
@@ -182,13 +182,13 @@ export function statusView(
     case 'revocation_pending':
       return {
         label: 'Awaiting recipient',
-        tone: 'warning',
+        tone: 'neutral',
         detail: 'Taking the acceptance back is not confirmed yet, so it still counts.',
       };
     case 'revoked':
       return {
         label: waiting,
-        tone: 'warning',
+        tone: 'neutral',
         detail: opts.self
           ? 'You took back your acceptance. You can cancel the collection or copy it into a new draft.'
           : SETBACK.withdrawn.detail(r),
@@ -196,7 +196,7 @@ export function statusView(
     case 'activation_pending':
       return {
         label: 'Opening',
-        tone: 'warning',
+        tone: 'info',
         detail: 'Waiting for confirmation that it is open.',
       };
   }
@@ -236,9 +236,9 @@ export function moneyTags(s: Standing): Tag[] {
     if (s.paused && !s.closed) tags.push({ label: 'Contributions paused', tone: 'warning' });
     if (s.payouts > 0) tags.push({ label: 'Paid out', tone: 'success' });
     if (s.heldBase > 0n && (s.closed || s.payouts > 0))
-      tags.push({ label: `${settle(s.heldBase)} to send`, tone: 'warning' });
+      tags.push({ label: `${settle(s.heldBase)} to send`, tone: 'info' });
   }
-  if (s.pending) tags.push({ label: 'Being confirmed', tone: 'warning' });
+  if (s.pending) tags.push({ label: 'Being confirmed', tone: 'info' });
   if (s.unmatched) tags.push({ label: 'Balance being checked', tone: 'warning' });
   const note = balanceNote(s);
   if (note) tags.push(note.tag);
@@ -299,7 +299,7 @@ function place(
   };
 }
 
-/** The next step when the money decides it: someone can send it on, or it is over. */
+/** The next step when the money decides it: someone can send it, or it is over. */
 function moneyNext(s: Standing, href: string, mine: boolean): NextAction | null {
   if (s.state !== 'active')
     return s.closed ? { label: 'View collection', href, attention: false } : null;

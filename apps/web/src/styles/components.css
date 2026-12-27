@@ -51,26 +51,12 @@
 .k-btn--primary:active {
   --btn-bg: var(--color-brand-pressed);
 }
-/* Warm lift under the main action: a soft shadow, no movement. */
-.k-btn--primary {
-  box-shadow: 0 6px 16px rgb(16 84 61 / 0.18);
-}
-.k-btn--primary:active {
-  box-shadow: none;
-}
 .k-btn--secondary {
-  --btn-bg: var(--color-surface-brand-soft);
-  --btn-fg: var(--palette-forest);
-}
-.k-btn--secondary:hover {
-  --btn-bg: var(--palette-mint-200);
-}
-.k-btn--outline {
   --btn-bg: var(--color-surface);
   --btn-fg: var(--color-text);
   --btn-border: var(--color-border-control);
 }
-.k-btn--outline:hover {
+.k-btn--secondary:hover {
   --btn-bg: var(--color-surface-sunken);
 }
 .k-btn--ghost {
@@ -119,13 +105,9 @@
 .k-icon-btn:active {
   background: var(--color-pressed-overlay);
 }
-.k-icon-btn--outline {
+.k-icon-btn--secondary {
   border-color: var(--color-border-control);
   background: var(--color-surface);
-}
-.k-icon-btn--secondary {
-  background: var(--color-surface-brand-soft);
-  color: var(--palette-forest);
 }
 .k-icon-btn:disabled {
   color: var(--color-disabled-text);
@@ -518,7 +500,6 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-1);
   min-width: 0;
 }
 .k-card--pad {
@@ -1225,33 +1206,6 @@
   gap: 2px;
   text-align: right;
 }
-.k-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-.k-table th {
-  text-align: left;
-  font-weight: var(--weight-semibold);
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-.k-table td {
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
-}
-.k-table tr:last-child td {
-  border-bottom: 0;
-}
-.k-table .k-num,
-.k-table th.k-num {
-  text-align: right;
-}
 
 /* ---------- Estimated amount (local estimate, exact settlement, explanation) ---------- */
 .k-estimate {
@@ -1294,7 +1248,7 @@
   align-items: center;
   gap: 2px;
   min-height: 32px;
-  padding: 0 2px;
+  padding: 0;
   border: 0;
   background: none;
   font: inherit;

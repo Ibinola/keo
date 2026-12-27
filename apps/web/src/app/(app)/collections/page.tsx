@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { PageHeader } from '../../../components/shell/AppShell';
 import { CollectionsList } from '../../../components/organizer/Collections';
-import { LinkButton } from '../../../components/ui/Button';
 import { parseTab, seedSummaries } from '../../../lib/collections';
 import { accountListing } from '../../../server/listing';
 
@@ -20,7 +19,6 @@ export default async function Page({
       <PageHeader
         title="Collections"
         description="Every collection you organize, contribute to or receive."
-        actions={<LinkButton href="/create">Create a collection</LinkButton>}
       />
       {account ? (
         <CollectionsList seeds={[]} hideSeeds account={account} tab={tab} />

@@ -104,7 +104,7 @@ export default async function Evidence({
         </Disclosure>
         <nav aria-label="Steps" className="k-replay__nav">
           {at > 0 ? (
-            <LinkButton href={href(at - 1)} scroll={false} variant="outline" icon={ArrowLeft}>
+            <LinkButton href={href(at - 1)} scroll={false} variant="secondary" icon={ArrowLeft}>
               Back
             </LinkButton>
           ) : (

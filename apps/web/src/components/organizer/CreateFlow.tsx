@@ -650,7 +650,7 @@ function Flow({
               Back
             </Button>
           )}
-          <Button variant="outline" icon={Save} onClick={onSave}>
+          <Button variant="secondary" icon={Save} onClick={onSave}>
             Save draft
           </Button>
         </div>
@@ -1044,7 +1044,7 @@ function CurrencySwitch({
               Try again
             </Button>
           )}
-          <Button size="sm" variant="outline" onClick={() => resolve({ amount: '', goal: '' })}>
+          <Button size="sm" variant="secondary" onClick={() => resolve({ amount: '', goal: '' })}>
             Clear and re-enter
           </Button>
           <Button size="sm" variant="ghost" onClick={() => resolve(null)}>

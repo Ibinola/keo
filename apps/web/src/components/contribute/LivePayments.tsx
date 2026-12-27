@@ -680,7 +680,7 @@ export function LivePayments({
   const paymentUnsure = unsure?.kind === 'payment' ? unsure : null;
   const checkButton = (
     <Button
-      variant={v.member && !v.open && !paused && !closed ? 'primary' : 'outline'}
+      variant={v.member && !v.open && !paused && !closed ? 'primary' : 'secondary'}
       onClick={recheck}
       loading={busy === 'check'}
       loadingLabel="Checking"

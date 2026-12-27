@@ -187,7 +187,7 @@ export function WalletPanel() {
             money only.
           </p>
           {(w.status === 'deploying' || w.status === 'uncertain') && (
-            <Notice tone="warning" title="Waiting for the test network">
+            <Notice tone="info" title="Waiting for the test network">
               Your wallet was sent to the network and is not confirmed yet. Keo will not create a
               second one. Check again in a minute.
             </Notice>
@@ -273,7 +273,7 @@ export function WalletPanel() {
               </div>
             </>
           ) : (
-            <Notice tone="warning">
+            <Notice tone="info">
               Your test USDC is on its way and not confirmed yet.
               <Button
                 size="sm"
@@ -397,7 +397,7 @@ function ApprovalButton({
   collectionId: string;
   operation: 'accept' | 'revoke' | 'create';
   label: string;
-  variant?: 'primary' | 'secondary' | 'outline' | 'destructive';
+  variant?: 'primary' | 'secondary' | 'destructive';
   onDone: () => void;
   /** After refusal or a lost response, refresh the steps but keep the explanation on screen. */
   onRefresh: () => void;
@@ -697,7 +697,7 @@ export function CollectionSteps({
       )}
 
       {pending && (
-        <Notice tone="warning" title="Waiting for the test network">
+        <Notice tone="info" title="Waiting for the test network">
           Confirmation is pending. Keo will check the original transaction.{' '}
           <Button
             size="sm"
@@ -907,7 +907,7 @@ export function CollectionSteps({
             collectionId={collectionId}
             operation="revoke"
             label="Take back my acceptance"
-            variant="outline"
+            variant="secondary"
             onDone={refreshAll}
             onRefresh={() => void load()}
           />
@@ -984,7 +984,7 @@ export function CollectionSteps({
                     collectionId={collectionId}
                     operation="revoke"
                     label="Take back my acceptance"
-                    variant="outline"
+                    variant="secondary"
                     onDone={refreshAll}
                     onRefresh={() => void load()}
                   />

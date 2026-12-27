@@ -8,7 +8,6 @@ import {
   HandCoins,
   Plus,
   Search,
-  Settings,
   Sparkles,
   Trash2,
   Users,
@@ -43,7 +42,6 @@ export function ButtonSpecimens() {
       <div className="k-row">
         <Button onClick={() => toast('Primary pressed')}>Primary</Button>
         <Button variant="secondary">Secondary</Button>
-        <Button variant="outline">Outline</Button>
         <Button variant="ghost">Ghost</Button>
         <Button variant="destructive" icon={Trash2}>
           Delete draft
@@ -70,8 +68,7 @@ export function ButtonSpecimens() {
       </div>
       <div className="k-row">
         <IconButton icon={Search} label="Search" />
-        <IconButton icon={Bell} label="Notifications" variant="outline" />
-        <IconButton icon={Settings} label="Settings" variant="secondary" />
+        <IconButton icon={Bell} label="Notifications" variant="secondary" />
         <IconButton icon={Users} label="Members (disabled)" disabled />
       </div>
     </div>
@@ -205,14 +202,14 @@ export function FeedbackSpecimens({ linkCode }: { linkCode: string }) {
           Nothing was sent. You can try again.
         </Notice>
         <div className="k-row">
-          <Button variant="outline" onClick={() => setOpen(true)}>
+          <Button variant="secondary" onClick={() => setOpen(true)}>
             Open dialog / bottom sheet
           </Button>
-          <Button variant="outline" onClick={() => toast('Link copied')}>
+          <Button variant="secondary" onClick={() => toast('Link copied')}>
             Show a toast
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={() => toast('Could not copy. Select the link and copy it.', 'warning')}
           >
             Warning toast
@@ -239,7 +236,7 @@ export function FeedbackSpecimens({ linkCode }: { linkCode: string }) {
           <StatePanel
             kind="error"
             title="We could not load this collection"
-            action={<Button variant="outline">Try again</Button>}
+            action={<Button variant="secondary">Try again</Button>}
           >
             Check your connection. Your money is not affected.
           </StatePanel>

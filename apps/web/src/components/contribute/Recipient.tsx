@@ -246,7 +246,7 @@ function Review({ draft, name, who, act, notice }: P) {
   const exp = draft.invitation ? new Date(draft.invitation.expiresAt) : null;
   return (
     <Shell>
-      <Head draft={draft} status={<StatusBadge tone="warning">Waiting for you</StatusBadge>} />
+      <Head draft={draft} status={<StatusBadge tone="info">Waiting for you</StatusBadge>} />
       {notice && (
         <Notice tone="warning" live>
           {notice}
@@ -318,7 +318,7 @@ function Review({ draft, name, who, act, notice }: P) {
           >
             Accept and receive
           </Button>
-          <Button variant="outline" onClick={() => setAskDecline(true)}>
+          <Button variant="secondary" onClick={() => setAskDecline(true)}>
             Decline
           </Button>
         </div>
@@ -336,7 +336,7 @@ function Review({ draft, name, who, act, notice }: P) {
                 >
                   Decline
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => setAskDecline(false)}>
+                <Button variant="secondary" size="sm" onClick={() => setAskDecline(false)}>
                   Keep reading
                 </Button>
               </div>
@@ -367,7 +367,7 @@ function Declined({ draft, who }: P) {
 function Confirming({ draft, act }: P) {
   return (
     <Shell>
-      <Head draft={draft} status={<StatusBadge tone="warning">Confirming</StatusBadge>} />
+      <Head draft={draft} status={<StatusBadge tone="info">Confirming</StatusBadge>} />
       <Card className="k-stack">
         <h2 className="k-card-title">Confirming your acceptance</h2>
         <p>
@@ -383,7 +383,7 @@ function Confirming({ draft, act }: P) {
             Simulate the network confirming
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             icon={Clock}
             onClick={() => act(['acceptance_failed'], () => ({ acceptedAt: undefined }))}
           >
@@ -421,7 +421,7 @@ function Accepted({ draft, act, notice }: P) {
           {notice}
         </Notice>
       )}
-      <Card className="k-stack k-success">
+      <Card className="k-stack">
         <h2 className="k-card-title">You accepted. You are the recipient.</h2>
         <p className="k-small k-muted">
           You have already used this invitation. It cannot be used again.
@@ -449,7 +449,7 @@ function Accepted({ draft, act, notice }: P) {
         </p>
         {!ask ? (
           <div>
-            <Button variant="outline" onClick={() => setAsk(true)}>
+            <Button variant="secondary" onClick={() => setAsk(true)}>
               Take back my acceptance
             </Button>
           </div>
@@ -469,7 +469,7 @@ function Accepted({ draft, act, notice }: P) {
                 >
                   Take it back
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => setAsk(false)}>
+                <Button variant="secondary" size="sm" onClick={() => setAsk(false)}>
                   Keep it
                 </Button>
               </div>
@@ -487,7 +487,7 @@ function Accepted({ draft, act, notice }: P) {
 function Revoking({ draft, act }: P) {
   return (
     <Shell>
-      <Head draft={draft} status={<StatusBadge tone="warning">Taking back</StatusBadge>} />
+      <Head draft={draft} status={<StatusBadge tone="info">Taking back</StatusBadge>} />
       <Card className="k-stack">
         <h2 className="k-card-title">Taking back your acceptance</h2>
         <p>
@@ -502,7 +502,7 @@ function Revoking({ draft, act }: P) {
           >
             Simulate the network confirming
           </Button>
-          <Button variant="outline" onClick={() => act(['revocation_failed'])}>
+          <Button variant="secondary" onClick={() => act(['revocation_failed'])}>
             Simulate it not going through
           </Button>
         </DemoControls>
@@ -529,7 +529,7 @@ function Done({
         {text}
       </Notice>
       <div>
-        <LinkButton href="/" variant="outline">
+        <LinkButton href="/" variant="secondary">
           Back to Keo
         </LinkButton>
       </div>

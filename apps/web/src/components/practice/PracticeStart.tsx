@@ -53,7 +53,7 @@ export function PracticeStart() {
         </LinkButton>
       )}
       <Button
-        variant={resume ? 'outline' : 'primary'}
+        variant={resume ? 'secondary' : 'primary'}
         iconEnd={resume ? undefined : ArrowRight}
         onClick={example}
       >

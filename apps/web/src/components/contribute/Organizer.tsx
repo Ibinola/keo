@@ -87,7 +87,7 @@ export function WeddingOrganizer() {
       <Card className="k-stack">
         <Progress ctx={ctx} part={part} number={number} organizer />
         <div className="k-row">
-          <LinkButton href={`/c/${DEMO_LINK_CODE}`} variant="outline">
+          <LinkButton href={`/c/${DEMO_LINK_CODE}`} variant="secondary">
             Open the contribution page
           </LinkButton>
         </div>

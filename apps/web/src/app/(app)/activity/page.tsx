@@ -30,7 +30,7 @@ export default async function Page() {
           title="Nothing here in the demo"
           headingLevel="h2"
           action={
-            <LinkButton href="/evidence" variant="outline">
+            <LinkButton href="/evidence" variant="secondary">
               See transactions recorded on Testnet
             </LinkButton>
           }

@@ -65,7 +65,7 @@ export default function Start() {
               explorer. Your run does not create them.
             </p>
           </div>
-          <LinkButton href="/evidence" variant="outline">
+          <LinkButton href="/evidence" variant="secondary">
             Explore the transactions
           </LinkButton>
         </div>

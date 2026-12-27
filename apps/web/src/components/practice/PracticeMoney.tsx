@@ -84,7 +84,7 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
               <Button size="sm" onClick={send}>
                 Send now
               </Button>
-              <Button size="sm" variant="outline" onClick={() => setReview(false)}>
+              <Button size="sm" variant="secondary" onClick={() => setReview(false)}>
                 Not yet
               </Button>
             </div>
@@ -151,7 +151,7 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
           )}
           {!part.closed && (
             <Button
-              variant="outline"
+              variant="secondary"
               icon={CalendarClock}
               onClick={() => change((p) => ({ ...p, closed: true }))}
             >

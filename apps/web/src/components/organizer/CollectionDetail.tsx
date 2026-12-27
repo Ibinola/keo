@@ -18,7 +18,7 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
-import { cancelCheck, contributedText, formatMinor, KeoError } from '@keo/shared';
+import { cancelCheck, formatMinor, KeoError } from '@keo/shared';
 import {
   apply,
   computeEconomics,
@@ -49,7 +49,7 @@ import { TextField } from '../ui/Field';
 import { InvitationChoices, ManageCollection, type CollectionActions } from './ManageCollection';
 import { copiedDraftHref } from './useCollectionActions';
 import { useOrigin } from './useOrigin';
-import { accountingFor, ctxForDraft, partOf } from '../../lib/participation';
+import { ctxForDraft, partOf } from '../../lib/participation';
 import { useParticipation } from '../../lib/participation-store';
 import { ClosingNote } from '../contribute/ClosingNote';
 import { OrganizerContributeCard } from '../contribute/Organizer';
@@ -285,7 +285,7 @@ function Detail({ draft }: { draft: Draft }) {
                 >
                   Discard draft
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => setConfirmDiscard(false)}>
+                <Button variant="secondary" size="sm" onClick={() => setConfirmDiscard(false)}>
                   Keep it
                 </Button>
               </div>
@@ -327,7 +327,7 @@ function Detail({ draft }: { draft: Draft }) {
     body = (
       <InvitationPanel draft={draft} firstName={firstName} FirstName={FirstName} origin={origin}>
         <DemoControls>
-          <Button variant="outline" icon={Clock} onClick={() => act(['approval_expired'])}>
+          <Button variant="secondary" icon={Clock} onClick={() => act(['approval_expired'])}>
             Simulate the invitation expiring
           </Button>
         </DemoControls>
@@ -400,7 +400,7 @@ function Detail({ draft }: { draft: Draft }) {
         </p>
         <div>
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={() =>
               act(['submit_revocation', 'revocation_confirmed'], () => ({
                 revokedAt: new Date().toISOString(),
@@ -478,7 +478,7 @@ function Detail({ draft }: { draft: Draft }) {
               Get the code from {firstName}
             </Button>
           )}
-          <Button variant="outline" icon={Clock} onClick={() => act(['approval_expired'])}>
+          <Button variant="secondary" icon={Clock} onClick={() => act(['approval_expired'])}>
             Simulate the acceptance expiring
           </Button>
         </DemoControls>
@@ -501,7 +501,7 @@ function Detail({ draft }: { draft: Draft }) {
     );
   } else {
     body = (
-      <Notice tone="warning" title="Waiting">
+      <Notice tone="info" title="Waiting">
         {summary.status.detail}
       </Notice>
     );
@@ -618,7 +618,7 @@ function InvitationPanel({
           label="Share invitation"
         />
         <a
-          className="k-btn k-btn--outline k-btn--md"
+          className="k-btn k-btn--secondary k-btn--md"
           href={wa}
           target="_blank"
           rel="noopener noreferrer"
@@ -662,12 +662,6 @@ function InvitationPanel({
 }
 
 function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) {
-  const data = useParticipation();
-  const ctx = ctxForDraft(draft);
-  const soFar =
-    ctx && data !== undefined
-      ? contributedText(accountingFor(ctx, partOf(data, ctx.code)).contributorCount)
-      : contributedText(0);
   const code = publicCode(draft);
   const url = origin ? buildShareUrl(code, origin) : sharePath(code);
   const rule =
@@ -692,22 +686,8 @@ function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) 
   const wa = `https://wa.me/?text=${encodeURIComponent(`${message}\n${url}`)}`;
   return (
     <div className="k-stack">
-      <Card className="k-stack k-success">
-        <div className="k-row" style={{ ['--gap' as string]: 'var(--space-3)' }}>
-          <span className="k-success__icon">
-            <CircleCheck aria-hidden size={28} />
-          </span>
-          <h2 className="k-card-title">Your collection is ready to share.</h2>
-        </div>
-        <SummaryList
-          items={[
-            { term: 'Collection', detail: draft.input.title.trim() },
-            { term: 'Money goes to', detail: recipientLabel(draft.input) },
-            { term: 'Contribution', detail: rule },
-            { term: 'Closes', detail: closes },
-            { term: 'So far', detail: soFar },
-          ]}
-        />
+      <Card className="k-stack">
+        <h2 className="k-card-title">Share the collection</h2>
         <CopyField label="Contribution link" value={url} />
         <div className="k-row">
           <ShareButton
@@ -717,7 +697,7 @@ function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) 
             label="Share collection"
           />
           <a
-            className="k-btn k-btn--outline k-btn--md"
+            className="k-btn k-btn--secondary k-btn--md"
             href={wa}
             target="_blank"
             rel="noopener noreferrer"
@@ -726,24 +706,18 @@ function SharePanel({ draft, origin }: { draft: Draft; origin: string | null }) 
             <span className="k-btn__label">Send on WhatsApp</span>
           </a>
         </div>
+        <Disclosure summary="See the message">
+          <pre className="k-wa" aria-label="Message to share">{`${message}\n${url}`}</pre>
+          <p>Keo sends nothing. You choose where to share it.</p>
+        </Disclosure>
         <p className="k-small k-muted">
           This demo collection is kept in this browser, so the link opens only here. Joining and
           paying work, but every payment is simulated.
         </p>
       </Card>
-      <Card className="k-stack">
-        <h3 className="k-card-title">WhatsApp message preview</h3>
-        <pre className="k-wa" aria-label="WhatsApp message preview">{`${message}\n${url}`}</pre>
-        <p className="k-xs k-muted">
-          Nothing is sent from Keo. You choose where to paste or share it.
-        </p>
-      </Card>
       <div className="k-row">
         <LinkButton href={`/c/${code}`} variant="secondary" iconEnd={ArrowRight}>
           View collection page
-        </LinkButton>
-        <LinkButton href="/home" variant="ghost">
-          Return home
         </LinkButton>
       </div>
     </div>

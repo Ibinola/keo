@@ -54,7 +54,7 @@ export function StartOver({ onReset }: { onReset?: () => void }) {
           >
             Clear and start over
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setAsk(false)}>
+          <Button variant="secondary" size="sm" onClick={() => setAsk(false)}>
             Keep it
           </Button>
         </div>

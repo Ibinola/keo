@@ -83,7 +83,7 @@ function PauseChoice({
       button={
         <>
           <Button
-            variant={paused ? 'primary' : 'outline'}
+            variant={paused ? 'primary' : 'secondary'}
             icon={paused ? Play : Pause}
             loading={actions.busy === 'resume'}
             disabled={actions.busy !== null}
@@ -108,7 +108,7 @@ function PauseChoice({
                   Yes, pause
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   disabled={actions.busy === 'pause'}
                   onClick={() => setAsk(false)}
                 >
@@ -158,7 +158,7 @@ function CancelChoice({ actions }: { actions: CollectionActions }) {
       button={
         <>
           <Button
-            variant="outline"
+            variant="secondary"
             icon={XCircle}
             disabled={actions.busy !== null}
             onClick={() => setAsk(true)}
@@ -182,7 +182,7 @@ function CancelChoice({ actions }: { actions: CollectionActions }) {
                 >
                   Yes, cancel it
                 </Button>
-                <Button variant="outline" disabled={busy} onClick={() => setAsk(false)}>
+                <Button variant="secondary" disabled={busy} onClick={() => setAsk(false)}>
                   Keep it
                 </Button>
               </>
@@ -350,7 +350,7 @@ export function ManageCollection({
             title={archived ? 'You archived this collection' : 'Archive for yourself'}
             button={
               <Button
-                variant="outline"
+                variant="secondary"
                 icon={archived ? ArchiveRestore : Archive}
                 loading={actions.busy === (archived ? 'restore' : 'archive')}
                 disabled={actions.busy !== null}

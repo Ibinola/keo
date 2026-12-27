@@ -6,7 +6,12 @@
   margin-block: calc(-1 * var(--space-8)) calc(-1 * var(--space-16));
 }
 .k-mk-section {
-  padding-block: var(--space-16);
+  padding-block: var(--space-12);
+}
+@media (min-width: 700px) {
+  .k-mk-section {
+    padding-block: var(--space-16);
+  }
 }
 .k-mk-section--white {
   background: var(--color-surface);
@@ -275,8 +280,8 @@
   }
   .k-compare__board::after {
     right: 0;
+    border: 1px solid var(--color-border);
     background: var(--color-surface);
-    box-shadow: var(--shadow-2);
   }
   .k-compare__pair {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -562,7 +567,12 @@
 
 /* ---------- Inner pages (How it works, FAQ, demo) ---------- */
 .k-mk-hero {
-  padding-block: var(--space-12) var(--space-10);
+  padding-block: var(--space-8) var(--space-10);
+}
+@media (min-width: 700px) {
+  .k-mk-hero {
+    padding-top: var(--space-12);
+  }
 }
 .k-mk-hero h1 {
   font-size: clamp(2rem, 1.5rem + 2.4vw, 3rem);
@@ -924,6 +934,17 @@
 }
 .k-replay__all a[aria-current] {
   font-weight: var(--weight-bold);
+}
+@media (max-width: 599px) {
+  /* Every link hangs under its step, instead of only the ones that do not fit beside it. */
+  .k-replay__all li {
+    display: grid;
+    justify-items: start;
+    padding-block: var(--space-2);
+  }
+  .k-replay__all a {
+    min-height: 32px;
+  }
 }
 
 /* ---------- What is real ---------- */

@@ -59,7 +59,7 @@ import { DemoControls } from '../ui/DemoControls';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { SelectField, TextField } from '../ui/Field';
 import { writeClipboard } from '../ui/Interactive';
-import { ContributionProgress, LockedTerms } from '../ui/Keo';
+import { ContributionProgress } from '../ui/Keo';
 import { EstimatedAmount } from '../ui/Money';
 import { LoadingCard, Spinner, StatePanel } from '../ui/States';
 import { PracticeMoney } from '../practice/PracticeMoney';
@@ -164,7 +164,7 @@ export function Progress({
   );
 }
 
-function Who({ ctx, viewer }: { ctx: Ctx; viewer?: 'organizer' }) {
+function Who({ ctx }: { ctx: Ctx }) {
   return (
     <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
       <h2 className="k-card-title">Who receives the money</h2>
@@ -177,11 +177,10 @@ function Who({ ctx, viewer }: { ctx: Ctx; viewer?: 'organizer' }) {
         {releaseRule({
           organizer: ctx.organizer,
           recipient: ctx.recipient,
-          viewer: viewer ?? 'other',
+          viewer: 'other',
           self: ctx.recipientIsOrganizer,
         })}
       </p>
-      <LockedTerms recipient={ctx.recipient} />
     </div>
   );
 }
@@ -493,7 +492,7 @@ export function PayFlow({
         {ctx.kind === 'demo' && (
           <DemoControls note="Pretend you contributed before, so you can see how returning contributors are recognised.">
             <Button
-              variant="outline"
+              variant="secondary"
               icon={LogIn}
               onClick={() =>
                 updatePart(code, (p) => ({ part: continueAs(ctx, p, as, '4'), result: null }))
@@ -684,7 +683,7 @@ export function PayFlow({
               {submitting ? 'Sending…' : 'Confirm contribution'}
             </Button>
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={submitting}
               onClick={() => patch({ stage: 'amount' })}
               icon={ArrowLeft}
@@ -867,9 +866,6 @@ export function PayFlow({
           </div>
         </Card>
       )}
-      <Card className="k-stack">
-        <Who ctx={ctx} viewer={as === 'organizer' ? 'organizer' : undefined} />
-      </Card>
       {attemptsOf(part, number).length > 0 && (
         <History
           ctx={ctx}
@@ -955,7 +951,7 @@ function ResultPanel({
   );
   if (attempt.status === 'confirmed')
     return (
-      <Card className="k-stack k-success">
+      <Card className="k-stack">
         <h1 tabIndex={-1} ref={headingRef} className="k-card-title">
           Thank you. Your contribution is confirmed.
         </h1>
@@ -969,7 +965,7 @@ function ResultPanel({
           <LinkButton href={receiptHref} iconEnd={ArrowRight}>
             View receipt
           </LinkButton>
-          <LinkButton href={home} variant="outline">
+          <LinkButton href={home} variant="secondary">
             Back to the collection
           </LinkButton>
           <Button variant="ghost" onClick={onAnother}>
@@ -1010,7 +1006,7 @@ function ResultPanel({
           paying again, so you are not charged twice.
         </Notice>
       )}
-      <Notice tone="warning" live>
+      <Notice tone={uncertain ? 'warning' : 'info'} live>
         {uncertain
           ? 'We have not seen a final result yet. Please do not pay again. Your contribution is not counted until it is confirmed.'
           : 'Waiting for the network to confirm. Your contribution is not counted until it is.'}
@@ -1031,7 +1027,7 @@ function ResultPanel({
         <Button variant="secondary" onClick={() => onResolve('confirmed')}>
           Simulate it going through
         </Button>
-        <Button variant="outline" onClick={() => onResolve('failed')}>
+        <Button variant="secondary" onClick={() => onResolve('failed')}>
           Simulate it failing
         </Button>
       </DemoControls>
@@ -1117,7 +1113,7 @@ export function ReceiptView({
         <Button variant="secondary" onClick={async () => setCopied(await writeClipboard(text))}>
           {copied ? 'Copied' : 'Copy receipt'}
         </Button>
-        <Button variant="outline" onClick={() => window.print()}>
+        <Button variant="secondary" onClick={() => window.print()}>
           Print or save
         </Button>
       </div>

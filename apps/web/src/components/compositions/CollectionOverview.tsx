@@ -118,7 +118,7 @@ export function CollectionOverview({
                 label="Share link"
               />
               <Button
-                variant="outline"
+                variant="secondary"
                 icon={Copy}
                 onClick={async () => {
                   const ok = await writeClipboard(shareUrl);
@@ -157,9 +157,6 @@ export function CollectionOverview({
                     <Avatar name={p.name} size="sm" decorative />
                     <span className="k-list__main">
                       <span className="k-list__title">{p.name}</span>
-                      <span className="k-list__meta">
-                        Received at {p.name}&apos;s member address
-                      </span>
                     </span>
                     <span className="k-list__end k-num">
                       <span>{p.estimate}</span>

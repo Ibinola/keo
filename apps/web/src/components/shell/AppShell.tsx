@@ -54,11 +54,11 @@ export function AppShell({
           <Link
             href={CREATE.href}
             className="k-shell__create"
-            aria-label="Create collection"
+            aria-label={CREATE.label}
             aria-current={isActive(pathname, CREATE) ? 'page' : undefined}
           >
             <CreateIcon />
-            <span className="k-shell__create-label">Create collection</span>
+            <span className="k-shell__create-label">{CREATE.label}</span>
             <span className="k-shell__create-short" aria-hidden>
               Create
             </span>
@@ -169,33 +169,11 @@ function CreateIcon() {
 }
 
 /** Contextual page header for authenticated-style pages. */
-export function PageHeader({
-  title,
-  description,
-  eyebrow,
-  actions,
-  mark,
-}: {
-  title: string;
-  description?: ReactNode;
-  eyebrow?: ReactNode;
-  actions?: ReactNode;
-  /** Decorative icon tile beside the title. Marks sit beside text, so they are hidden from AT. */
-  mark?: ReactNode;
-}) {
+export function PageHeader({ title, description }: { title: string; description?: ReactNode }) {
   return (
     <div className="k-page-header">
-      <div className="k-page-header__text">
-        {mark && (
-          <span className="k-page-header__mark" aria-hidden="true">
-            {mark}
-          </span>
-        )}
-        {eyebrow && <div className="k-page-header__eyebrow">{eyebrow}</div>}
-        <h1>{title}</h1>
-        {description && <p className="k-page-header__desc">{description}</p>}
-      </div>
-      {actions && <div className="k-page-header__actions">{actions}</div>}
+      <h1>{title}</h1>
+      {description && <p className="k-page-header__desc">{description}</p>}
     </div>
   );
 }

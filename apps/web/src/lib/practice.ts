@@ -227,12 +227,12 @@ export function guideFor(draft: Draft | null, part: Part): Guide {
     return turn(
       5,
       'contributor',
-      'You finished. To go further, pay in late and see who can send that money on.',
+      'You finished. To go further, pay in late and see who can send that money.',
     );
   return turn(
     5,
     'contributor',
-    `Late money arrived. Any contributor can send it on now, but still only to ${self ? 'the same person' : name}.`,
+    `Late money arrived. Any contributor can send it now, but still only to ${self ? 'the same person' : name}.`,
   );
 }
 
