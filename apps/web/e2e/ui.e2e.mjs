@@ -363,7 +363,7 @@ await withCleanup(async (own) => {
       const context = await open(who);
       const page = await context.newPage();
       await settle(page, '/collections');
-      const card = page.getByRole('link', { name: /^Support for Mama Ngozi, Active, Paid out/ });
+      const card = page.getByRole('link', { name: /^Support for Mama Ngozi, Open, Paid out/ });
       assert.match(await card.getAttribute('aria-label'), /2\.00 test USDC to send/);
       await context.close();
     }
@@ -443,12 +443,19 @@ await withCleanup(async (own) => {
     const context = await open('crowdOrganizer', onPhone);
     const page = await context.newPage();
     await settle(page, `/collections/${c.crowd.id}`);
-    await page.getByText('3, 1 more than expected').waitFor();
+    // Three contributed where two were expected: two facts, each with its own label (F01, D78).
+    const people = await page.locator('#overview .k-people').innerText();
+    assert.match(
+      people,
+      /^3 people contributed\s+Paid in full\s+3\s+Based on people who joined\s+Joined\s+3\s+/,
+    );
+    assert.match(people, /Contributors expected\s+2$/);
     await page.getByText('3 confirmed payments from 3 people').waitFor();
     assert.equal(await page.getByText('3 of 2').count(), 0);
     await page.getByRole('button', { name: 'Share progress' }).click();
     const text = await page.getByRole('region', { name: 'Message preview' }).innerText();
-    assert.match(text, /3 members have contributed so far, 1 more than expected\./);
+    assert.match(text, /^3 people have contributed so far\.$/m);
+    assert.match(text, /^2 contributors expected\.$/m);
     assert.ok(!/confirmed payment|Tayo|Efe|Musa/.test(text), text);
     assert.ok(
       await page
@@ -720,9 +727,9 @@ await withCleanup(async (own) => {
     });
     await settle(page, `/collections/${c.crowd.id}`);
     await page.getByText('payout 2', { exact: true }).waitFor();
-    assert.equal(await page.getByRole('list', { name: 'Your sending requests' }).count(), 0);
+    assert.equal(await page.getByRole('list', { name: 'Your payout requests' }).count(), 0);
     await shot(page, 'payouts');
-    await page.getByRole('button', { name: /^Review sending/ }).click();
+    await page.getByRole('button', { name: /^Review payout/ }).click();
     const row = page.getByRole('dialog').locator('.k-summary__row--stacked');
     await row.waitFor();
     for (const width of [320, 375, 1440]) {
@@ -758,8 +765,9 @@ await withCleanup(async (own) => {
     assert.ok(!/[₦£€$]|estimate|rate|www\./i.test(text), text);
     assert.match(card, /3\.125 test USDC already sent to Nafiu/);
     assert.match(text, /Already sent to Nafiu: 3\.125 test USDC\./);
-    assert.match(text, /2 members have contributed so far, out of 4 expected\./);
-    assert.match(text, /1 member has paid in full\.\n1 member has paid part\./);
+    assert.match(text, /2 people have contributed so far\./);
+    assert.match(text, /1 person has paid in full\.\n1 person has paid part\./);
+    assert.match(text, /^4 contributors expected\.$/m);
     assert.match(text, /still to pay: Benard, Halima\./);
     assert.ok(!text.includes(c.progress.code) && !text.includes('http'), text);
     for (const width of WIDTHS) {
@@ -829,7 +837,7 @@ await withCleanup(async (own) => {
       const p = await progressPage('flexOrganizer', c.flexible.id);
       await p.ask.click();
       const text = await p.preview.innerText();
-      assert.match(text, /The total is not shown while only one member has contributed/);
+      assert.match(text, /The total is not shown while only one person has contributed/);
       assert.ok(!/123|₦|Ada/.test(text), text);
       await p.context.close();
       for (const [who, id] of [
@@ -961,11 +969,14 @@ await withCleanup(async (own) => {
     await page.getByRole('button', { name: 'Approve with passkey' }).click();
   };
 
-  for (const width of [375, 1440]) {
+  for (const [width, height] of [
+    [375, 667],
+    [1440, 900],
+  ]) {
     await step(
-      `sign-in art stays anchored through FAQ and passkey cancellation at ${width}px`,
+      `sign-in shows the passkey button on the first screen and keeps it in place at ${width}px`,
       async () => {
-        const context = await open(null, { viewport: { width, height: 900 } });
+        const context = await open(null, { viewport: { width, height } });
         try {
           const page = await context.newPage();
           await page.addInitScript(() => {
@@ -974,18 +985,28 @@ await withCleanup(async (own) => {
             };
           });
           await settle(page, '/sign-in');
-          const top = () =>
-            page
-              .locator('.k-auth__art')
-              .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
-          const start = await top();
-          const faq = page.locator('.k-auth summary').first();
-          await faq.click();
-          assert.equal(await top(), start);
-          await faq.click();
-          await page.locator('button[type=submit]').click();
+          const button = page.locator('.k-auth button[type=submit]');
+          const place = () =>
+            button.evaluate((el) => {
+              const r = el.getBoundingClientRect();
+              return [r.top + window.scrollY, r.bottom + window.scrollY];
+            });
+          const start = await place();
+          assert.ok(start[1] <= height, `the button ends at ${start[1]}px of ${height}px`);
+          const question = page.locator('.k-auth summary');
+          assert.equal(await question.count(), 1, 'one question');
+          await question.click();
+          await page.getByText('If you lose it.').waitFor();
+          assert.deepEqual(await place(), start, 'reading the answer moves nothing above it');
+          await question.click();
+          await button.click();
           await page.getByText('Sign-in was cancelled or timed out').waitFor();
-          assert.equal(await top(), start);
+          assert.deepEqual(await place(), start, 'cancelling the prompt keeps the button there');
+          await page.getByRole('button', { name: 'Create your Keo account' }).click();
+          const limit = await page
+            .getByText('Keo cannot recover a lost passkey yet')
+            .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+          assert.ok(limit < (await place())[0], 'the recovery limit is read before the button');
         } finally {
           await context.close();
         }
@@ -1004,6 +1025,15 @@ await withCleanup(async (own) => {
       assert.match(await note.innerText(), /Wedding/i);
       await page.locator('[name=occasion]').selectOption({ label: 'Birthday' });
       assert.match(await note.innerText(), /Birthday/);
+      // The choices stay folded away until asked for, and a photo of your own comes first (D80).
+      assert.equal(await page.locator('.k-cover-grid').isVisible(), false);
+      const change = page.getByRole('button', { name: 'Change cover' });
+      assert.equal(await change.getAttribute('aria-expanded'), 'false');
+      await change.click();
+      assert.equal(await change.getAttribute('aria-expanded'), 'true');
+      const above = async (a, b) =>
+        (await page.locator(a).boundingBox()).y < (await page.locator(b).boundingBox()).y;
+      assert.ok(await above('.k-upload', '.k-cover-grid'), 'upload first');
       await page.locator('.k-cover-grid button').filter({ hasText: 'Community' }).click();
       await title.fill('University reunion');
       assert.match(await note.innerText(), /Community/);
@@ -1661,7 +1691,7 @@ await withCleanup(async (own) => {
     const p = await visit('recipientNoWallet', `/c/${c.flexible.code}`);
     await p.page.getByText('Sending needs your test wallet').waitFor();
     await p.page.getByText('The money stays safely in the collection').waitFor();
-    assert.equal(await p.button(/Review sending/).count(), 0);
+    assert.equal(await p.button(/Review payout/).count(), 0);
     await toWallet(p.page, 'Sending needs your test wallet');
     await p.context.close();
   });
@@ -1678,9 +1708,9 @@ await withCleanup(async (own) => {
         }),
       );
       assert.equal(await p.page.getByText('Sending needs your test wallet').count(), 0);
-      await p.button(/Review sending/).click();
+      await p.button(/Review payout/).click();
       await p.page.getByText('The test network fee is higher').first().waitFor();
-      await p.button(/Review sending/).waitFor();
+      await p.button(/Review payout/).waitFor();
       assert.equal(await p.prompts(), 0);
       assert.deepEqual(actions, ['release-prepare']);
       await p.context.close();

@@ -83,7 +83,7 @@ function PauseChoice({
       button={
         <>
           <Button
-            variant={paused ? 'primary' : 'outline'}
+            variant={paused ? 'primary' : 'secondary'}
             icon={paused ? Play : Pause}
             loading={actions.busy === 'resume'}
             disabled={actions.busy !== null}
@@ -108,7 +108,7 @@ function PauseChoice({
                   Yes, pause
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   disabled={actions.busy === 'pause'}
                   onClick={() => setAsk(false)}
                 >
@@ -158,7 +158,7 @@ function CancelChoice({ actions }: { actions: CollectionActions }) {
       button={
         <>
           <Button
-            variant="outline"
+            variant="secondary"
             icon={XCircle}
             disabled={actions.busy !== null}
             onClick={() => setAsk(true)}
@@ -182,7 +182,7 @@ function CancelChoice({ actions }: { actions: CollectionActions }) {
                 >
                   Yes, cancel it
                 </Button>
-                <Button variant="outline" disabled={busy} onClick={() => setAsk(false)}>
+                <Button variant="secondary" disabled={busy} onClick={() => setAsk(false)}>
                   Keep it
                 </Button>
               </>
@@ -220,9 +220,9 @@ const SETBACK_COPY: Record<RecipientSetback, { title: string; text: (who: string
       'It was not completed in time, so the old link no longer works. The collection has not opened, and nothing was collected.',
   },
   withdrawn: {
-    title: 'The approval was taken back',
+    title: 'The acceptance was taken back',
     text: (who) =>
-      `${who} took back their approval before the collection opened. Nothing was collected.`,
+      `${who} took back their acceptance before the collection opened. Nothing was collected.`,
   },
 };
 
@@ -298,8 +298,8 @@ function whyNotCancel(state: CollectionState, self: boolean, recipient: string):
   switch (cancelCheck(state)) {
     case 'accepted':
       return self
-        ? 'You have already approved as the recipient, and that approval is still valid. Take it back first, then you can cancel.'
-        : `${recipient} has already accepted, and that approval is still valid. If ${recipient} takes it back, or it runs out, you can cancel.`;
+        ? 'You have already accepted as the recipient, and that still counts. Take it back first, then you can cancel.'
+        : `${recipient} has already accepted, and that still counts. If ${recipient} takes it back, or it runs out, you can cancel.`;
     case 'pending':
       return 'A step is still being confirmed. You can cancel once its result is known, if the collection has not opened.';
     case 'open':
@@ -350,7 +350,7 @@ export function ManageCollection({
             title={archived ? 'You archived this collection' : 'Archive for yourself'}
             button={
               <Button
-                variant="outline"
+                variant="secondary"
                 icon={archived ? ArchiveRestore : Archive}
                 loading={actions.busy === (archived ? 'restore' : 'archive')}
                 disabled={actions.busy !== null}

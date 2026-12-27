@@ -5,6 +5,7 @@
 // role sees exactly its shared projection (projectCollection), nothing more. A real, signed-in
 // page must receive only the server-authorized projection for its viewer.
 import { useState } from 'react';
+import Link from 'next/link';
 import { Copy, Send, UserRoundPlus } from 'lucide-react';
 import { DISPLAY_CURRENCIES, type DisplayCurrency, type Role } from '@keo/shared';
 import type { DemoCollection, MemberRow, RoleView } from '../../lib/demo';
@@ -14,7 +15,8 @@ import { Avatar, AvatarGroup, Card, Notice, StatusBadge, SummaryList } from '../
 import { Sheet, ShareButton, Tabs, useToast, writeClipboard } from '../ui/Interactive';
 import { EstimatedAmount } from '../ui/Money';
 import { useShareUrl } from '../ui/useShareUrl';
-import { ContributionProgress, DemoLabel, Disclosure, LockedTerms } from '../ui/Keo';
+import { LOCAL_LINK_NOTE } from '../../lib/share';
+import { ContributionProgress, Disclosure, LockedTerms } from '../ui/Keo';
 
 const CURRENCY_OPTIONS = DISPLAY_CURRENCIES.map((c) => ({ value: c, label: c }));
 
@@ -38,10 +40,7 @@ export function CollectionOverview({
   return (
     <div className="k-overview">
       <header className="k-overview__head">
-        <div className="k-row" style={{ ['--gap' as string]: 'var(--space-2)' }}>
-          <StatusBadge tone="brand">{data.type} collection</StatusBadge>
-          <DemoLabel />
-        </div>
+        <StatusBadge tone="brand">{data.type} collection</StatusBadge>
         <h2 className="k-overview__title">{data.title}</h2>
         <p className="k-overview__by">
           Organized by {data.organizer} · Money goes to {data.recipient}
@@ -68,15 +67,7 @@ export function CollectionOverview({
               />
             </div>
             {view.participants ? (
-              <ContributionProgress
-                meeting={data.meeting}
-                contributors={data.contributors}
-                expected={data.expected}
-                ruleCompletionBps={data.ruleCompletionBps}
-                ruleCompletion={data.ruleCompletion}
-                participationBps={data.participationBps}
-                participation={data.participation}
-              />
+              <ContributionProgress facts={view.participants} organizer={role === 'organizer'} />
             ) : null}
             <SummaryList
               items={[
@@ -88,7 +79,14 @@ export function CollectionOverview({
                   ? [
                       {
                         term: 'Expected if everyone gives the minimum',
-                        detail: `${data.baselineEstimates[currency]} (${data.expected} × ${data.minimumEstimates[currency]})`,
+                        detail: (
+                          <>
+                            {data.baselineEstimates[currency]}
+                            <span className="k-summary__sub">
+                              {data.expected} × {data.minimumEstimates[currency]}
+                            </span>
+                          </>
+                        ),
                       },
                     ]
                   : []),
@@ -105,8 +103,8 @@ export function CollectionOverview({
           {role === 'contributor' && <OwnCard own={view.own ?? null} currency={currency} />}
           {role === 'recipient' && (
             <Notice tone="success" title={`This collection is for you, ${data.recipient}`}>
-              When the funds are sent, they go straight to the account you accepted with. Nobody can
-              send them anywhere else.
+              When the money is sent, it goes straight to the account you accepted with. Nobody can
+              send it anywhere else.
             </Notice>
           )}
           {role === 'public' && <PublicCard view={view} data={data} />}
@@ -118,12 +116,7 @@ export function CollectionOverview({
             <p className="k-muted k-small">
               Share the link in your group chat. People can see the collection before they join.
             </p>
-            {share.deviceOnly && (
-              <p className="k-xs k-muted">
-                This preview runs on this computer, so the link only opens here. Other phones and
-                computers cannot reach it until Keo is hosted.
-              </p>
-            )}
+            {share.deviceOnly && <p className="k-xs k-muted">{LOCAL_LINK_NOTE}</p>}
             <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
               <ShareButton
                 title={data.title}
@@ -132,7 +125,7 @@ export function CollectionOverview({
                 label="Share link"
               />
               <Button
-                variant="outline"
+                variant="secondary"
                 icon={Copy}
                 onClick={async () => {
                   const ok = await writeClipboard(shareUrl);
@@ -146,7 +139,7 @@ export function CollectionOverview({
               </Button>
               {role === 'organizer' && (
                 <Button variant="secondary" icon={Send} onClick={() => setReleaseOpen(true)}>
-                  Send funds to {data.recipient}
+                  Send the money to {data.recipient}
                 </Button>
               )}
             </div>
@@ -157,7 +150,7 @@ export function CollectionOverview({
               <h3 className="k-overview__card-title">Members</h3>
               <div className="k-row k-between">
                 <AvatarGroup names={data.memberNames} max={5} />
-                <span className="k-small k-muted k-num">{view.participants.registered} joined</span>
+                <span className="k-small k-muted k-num">{view.participants.joined} joined</span>
               </div>
             </Card>
           )}
@@ -171,9 +164,6 @@ export function CollectionOverview({
                     <Avatar name={p.name} size="sm" decorative />
                     <span className="k-list__main">
                       <span className="k-list__title">{p.name}</span>
-                      <span className="k-list__meta">
-                        Received at {p.name}&apos;s member address
-                      </span>
                     </span>
                     <span className="k-list__end k-num">
                       <span>{p.estimate}</span>
@@ -189,8 +179,9 @@ export function CollectionOverview({
             <LockedTerms recipient={data.recipient} />
             <Disclosure summary="Technical details">
               <p>
-                Network: Stellar test network. Settlement asset: test USDC (Circle testnet). In this
-                preview the collection is synthetic, so there is no contract or transaction to open.
+                Network: Stellar test network. Settlement asset: test USDC (Circle testnet). This
+                collection is made up, so it has no contract or transaction to open. Real ones are
+                on <Link href="/evidence">the recorded transactions page</Link>.
               </p>
               <p>
                 Each member has their own payment address. A payment to it shows which member
@@ -204,7 +195,7 @@ export function CollectionOverview({
       <Sheet
         open={releaseOpen}
         onClose={() => setReleaseOpen(false)}
-        title={`Send funds to ${data.recipient}?`}
+        title={`Send the money to ${data.recipient}?`}
         description="Money can only go to the recipient who accepted this collection."
         footer={
           <>
@@ -214,13 +205,10 @@ export function CollectionOverview({
             <Button
               onClick={() => {
                 setReleaseOpen(false);
-                toast(
-                  'Simulated only. Nothing was sent. Sending funds arrives in a later build.',
-                  'info',
-                );
+                toast('Simulated. Nothing was sent.', 'info');
               }}
             >
-              Send funds (simulated)
+              Send it (simulated)
             </Button>
           </>
         }
@@ -329,6 +317,7 @@ function OwnCard({ own, currency }: { own: MemberRow | null; currency: DisplayCu
           settlement={own.paid}
           currency={currency}
           size="md"
+          explain={false}
         />
         <StatusBadge tone={own.tone}>{own.status}</StatusBadge>
       </div>

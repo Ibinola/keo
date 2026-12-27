@@ -546,7 +546,7 @@ test('13D.1 wedding: Dorcas gives ₦5,000 and every projection agrees', () => {
   const data = { v: 1 as const, byCode: { 'demo-wedding': part } };
   const after = withLiveProgress(before!, null, data);
   assert.equal(after.progress?.collected, '₦59,000 · 36.875 test USDC');
-  assert.equal(after.progress?.people, '19 of 20 contributed');
+  assert.equal(after.progress?.people, '19 people contributed');
   assert.equal(before?.progress?.collected, '₦54,000 · 33.75 test USDC', 'baseline not mutated');
   assert.equal(accountingFor(ctx, emptyPart()).collectedBase, 337_500_000n);
 });

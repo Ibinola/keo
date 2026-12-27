@@ -98,7 +98,7 @@ const newKey = () => {
 };
 
 /**
- * This person's sending requests that still say something. One that became a confirmed payout is
+ * This person's payout requests that still say something. One that became a confirmed payout is
  * already listed below with its time and receipt; showing it twice read as two payouts (F02).
  */
 export function openRequests(
@@ -244,7 +244,7 @@ export function ReleasePanel({
   const sentTitle = youReceive ? 'Sent to you' : 'Sent to the recipient';
   return (
     <Card className="k-stack">
-      <h2>{youReceive ? 'Send to your wallet' : 'Send to the recipient'}</h2>
+      <h2>Send the money</h2>
       <p>
         Only {who} can receive this money.{' '}
         {youReceive ? 'That cannot change.' : 'The recipient is fixed.'}
@@ -298,7 +298,7 @@ export function ReleasePanel({
           loadingLabel="Preparing"
           disabled={blocked('release-review')}
         >
-          Review sending
+          Review payout
           {r.balanceBase !== null && (
             <span className="k-quick-amount"> · {usdc(r.balanceBase)}</span>
           )}
@@ -336,7 +336,7 @@ export function ReleasePanel({
                   loading={busy === 'release-review'}
                   disabled={blocked('release-review')}
                 >
-                  Review sending again
+                  Review payout again
                 </Button>
               )}
               <Button
@@ -346,7 +346,7 @@ export function ReleasePanel({
                 loadingLabel="Checking"
                 disabled={blocked('release-refresh')}
               >
-                Check sending status
+                Check payout status
               </Button>
             </div>
           }
@@ -433,7 +433,7 @@ export function ReleasePanel({
       )}
 
       {history.length > 0 && (
-        <ul className="k-stack k-plain-list" aria-label="Your sending requests">
+        <ul className="k-stack k-plain-list" aria-label="Your payout requests">
           {history.map((q) => (
             <li key={q.requestId} className="k-row k-between">
               <span>
@@ -453,7 +453,7 @@ export function ReleasePanel({
           loadingLabel="Checking"
           disabled={blocked('release-refresh')}
         >
-          Check sending status
+          Check payout status
         </Button>
       )}
 

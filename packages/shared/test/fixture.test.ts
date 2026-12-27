@@ -78,8 +78,9 @@ test('Minimum summary has no individual amounts or names; figures equal the dash
     checked: '23 Dec 2026, 14:05 WAT',
     stale: false,
   });
-  assert.match(text, /19 members have contributed so far, out of 20/);
-  assert.match(text, /18 members have reached the minimum/);
+  assert.match(text, /^19 people have contributed so far\.$/m);
+  assert.match(text, /^18 people have reached the minimum\.$/m);
+  assert.match(text, /^20 contributors expected\.$/m);
   assert.match(text, /Total collected: 33\.75 test USDC\./);
   for (const m of WEDDING_MEMBERS) assert.ok(!text.includes(m.name), `${m.name} leaked`);
   assert.ok(!/1\.25|0\.625|₦/.test(text));

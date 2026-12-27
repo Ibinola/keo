@@ -165,17 +165,16 @@ test('someone else: invitation, acceptance, check code, activation; no shortcut 
   assert.throws(() => apply(inv, 'submit_activation'), KeoError);
   const pending = { ...inv, state: apply(inv, 'submit_acceptance') };
   assert.equal(apply(pending, 'acceptance_confirmed'), 'accepted');
-  assert.equal(
-    statusView('accepted', { self: false, recipient: 'Nafiu' }).label,
-    'Awaiting activation',
-  );
+  // Not "ready" until the check code is confirmed (D82).
+  assert.equal(statusView('accepted', { self: false, recipient: 'Nafiu' }).label, 'Accepted');
   assert.match(
     statusView('accepted', { self: false, recipient: 'Nafiu' }).detail,
     /Confirm the check code/,
   );
-  assert.match(
-    statusView('accepted', { self: false, recipient: 'Nafiu', codeConfirmed: true }).detail,
-    /Activate to open/,
+  const agreed = statusView('accepted', { self: false, recipient: 'Nafiu', codeConfirmed: true });
+  assert.deepEqual(
+    [agreed.label, agreed.detail],
+    ['Ready to open', 'Everything is agreed. You can open it now.'],
   );
   assert.match(demoCheckCode(inv), /^\d{6}$/);
   assert.notEqual(
@@ -191,10 +190,10 @@ test('E: self-collection has no invitation or check code but still needs accepta
   assert.equal(accepting.state, 'acceptance_pending');
   assert.throws(() => apply(accepting, 'submit_activation'), KeoError);
   const accepted = { ...accepting, state: apply(accepting, 'acceptance_confirmed') };
-  assert.equal(
-    statusView('accepted', { self: true, recipient: 'Dorcas (you)' }).label,
-    'Awaiting activation',
-  );
+  const me = { self: true, recipient: 'Dorcas (you)' };
+  assert.equal(statusView('acceptance_pending', me).label, 'Not open yet');
+  assert.equal(statusView('accepted', me).label, 'Ready to open');
+  assert.equal(statusView('activation_pending', me).label, 'Opening');
   assert.equal(apply(accepted, 'submit_activation'), 'activation_pending');
 });
 
@@ -227,9 +226,10 @@ test('I: a fresh active collection has its own link and zero progress', () => {
   };
   assert.equal(publicCode(d), 'new-abc123xyz');
   const s = summaryFromDraft(d);
-  assert.match(s.progress?.people ?? '', /^0 of 20/);
+  assert.equal(s.progress?.people, '0 people contributed');
+  assert.equal(s.progress?.expected, '20 contributors expected');
   assert.match(s.progress?.collected ?? '', /^₦0/);
-  assert.equal(s.status.label, 'Active');
+  assert.equal(s.status.label, 'Open');
 });
 
 test('seed collections are labelled examples in Active and History; drafts only come from local work', () => {
@@ -247,7 +247,7 @@ test('seed collections are labelled examples in Active and History; drafts only 
     [['Closed', 'Paid out']],
   );
   assert.ok(seeds.every((s) => !s.mayArchive));
-  assert.ok(seeds.some((s) => s.tags.some((t) => t.label === 'Approval expired')));
+  assert.ok(seeds.some((s) => s.tags.some((t) => t.label === 'Invitation expired')));
   assert.ok(seeds.some((s) => s.status.label === 'Awaiting recipient'));
   const draftSummary = summaryFromDraft(draftOf(base()));
   assert.match(draftSummary.next.href, /^\/create\?draft=abc123xyz&step=4$/);

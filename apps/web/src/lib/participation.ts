@@ -9,8 +9,8 @@
 import {
   CIRCLE_TESTNET_USDC,
   computeAccounting,
-  contributedText,
   contributionBaseFromEntered,
+  contributorFacts,
   demoRate,
   displayMinorFromBase,
   formatDecimal,
@@ -35,7 +35,7 @@ import {
 } from '@keo/shared';
 import { DEMO_LINK_CODE } from './demo';
 import { DEMO_WEDDING_DAYS, demoDay } from './demo-dates';
-import { amountErrorMessage } from './present';
+import { amountErrorMessage, peopleLine, type PeopleLine } from './present';
 import {
   formatDeadline,
   MAX_ENTERED_MAJOR,
@@ -445,16 +445,15 @@ export const estimateText = (base: bigint, currency: DisplayCurrency): string =>
 
 // ------------------------------------------------------------------------------ live progress
 
-/** One progress projection for every screen that summarises a collection (list, home, detail). */
-export function liveProgress(ctx: Ctx, part: Part): { collected: string; people: string } {
+/**
+ * One progress projection for every card that summarises a collection. These cards belong to the
+ * organizer of the collection, so they also say how many who joined have not done what was asked.
+ */
+export function liveProgress(ctx: Ctx, part: Part): PeopleLine & { collected: string } {
   const acc = accountingFor(ctx, part);
-  const n = acc.contributorCount;
   return {
     collected: `${estimateText(acc.collectedBase, ctx.entryCurrency)} · ${settle(acc.collectedBase)}`,
-    people:
-      ctx.terms.type === 'flexible'
-        ? `${n} ${n === 1 ? 'person' : 'people'} contributed`
-        : contributedText(n, ctx.terms.expectedMembers),
+    ...peopleLine(contributorFacts(acc), true),
   };
 }
 

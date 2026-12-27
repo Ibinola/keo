@@ -39,10 +39,10 @@ export const BUSY_TEXT: Record<string, string> = {
   approve: 'Waiting for your passkey, then sending your payment…',
   cancel: 'Cancelling…',
   refresh: 'Checking your payment status…',
-  'release-review': 'Preparing the transfer to the recipient for review…',
+  'release-review': 'Preparing the payout for review…',
   'release-approve': 'Waiting for your passkey, then sending the money to the recipient…',
   'release-cancel': 'Cancelling…',
-  'release-refresh': 'Checking the transfer status…',
+  'release-refresh': 'Checking the payout status…',
 };
 
 export const busyText = (label: string | null): string | null =>

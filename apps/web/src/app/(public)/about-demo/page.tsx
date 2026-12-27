@@ -43,14 +43,14 @@ export default function AboutDemo() {
 
       <section className="k-mk-section" aria-labelledby="limits-title">
         <div className="k-container">
-          <SectionHead id="limits-title" title="Good to know before you judge it." />
+          <SectionHead id="limits-title" title="Good to know before you judge it" />
           <div className="k-mk-facts">
             <article className="k-mk-fact">
               <h3>Why the demo cannot send transactions</h3>
               <p>
-                Keo pays network fees from its own sponsor account, which needs a secret key. The
-                demo command starts without any keys, so anyone can run it safely. Screens that need
-                the network say they are not available.
+                Keo pays the network fees from its own account, which needs a secret key. The local
+                demo starts without any keys, so anyone can run it safely. Screens that need the
+                network say they are not available.
               </p>
             </article>
             <article className="k-mk-fact">
@@ -80,7 +80,7 @@ export default function AboutDemo() {
         </div>
       </section>
 
-      <section className="k-mk-section k-mk-section--mint" aria-labelledby="next-title">
+      <section className="k-mk-section k-mk-section--white" aria-labelledby="next-title">
         <div className="k-container">
           <SectionHead
             id="next-title"

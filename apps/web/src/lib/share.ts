@@ -1,6 +1,6 @@
 // Contribution-link URLs. The origin is the configured public origin (NEXT_PUBLIC_APP_ORIGIN, for a
-// hosted review deployment) or, when none is set, the origin the page is being viewed on. Keo has
-// no deployed public domain yet, so nothing here invents one.
+// hosted deployment) or, when none is set, the origin the page is being viewed on. Nothing here
+// invents one.
 
 /** A usable origin: http(s), no credentials, no path, query or fragment. Otherwise null. */
 export function parseOrigin(value: string | undefined | null): string | null {
@@ -40,6 +40,10 @@ export function isDeviceLocal(origin: string): boolean {
     /^127(\.\d{1,3}){3}$/.test(host)
   );
 }
+
+/** Said beside a link when Keo is being run on this computer. */
+export const LOCAL_LINK_NOTE =
+  'This copy of Keo runs on your computer, so the link opens only here.';
 
 /** Configured public origin, if any (inlined at build time for client code). */
 export const CONFIGURED_ORIGIN = parseOrigin(process.env.NEXT_PUBLIC_APP_ORIGIN);

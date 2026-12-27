@@ -46,9 +46,7 @@ function Contributors({ c, closed }: { c: AccountCollectionDetail; closed: boole
     <Card className="k-stack">
       <div className="k-row k-between">
         <h2>Contributors</h2>
-        <span className="k-small k-muted">
-          {acc.registeredMembers} joined, {c.expectedMembers} expected
-        </span>
+        <span className="k-small k-muted">{acc.registeredMembers} joined</span>
       </div>
       {acc.memberPaymentCount > 0 && (
         <p className="k-small k-num">
@@ -132,7 +130,7 @@ export function AccountCollection({
           <nav className="k-jumps" aria-label="Collection sections">
             <a href="#overview">Overview</a>
             <a className="k-tap" href="#collection-actions">
-              {v.roles.memberNumber !== null ? 'Payments & payout' : 'View payout'}
+              {v.roles.memberNumber !== null ? 'Payments and payout' : 'Payout'}
             </a>
             <DetailsLink />
           </nav>
@@ -144,8 +142,7 @@ export function AccountCollection({
         <div className="k-stack k-facts" id="overview">
           <Card className="k-stack">
             {active && <CollectionProgress c={c} fx={fx} />}
-            <details id="terms" className="k-terms" open={!active}>
-              <summary>Collection details</summary>
+            <Disclosure id="terms" summary="Collection details" defaultOpen={!active}>
               <SummaryList
                 items={[
                   { term: 'You are', detail: rolesLabel(v.roles) },
@@ -168,7 +165,7 @@ export function AccountCollection({
                 ]}
               />
               {c.state !== 'abandoned' && <ReleaseRuleText c={c} />}
-            </details>
+            </Disclosure>
             {c.state !== 'abandoned' && (active || !closed) && (
               <ClosingNote
                 recipient={v.roles.recipient ? 'you' : (c.recipientName ?? 'the recipient')}
@@ -182,7 +179,12 @@ export function AccountCollection({
               publicCode: c.publicCode,
               organizer: v.roles.organizer,
             }) && (
-              <ContributionLink code={c.publicCode as string} title={c.title} paused={c.paused} />
+              <ContributionLink
+                code={c.publicCode as string}
+                title={c.title}
+                paused={c.paused}
+                toSend={facts.heldBase > 0n}
+              />
             )}
           {progress && <ShareProgress progress={progress} />}
         </div>

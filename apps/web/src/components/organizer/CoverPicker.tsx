@@ -1,6 +1,6 @@
 'use client';
-import { useRef, useState } from 'react';
-import { Check, ImagePlus, RotateCcw } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { Check, ChevronDown, ImagePlus, RotateCcw } from 'lucide-react';
 import {
   chosenCover,
   covers,
@@ -56,7 +56,9 @@ export function CoverPicker({
   update: (patch: Partial<DraftInput>) => void;
 }) {
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState(false);
+    [error, setError] = useState(false),
+    [open, setOpen] = useState(false);
+  const options = useId();
   const ref = useRef<HTMLInputElement>(null);
   const selected = chosenCover(input),
     suggested = suggestCover(input.title, input.occasion);
@@ -91,26 +93,19 @@ export function CoverPicker({
         </span>
         {input.cover && (
           <button type="button" onClick={() => choose()}>
-            <RotateCcw size={15} />
+            <RotateCcw size={15} aria-hidden />
             Use suggestion
           </button>
         )}
-      </div>
-      <div className="k-cover-grid">
-        {(Object.keys(covers) as Cover[]).map((key) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={selected === key}
-            onClick={() => choose(key)}
-          >
-            <span style={{ backgroundImage: 'url(' + coverUrl(key) + ')' }}>
-              {selected === key && <Check size={21} />}
-            </span>
-            {covers[key]}
-            {key === suggested && <span className="k-sr-only"> (suggested)</span>}
-          </button>
-        ))}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={options}
+          onClick={() => setOpen((o) => !o)}
+        >
+          Change cover
+          <ChevronDown size={16} aria-hidden />
+        </button>
       </div>
       <input
         hidden
@@ -123,17 +118,37 @@ export function CoverPicker({
           if (file) void upload(file);
         }}
       />
-      <button className="k-upload" type="button" onClick={() => ref.current?.click()}>
-        <ImagePlus size={19} />
-        {photo ? 'Replace photo' : 'Upload a photo'}
-      </button>
-      {error && (
-        <p role="alert">We couldn’t use that photo. Try a smaller JPEG, PNG or WebP under 12 MB.</p>
-      )}
-      <p className="k-small k-muted">
-        Anyone with the collection link can see this cover. Photos are cropped as shown. Only share
-        photos you have permission to use.
-      </p>
+      <div id={options} hidden={!open}>
+        <button className="k-upload" type="button" onClick={() => ref.current?.click()}>
+          <ImagePlus size={19} aria-hidden />
+          {photo ? 'Replace photo' : 'Upload a photo'}
+        </button>
+        {error && (
+          <p role="alert">
+            We couldn’t use that photo. Try a smaller JPEG, PNG or WebP under 12 MB.
+          </p>
+        )}
+        <p className="k-small k-muted">
+          Anyone with the collection link can see the cover. Only share a photo you have permission
+          to use.
+        </p>
+        <div className="k-cover-grid">
+          {(Object.keys(covers) as Cover[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={selected === key}
+              onClick={() => choose(key)}
+            >
+              <span style={{ backgroundImage: 'url(' + coverUrl(key) + ')' }}>
+                {selected === key && <Check size={21} aria-hidden />}
+              </span>
+              {covers[key]}
+              {key === suggested && <span className="k-sr-only"> (suggested)</span>}
+            </button>
+          ))}
+        </div>
+      </div>
     </fieldset>
   );
 }

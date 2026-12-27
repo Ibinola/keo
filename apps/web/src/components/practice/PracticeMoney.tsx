@@ -3,7 +3,6 @@
 // The simulated balance and payout, for whoever is looking. The rule that decides who may send is
 // the shared mirror of the contract's; the payout itself is a change in this browser only.
 import { useState } from 'react';
-import { countOfExpected } from '@keo/shared';
 import { CalendarClock, HandCoins, Send } from 'lucide-react';
 import { newAttemptId, updatePart } from '../../lib/participation-store';
 import {
@@ -63,16 +62,7 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
         settlement={settle(acc.heldBase)}
         currency={cur}
         size="lg"
-      />
-      <SummaryList
-        items={[
-          { term: 'Paid in so far', detail: settle(acc.collectedBase) },
-          { term: `Sent to ${to}`, detail: settle(acc.releasedBase) },
-          {
-            term: 'People who paid',
-            detail: countOfExpected(acc.contributorCount, ctx.terms.expectedMembers),
-          },
-        ]}
+        explain={as !== 'contributor'}
       />
       {notice && (
         <Notice tone="warning" live>
@@ -94,7 +84,7 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
               <Button size="sm" onClick={send}>
                 Send now
               </Button>
-              <Button size="sm" variant="outline" onClick={() => setReview(false)}>
+              <Button size="sm" variant="secondary" onClick={() => setReview(false)}>
                 Not yet
               </Button>
             </div>
@@ -117,6 +107,14 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
           </Notice>
         )
       )}
+      <SummaryList
+        items={[
+          { term: 'Paid in so far', detail: settle(acc.collectedBase) },
+          { term: `Sent to ${to}`, detail: settle(acc.releasedBase) },
+          { term: 'People who contributed', detail: String(acc.contributorCount) },
+          { term: 'Contributors expected', detail: String(ctx.terms.expectedMembers) },
+        ]}
+      />
       {payouts.length > 0 && (
         <div className="k-stack k-tight">
           <h3 className="k-card-title">Payouts</h3>
@@ -153,7 +151,7 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
           )}
           {!part.closed && (
             <Button
-              variant="outline"
+              variant="secondary"
               icon={CalendarClock}
               onClick={() => change((p) => ({ ...p, closed: true }))}
             >

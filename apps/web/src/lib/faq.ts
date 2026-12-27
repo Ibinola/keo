@@ -23,7 +23,6 @@ export const FAQ: readonly FaqItem[] = [
   {
     id: 'what-is-keo',
     group: 'basics',
-    home: true,
     q: 'What is Keo?',
     a: [
       'Keo helps a group collect money for someone. One person sets up a collection, shares a link, and everyone can see contributions come in. When it is time, the money goes to the person it was collected for, and only to them.',
@@ -85,7 +84,6 @@ export const FAQ: readonly FaqItem[] = [
   {
     id: 'abroad',
     group: 'money',
-    home: true,
     q: 'Can I contribute from another country?',
     a: [
       'People can join the same online collection from different countries. Each person sees the agreed test USDC amount, with optional local currency estimates. In a collection in your account, those estimates use a daily reference rate and show its date and source. The examples on the homepage and in the demo use fixed, illustrative rates. None of them are bank transfers, cash-outs or an offer to exchange money.',
@@ -115,13 +113,20 @@ export const FAQ: readonly FaqItem[] = [
   {
     id: 'change-recipient',
     group: 'safety',
-    home: true,
     q: 'Can the organizer change the recipient?',
     a: [
       'No. The recipient accepts the collection before it opens, and from then on the recipient and the rules are locked. Whoever sends the money out, it can only go to that recipient.',
     ],
+  },
+  {
+    id: 'who-can-send',
+    group: 'safety',
+    q: 'Who can send the money to the recipient, and when?',
+    a: [
+      'Before the closing date, only the organizer can send the first payout. After the first payout or the closing date, anyone can send what is left, which helps if money arrives late or the organizer is away. In every case it goes only to the agreed recipient.',
+    ],
     more: [
-      'Before the closing date, only the organizer can send the first payout to the recipient. After the first payout or the closing date, anyone can send the remaining contributions to the recipient, which helps if money arrives late or the organizer is away. Only a successful payout of more than zero unlocks that: sending when nothing has been collected, or a payout that fails, unlocks nothing. The recipient cannot be changed. In every case money goes only to the agreed recipient. This is a test version, and Keo cannot promise that no problem will ever occur.',
+      'Only a successful payout of more than zero opens sending to everyone early. Sending when nothing has been collected, or a payout that fails, changes nothing. This is a test version, and Keo cannot promise that no problem will ever occur.',
     ],
   },
   {

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ToastProvider } from '../components/ui/Interactive';
 import { AccountProvider } from '../lib/account';
 import { CONFIGURED_ORIGIN } from '../lib/share';
-import { SHARE_CARD } from '../lib/share-card';
+import { SHARE_CARD, SHARE_IMAGE } from '../lib/share-card';
 import { getCurrentSession } from '../server/auth/http';
 import '../styles/tokens.css';
 import '../styles/base.css';
@@ -26,14 +26,7 @@ export const metadata: Metadata = {
     siteName: 'Keo',
     title: SHARE_CARD.title,
     description: SHARE_CARD.description,
-    images: [
-      {
-        url: SHARE_CARD.image,
-        width: SHARE_CARD.width,
-        height: SHARE_CARD.height,
-        alt: SHARE_CARD.alt,
-      },
-    ],
+    images: [SHARE_IMAGE],
   },
   twitter: { card: 'summary_large_image' },
 };

@@ -212,7 +212,7 @@ async function checkNow(page, T = 150_000) {
       await panel.getByRole('status').first().innerText(),
       /Checking the collection on the Stellar test network/,
     );
-    for (const name of ['Review payment', 'Review sending', 'Approve with passkey']) {
+    for (const name of ['Review payment', 'Review payout', 'Approve with passkey']) {
       for (const b of await page.getByRole('button', { name }).all())
         assert.equal(await b.isDisabled(), true, `${name} must be disabled during a check`);
     }
@@ -319,7 +319,7 @@ await withCleanup(async (own) => {
     assert.equal(await page.getByLabel('Name').inputValue(), 'Dorcas');
     // Wallet: offline the server says it cannot reach the network; nothing is created.
     await page
-      .getByText(TESTNET ? 'Set up my test wallet' : 'Not available on this server')
+      .getByText(TESTNET ? 'Set up my test wallet' : 'Wallets are not available here')
       .first()
       .waitFor();
   });
@@ -485,7 +485,7 @@ await withCleanup(async (own) => {
       });
       assert.equal(r.status, 201);
       await page.goto('/create?draft=e2ewed03&step=4');
-      const reviewCards = page.locator('.k-create .k-review');
+      const reviewCards = page.locator('.k-create .k-lastlook');
       const firstCard = reviewCards.first();
       const cardIdentity = await firstCard.evaluate((el) => el);
       await page.locator('[name="acknowledged"]').check();
@@ -882,11 +882,11 @@ await withCleanup(async (own) => {
           operation: 'accept',
         });
         assert.equal(wrong.status, 403);
-        await passkeyStep(rec, live, 'Review and accept', 'Approve with passkey');
+        await passkeyStep(rec, live, 'Review and accept', 'Accept with passkey');
         await rec.page.getByRole('button', { name: /check code/ }).waitFor({ timeout: T });
         assert.equal((await progress(rec, live)).state, 'accepted');
-        // Withdraw, confirmed and read back from the factory, then invite again and accept again.
-        await passkeyStep(rec, live, 'Withdraw my acceptance', 'Withdraw with passkey');
+        // Take it back, confirmed and read back from the factory, then invite and accept again.
+        await passkeyStep(rec, live, 'Take back my acceptance', 'Take back with passkey');
         for (let i = 0; i < 30 && (await progress(rec, live)).state !== 'revoked'; i++)
           await rec.page.waitForTimeout(3000);
         assert.equal((await progress(org, live)).state, 'revoked');
@@ -896,7 +896,7 @@ await withCleanup(async (own) => {
         await rec.page.goto(`/invite#${inv2.body.token}`);
         await rec.page.getByRole('button', { name: 'Join as recipient' }).click();
         await rec.page.waitForURL((u) => u.pathname === `/collections/${live}`);
-        await passkeyStep(rec, live, 'Review and accept', 'Approve with passkey');
+        await passkeyStep(rec, live, 'Review and accept', 'Accept with passkey');
         await rec.page.getByRole('button', { name: /check code/ }).click({ timeout: T });
         const code = (
           await rec.page
@@ -958,7 +958,7 @@ await withCleanup(async (own) => {
       assert.equal(l.body.ok, true, JSON.stringify(l.body));
       const id = l.body.collectionId;
       selfCollectionId = id;
-      await passkeyStep(org, id, 'Review and accept', 'Approve with passkey');
+      await passkeyStep(org, id, 'Review and accept', 'Accept with passkey');
       await org.page.getByRole('button', { name: 'Review and open' }).waitFor({ timeout: T });
       await passkeyStep(org, id, 'Review and open', 'Open with passkey');
       await org.page.getByText('Opened on the test network').waitFor({ timeout: T });
@@ -974,19 +974,17 @@ await withCleanup(async (own) => {
       // real passkey approval; it is covered by the offline release tests and the live run.
       const path = `/api/collections/${id}/contributions`;
       await org.page.goto(`/collections/${id}`);
-      await org.page
-        .getByRole('heading', { name: 'Send to the recipient' })
-        .waitFor({ timeout: T });
+      await org.page.getByRole('heading', { name: 'Send the money' }).waitFor({ timeout: T });
       const card = org.page.locator('section, div').filter({
-        has: org.page.getByRole('heading', { name: 'Send to the recipient' }),
+        has: org.page.getByRole('heading', { name: 'Send the money' }),
       });
       // Opening the page verifies the collection without asking the organizer to click.
       await org.page.getByText('In the collection now').waitFor({ timeout: T });
-      assert.equal(await org.page.getByRole('button', { name: 'Review sending' }).count(), 0);
+      assert.equal(await org.page.getByRole('button', { name: 'Review payout' }).count(), 0);
       await checkNow(org.page);
       await org.page.getByText('In the collection now').waitFor({ timeout: T });
       await org.page.getByText('There is nothing in the collection to send right now.').waitFor();
-      assert.equal(await org.page.getByRole('button', { name: 'Review sending' }).count(), 0);
+      assert.equal(await org.page.getByRole('button', { name: 'Review payout' }).count(), 0);
       assert.equal((await card.getByText('0.00 test USDC').count()) > 0, true);
       // The server refuses the same request made directly: a zero balance unlocks nothing.
       const none = await call(org.page, path, 'POST', {
@@ -1043,7 +1041,7 @@ await withCleanup(async (own) => {
               const alert = await org.page.getByRole('alert').allTextContents();
               const note = await org.page.locator('main').innerText();
               throw new Error(
-                `no payment approval: ${alert.join(' | ')} :: ${JSON.stringify(note.slice(note.indexOf('Send to the recipient'), note.indexOf('Your payments')))}`,
+                `no payment approval: ${alert.join(' | ')} :: ${JSON.stringify(note.slice(note.indexOf('Send the money'), note.indexOf('Your payments')))}`,
               );
             });
           await org.page
@@ -1068,7 +1066,7 @@ await withCleanup(async (own) => {
             .getByText('As the organizer, you can send the money before the closing date.')
             .first()
             .waitFor({ timeout: T });
-          await org.page.getByRole('button', { name: 'Review sending' }).click();
+          await org.page.getByRole('button', { name: 'Review payout' }).click();
           await org.page
             .getByRole('heading', { name: 'Check before you approve' })
             .waitFor({ timeout: T });

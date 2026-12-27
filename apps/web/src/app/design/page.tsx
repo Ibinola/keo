@@ -378,24 +378,15 @@ export default function DesignPreview() {
         <Section
           id="progress"
           title="Progress and member status"
-          lead="Minimum completion and participation are different measures and are never merged. No goal is set in this example; a goal never blocks release."
+          lead="Contributed, completed, joined and expected are separate facts and are never written as a ratio. The bar is full only when nobody who joined is left. No goal is set in this example; a goal never blocks release."
         >
           <div className="k-design__grid k-design__grid--wide">
             <Card className="k-stack">
               <h3 className="k-overview__card-title">{d.title}</h3>
-              <ContributionProgress
-                meeting={d.meeting}
-                contributors={d.contributors}
-                expected={d.expected}
-                ruleCompletionBps={d.ruleCompletionBps}
-                ruleCompletion={d.ruleCompletion}
-                participationBps={d.participationBps}
-                participation={d.participation}
-              />
+              <ContributionProgress facts={d.facts} organizer />
               <p className="k-small k-muted">
-                {d.meeting} met the minimum ({d.ruleCompletion}). {d.contributors} have contributed
-                ({d.participation}). {d.belowMinimum} below the minimum, {d.awaiting} not yet.{' '}
-                {d.payments} payments in total.
+                Of those left, {d.belowMinimum} gave less than the minimum and {d.awaiting} has not
+                paid. {d.payments} payments in total.
               </p>
               <span className="k-design__label">
                 Optional goal (example of 128%, informational)

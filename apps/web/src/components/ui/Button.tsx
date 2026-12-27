@@ -3,7 +3,11 @@ import type { ComponentProps, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Spinner } from './States';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive';
+/**
+ * primary: the one next step, always green. secondary: any other action, white with a border.
+ * ghost: a quiet way out. destructive: cannot be undone. Amber is for warnings, never a button.
+ */
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
 export type ButtonSize = 'md' | 'sm';
 
 interface Common {
@@ -111,7 +115,7 @@ type IconButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   icon: LucideIcon;
   /** Required accessible name; also shown as a tooltip. */
   label: string;
-  variant?: 'ghost' | 'outline' | 'secondary';
+  variant?: 'ghost' | 'secondary';
 };
 
 export function IconButton({

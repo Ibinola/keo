@@ -4,7 +4,7 @@
 // drafts come from the browser store. Both use the same summary shape (lib/collections.ts).
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CirclePlus, Plus } from 'lucide-react';
+import { ArrowRight, Plus } from 'lucide-react';
 import { NO_RECIPIENT, ORGANIZER } from '../../lib/draft';
 import { hasJoined } from '../../lib/participation';
 import { useParticipation } from '../../lib/participation-store';
@@ -59,7 +59,7 @@ function useAll(
 
 export function CollectionCard({ c }: { c: CollectionSummary }) {
   return (
-    <li className="k-ccard" data-role={c.roles[0]}>
+    <li className="k-ccard">
       <Link
         href={c.href}
         className="k-ccard__main"
@@ -93,6 +93,8 @@ export function CollectionCard({ c }: { c: CollectionSummary }) {
           <span className="k-ccard__progress k-small k-num">
             {c.progress.collected && <strong>{c.progress.collected}</strong>}
             <span>{c.progress.people}</span>
+            {c.progress.expected && <span className="k-muted">{c.progress.expected}</span>}
+            {c.progress.left && <span>{c.progress.left}</span>}
           </span>
         )}
       </Link>
@@ -143,11 +145,6 @@ export function OrganizerHome({
                 ? `${attention.length === 1 ? 'One collection needs' : `${attention.length} collections need`} your attention.`
                 : 'Everything is up to date.'}
           </p>
-          {all.length > 0 && (
-            <LinkButton href="/create" icon={CirclePlus} className="k-home-org__create">
-              Create a collection
-            </LinkButton>
-          )}
         </div>
         <GatheringArt className="k-home-hero__art" />
       </header>

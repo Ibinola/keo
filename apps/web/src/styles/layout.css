@@ -140,14 +140,6 @@
   color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
-.k-footer__inner {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-8);
-  justify-content: space-between;
-  align-items: center;
-}
-
 /* ---------- Authenticated-style shell ---------- */
 .k-shell {
   container: shell / inline-size;
@@ -189,8 +181,12 @@
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--color-border);
 }
-.k-shell__topbar-logo,
 .k-shell__topbar-me {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.k-shell__topbar-logo {
   text-decoration: none;
   display: inline-flex;
   align-items: center;
@@ -198,9 +194,6 @@
   min-width: var(--target-min);
   justify-content: center;
   border-radius: var(--radius-sm);
-}
-.k-shell__topbar-logo {
-  justify-content: flex-start;
 }
 .k-shell__content {
   flex: 1;
@@ -224,7 +217,6 @@
   background: var(--color-surface);
   border-top: 1px solid var(--color-border);
   padding-bottom: var(--safe-bottom);
-  box-shadow: 0 -4px 16px rgb(21 33 27 / 0.05);
 }
 .k-shell--framed .k-shell__bottom {
   position: absolute;
@@ -357,17 +349,27 @@
   margin-top: auto;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-height: 56px;
-  padding: var(--space-2);
   border-radius: var(--radius-md);
   color: inherit;
   text-decoration: none;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
 }
-.k-shell__me:hover {
+.k-shell__me--link:hover {
   background: var(--color-surface-sunken);
+}
+.k-shell__demo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.k-shell__signin {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 .k-shell__me-text {
   display: grid;
@@ -426,13 +428,15 @@
   .k-shell__link[aria-current='page']::before {
     left: calc(-1 * var(--space-2));
   }
-  .k-shell__me {
-    justify-content: center;
-    border: 0;
-    background: none;
+  .k-shell__me,
+  .k-shell__demo {
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
   }
-  .k-shell__me-text {
-    display: none;
+  .k-shell__me-note,
+  .k-shell__signin {
+    font-size: 0.6875rem;
   }
   .k-shell__topbar,
   .k-shell__bottom {
@@ -476,13 +480,24 @@
   .k-shell__link[aria-current='page']::before {
     left: calc(-1 * var(--space-4));
   }
-  .k-shell__me {
-    justify-content: flex-start;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
+  .k-shell__me,
+  .k-shell__demo {
+    flex-direction: row;
+    gap: var(--space-3);
+    text-align: left;
   }
-  .k-shell__me-text {
-    display: grid;
+  .k-shell__me {
+    justify-content: space-between;
+    padding: var(--space-2);
+  }
+  .k-shell__me--link {
+    justify-content: flex-start;
+  }
+  .k-shell__me-note {
+    font-size: var(--text-xs);
+  }
+  .k-shell__signin {
+    font-size: var(--text-sm);
   }
   .k-shell__content {
     padding: var(--space-8) var(--space-10) var(--space-16);
@@ -491,27 +506,13 @@
 
 /* Contextual page header */
 .k-page-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
-}
-.k-page-header__text {
   display: grid;
   gap: var(--space-2);
-  min-width: 0;
-  flex: 1 1 18rem;
+  margin-bottom: var(--space-6);
 }
 .k-page-header__desc {
   color: var(--color-text-muted);
   max-width: 40rem;
-}
-.k-page-header__actions {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
 }
 
 /* ---------- Contribution link shell (no app navigation) ---------- */
@@ -527,77 +528,6 @@
 }
 
 /* ---------- Entry shell and simple public pages ---------- */
-.k-entry {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-5);
-  padding-block: var(--space-8) var(--space-6);
-}
-.k-entry__title {
-  font-size: clamp(2rem, 6vw, 3rem);
-  font-weight: var(--weight-extrabold);
-  letter-spacing: -0.025em;
-  max-width: 18ch;
-}
-.k-entry__lead {
-  font-size: var(--text-lg);
-  color: var(--color-text-muted);
-  max-width: 34rem;
-}
-.k-entry__actions {
-  margin-top: var(--space-2);
-}
-.k-entry__note {
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
-  max-width: 34rem;
-}
-.k-entry__preview {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  margin-top: var(--space-4);
-  padding: var(--space-4);
-  border: 1px dashed var(--color-border-control);
-  border-radius: var(--radius-md);
-  color: var(--color-text);
-  text-decoration: none;
-  background: var(--color-surface);
-}
-.k-entry__preview > span {
-  flex: 1;
-}
-.k-entry__preview:hover {
-  border-color: var(--color-brand);
-}
-.k-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-5);
-}
-.k-steps__item {
-  display: flex;
-  gap: var(--space-4);
-  align-items: flex-start;
-}
-.k-steps__num {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--palette-mint);
-  color: var(--palette-forest);
-  font-weight: var(--weight-bold);
-}
-.k-steps__title {
-  font-size: var(--text-lg);
-  margin-bottom: var(--space-1);
-}
 .k-placeholder {
   display: flex;
   gap: var(--space-3);
@@ -630,6 +560,9 @@
   .k-shell__create-short {
     display: none;
   }
+}
+.k-public-main:has(.k-invite-page) {
+  padding-top: var(--space-5);
 }
 .k-invite__ask {
   font-size: var(--text-xl);
@@ -675,23 +608,6 @@
   }
 }
 
-/* ---------- Warm redesign: navigation and desktop polish ---------- */
-/* Bottom tabs: the active tab gets a sun-tinted pill, distinct from the brand create tab. */
-.k-shell__tab[aria-current='page'] .k-shell__tab-icon {
-  background: var(--palette-sun-100);
-  box-shadow: inset 0 0 0 1px rgb(227 165 59 / 0.45);
-}
-.k-shell__tab--create[aria-current='page'] .k-shell__tab-icon {
-  background: var(--palette-forest);
-  box-shadow: inset 0 0 0 1px var(--palette-sun);
-}
-/* Sidebar links: a soft sun wash on the current page keeps the warm accent consistent. */
-.k-shell__link[aria-current='page'] {
-  background: var(--palette-sun-100);
-}
-.k-shell__link[aria-current='page']::before {
-  background: var(--palette-sun);
-}
 /* Desktop: a wider, airier reading column for the main content. */
 @container shell (min-width: 900px) {
   .k-shell__content {

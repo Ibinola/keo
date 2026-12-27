@@ -67,8 +67,12 @@ for (const type of ['fixed', 'minimum', 'flexible'] as const)
       /Rate of 24 Dec 2026 \(WAT\).*href="https:\/\/www\.exchangerate-api\.com"[^>]*>Rates By Exchange Rate API</,
     );
     assert.match(html(<CollectionProgress c={c} fx={null} />), /Estimate unavailable/);
-    assert.match(text, /^2 members have contributed so far, out of 20 expected\.$/m);
-    if (type !== 'flexible') assert.match(text, /^1 member has (paid in full|reached the min)/m);
+    // Who contributed and how many were expected: separate facts in both places, never "2 of 20".
+    assert.match(text, /^2 people have contributed so far\.$/m);
+    assert.match(text, /^20 contributors expected\.$/m);
+    if (type !== 'flexible') assert.match(text, /^1 person has (paid in full|reached the min)/m);
+    assert.match(page, /2 people contributed/);
+    assert.ok(!/\d+ of (the )?20/.test(text + page), 'a count against the expected number');
 
     for (const m of a.members.filter((x) => x.paidBase > 0n))
       assert.ok(!text.includes(settle(m.paidBase)), 'an individual amount');
@@ -116,7 +120,7 @@ test('unchecked, mismatched or moving figures are not offered; old ones say so',
   await g.check();
   const empty = await g.read();
   assert.ok(empty.share?.ready);
-  assert.match(empty.share.text, /No contributions yet\. 20 members expected\./);
+  assert.match(empty.share.text, /^No contributions yet\.\n20 contributors expected\.$/m);
 
   const { c, facts } = empty;
   const with_ = (over: Partial<typeof facts>) => progressShare(c, { ...facts, ...over }, false);

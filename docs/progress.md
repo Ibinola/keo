@@ -2,10 +2,23 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Usability pass, phase 1 · 27 December 2026
+
+Branch `feat/usability-phase-1`, from `staging` at `4da64e1` (then the same commit as `main`), for a pull request into `staging` and Codex's review. Not merged or deployed. It follows an outside design review and the maintainer's brief. Decisions D78 to D83 in [decisions.md](decisions.md); the screens are described in the [design system](design-system.md). No contract, payment, payout, sign-in, database, rate, limit or hosting change.
+
+- Follow-up review (PR #12). Progress labels and accessible values use the same basis. Practice invitations and contributions preview messages and point to role switching. Fully paid Fixed members keep receipt access without a repeat payment prompt. Account sharing and payment rules are unchanged.
+- **"20 of 20 contributed" while somebody had not paid:** reproduced on `staging`. Bola joins the example wedding and gives ₦2,500; the count then reads 20 of 20 although Hauwa, who joined, has paid nothing. The accounting was right and is unchanged. The pages compared the people who gave with the number the organizer had guessed. The two are now separate facts on every page and in the WhatsApp message.
+- **Landing page:** 927 to 445 words, opening with the problem. **`/start`:** one main button. **Sign-in:** one action and one question. **Words:** one for each step. **Colour:** green is the next step, amber is a warning.
+- **Found on the way and fixed:** the landing page's shared link had no picture; the receipt and the organizer's own payment page lost the practice guide; starting the example after 50 saved drafts failed without a word; a collection page still said that sending funds arrives in a later build; Enter did nothing on the practice amount step; a very large amount could break inside its digits at 320 px.
+- **Found and left alone:** in the practice run, "Contribute again" on the collection page first shows the last thank-you screen and has to be pressed once more (older). In the live payment panel, Enter still does nothing in the amount box, because this work does not touch payment code. With doubled text on a phone, `/demo` still scrolls sideways a little and the bottom bar's labels touch.
+- Results on 27 Dec, one Mac, on Node 24.7: `npm run check` and build; unit, script and replay tests on PGlite 509 passed, 14 skipped; the package, web and script tests on a local PostgreSQL 16, 516 passed, none skipped; account suite 20 on PGlite and on PostgreSQL; interface 55; judge journey 20; experiments 42; deployment 19. In one run Node itself crashed while freeing WebAssembly memory in a database test this branch does not touch; the repeat passed. Undoing eight of the fixes one at a time in a copy, and the old styles for split amounts, made a test fail each time.
+- Not run: contract tests locally (contracts unchanged), a real phone or passkey, a screen reader, the hosted beta, anything on Testnet.
+- **Next:** Codex's review, then the maintainer decides on the merge. Merging into `staging` deploys the beta. A phase 2 design proposal is kept outside the repository until the maintainer approves it.
+
 ## Submitted · 25 December 2026
 
 - Keo is submitted to Stellar Hacks: Full Orbit: [Build 56449](https://dorahacks.io/build/56449), under review. Source: the DoraHacks confirmation the maintainer shared, which says the Build can still be edited before judging.
-- The Build page was not publicly visible when checked on 25 December.
+- The Build page was not publicly visible when checked on 25 December; it was on 27 December. It sends judges to `/start` without naming a button, so phase 1 needs no edit there.
 - Its text was written from the README as of [PR 10](https://github.com/Ibinola/keo/pull/10). A later change to a public claim there may need the same edit on the Build page.
 - [PR 9](https://github.com/Ibinola/keo/pull/9), the release described below, and PR 10, the "How Keo was built" wording, are merged to `main`. `staging` has PR 9, not PR 10.
 

@@ -10,3 +10,11 @@ export const SHARE_CARD = {
   height: 630,
   alt: 'Keo: giving together',
 } as const;
+
+/** The same picture for page metadata. A page that sets its own `openGraph` must repeat it. */
+export const SHARE_IMAGE = {
+  url: SHARE_CARD.image,
+  width: SHARE_CARD.width,
+  height: SHARE_CARD.height,
+  alt: SHARE_CARD.alt,
+} as const;

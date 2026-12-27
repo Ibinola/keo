@@ -4,7 +4,7 @@
 // or screen-lock check; Keo receives only a signed answer. Nothing here authorizes a payment.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Fingerprint, KeyRound } from 'lucide-react';
+import { Fingerprint } from 'lucide-react';
 import {
   browserSupportsWebAuthn,
   startAuthentication,
@@ -16,7 +16,7 @@ import {
 import { DISPLAY_NAME_MAX } from '@keo/shared';
 import { api, ApiError } from '../../lib/api';
 import { Button } from '../ui/Button';
-import { Card, Notice } from '../ui/Display';
+import { Notice } from '../ui/Display';
 import { TextField } from '../ui/Field';
 import { Disclosure } from '../ui/Keo';
 import { GatheringArt } from '../brand/GatheringArt';
@@ -165,31 +165,14 @@ export function SignInPanel({
 
   const creating = mode === 'create';
   return (
-    <div
-      className="k-container k-container--narrow k-stack k-auth"
-      style={{ ['--gap' as string]: 'var(--space-5)' }}
-    >
-      <aside className="k-auth__aside">
-        <GatheringArt className="k-auth__art" />
-        <p className="k-auth__tagline">
-          Chip in together. Track your share and see who receives the money.
-        </p>
-      </aside>
-      <div className="k-stack">
-        <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
-          <h1 id={headingId}>{creating ? 'Create your Keo account' : 'Welcome back'}</h1>
-          <p className="k-muted">
-            {creating
-              ? 'Keo uses a passkey instead of a password. Use your fingerprint, face or device unlock.'
-              : 'Continue with the passkey you used to create your Keo account.'}
-          </p>
-        </div>
-
+    <div className="k-container k-auth">
+      <div className="k-stack k-auth__main">
+        <h1 id={headingId}>{creating ? 'Create your Keo account' : 'Sign in to Keo'}</h1>
         {reason && (
-          <Notice tone="info" title="Sign in to continue">
-            {reason} After signing in you will come straight back. Nothing is paid or sent
-            automatically.
-          </Notice>
+          <p>
+            {reason} {creating ? 'Create an account' : 'Sign in'} and you will come straight back.
+            Nothing is paid or sent automatically.
+          </p>
         )}
 
         {supported === false ? (
@@ -199,24 +182,34 @@ export function SignInPanel({
             <Link href="/start">try the demo</Link> without an account.
           </Notice>
         ) : (
-          <Card className="k-stack">
+          <>
+            <p className="k-muted">
+              Your device checks your fingerprint, face or screen lock. Keo never sees them, and
+              there is no password.
+            </p>
             <form className="k-stack" onSubmit={run} aria-labelledby={headingId} noValidate>
               {creating && (
-                <TextField
-                  label="Your name"
-                  hint="Shown to people in your collections. It does not need to be unique."
-                  autoComplete="name"
-                  maxLength={DISPLAY_NAME_MAX}
-                  value={name}
-                  onChange={(ev) => setName(ev.target.value)}
-                  error={nameError}
-                  disabled={busy}
-                />
+                <>
+                  <TextField
+                    label="Your name"
+                    hint="Shown to people in your collections. It does not need to be unique."
+                    autoComplete="name"
+                    maxLength={DISPLAY_NAME_MAX}
+                    value={name}
+                    onChange={(ev) => setName(ev.target.value)}
+                    error={nameError}
+                    disabled={busy}
+                  />
+                  <Notice tone="warning" title="Keo cannot recover a lost passkey yet">
+                    If yours is gone you would need a new account, so keep your device’s passkey
+                    backup turned on.
+                  </Notice>
+                </>
               )}
               <Button
                 type="submit"
                 block
-                icon={creating ? KeyRound : Fingerprint}
+                icon={Fingerprint}
                 loading={busy}
                 loadingLabel="Waiting for your device"
                 disabled={supported === null}
@@ -229,11 +222,7 @@ export function SignInPanel({
                 {problem.body}
               </Notice>
             )}
-            <p className="k-small k-muted">
-              Your device checks your fingerprint, face or screen lock. Keo never receives your
-              biometric information, your device PIN or any private key.
-            </p>
-          </Card>
+          </>
         )}
 
         <p>
@@ -254,36 +243,27 @@ export function SignInPanel({
           )}
         </p>
 
-        <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
-          <Disclosure summary="What is a passkey?">
-            <p>
-              A passkey is a sign-in key your device creates and keeps for Keo. To use it, you
-              unlock it the same way you unlock your phone or computer. There is no password, email
-              or phone number to enter, and no seed phrase.
-            </p>
-          </Disclosure>
-          <Disclosure summary="What happens if I lose my passkey?">
-            <p>
-              Your passkey is stored by your device or password manager (for example iCloud Keychain
-              or Google Password Manager), which may also sync it to your other devices. A passkey
-              kept only on one device does not move to a new one.
-            </p>
-            <p>
-              In this test version Keo cannot recover an account whose passkey is gone: there is no
-              email, phone or support reset yet. You would need to create a new account. Keep your
-              device&rsquo;s passkey backup turned on.
-            </p>
-          </Disclosure>
-          <Disclosure summary="Does signing in approve payments?">
-            <p>
-              No. Signing in only shows Keo who you are. Creating a collection, accepting as a
-              recipient, contributing and sending funds each ask you separately, with a clear
-              summary, before anything happens. Keo runs on the Stellar test network: no real money
-              moves.
-            </p>
-          </Disclosure>
-        </div>
+        <Disclosure summary="What is a passkey?">
+          <p>
+            A sign-in key that your phone or computer creates and keeps for Keo. You unlock it the
+            way you unlock the device itself. There is no email, phone number or seed phrase, and
+            Keo never receives a private key.
+          </p>
+          <p>
+            <strong>If you lose it.</strong> Your device or password manager (for example iCloud
+            Keychain or Google Password Manager) may copy it to your other devices. A passkey kept
+            on one device only does not move to a new one. If yours is gone, Keo cannot reset the
+            account: there is no email, phone or support recovery yet.
+          </p>
+          <p>
+            <strong>It does not approve payments.</strong> Signing in only shows Keo who you are.
+            Creating a collection, accepting as a recipient, contributing and sending money each ask
+            you separately, with a clear summary first. Keo runs on the Stellar test network, so no
+            real money moves.
+          </p>
+        </Disclosure>
       </div>
+      <GatheringArt className="k-auth__art" />
     </div>
   );
 }

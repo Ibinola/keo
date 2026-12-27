@@ -2,15 +2,19 @@
 // No money arithmetic happens here; amounts come from shared formatting and conversion helpers.
 import {
   assetLabel,
+  contributedText,
   DEMO_RATES_PER_UNIT,
   demoRate,
   DISPLAY_CURRENCIES,
+  expectedText,
   formatDecimal,
   formatMinor,
   groupDigits,
+  notCompleted,
   viewInCurrency,
   type Asset,
   type CollectionType,
+  type ContributorFacts,
   type DisplayCurrency,
   type MemberStatus,
   type TxStatus,
@@ -35,6 +39,31 @@ export const TYPE_COPY: Record<CollectionType, { name: string; rule: string; exa
     example: 'Good for support and community appeals.',
   },
 };
+
+/** What doing what was asked is called for each type (D78). Flexible asks for nothing. */
+export const RULE_WORDS: Record<CollectionType, { done: string; left: string } | null> = {
+  fixed: { done: 'Paid in full', left: 'still to pay in full' },
+  minimum: { done: 'Reached the minimum', left: 'still below the minimum' },
+  flexible: null,
+};
+
+/** The people line of a card: who contributed, how many were expected, and who is left (D78). */
+export interface PeopleLine {
+  people: string;
+  expected?: string;
+  /** Organizer only: "2 still below the minimum". */
+  left?: string;
+}
+
+export function peopleLine(f: ContributorFacts, organizer: boolean): PeopleLine {
+  const rule = RULE_WORDS[f.type];
+  const left = notCompleted(f);
+  return {
+    people: contributedText(f.contributed),
+    expected: expectedText(f.expected),
+    ...(organizer && rule && left ? { left: `${left} ${rule.left}` } : {}),
+  };
+}
 
 /** Status names from docs/product.md. Voluntary (Flexible) contributors are never described as owing. */
 export function memberStatusView(

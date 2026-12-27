@@ -2,17 +2,10 @@
 // receives, how much, how far along it is and when it closes. Server-safe; every figure is the
 // server's projection for this viewer, so a visitor sees totals only.
 import type { AccountCollectionDetail } from '@keo/db';
-import {
-  contributedText,
-  countOfExpected,
-  DEMO_RATE_LABEL,
-  formatMinor,
-  type FxSnapshot,
-} from '@keo/shared';
+import { contributorFacts, DEMO_RATE_LABEL, formatMinor, type FxSnapshot } from '@keo/shared';
 import { formatDeadline, settle } from '../../lib/draft';
 import { estimateOf, rateDay } from '../../lib/estimates';
 import { releaseRule } from '../../lib/present';
-import { ProgressBar } from '../ui/Display';
 import { EstimateLine, RateSource } from '../ui/Estimate';
 import { ContributionProgress } from '../ui/Keo';
 
@@ -107,8 +100,6 @@ export function CollectionProgress({
   fx: FxSnapshot | null;
 }) {
   const a = c.view.aggregate;
-  const bps = (n: number) => Math.min(10_000, Math.trunc((n * 10_000) / c.expectedMembers));
-  const percent = (n: number) => `${Math.trunc(bps(n) / 100)}%`;
   return (
     <div className="k-stack">
       <div className="k-total">
@@ -123,34 +114,12 @@ export function CollectionProgress({
           </span>
         )}
       </div>
-      {'contributorCount' in a &&
-        (a.meetingRuleCount !== null ? (
-          <ContributionProgress
-            ruleLabel={c.type === 'fixed' ? 'Paid the full amount' : 'Reached the minimum'}
-            meeting={a.meetingRuleCount}
-            contributors={a.contributorCount}
-            expected={c.expectedMembers}
-            ruleCompletionBps={bps(a.meetingRuleCount)}
-            ruleCompletion={percent(a.meetingRuleCount)}
-            participationBps={bps(a.contributorCount)}
-            participation={percent(a.contributorCount)}
-          />
-        ) : (
-          <div className="k-progress-summary__item">
-            <div className="k-row k-between">
-              <span className="k-progress-summary__label">People who contributed</span>
-              <span className="k-progress-summary__value k-num">
-                {countOfExpected(a.contributorCount, c.expectedMembers)}
-              </span>
-            </div>
-            <ProgressBar
-              bps={bps(a.contributorCount)}
-              tone="accent"
-              label="People who contributed"
-              valueText={contributedText(a.contributorCount, c.expectedMembers)}
-            />
-          </div>
-        ))}
+      {'contributorCount' in a && (
+        <ContributionProgress
+          facts={contributorFacts({ ...a, expectedMembers: c.expectedMembers })}
+          organizer={c.view.roles.organizer}
+        />
+      )}
     </div>
   );
 }

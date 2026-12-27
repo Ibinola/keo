@@ -64,7 +64,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             { term: 'Recipient', detail: seed.recipient },
             { term: 'Type', detail: seed.typeLabel },
             { term: 'Closes', detail: seed.closes },
-            ...(seed.progress ? [{ term: 'Participation', detail: seed.progress.people }] : []),
+            ...(seed.progress
+              ? [
+                  { term: 'So far', detail: seed.progress.people },
+                  { term: 'Planned for', detail: seed.progress.expected },
+                ]
+              : []),
           ]}
         />
       </Card>
