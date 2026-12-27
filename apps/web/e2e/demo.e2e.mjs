@@ -102,6 +102,9 @@ async function journey(demo) {
         assert.ok(over <= 0, `${name} scrolls sideways at ${width} by ${over}`);
         assert.deepEqual(await splitAmounts(), [], `${name} splits an amount at ${width}`);
       }
+      // The filled button is the one next step, so a screen never has two (D83).
+      const filled = await page.locator('main .k-btn--primary:visible').allTextContents();
+      assert.ok(filled.length <= 1, `${name} has two main buttons: ${filled.join(', ')}`);
       if (SHOTS)
         await page.screenshot({
           path: resolve(SHOTS, `${String(++shots).padStart(2, '0')}-${name}.png`),
