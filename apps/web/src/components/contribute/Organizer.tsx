@@ -21,7 +21,7 @@ import { LinkButton } from '../ui/Button';
 import { Card } from '../ui/Display';
 import { PracticeGuideFor } from '../practice/PracticeGuide';
 import { LoadingCard } from '../ui/States';
-import { History, PayFlow, Progress, useCtx } from './Journey';
+import { History, PayFlow, Progress, startAnother, useCtx } from './Journey';
 import { DemoLabel } from '../ui/Keo';
 import { Notice, StatusBadge } from '../ui/Display';
 
@@ -67,6 +67,7 @@ export function OrganizerContributeCard({ id }: { id: string }) {
       <div className="k-row">
         <LinkButton
           href={`/collections/${id}/contribute`}
+          onNavigate={() => startAnother(code, 'organizer', number)}
           variant="secondary"
           icon={HandCoins}
           iconEnd={ArrowRight}

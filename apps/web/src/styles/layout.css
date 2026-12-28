@@ -226,7 +226,8 @@
   margin: 0 auto;
   padding: 0 var(--space-1);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  column-gap: 4px;
   max-width: 34rem;
 }
 .k-shell__tab {
@@ -272,9 +273,9 @@
 }
 .k-shell__tab-label {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* Sidebar (tablet rail and desktop) */
@@ -621,5 +622,15 @@
   .k-shell__tab-icon,
   .k-shell__create {
     transition: none;
+  }
+}
+
+@container pubhead (max-width: 18rem) {
+  .k-pubhead__inner {
+    gap: var(--space-1);
+    padding-inline: var(--space-2);
+  }
+  .k-pubhead__actions .k-btn {
+    padding-inline: var(--space-2);
   }
 }

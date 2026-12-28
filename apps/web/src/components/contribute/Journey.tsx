@@ -318,6 +318,7 @@ export function Landing({ code }: { code: string }) {
         {cta ? (
           <LinkButton
             href={`/c/${code}/pay`}
+            onNavigate={() => startAnother(code, 'contributor', number)}
             iconEnd={ArrowRight}
             className="k-j-cta"
             variant={toSend && cta === 'Contribute again' ? 'secondary' : 'primary'}
@@ -364,6 +365,30 @@ interface Work {
 }
 
 const workKey = (code: string, as: Identity) => `keo.pay.v1.${code}.${as}`;
+
+// Only an explicit return from the collection starts a fresh payment. Refreshes
+// still restore the result. Receipts and unresolved attempts live separately.
+export function startAnother(code: string, as: Identity, number: string | undefined) {
+  if (!number) return;
+  const part = getPart(code);
+  if (openAttempt(part, number)) return;
+  try {
+    const key = workKey(code, as);
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) return;
+    const work = JSON.parse(raw) as Partial<Work>;
+    if (
+      work.stage === 'result' &&
+      part.attempts.some(
+        (a) => a.memberNumber === number && a.key === work.key && a.status === 'confirmed',
+      )
+    ) {
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // As in readWork, storage can be unavailable.
+  }
+}
 
 function readWork(code: string, as: Identity, fallback: DisplayCurrency): Work {
   const fresh: Work = {

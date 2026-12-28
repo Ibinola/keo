@@ -246,6 +246,11 @@
   align-items: center;
   gap: var(--space-1) var(--space-2);
 }
+.k-compare__person .k-badge,
+.k-types__statuses .k-badge {
+  max-width: 100%;
+  white-space: normal;
+}
 .k-compare__person + .k-compare__person {
   margin-top: var(--space-1);
 }
@@ -315,6 +320,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .k-step {
+  container: step / inline-size;
   display: grid;
   gap: var(--space-3);
   align-content: start;
@@ -362,8 +368,18 @@
   color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
-.k-step__person > strong {
-  white-space: nowrap;
+@container step (max-width: 17rem) {
+  .k-step__scene {
+    padding: var(--space-3);
+  }
+  .k-step__person {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .k-step__person > :last-child {
+    grid-column: 1 / -1;
+    justify-self: start;
+    white-space: normal;
+  }
 }
 .k-step__person > .k-step__ok:last-child {
   color: var(--color-success);
@@ -471,6 +487,7 @@
 }
 .k-types__ask {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-4);
   border-radius: var(--radius-md);
@@ -740,9 +757,8 @@
   margin: var(--space-2) 0 0;
 }
 .k-origin dt {
-  font: 800 clamp(3.25rem, 1rem + 9vw, 6.5rem)/1.3 var(--font-heading);
+  font: 800 min(17vw, clamp(3.25rem, 1rem + 9vw, 6.5rem))/1.3 var(--font-heading);
   letter-spacing: -0.045em;
-  white-space: nowrap;
 }
 .k-origin dt::first-letter {
   color: var(--color-accent);
@@ -1112,5 +1128,38 @@ main:has(.k-btn--primary) .k-practice__person[data-next] .k-practice__role {
   .k-practice__people li {
     flex: 0 1 auto;
     min-width: 8rem;
+  }
+}
+
+@media (max-width: 599px) {
+  .k-types__panel,
+  .k-types__ask,
+  .k-compare__board,
+  .k-hero-demo,
+  .k-demo .k-card--pad {
+    padding-inline: min(5vw, var(--space-4));
+  }
+  .k-types .k-segmented__track,
+  .k-hero-demo .k-segmented__track {
+    flex-wrap: wrap;
+  }
+  .k-demo__roles ul {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  }
+  .k-demo__role {
+    padding-inline: var(--space-1);
+  }
+}
+@container overview (max-width: 17rem) {
+  .k-demo .k-list__item {
+    flex-wrap: wrap;
+  }
+  .k-demo .k-list__end {
+    min-width: 0;
+    flex-basis: 100%;
+  }
+  .k-demo .k-list__title,
+  .k-demo .k-badge {
+    white-space: normal;
   }
 }

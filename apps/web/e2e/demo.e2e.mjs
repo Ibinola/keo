@@ -267,6 +267,10 @@ async function journey(demo) {
       await page.waitForURL(/\/receipt\//);
       await guide.getByText('Next, Dorcas sends the money to Amaka.').waitFor();
       await shot('receipt');
+      await page.goto(new URL(page.url()).pathname.split('/receipt/')[0]);
+      await page.getByRole('link', { name: 'Contribute again', exact: true }).click();
+      await page.getByRole('heading', { name: 'How much would you like to give?' }).waitFor();
+      assert.equal(await amount.inputValue(), '');
       await be('Dorcas');
       await contributed(1);
       await page.getByText('Kemi').waitFor();

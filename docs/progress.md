@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Keyboard, repeat contributions and mobile text
+
+Based on staging after #13. Enter in the Testnet amount field requests review only. Explicit repeat contributions discard a confirmed practice result for the same member, preserving receipts and open attempts. The naira glyph uses a small Inter subset (rebuild from the fonts directory with `python3 -m fontTools.subset inter-latin-ext-wght-normal.woff2 --unicodes=U+20A6 --flavor=woff2 --output-file=inter-naira-wght-normal.woff2`). Browser checks cover keyboard review, the receipt-to-repeat path, font requests and mobile layouts at double text size.
+
 ## Practice deadlines and handoffs
 
 PR #12 reached staging at `f898d97`. Follow-up branch `fix/demo-deadlines-and-handoffs` stops ordinary practice joins and payments at closing, including direct links and stale submissions. Receipts, pending checks and simulated late transfers remain available. The birthday walkthrough links each role to the next, clears stale code warnings and uses a compact review cover. Regression coverage includes the deadline boundary and the guided browser journey. No changes to live payment processing or contracts.
