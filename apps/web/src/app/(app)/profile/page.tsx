@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { UserRound } from 'lucide-react';
 import { listCredentials } from '@keo/db';
 import { PageHeader } from '../../../components/shell/AppShell';
 import { Card, SummaryList } from '../../../components/ui/Display';
@@ -29,12 +28,7 @@ export default async function Page() {
   const passkeys = await listCredentials(db, s.accountId);
   return (
     <>
-      <PageHeader
-        title="Profile"
-        eyebrow="Your Keo account"
-        mark={<UserRound size={22} strokeWidth={2.2} />}
-        description="Your name, passkeys, test wallet and sign-in."
-      />
+      <PageHeader title="Profile" description="Your name, passkeys, test wallet and sign-in." />
       <div className="k-stack k-detail" style={{ ['--gap' as string]: 'var(--space-5)' }}>
         <Card className="k-stack">
           <h2 className="k-card-title">Your name</h2>
@@ -56,19 +50,19 @@ export default async function Page() {
                     { term: 'Last used', detail: when(p.lastUsedAt) },
                     {
                       term: 'Works at',
-                      detail: p.rpId === 'localhost' ? 'localhost (local test address)' : p.rpId,
+                      detail: p.rpId === 'localhost' ? 'This computer only' : p.rpId,
                     },
                   ]}
                 />
               </li>
             ))}
           </ul>
-          <Disclosure summary="What happens if I lose my passkey?">
+          <Disclosure summary="What if I lose my passkey?">
             <p>
-              Keo cannot recover an account whose passkey is gone in this test version: there is no
-              email, phone or support reset yet. A passkey backed up by your password manager can
-              come back on a new device; one kept only on this device cannot. Adding a second
-              passkey is not available yet.
+              Keo cannot recover a lost passkey yet: there is no email, phone or support reset, so
+              you would need a new account. A passkey backed up by your password manager can come
+              back on a new device. One kept only on this device cannot. Adding a second passkey is
+              not available yet.
             </p>
           </Disclosure>
         </Card>

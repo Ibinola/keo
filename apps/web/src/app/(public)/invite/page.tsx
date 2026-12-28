@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default async function Invite() {
   const s = await getCurrentSession();
   return (
-    <div className="k-container k-container--narrow" style={{ paddingBlock: 'var(--space-8)' }}>
+    <div className="k-container k-container--narrow k-invite-page">
       <RecipientInvitation signedIn={Boolean(s)} />
     </div>
   );

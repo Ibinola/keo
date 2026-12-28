@@ -3,6 +3,27 @@
 .k-create {
   max-width: 40rem;
 }
+.k-create__saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+}
+/* The last look before locking: one card in parts, not a card for each. */
+.k-lastlook .k-art {
+  width: clamp(4rem, 18vw, 7rem);
+  border-radius: var(--radius-sm);
+}
+.k-lastlook__part {
+  padding: var(--space-3) var(--space-5) 0;
+}
+.k-lastlook__part + .k-lastlook__part {
+  border-top: 1px solid var(--color-border);
+}
+.k-lastlook__part .k-summary__row {
+  padding-block: var(--space-2);
+}
 .k-create__heading {
   font-size: var(--text-xl);
   scroll-margin-top: var(--space-6);
@@ -143,9 +164,6 @@ button.k-create-progress__btn {
 }
 .k-calc__title,
 .k-card-title,
-.k-review__title {
-  font-size: var(--text-md);
-}
 .k-section-title {
   font-size: var(--text-lg);
 }
@@ -222,21 +240,12 @@ button.k-create-progress__btn {
   text-decoration: none;
 }
 .k-ccard__next--attn {
-  background: var(--palette-amber-100);
-  color: #5c3c06;
+  background: var(--color-surface-brand-soft);
+  color: var(--color-brand-strong);
 }
 @media (min-width: 900px) {
   .k-clist {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.k-home-org__create {
-  width: 100%;
-}
-@media (min-width: 600px) {
-  .k-home-org__create {
-    width: auto;
-    align-self: flex-start;
   }
 }
 
@@ -291,8 +300,7 @@ button.k-create-progress__btn {
   min-width: 0;
 }
 .k-demo-controls {
-  border: 1px dashed #c9933a;
-  background: var(--palette-amber-100);
+  border: 1px dashed var(--color-border-control);
   border-radius: var(--radius-md);
   padding: var(--space-4);
   --gap: var(--space-2);
@@ -307,19 +315,6 @@ button.k-create-progress__btn {
   font-family: var(--font-body);
   font-size: var(--text-sm);
 }
-.k-success {
-  border-top: 4px solid var(--color-brand);
-}
-.k-success__icon {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-full);
-  background: var(--color-success-bg);
-  color: var(--color-success);
-}
-
 /* Prompt 13D: recipient and contributor journeys */
 .k-ul {
   margin: 0;
@@ -427,9 +422,10 @@ button.k-create-progress__btn {
   border: 1.5px solid var(--color-brand);
   border-radius: var(--radius-md);
 }
+/* The name keeps room for a long word; a long amount wraps before "test USDC", not inside it. */
 .k-person {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(7.25rem, 1fr) minmax(0, auto);
   gap: var(--space-1) var(--space-3);
   align-items: start;
 }
@@ -444,6 +440,14 @@ button.k-create-progress__btn {
 .k-person .k-badge {
   justify-self: start;
 }
+@media (max-width: 359px) {
+  .k-person {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .k-person__money {
+    text-align: left;
+  }
+}
 
 @media print {
   .k-linkshell__bar,
@@ -454,19 +458,9 @@ button.k-create-progress__btn {
   }
 }
 
-/* ---------- Warm redesign: collection cards and celebratory polish ---------- */
-.k-ccard {
-  transition:
-    border-color var(--duration-base) var(--ease-standard),
-    box-shadow var(--duration-base) var(--ease-standard);
-}
+/* ---------- Collection cards ---------- */
 .k-ccard:hover {
-  border-color: var(--palette-mint-200);
-  box-shadow: var(--shadow-2);
-}
-/* Cards that need attention carry a sun-coloured top edge, so the cue is not colour alone. */
-.k-ccard:has(.k-ccard__next--attn) {
-  border-top: 3px solid var(--palette-sun);
+  border-color: var(--color-border-control);
 }
 .k-ccard__title {
   letter-spacing: var(--tracking-tight);
@@ -479,30 +473,19 @@ button.k-create-progress__btn {
     gap: var(--space-5);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .k-ccard {
-    transition: none;
-  }
-}
 
 /* Headings that receive focus on step changes are not controls: no ring, but they stay focusable. */
 main :is(h1, h2, h3, p)[tabindex='-1']:focus {
   outline: none;
 }
 
-/* ---------- Design pass: welcome hero, warmer lists, page headers, auth and create ---------- */
+/* ---------- Home, page headers, sign-in and create ---------- */
 
-/* Organizer home hero: greeting and next step beside the gathering illustration. */
+/* Home: greeting and next step beside the gathering illustration, which carries the warmth. */
 .k-home-hero {
   display: grid;
   gap: var(--space-5);
   align-items: center;
-  padding: var(--space-5);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(circle at 100% 0%, var(--palette-sun-100), transparent 55%),
-    linear-gradient(160deg, var(--palette-white) 0%, var(--palette-mint) 100%);
-  border: 1px solid var(--palette-mint-200);
 }
 .k-home-hero__copy {
   display: grid;
@@ -532,23 +515,12 @@ main :is(h1, h2, h3, p)[tabindex='-1']:focus {
 @media (min-width: 720px) {
   .k-home-hero {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    padding: var(--space-8) var(--space-10);
   }
   .k-home-hero__art {
     max-width: 26rem;
   }
 }
 
-/* Collection cards: the role you hold gets a coloured edge, always paired with the "You:" text. */
-.k-ccard[data-role='organizing'] {
-  border-left: 4px solid var(--palette-emerald);
-}
-.k-ccard[data-role='contributing'] {
-  border-left: 4px solid var(--palette-sun);
-}
-.k-ccard[data-role='receiving'] {
-  border-left: 4px solid var(--palette-coral);
-}
 .k-ccard__meta {
   line-height: var(--leading-body);
 }
@@ -556,25 +528,7 @@ main :is(h1, h2, h3, p)[tabindex='-1']:focus {
   padding-top: var(--space-1);
 }
 
-/* Shared page header: a small mark tile, an eyebrow line and a warm title. */
-.k-page-header__mark {
-  display: inline-grid;
-  place-items: center;
-  justify-self: start;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
-  background: var(--palette-sun-100);
-  color: var(--palette-emerald);
-  box-shadow: inset 0 0 0 1px var(--palette-mint-200);
-}
-.k-page-header__eyebrow {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--color-text-link);
-}
+/* Shared page header. */
 .k-page-header h1 {
   font-size: var(--text-2xl);
   letter-spacing: var(--tracking-tight);
@@ -591,82 +545,43 @@ main :is(h1, h2, h3, p)[tabindex='-1']:focus {
   }
 }
 
-/* Sign-in and account creation: illustration beside the passkey panel on wide screens. */
+/* Sign-in and account creation. The button comes first and the picture last, so nothing pushes the
+   button down a phone. Wide screens put the picture on the left. */
 .k-auth {
   display: grid;
-  gap: var(--space-5);
-  align-items: start;
-  justify-items: center;
+  grid-template-columns: minmax(0, var(--content-narrow));
+  justify-content: center;
+  gap: var(--space-8);
 }
-.k-auth > :not(.k-auth__aside) {
-  justify-self: stretch;
-  width: 100%;
-  max-width: var(--content-narrow);
-}
-.k-auth__aside {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: center;
-  text-align: center;
-  max-width: 20rem;
+.k-auth__main .k-field {
+  margin-top: var(--space-1);
 }
 .k-auth__art {
   width: 100%;
+  max-width: 18rem;
   height: auto;
-  max-width: 16rem;
-}
-.k-auth__tagline {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  max-width: 22rem;
+  justify-self: center;
 }
 @media (min-width: 900px) {
   .k-auth {
     max-width: 61rem;
     grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
-    gap: var(--space-10);
-    justify-items: stretch;
-    padding-top: var(--space-6);
+    gap: var(--space-12);
+    align-items: start;
+    padding-top: var(--space-8);
   }
-  .k-auth > :not(.k-auth__aside) {
+  .k-auth__main {
     grid-column: 2;
-    max-width: none;
-    justify-self: stretch;
-  }
-  .k-auth__aside {
-    grid-column: 1;
-    grid-row: 1;
-    justify-items: start;
-    text-align: left;
-    max-width: none;
-    /* Keep the illustration anchored as disclosures and alerts change the form height. */
-    align-self: start;
-    padding-top: var(--space-10);
   }
   .k-auth__art {
-    max-width: 24rem;
+    grid-column: 1;
+    grid-row: 1;
+    max-width: 26rem;
+    justify-self: start;
   }
 }
 
 /* Create flow: a clear step cue above a progress track with a warm active edge. */
-.k-create__eyebrow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--color-text-link);
-}
-.k-create__eyebrow-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-full);
-  background: var(--palette-sun);
-  box-shadow: 0 0 0 3px var(--palette-sun-100);
-}
 .k-create-progress__item[data-state='done'] .k-create-progress__dot {
   background: var(--palette-mint);
   border-color: var(--palette-emerald);

@@ -150,7 +150,7 @@ const CHECK: Record<View['verification']['status'], { tone: Tone; label: string;
   unavailable: {
     tone: 'warning',
     label: 'Could not check',
-    text: 'The Stellar test network could not be reached, so payments are paused. Try again in a moment.',
+    text: 'The Stellar test network could not be reached, so payments are on hold. Try again in a moment.',
   },
   unchecked: {
     tone: 'neutral',
@@ -163,13 +163,16 @@ const RECONCILE: Record<NonNullable<View['reconciliation']>['outcome'], string> 
   reconciled: 'Every payment Keo has counted matches the balance on the network.',
   lag: 'Keo is still catching up with the latest payments. Try again in a few seconds.',
   mismatch:
-    'The balance on the network differs from the payments Keo has counted. Payments are paused while this is looked at.',
-  unavailable: 'The balance could not be read just now. Payments are paused.',
+    'The balance on the network differs from the payments Keo has counted. Payments are on hold while this is looked at.',
+  unavailable: 'The balance could not be read just now. Payments are on hold.',
   history_gap:
-    'The network no longer holds some of this collection’s payment history, so its totals may be incomplete. Payments and payouts from Keo are paused. Checking again will not bring it back. The money itself is safe in the collection. Please report this to the Keo team.',
+    'The network no longer holds some of this collection’s payment history, so its totals may be incomplete. Payments and payouts from Keo are on hold. Checking again will not bring it back. The money itself is safe in the collection. Please report this to the Keo team.',
 };
 
-/** What a finished check says. A check that did not pass never reads as a success (F13). */
+/**
+ * What a finished check says. A check that did not pass never reads as a success (F13). Payments
+ * Keo stops itself are "on hold"; "paused" is only ever the organizer's choice (D82).
+ */
 export function checkResult(v: {
   verification: Pick<View['verification'], 'status'>;
   reconciliation: Pick<NonNullable<View['reconciliation']>, 'outcome'> | null;
@@ -177,18 +180,18 @@ export function checkResult(v: {
   const status = v.verification.status;
   if (status === 'mismatch')
     return 'Checked, and there is a problem: the account does not match the agreed terms.';
-  if (status !== 'verified') return 'The check could not be completed. Payments stay paused.';
+  if (status !== 'verified') return 'The check could not be completed. Payments stay on hold.';
   switch (v.reconciliation?.outcome) {
     case 'reconciled':
       return 'Checked. The collection matches the network.';
     case 'mismatch':
-      return 'Checked, and there is a problem: the balance does not match. Payments stay paused.';
+      return 'Checked, and there is a problem: the balance does not match. Payments stay on hold.';
     case 'history_gap':
-      return 'Checked, and there is a problem: some payment history is missing. Payments stay paused.';
+      return 'Checked, and there is a problem: some payment history is missing. Payments stay on hold.';
     case 'lag':
       return 'Not confirmed yet: Keo is still reading the latest payments. Try again in a few seconds.';
     default:
-      return 'The check could not be completed. Payments stay paused.';
+      return 'The check could not be completed. Payments stay on hold.';
   }
 }
 
@@ -551,7 +554,8 @@ export function LivePayments({
   if (!v)
     return (
       <Notice tone="neutral" title="Payments">
-        This server is not connected to the Stellar test network, so payments are not available.
+        This copy of Keo is not connected to the Stellar test network, so payments are not available
+        here.
       </Notice>
     );
 
@@ -579,6 +583,8 @@ export function LivePayments({
       amountProblem = `The largest amount is ${usdc(v.bounds.maxBase)}.`;
   }
 
+  const reviewDisabled =
+    busy !== null || (type !== 'fixed' && (parsed === null || amountProblem !== null));
   const review = async () => {
     const value = type === 'fixed' && v.bounds ? v.bounds.minBase : parsed?.toString();
     if (!value) return;
@@ -676,7 +682,7 @@ export function LivePayments({
   const paymentUnsure = unsure?.kind === 'payment' ? unsure : null;
   const checkButton = (
     <Button
-      variant={v.member && !v.open && !paused && !closed ? 'primary' : 'outline'}
+      variant={v.member && !v.open && !paused && !closed ? 'primary' : 'secondary'}
       onClick={recheck}
       loading={busy === 'check'}
       loadingLabel="Checking"
@@ -847,7 +853,13 @@ export function LivePayments({
             !openReview &&
             !pending &&
             !paymentUnsure && (
-              <div className="k-stack">
+              <form
+                className="k-stack"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!reviewDisabled) void review();
+                }}
+              >
                 {type !== 'fixed' && (
                   <TextField
                     label="Amount (test USDC)"
@@ -864,13 +876,10 @@ export function LivePayments({
                 <Button
                   block
                   className={type === 'fixed' ? 'k-quick-pay' : undefined}
-                  onClick={review}
+                  type="submit"
                   loading={busy === 'review'}
                   loadingLabel="Preparing"
-                  disabled={
-                    blocked('review') ||
-                    (type !== 'fixed' && (parsed === null || amountProblem !== null))
-                  }
+                  disabled={reviewDisabled}
                 >
                   Review payment
                   {type === 'fixed' && v.bounds ? (
@@ -881,7 +890,7 @@ export function LivePayments({
                   You see every detail before your passkey approves anything. This is test money
                   with no real value.
                 </p>
-              </div>
+              </form>
             )}
           {!v.open && !paused && !closed && v.bounds?.allowed !== false && (
             <p className="k-small k-muted">You can contribute once Keo confirms the balance.</p>

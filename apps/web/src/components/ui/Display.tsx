@@ -114,7 +114,7 @@ export function ProgressBar({
   bps: number;
   label: string;
   valueText: string;
-  tone?: 'brand' | 'accent' | 'neutral';
+  tone?: 'brand' | 'neutral';
 }) {
   const clamped = Math.max(0, Math.min(10000, bps));
   return (

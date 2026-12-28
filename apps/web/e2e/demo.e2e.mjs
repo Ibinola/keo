@@ -75,6 +75,24 @@ async function journey(demo) {
     page.on('pageerror', (e) => errors.push(e.message));
     let shots = 0;
     let changed = ''; // the collection whose organizer changed their mind
+    /** Amounts a line break cuts in two, such as "98,765,432." above "50". */
+    const splitAmounts = () =>
+      page.evaluate(() => {
+        const split = [];
+        const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) {
+          const text = texts.currentNode;
+          if (!text.parentElement.offsetParent) continue;
+          for (const m of text.data.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?/g)) {
+            const range = document.createRange();
+            range.setStart(text, m.index);
+            range.setEnd(text, m.index + m[0].length);
+            const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+            if (lines.size > 1) split.push(m[0]);
+          }
+        }
+        return split;
+      });
     const shot = async (name) => {
       for (const width of [320, 375]) {
         await page.setViewportSize({ width, height: 812 });
@@ -82,21 +100,51 @@ async function journey(demo) {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         assert.ok(over <= 0, `${name} scrolls sideways at ${width} by ${over}`);
+        assert.deepEqual(await splitAmounts(), [], `${name} splits an amount at ${width}`);
       }
+      // The filled button is the one next step, so a screen never has two (D83). Judged by colour,
+      // so the guide's switch to the next person counts too.
+      const filled = await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        probe.style.background = 'var(--color-brand)';
+        const brand = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return [...document.querySelectorAll('main a, main button')]
+          .filter((e) => e.checkVisibility())
+          .filter(
+            (e) => e.matches('.k-btn--primary') || getComputedStyle(e).backgroundColor === brand,
+          )
+          .map((e) => e.innerText.replace(/\s+/g, ' ').trim());
+      });
+      assert.ok(filled.length <= 1, `${name} has two main buttons: ${filled.join(', ')}`);
       if (SHOTS)
         await page.screenshot({
           path: resolve(SHOTS, `${String(++shots).padStart(2, '0')}-${name}.png`),
           fullPage: true,
         });
+      return filled;
     };
     const guide = page.getByRole('complementary', { name: 'Practice run' });
     const button = (name) => page.getByRole('button', { name });
+    const previewOnly = async (label) => {
+      await page.getByText(label, { exact: true }).click();
+      await page.locator('main .k-wa').waitFor();
+      assert.equal(await page.locator('a[href*="wa.me"]').count(), 0);
+      assert.equal(await button(/^Share (invitation|collection)$/).count(), 0);
+      await page.getByText(label, { exact: true }).click();
+    };
     const be = async (who) => {
       await guide
         .getByRole('navigation', { name: 'Switch person' })
         .getByText(who, { exact: true })
         .click();
     };
+    /** How many people the open page says have contributed: a count of its own (D78). */
+    const contributed = (n) =>
+      page
+        .locator('.k-summary__row', { hasText: 'People who contributed' })
+        .getByText(String(n), { exact: true })
+        .waitFor();
 
     await step('the demo ignores planted credentials and reports a local setup', async () => {
       const health = await (await fetch(`${BASE}/api/health`)).json();
@@ -107,29 +155,37 @@ async function journey(demo) {
       assert.ok(existsSync(resolve(LOCAL, database(demo), 'PG_VERSION')), 'which the app uses');
     });
 
-    await step('start page: the hands-on run comes first, then evidence, then About', async () => {
+    await step('start page: one main button on the first screen, then evidence', async () => {
       await page.goto('/start');
       assert.deepEqual(await page.locator('main h2').allTextContents(), [
-        'Run your own collection',
-        'Explore verified Testnet transactions',
-        'About this demo',
+        'The same steps on the real test network',
+        'More to look at',
       ]);
       await shot('start');
+      const main = page.locator('main .k-btn--primary');
+      assert.deepEqual(await main.allTextContents(), ['Start the birthday collection']);
+      const box = await main.boundingBox();
+      assert.ok(box.y + box.height < 812, 'no scrolling to find it');
     });
 
     await step('a blank collection can be set up and customised', async () => {
-      await page.getByRole('link', { name: 'Create a collection', exact: true }).click();
+      await page.getByRole('link', { name: 'Start from a blank collection' }).click();
       await guide.getByText('You are Dorcas, the organizer.').waitFor();
+      // The app around the page names the same made-up person (D80).
+      await page.getByRole('banner').getByText('Demo account').waitFor();
+      assert.equal(await page.getByText(/not signed in/i).count(), 0);
       await page.locator('[name="title"]').fill('Class of 2010 reunion');
       await shot('create');
       await page.goto('/start');
     });
 
     await step('the example opens on the review and can still be changed', async () => {
-      await button('Start from a filled-in example').click();
+      await button('Start the birthday collection').click();
       await page.waitForURL(/\/create\?draft=/);
       await page.getByText('Amaka’s 60th birthday').first().waitFor();
       await shot('review');
+      const cover = await page.locator('.k-lastlook .k-art').boundingBox();
+      assert.ok(cover && cover.height > 0 && cover.height < 64, 'compact review cover');
       const url = new URL(page.url());
       url.searchParams.set('step', '1');
       await page.goto(url.href);
@@ -143,8 +199,9 @@ async function journey(demo) {
       await page.getByRole('checkbox').check();
       await page.locator('form button[type="submit"]').click();
       await page.waitForURL(/\/collections\//);
-      await guide.getByText('Now be Amaka: read the terms and accept.').waitFor();
-      await shot('invited');
+      await guide.getByText('Next, Amaka reads the terms and accepts.').waitFor();
+      await previewOnly('Preview invitation');
+      assert.deepEqual(await shot('invited'), ['Switch to Amaka Recipient']);
     });
 
     await step('the recipient reads the terms and accepts', async () => {
@@ -160,41 +217,77 @@ async function journey(demo) {
 
     await step('the organizer confirms the check code and opens the collection', async () => {
       const code = (await page.locator('.k-j-code').textContent()).replace(/\D/g, '');
-      await be('Dorcas');
-      await page.getByRole('textbox', { name: 'Check code' }).fill(code);
+      await page.getByRole('link', { name: 'Continue as Dorcas', exact: true }).click();
+      const field = page.getByRole('textbox', { name: 'Check code' });
+      const wrong = code === '123456' ? '123457' : '123456';
+      const mismatch = page.getByText(/That code does not match/);
+      await field.fill(wrong);
+      await button('Confirm code').click();
+      await mismatch.waitFor();
+      await field.fill(code);
+      await mismatch.waitFor({ state: 'hidden' });
+      await field.fill(wrong);
+      await button('Confirm code').click();
+      await mismatch.waitFor();
+      // The demo can fetch the code, as a phone call would; it is the one Amaka's screen shows.
+      await button('Get the code from Amaka').click();
+      await mismatch.waitFor({ state: 'hidden' });
+      assert.equal((await field.inputValue()).replace(/\D/g, ''), code);
+      await field.fill(code);
       await button('Confirm code').click();
       await button('Open the collection').click();
       await page.getByText('In the collection now').waitFor();
-      await guide.getByText('Be a contributor and pay into the collection.').waitFor();
+      await guide.getByText('Next, a contributor pays into the collection.').waitFor();
+      await previewOnly('Preview contribution message');
+      assert.deepEqual(await shot('open'), ['Switch to Contributor With the link']);
     });
 
     await step('a contributor joins and pays, and the balance rises', async () => {
-      await guide.getByRole('link', { name: 'Switch to a contributor' }).click();
+      await page.getByRole('link', { name: 'Try contributing' }).click();
       await page.waitForURL(/\/c\/new-/);
       await page.getByRole('link', { name: 'Contribute', exact: true }).click();
       await page.waitForURL(/\/pay/);
       await page.getByLabel(/name/i).fill('Kemi');
       await page.locator('form button[type="submit"]').click();
       await shot('pay');
-      await page.locator('[name="amount"], input[inputmode="decimal"]').first().fill('5000');
-      await button(/review/i).click();
+      const amount = page.getByLabel('Amount in NGN');
+      await amount.fill('5000');
+      await amount.press('Enter'); // the Go key on a phone keyboard
       await button('Confirm contribution').click();
-      await page
-        .getByRole('link', { name: /receipt/i })
-        .first()
-        .waitFor();
-      await shot('paid');
+      const receipt = page.getByRole('link', { name: /receipt/i }).first();
+      await receipt.waitFor();
+      await button('Contribute again').waitFor();
+      assert.deepEqual(await shot('paid'), ['Switch to Dorcas Organizer']);
+      const payoutLink = page.getByRole('link', { name: 'Continue as Dorcas to pay out' });
+      assert.equal(
+        await payoutLink.getAttribute('href'),
+        await guide.getByRole('link', { name: 'Switch to Dorcas' }).getAttribute('href'),
+      );
+      await receipt.click();
+      await page.waitForURL(/\/receipt\//);
+      await guide.getByText('Next, Dorcas sends the money to Amaka.').waitFor();
+      await shot('receipt');
+      await page.goto(new URL(page.url()).pathname.split('/receipt/')[0]);
+      await page.getByRole('link', { name: 'Contribute again', exact: true }).click();
+      await page.getByRole('heading', { name: 'How much would you like to give?' }).waitFor();
+      assert.equal(await amount.inputValue(), '');
       await be('Dorcas');
-      await page.getByText('1 of 8', { exact: true }).waitFor();
+      await contributed(1);
       await page.getByText('Kemi').waitFor();
     });
 
     await step('friends pay, then the organizer sends the whole balance', async () => {
       await button('Let Tunde pay').click();
-      await page.getByText('2 of 8', { exact: true }).waitFor();
+      await contributed(2);
       await button('Let Amina pay').click();
-      await page.getByText('3 of 8', { exact: true }).waitFor();
+      await contributed(3);
       await shot('balance');
+      // The organizer's own payment page keeps the guide too, so nobody loses the way back.
+      await page.getByRole('link', { name: 'Make my contribution' }).click();
+      await page.waitForURL(/\/contribute$/);
+      await guide.getByText('You are Dorcas, the organizer.').waitFor();
+      await shot('organizer-pays');
+      await be('Dorcas');
       await be('Amaka');
       await page.getByText('Only Dorcas can send the first payout for now').waitFor();
       assert.equal(await button(/^Send ₦/).count(), 0, 'the recipient cannot send yet');
@@ -204,6 +297,11 @@ async function journey(demo) {
       await page.getByText(/sent to Amaka$/).waitFor();
       await page.getByText('it has no transaction hash').waitFor();
       await guide.getByText('You finished.').waitFor();
+      for (const [name, to] of [
+        ['See one collection as four different people', '/demo'],
+        ['See the transactions recorded on Testnet', '/evidence'],
+      ])
+        assert.equal(await guide.getByRole('link', { name }).getAttribute('href'), to);
       await shot('paid-out');
     });
 
@@ -211,11 +309,14 @@ async function journey(demo) {
       await button(/^Let \w+ pay$/).click();
       await guide.getByText('Late money arrived.').waitFor();
       await be('Contributor');
+      await button(/^Send ₦.* to Amaka$/).waitFor();
+      await shot('late-money');
       await button(/^Send ₦.* to Amaka$/).click();
       await button('Send now').click();
       await page.getByText('Sent by a contributor').waitFor();
       await be('Amaka');
       await page.getByText('2 (simulated)').waitFor();
+      assert.equal(await page.locator('h1 + .k-badge').innerText(), 'Open');
       await shot('recipient-paid');
     });
 
@@ -230,6 +331,49 @@ async function journey(demo) {
         if (who !== 'Dorcas') assert.ok(!hash.test(html), `${who}: a hash`);
       }
     });
+
+    await step(
+      'closing stops guided payments but preserves receipts and direct late transfers',
+      async () => {
+        await be('Dorcas');
+        await button('Skip to after the closing date').click();
+        const late = button(/^Let .* send money late$/);
+        await late.waitFor();
+        const organizer = new URL(page.url()).pathname;
+        assert.equal(
+          await page.getByRole('link', { name: /Make my contribution|Try contributing/ }).count(),
+          0,
+        );
+        await be('Contributor');
+        await page.getByText('This collection is closed', { exact: true }).waitFor();
+        const landing = new URL(page.url()).pathname;
+        assert.equal(await page.getByRole('link', { name: /^Contribute( again)?$/ }).count(), 0);
+        await page.getByRole('link', { name: 'Receipt', exact: true }).first().waitFor();
+        // A fresh tab shares the collection but has no saved payment result.
+        const direct = await context.newPage();
+        for (const path of [organizer + '/contribute', landing + '/pay']) {
+          await direct.goto(path);
+          await direct.getByRole('heading', { name: 'This collection is closed' }).waitFor();
+          assert.equal(
+            await direct
+              .getByRole('button', {
+                name: /^(Continue|Review|Confirm contribution|Contribute again)$/,
+              })
+              .count(),
+            0,
+          );
+        }
+        await direct.close();
+        await page.goto(organizer);
+        await late.click();
+        await button(/^Send ₦.* to Amaka$/).waitFor();
+        await be('Amaka');
+        await guide.getByText('You are Amaka, the recipient.').waitFor();
+        assert.equal(await page.locator('h1 + .k-badge').innerText(), 'Closed');
+        await button(/^Send ₦.* to you$/).waitFor();
+        await be('Dorcas');
+      },
+    );
 
     await step('nothing reached the server: no account, collection or payment there', async () => {
       const session = await (await context.request.get('/api/auth/session')).json();
@@ -251,7 +395,7 @@ async function journey(demo) {
     });
 
     await step('changing your mind: cancel the invitation, see the choices, copy it', async () => {
-      await button('Start from a filled-in example').click();
+      await button('Start the birthday collection').click();
       await page.waitForURL(/\/create\?draft=/);
       await page.getByRole('checkbox').check();
       await page.locator('form button[type="submit"]').click();
@@ -279,6 +423,8 @@ async function journey(demo) {
       await page.locator('[name="deadlineLocal"]').fill(`${soon}T18:00`);
       await button('Continue').click();
       await page.waitForURL(/step=2/);
+      await page.getByText('Fixed', { exact: true }).click();
+      await page.locator('[name="amount"]').fill('2000');
       await button('Continue').click();
       await page.waitForURL(/step=3/);
       await page.getByText('Myself', { exact: true }).click();
@@ -289,8 +435,24 @@ async function journey(demo) {
       await page.waitForURL(/\/collections\//);
       await button('Simulate the network confirming').click();
       await button('Open the collection').click();
-      await page.getByText('Active', { exact: true }).first().waitFor();
+      // The practice guide also has a step called "Open", so look at the status badge itself.
+      await page
+        .locator('main .k-badge')
+        .filter({ hasText: /^Open$/ })
+        .waitFor();
       await shot('own-collection');
+      await be('Contributor');
+      await page.getByRole('link', { name: 'Contribute', exact: true }).click();
+      await page.getByLabel(/name/i).fill('Kemi');
+      await page.locator('form button[type="submit"]').click();
+      await page.getByRole('button', { name: 'Review', exact: true }).click();
+      await button('Confirm contribution').click();
+      await page.getByRole('link', { name: 'View receipt' }).waitFor();
+      assert.equal(await button('Contribute again').count(), 0);
+      await page.getByRole('link', { name: 'Back to the collection', exact: true }).last().click();
+      await page.getByText('You have paid in full. Your receipts are below.').waitFor();
+      assert.equal(await page.getByRole('link', { name: 'Contribute again' }).count(), 0);
+      await page.getByRole('link', { name: 'Receipt', exact: true }).waitFor();
     });
 
     await step(
@@ -322,6 +484,60 @@ async function journey(demo) {
         await page.goto('/start');
       },
     );
+
+    await step('very large amounts and long names stay whole on a narrow phone', async () => {
+      await button('Start the birthday collection').click();
+      await page.waitForURL(/\/create\?draft=/);
+      const url = new URL(page.url());
+      url.searchParams.set('step', '2');
+      await page.goto(url.href);
+      await page.locator('[name="amount"]').fill('98765432.50');
+      await page.locator('[name="goal"]').fill('987654321');
+      await shot('large-amounts');
+      await button('Continue').click();
+      await page.waitForURL(/step=3/);
+      const long = 'Oluwa'.repeat(12); // one word, as long as a name may be
+      await page.locator('[name="recipientName"]').fill(long);
+      await button('Continue').click();
+      await page.waitForURL(/step=4/);
+      await shot('large-review');
+      await page.getByRole('checkbox').check();
+      await page.locator('form button[type="submit"]').click();
+      await page.waitForURL(/\/collections\//);
+      await guide.getByRole('link', { name: `Switch to ${long}` }).waitFor();
+      await shot('large-invited');
+      await guide.getByRole('link', { name: `Switch to ${long}` }).click();
+      await page.waitForURL(/\/invite\//);
+      await page.getByRole('checkbox').check();
+      await button('Accept and receive').click();
+      await button('Simulate the network confirming').click();
+      await page.getByText('You accepted. You are the recipient.').waitFor();
+      await be('Dorcas');
+      await button(/^Get the code from/).click();
+      await button('Confirm code').click();
+      await button('Open the collection').click();
+      await page.getByText('In the collection now').waitFor();
+      await be('Contributor');
+      await page.waitForURL(/\/c\/new-/);
+      await page.getByRole('link', { name: 'Contribute', exact: true }).click();
+      await page.waitForURL(/\/pay/);
+      await page.getByLabel(/name/i).fill('Oluwatobiloba Nwachukwu-Bamgbose');
+      await page.locator('form button[type="submit"]').click();
+      await page.getByLabel('Amount in NGN').fill('99999999.99');
+      await button('Review').click();
+      await button('Confirm contribution').waitFor();
+      await shot('large-confirm');
+      await button('Confirm contribution').click();
+      await page
+        .getByRole('link', { name: /receipt/i })
+        .first()
+        .waitFor();
+      await be('Dorcas');
+      await button('Let Tunde pay').click();
+      await contributed(2);
+      await shot('large-balance');
+      await page.goto('/start');
+    });
 
     await step('evidence: eight recorded steps, each with its own hash', async () => {
       await page.getByRole('link', { name: 'Explore the transactions' }).click();

@@ -128,6 +128,13 @@ test('the contribution link is for the organizer of an open collection, and show
   assert.match(markup, /\/c\/c51ywanh6egev0z2/);
   assert.match(markup, />Copy</);
   assert.match(markup, /Share link/);
+  // One filled button at a time (D83): once money waits to be sent, sharing steps back.
+  assert.match(markup, /k-btn--primary/);
+  const waiting = html(
+    <ContributionLink code="c51ywanh6egev0z2" title="Ward fund" paused={false} toSend />,
+  );
+  assert.match(waiting, /Share link/);
+  assert.doesNotMatch(waiting, /k-btn--primary/);
 });
 
 test('cancelled payment attempts are shown only while they are the latest', () => {
@@ -196,7 +203,7 @@ test('release panel disables its actions while another panel action runs', async
       run={run}
     />,
   );
-  assert.match(busy, /<button[^>]*disabled=""[^>]*>.*Review sending/s);
+  assert.match(busy, /<button[^>]*disabled=""[^>]*>.*Review payout/s);
   const idle = html(
     <ReleasePanel
       path="/x"
@@ -270,8 +277,8 @@ test('recipient sees the deadline rule and no stale approval prompt', async () =
       />,
     );
   assert.match(render(false), /only the organizer/);
-  assert.doesNotMatch(render(false), /Review sending|Waiting for your approval/);
-  assert.match(render(true), /Review sending/);
+  assert.doesNotMatch(render(false), /Review payout|Waiting for your approval/);
+  assert.match(render(true), /Review payout/);
   assert.match(render(true), /Ada.*CAAAAA…AAAAAA/s);
 });
 

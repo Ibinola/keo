@@ -15,7 +15,7 @@ export const ERROR_CODES = {
   TERMS_MISMATCH: 'The stored terms do not match what was committed. They were not shown.',
   TERMS_LOCKED: 'These terms can no longer be changed.',
   INVALID_TRANSITION: 'That step is not possible at this stage of the collection.',
-  RECIPIENT_LOCKED: 'The recipient cannot be changed once the collection is active.',
+  RECIPIENT_LOCKED: 'The recipient cannot be changed once the collection is open.',
   INVITATION_EXPIRED: 'This invitation has expired. Ask the organizer for a new one.',
   INVITATION_INVALID: 'This invitation link is not valid.',
   DEADLINE_PASSED:
@@ -30,7 +30,7 @@ export const ERROR_CODES = {
   TRANSACTION_STATE:
     'That request has already finished or was replaced. Check its status before starting again.',
   CURSOR_CONFLICT: 'Keo was updating these records at the same moment. Reload the page.',
-  GRANT_REFUSED: 'Test funds cannot be given to this wallet right now.',
+  GRANT_REFUSED: 'Test USDC cannot be given to this wallet right now.',
   CONFIG_INVALID: 'The application is not configured correctly.',
   DB_RESET_REFUSED: 'Database reset is only allowed on an explicit local development database.',
   INTERNAL: 'Something went wrong on our side. Please try again.',
@@ -42,7 +42,7 @@ export const ERROR_CODES = {
   RATE_LIMITED: 'Too many attempts. Please wait before trying again.',
   REQUEST_REFUSED: 'This request was refused. Reload the page and try again.',
   CHAIN_NOT_CONFIGURED:
-    'Stellar test network actions are not set up on this server. Nothing was sent or signed.',
+    'This copy of Keo is not connected to the Stellar test network. Nothing was sent or signed.',
   CHAIN_UNAVAILABLE:
     'The Stellar test network could not be reached. Nothing new was sent. Please try again shortly.',
   POLICY_REJECTED: 'Keo will not pay the network fee for that action. Nothing was sent.',
@@ -54,9 +54,9 @@ export const ERROR_CODES = {
   CHECK_CODE_LOCKED:
     'Too many wrong check codes. The recipient has to take back their acceptance before you can invite them again.',
   POT_UNVERIFIED:
-    'We could not confirm this collection on the Stellar test network just now, so payments are paused. Nothing was sent.',
+    'We could not confirm this collection on the Stellar test network just now, so payments are on hold. Nothing was sent.',
   NOT_RECONCILED:
-    'Payments are paused until Keo has matched this collection’s balance with its records. Nothing was sent.',
+    'Payments are on hold until Keo has matched this collection’s balance with its records. Nothing was sent.',
   INSUFFICIENT_FUNDS:
     'Your wallet does not hold enough test USDC for that amount. Nothing was sent.',
   COLLECTION_CLOSED:
@@ -68,7 +68,7 @@ export const ERROR_CODES = {
   PAUSED:
     'Keo has paused this test network action for now. Nothing was sent or signed. Please try again later.',
   CANCEL_ACCEPTED:
-    'The recipient’s approval is still valid on the test network, so this collection cannot be cancelled yet. It has to be withdrawn first, or run out by itself.',
+    'The recipient’s acceptance still counts on the test network, so this collection cannot be cancelled yet. It has to be taken back first, or run out by itself.',
   CANCEL_OPEN:
     'This collection has already opened, so it can no longer be cancelled. It closes on its closing date.',
   ARCHIVE_REFUSED:

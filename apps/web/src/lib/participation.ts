@@ -9,8 +9,8 @@
 import {
   CIRCLE_TESTNET_USDC,
   computeAccounting,
-  contributedText,
   contributionBaseFromEntered,
+  contributorFacts,
   demoRate,
   displayMinorFromBase,
   formatDecimal,
@@ -35,7 +35,7 @@ import {
 } from '@keo/shared';
 import { DEMO_LINK_CODE } from './demo';
 import { DEMO_WEDDING_DAYS, demoDay } from './demo-dates';
-import { amountErrorMessage } from './present';
+import { amountErrorMessage, peopleLine, type PeopleLine } from './present';
 import {
   formatDeadline,
   MAX_ENTERED_MAJOR,
@@ -249,6 +249,7 @@ export function joinMember(
 ): { part: Part; number: string; created: boolean } {
   const existing = resolveIdentity(ctx, part, kind);
   if (existing) return { part, number: existing, created: false };
+  if (practiceClosed(ctx, part, Date.parse(nowIso))) throw new KeoError('COLLECTION_CLOSED');
   const problem = nameProblem(name);
   if (problem) throw new KeoError('INVALID_TERMS', problem);
   const number = nextMemberNumber(ctx, part);
@@ -445,16 +446,15 @@ export const estimateText = (base: bigint, currency: DisplayCurrency): string =>
 
 // ------------------------------------------------------------------------------ live progress
 
-/** One progress projection for every screen that summarises a collection (list, home, detail). */
-export function liveProgress(ctx: Ctx, part: Part): { collected: string; people: string } {
+/**
+ * One progress projection for every card that summarises a collection. These cards belong to the
+ * organizer of the collection, so they also say how many who joined have not done what was asked.
+ */
+export function liveProgress(ctx: Ctx, part: Part): PeopleLine & { collected: string } {
   const acc = accountingFor(ctx, part);
-  const n = acc.contributorCount;
   return {
     collected: `${estimateText(acc.collectedBase, ctx.entryCurrency)} · ${settle(acc.collectedBase)}`,
-    people:
-      ctx.terms.type === 'flexible'
-        ? `${n} ${n === 1 ? 'person' : 'people'} contributed`
-        : contributedText(n, ctx.terms.expectedMembers),
+    ...peopleLine(contributorFacts(acc), true),
   };
 }
 
@@ -491,6 +491,7 @@ export function submitAttempt(
   const dup = part.attempts.find((a) => a.key === i.key);
   if (dup) return { part, attempt: dup, duplicate: true };
   if (!ctx.active) throw new KeoError('INVALID_TRANSITION', 'This collection is not open.');
+  if (practiceClosed(ctx, part, Date.parse(i.nowIso))) throw new KeoError('COLLECTION_CLOSED');
   if (openAttempt(part, i.memberNumber))
     throw new KeoError('INVALID_TRANSITION', 'An earlier payment is still being checked.');
   const paid = paidBy(accountingFor(ctx, part), i.memberNumber);
@@ -535,6 +536,9 @@ export function askLine(ctx: Ctx): string {
 }
 
 export const closesText = (ctx: Ctx): string => formatDeadline(ctx.deadlineMs, ctx.timeZone);
+export const practiceClosed = (ctx: Ctx, part: Part, nowMs: number): boolean =>
+  part.closed === true || deadlinePassed(ctx, nowMs);
+
 export const deadlinePassed = (ctx: Ctx, nowMs: number): boolean => ctx.deadlineMs <= nowMs;
 
 /** Receipt label for an attempt's status; only `confirmed` is a receipt of a payment. */

@@ -153,8 +153,10 @@ test('the guide always names a person who has a screen for the next step', () =>
     [paidBy(ctx, 1), 4, 'organizer'],
     [payOut(ctx, paidBy(ctx, 1), 'organizer', 'p', new Date(NOW)), 5, 'contributor'],
   ];
+  assert.equal(guideFor(d, emptyPart(), ctx.deadlineMs).done, 5);
+  assert.equal(guideFor(d, { ...paidBy(ctx, 1), closed: true }, NOW).done, 4);
   for (const [part, done, who] of steps) {
-    const g = guideFor(d, part);
+    const g = guideFor(d, part, NOW);
     assert.deepEqual([g.done, g.who], [done, who]);
   }
 });
@@ -177,12 +179,12 @@ test('simulated money decides the tab: closed with a balance, paid out, archived
     return [s.status.label, s.tab, s.tags.map((t) => t.label), s.mayArchive];
   };
   const paid = friendPays(ctx, emptyPart(), 'one', iso);
-  assert.deepEqual(show(paid), ['Active', 'active', [], false]);
+  assert.deepEqual(show(paid), ['Open', 'active', [], false]);
   const held = show({ ...paid, closed: true });
   assert.deepEqual([held[0], held[1], held[3]], ['Closed', 'active', false]);
   assert.match(String((held[2] as string[])[0]), /to send$/);
   const out = payOut(ctx, paid, 'organizer', 'p1', new Date(NOW));
-  assert.deepEqual(show(out), ['Active', 'active', ['Paid out'], false]);
+  assert.deepEqual(show(out), ['Open', 'active', ['Paid out'], false]);
   const done = { ...out, closed: true };
   assert.deepEqual(show(done), ['Closed', 'history', ['Paid out'], true]);
   assert.deepEqual(show(done, { archivedAt: iso }), [
@@ -191,6 +193,12 @@ test('simulated money decides the tab: closed with a balance, paid out, archived
     ['Paid out', 'Archived'],
     false,
   ]);
-  const late = show({ ...friendPays(ctx, out, 'late', iso), closed: true }, { archivedAt: iso });
-  assert.equal(late[1], 'active', 'late money brings an archived one back');
+  const late = friendPays(ctx, out, 'late', iso);
+  assert.deepEqual(show(late), ['Open', 'active', ['2.50 test USDC to send'], false]);
+  assert.deepEqual(show({ ...late, closed: true }, { archivedAt: iso }), [
+    'Closed',
+    'active',
+    ['2.50 test USDC to send', 'Archived'],
+    false,
+  ]);
 });

@@ -19,6 +19,7 @@ import {
   emptyInput,
   inviteCode,
   isSelf,
+  ORGANIZER,
   recipientWho,
   type Draft,
   type DraftInput,
@@ -28,6 +29,7 @@ import {
   ASSET,
   ctxForDraft,
   nextMemberNumber,
+  practiceClosed,
   type Attempt,
   type Ctx,
   type Part,
@@ -121,10 +123,17 @@ export const STAGES = ['Create', 'Accept', 'Open', 'Pay in', 'Pay out'] as const
 export interface Guide {
   /** How many of STAGES are finished. */
   done: number;
-  /** Whose turn it is and what to do. */
+  /** Whose turn it is. */
   who: Player;
+  /** What that person does next. */
   text: string;
+  /** The same step, as everyone else reads it. */
+  next: string;
 }
+
+/** Whether the run waits for someone else, so switching to them is the one next step (D83). */
+export const othersTurn = (guide: Guide, as: Player): boolean =>
+  guide.done < STAGES.length && guide.who !== as;
 
 /** Where a player looks at this collection. Null when that player has no screen of their own. */
 export function screenFor(draft: Draft, who: Player): string | null {
@@ -136,74 +145,109 @@ export function screenFor(draft: Draft, who: Player): string | null {
   return who === 'recipient' ? `/invite/${inviteCode(draft)}` : `/c/new-${draft.id}`;
 }
 
-export function guideFor(draft: Draft | null, part: Part): Guide {
-  if (!draft || draft.state === 'draft')
-    return {
-      done: 0,
-      who: 'organizer',
-      text: 'Set up your collection. Choose a name, a cover, who gets the money and how much to ask.',
-    };
+export function guideFor(draft: Draft | null, part: Part, nowMs = Date.now()): Guide {
+  const turn = (done: number, who: Player, text: string, next = text): Guide => ({
+    done,
+    who,
+    text,
+    next,
+  });
+  if (!draft) return turn(0, 'organizer', 'Set up the collection in four short steps.');
   const { who: name, Who: Name } = recipientWho(draft.input);
   const self = isSelf(draft);
+  const chooses = `${ORGANIZER} chooses what to do now.`;
   switch (draft.state) {
+    case 'draft':
+      return turn(
+        0,
+        'organizer',
+        draft.step < 4
+          ? 'Set up the collection in four short steps.'
+          : self
+            ? 'Check the details, then accept as the recipient.'
+            : `Check the details, then invite ${name}. You can change anything.`,
+      );
     case 'invitation_pending':
-      return draft.declinedAt
-        ? { done: 1, who: 'organizer', text: `${Name} declined. Choose what to do next.` }
-        : draft.inviteCancelledAt
-          ? {
-              done: 1,
-              who: 'organizer',
-              text: 'You cancelled the invitation. Invite again, copy the collection or cancel it.',
-            }
-          : { done: 1, who: 'recipient', text: `Now be ${name}: read the terms and accept.` };
+      if (draft.declinedAt)
+        return turn(
+          1,
+          'organizer',
+          `${Name} declined. Choose what to do next.`,
+          `${Name} declined. ${chooses}`,
+        );
+      if (draft.inviteCancelledAt)
+        return turn(
+          1,
+          'organizer',
+          'You cancelled the invitation. Invite again, copy the collection or cancel it.',
+          `${ORGANIZER} cancelled the invitation. ${chooses}`,
+        );
+      return turn(
+        1,
+        'recipient',
+        'Read the terms and accept.',
+        `Next, ${name} reads the terms and accepts.`,
+      );
     case 'acceptance_pending':
-      return {
-        done: 1,
-        who: self ? 'organizer' : 'recipient',
-        text: 'Confirm the acceptance with the demonstration control.',
-      };
+      return turn(
+        1,
+        self ? 'organizer' : 'recipient',
+        'Press “Simulate the network confirming” to finish accepting.',
+        `Next, ${name} finishes accepting.`,
+      );
     case 'accepted':
-      return {
-        done: 2,
-        who: 'organizer',
-        text:
-          self || draft.codeConfirmed
-            ? 'Open the collection so people can pay.'
-            : `Enter the check code from ${name}’s screen, then open the collection.`,
-      };
+      return turn(
+        2,
+        'organizer',
+        self || draft.codeConfirmed
+          ? 'Open the collection so people can pay.'
+          : `Enter the check code from ${name}’s screen, then open the collection.`,
+        `Next, ${ORGANIZER} opens the collection so people can pay.`,
+      );
     case 'active':
       break;
     case 'abandoned':
-      return {
-        done: 1,
-        who: 'organizer',
-        text: 'This collection was cancelled. Duplicate it to go on.',
-      };
+      return turn(1, 'organizer', 'This collection was cancelled. Duplicate it to go on.', chooses);
     default:
-      return { done: 1, who: 'organizer', text: 'Check the collection page for the next step.' };
+      return turn(1, 'organizer', 'Check the collection page for the next step.', chooses);
   }
   const ctx = ctxForDraft(draft);
   const paid = part.payouts?.length ?? 0;
   const held = ctx ? balanceOf(ctx, part) : 0n;
+  if (ctx && practiceClosed(ctx, part, nowMs)) {
+    if (held > 0n)
+      return turn(
+        paid ? 5 : 4,
+        'organizer',
+        'The collection is closed. Anyone can send the balance to the agreed recipient.',
+      );
+    return turn(5, 'organizer', 'The collection is closed. There is no money left to send.');
+  }
   if (paid === 0 && held === 0n)
-    return { done: 3, who: 'contributor', text: 'Be a contributor and pay into the collection.' };
+    return turn(
+      3,
+      'contributor',
+      'Pay into the collection.',
+      'Next, a contributor pays into the collection.',
+    );
   if (paid === 0)
-    return {
-      done: 4,
-      who: 'organizer',
-      text: self ? 'Send the money to yourself.' : `Send the money to ${name}.`,
-    };
+    return turn(
+      4,
+      'organizer',
+      self ? 'Send the money to yourself.' : `Send the money to ${name}.`,
+      `Next, ${ORGANIZER} sends the money to ${self ? 'their own account' : name}.`,
+    );
   if (held === 0n)
-    return {
-      done: 5,
-      who: 'contributor',
-      text: 'You finished. To go further, pay in late and see who can send that money on.',
-    };
-  return {
-    done: 5,
-    who: 'contributor',
-    text: `Late money arrived. Any contributor can send it on now, but still only to ${self ? 'the same person' : name}.`,
-  };
+    return turn(
+      5,
+      'contributor',
+      'You finished. To go further, pay in late and see who can send that money.',
+    );
+  return turn(
+    5,
+    'contributor',
+    `Late money arrived. Any contributor can send it now, but still only to ${self ? 'the same person' : name}.`,
+  );
 }
 
 // ----------------------------------------------------------------------------------- example

@@ -77,7 +77,7 @@ export function SignOutControls() {
   return (
     <div className="k-stack">
       <div className="k-row">
-        <Button variant="outline" loading={busy === 'here'} onClick={() => out(false)}>
+        <Button variant="secondary" loading={busy === 'here'} onClick={() => out(false)}>
           Sign out
         </Button>
         <Button variant="ghost" loading={busy === 'everywhere'} onClick={() => out(true)}>

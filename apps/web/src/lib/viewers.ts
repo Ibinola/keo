@@ -23,19 +23,23 @@ export const DEMO_ROLES: readonly { role: Role; label: string; blurb: string }[]
   {
     role: 'organizer',
     label: 'Organizer',
-    blurb: 'Dorcas sees every contribution and can send the funds to Nafiu.',
+    blurb: 'You see every contribution and can send the money to Nafiu.',
   },
   {
     role: 'contributor',
     label: 'Contributor',
-    blurb: 'A contributor sees their own payments and the totals, not anyone else’s amounts.',
+    blurb: 'You see your own payments and the totals, not anyone else’s amounts.',
   },
   {
     role: 'recipient',
     label: 'Recipient',
-    blurb: 'Nafiu sees who joined and the totals that will be sent to Nafiu.',
+    blurb: 'You see who joined and the total that can only be sent to you.',
   },
-  { role: 'public', label: 'Visitor', blurb: 'Anyone with the link sees totals only.' },
+  {
+    role: 'public',
+    label: 'Visitor',
+    blurb: 'You see totals only, never who paid or how much.',
+  },
 ];
 
 /** Resolves the ?as= parameter; anything unknown falls back to the organizer. */

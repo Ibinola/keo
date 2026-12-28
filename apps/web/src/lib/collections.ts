@@ -2,7 +2,7 @@
 // locally created drafts. Status words come from the shared lifecycle states; nothing here moves
 // money or invents balances. Seeds are labelled demonstration examples, not Dorcas's real data.
 import type { BalanceCheck, CollectionState, CollectionType, Standing } from '@keo/shared';
-import { canArchive, contributedText, formatMinor, shelfOf } from '@keo/shared';
+import { canArchive, contributedText, expectedText, formatMinor, shelfOf } from '@keo/shared';
 import { DEMO_LINK_CODE, weddingDemo } from './demo';
 import { demoDayText } from './demo-dates';
 import {
@@ -24,7 +24,7 @@ import {
   partOf,
   type ParticipationData,
 } from './participation';
-import { TYPE_COPY, type Tone } from './present';
+import { peopleLine, TYPE_COPY, type PeopleLine, type Tone } from './present';
 
 export type MyRole = 'organizing' | 'contributing' | 'receiving';
 
@@ -68,7 +68,7 @@ export interface CollectionSummary {
   /** The closing date has passed. */
   closed?: boolean;
   /** Active collections only. */
-  progress?: { collected?: string; people: string };
+  progress?: PeopleLine & { collected?: string };
   next: NextAction;
   href: string;
   /** A locally saved draft (can be resumed or discarded). Seeds are read-only examples. */
@@ -93,15 +93,18 @@ const SETBACK: Record<RecipientSetback, { tag: Tag; detail: (r: string) => strin
     detail: () => 'The invitation ran out before the collection opened.',
   },
   withdrawn: {
-    tag: { label: 'Approval withdrawn', tone: 'danger' },
-    detail: (r) => `${r} took back their approval before the collection opened.`,
+    tag: { label: 'Acceptance taken back', tone: 'danger' },
+    detail: (r) => `${r} took back their acceptance before the collection opened.`,
   },
 };
 
-/** Paused collections stay Active: closing date, recipient and payouts are as agreed (D72). */
+/** Paused collections stay open: closing date, recipient and payouts are as agreed (D72). */
 const PAUSED_WORDS = 'Contributions are paused for now';
 
-/** The lifecycle in everyday words. One short label per stage, the same for every viewer. */
+/**
+ * The lifecycle in everyday words (D82). One short label per stage, the same for every viewer: the
+ * recipient accepts, the organizer opens, and a collection is open once the network confirms it.
+ */
 export function statusView(
   state: CollectionState,
   opts: {
@@ -126,9 +129,11 @@ export function statusView(
     return opts.closed
       ? { label: 'Closed', tone: 'neutral', detail: 'The closing date has passed.' }
       : {
-          label: 'Active',
+          label: 'Open',
           tone: 'success',
-          detail: opts.paused ? `${PAUSED_WORDS}.` : 'Open for contributions.',
+          detail: opts.paused
+            ? `${PAUSED_WORDS}.`
+            : 'People can contribute until the closing date.',
         };
   if (opts.closed && state !== 'activation_pending')
     return {
@@ -137,7 +142,8 @@ export function statusView(
       detail:
         'The closing date passed before this collection opened, so it can no longer open. Nothing was collected.',
     };
-  const waiting = opts.self ? 'Awaiting activation' : 'Awaiting recipient';
+  const waiting = opts.self ? 'Not open yet' : 'Awaiting recipient';
+  const ready = opts.self || opts.codeConfirmed === true;
   switch (state) {
     case 'draft':
       return {
@@ -148,51 +154,50 @@ export function statusView(
     case 'invitation_pending':
       return {
         label: waiting,
-        tone: 'warning',
+        tone: 'neutral',
         detail: opts.setback ? SETBACK[opts.setback].detail(r) : `${r} has not accepted yet.`,
       };
     case 'acceptance_pending':
       return {
         label: waiting,
-        tone: 'warning',
+        tone: 'neutral',
         detail: 'Waiting for the acceptance to be confirmed.',
       };
     case 'accepted':
       return {
-        label: 'Awaiting activation',
+        label: ready ? 'Ready to open' : 'Accepted',
         tone: 'info',
-        detail:
-          opts.self || opts.codeConfirmed
-            ? 'Everything is agreed. Activate to open it.'
-            : `${r} accepted. Confirm the check code to continue.`,
+        detail: ready
+          ? 'Everything is agreed. You can open it now.'
+          : `${r} accepted. Confirm the check code to continue.`,
       };
     case 'approval_expired':
       return {
         label: waiting,
-        tone: 'warning',
+        tone: 'neutral',
         detail: opts.self
-          ? 'Your approval ran out before the collection opened. You can approve it again.'
+          ? 'Your acceptance ran out before the collection opened. You can accept again.'
           : SETBACK.expired.detail(r),
       };
     case 'revocation_pending':
       return {
         label: 'Awaiting recipient',
-        tone: 'warning',
-        detail: 'The approval stays valid until its withdrawal is confirmed.',
+        tone: 'neutral',
+        detail: 'Taking the acceptance back is not confirmed yet, so it still counts.',
       };
     case 'revoked':
       return {
         label: waiting,
-        tone: 'warning',
+        tone: 'neutral',
         detail: opts.self
-          ? 'You took back your approval. You can cancel the collection or copy it into a new draft.'
+          ? 'You took back your acceptance. You can cancel the collection or copy it into a new draft.'
           : SETBACK.withdrawn.detail(r),
       };
     case 'activation_pending':
       return {
-        label: 'Awaiting activation',
-        tone: 'warning',
-        detail: 'Waiting for the collection to open.',
+        label: 'Opening',
+        tone: 'info',
+        detail: 'Waiting for confirmation that it is open.',
       };
   }
 }
@@ -229,11 +234,11 @@ export function moneyTags(s: Standing): Tag[] {
   const tags: Tag[] = [];
   if (s.state === 'active') {
     if (s.paused && !s.closed) tags.push({ label: 'Contributions paused', tone: 'warning' });
-    if (s.payouts > 0) tags.push({ label: 'Paid out', tone: 'success' });
+    if (s.payouts > 0 && s.heldBase === 0n) tags.push({ label: 'Paid out', tone: 'success' });
     if (s.heldBase > 0n && (s.closed || s.payouts > 0))
-      tags.push({ label: `${settle(s.heldBase)} to send`, tone: 'warning' });
+      tags.push({ label: `${settle(s.heldBase)} to send`, tone: 'info' });
   }
-  if (s.pending) tags.push({ label: 'Being confirmed', tone: 'warning' });
+  if (s.pending) tags.push({ label: 'Being confirmed', tone: 'info' });
   if (s.unmatched) tags.push({ label: 'Balance being checked', tone: 'warning' });
   const note = balanceNote(s);
   if (note) tags.push(note.tag);
@@ -280,7 +285,8 @@ function place(
   const tag =
     setback !== null
       ? SETBACK[setback].tag
-      : s.state === 'approval_expired' && ({ label: 'Approval expired', tone: 'danger' } as const);
+      : s.state === 'approval_expired' &&
+        ({ label: 'Acceptance expired', tone: 'danger' } as const);
   return {
     tags: [
       ...(tag && !s.closed ? [tag] : []),
@@ -293,13 +299,13 @@ function place(
   };
 }
 
-/** The next step when the money decides it: someone can send it on, or it is over. */
+/** The next step when the money decides it: someone can send it, or it is over. */
 function moneyNext(s: Standing, href: string, mine: boolean): NextAction | null {
   if (s.state !== 'active')
     return s.closed ? { label: 'View collection', href, attention: false } : null;
   if (s.pending || s.unmatched) return { label: 'See status', href, attention: s.pending };
   if (s.heldBase > 0n && (s.closed || s.payouts > 0))
-    return { label: 'Send the money on', href, attention: mine };
+    return { label: 'Send the money', href, attention: mine };
   return s.closed ? { label: 'See the result', href, attention: false } : null;
 }
 
@@ -320,7 +326,7 @@ function nextFor(d: Draft, href: string): NextAction {
       return { label: 'See status', href, attention: false };
     case 'accepted':
       return {
-        label: self || d.codeConfirmed ? 'Activate' : 'Confirm check code',
+        label: self || d.codeConfirmed ? 'Open the collection' : 'Confirm check code',
         href,
         attention: true,
       };
@@ -425,7 +431,8 @@ export function summaryFromDraft(
     }
     summary.progress = {
       collected: `${formatMinor(0n, d.input.currency)} · ${collected ?? ''}`.replace(/ · $/, ''),
-      people: `0 of ${d.input.expectedMembers} contributed`,
+      people: contributedText(0),
+      expected: expectedText(Number(d.input.expectedMembers)),
     };
   }
   return summary;
@@ -461,7 +468,7 @@ export function seedSummaries(): CollectionSummary[] {
       organizer: 'Dorcas',
       typeLabel: TYPE_COPY[s.type].name,
       status: { ...status, detail: moneyDetail(standing, s.recipient) ?? status.detail },
-      ...place(standing, null),
+      ...place(standing, s.state === 'approval_expired' ? 'expired' : null),
       mayArchive: false, // examples are read-only
       local: false,
       ...rest,
@@ -478,7 +485,7 @@ export function seedSummaries(): CollectionSummary[] {
       closes: w.closes,
       progress: {
         collected: `${pub.collectedEstimates.NGN} · ${pub.collected}`,
-        people: contributedText(w.contributors, w.expected),
+        ...peopleLine(w.facts, true),
       },
       next: { label: 'View collection', href: `/collections/${DEMO_LINK_CODE}`, attention: false },
       href: `/collections/${DEMO_LINK_CODE}`,
@@ -514,7 +521,7 @@ export function seedSummaries(): CollectionSummary[] {
       type: 'fixed',
       state: 'active',
       closes: demoDayText(10),
-      progress: { people: '14 of 18 contributed' },
+      progress: { people: contributedText(14), expected: expectedText(18) },
       next: { label: 'View collection', href: '/collections/seed-farewell', attention: false },
       href: '/collections/seed-farewell',
     }),
@@ -527,7 +534,7 @@ export function seedSummaries(): CollectionSummary[] {
       type: 'flexible',
       state: 'active',
       closes: demoDayText(40),
-      progress: { people: '9 people contributed' },
+      progress: { people: contributedText(9), expected: expectedText(12) },
       next: { label: 'View collection', href: '/collections/seed-graduation', attention: false },
       href: '/collections/seed-graduation',
     }),
@@ -541,7 +548,7 @@ export function seedSummaries(): CollectionSummary[] {
       closes: demoDayText(-12),
       closed: true,
       payouts: 1,
-      progress: { people: '16 of 16 contributed' },
+      progress: { people: contributedText(16), expected: expectedText(16) },
       next: { label: 'See the result', href: '/collections/seed-retirement', attention: false },
       href: '/collections/seed-retirement',
     }),
@@ -649,9 +656,10 @@ export function accountStatus(c: AccountCollectionFacts, closed: boolean): Statu
   if (closed || c.state === 'active' || c.state === 'abandoned') return plain;
   if (self && c.state === 'draft')
     return {
-      label: 'Awaiting activation',
+      label: 'Not open yet',
       tone: 'info',
-      detail: 'The terms are saved. Approve twice with your passkey to open the collection.',
+      detail:
+        'The terms are saved. Accept as the recipient, then open it as the organizer. Each step uses your passkey.',
     };
   if (c.state === 'invitation_pending' && !setback)
     return {
@@ -675,8 +683,8 @@ export function accountStatus(c: AccountCollectionFacts, closed: boolean): Statu
       ...plain,
       detail:
         c.state === 'revoked'
-          ? 'You took back your approval. The organizer can send you a new invitation.'
-          : 'Your approval ran out before it opened. The organizer can send you a new invitation.',
+          ? 'You took back your acceptance. The organizer can send you a new invitation.'
+          : 'Your acceptance ran out before it opened. The organizer can send you a new invitation.',
     };
   // This summary has no check-code status. The live panel shows the current step.
   if (c.roles.organizer && !self && c.state === 'accepted')
@@ -701,7 +709,7 @@ function accountNext(c: AccountCollectionFacts, href: string, closed: boolean): 
   }
   switch (c.state) {
     case 'draft':
-      return self ? step('Approve and open') : step('View collection', false);
+      return self ? step('Accept and open') : step('View collection', false);
     case 'invitation_pending':
       if (recipient) return step('Review and accept');
       if (!organizer || c.recipientName !== null) return step('View collection', false);
@@ -715,7 +723,7 @@ function accountNext(c: AccountCollectionFacts, href: string, closed: boolean): 
     case 'revoked':
     case 'approval_expired':
       return organizer
-        ? step(self && c.state === 'approval_expired' ? 'Approve again' : 'Choose what to do next')
+        ? step(self && c.state === 'approval_expired' ? 'Accept again' : 'Choose what to do next')
         : step('View collection', false);
     case 'abandoned':
       return step('View collection', false);

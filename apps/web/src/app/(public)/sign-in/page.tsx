@@ -14,7 +14,7 @@ function reasonFor(next: string): string | null {
   if (next.startsWith('/collections/'))
     return 'This collection is visible only to the people in it.';
   if (next === '/profile') return 'Your profile belongs to your Keo account.';
-  if (next.startsWith('/create')) return 'Signing in keeps your draft in your account.';
+  if (next.startsWith('/create')) return 'Your draft can be kept in your Keo account.';
   return null;
 }
 

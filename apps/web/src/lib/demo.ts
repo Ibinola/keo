@@ -5,6 +5,7 @@
 import {
   CIRCLE_TESTNET_USDC,
   computeAccounting,
+  contributorFacts,
   keotestAsset,
   projectCollection,
   WEDDING_CAPTURED_AT,
@@ -13,19 +14,13 @@ import {
   WEDDING_POT,
   WEDDING_TERMS,
   weddingTransfers,
+  type ContributorFacts,
   type DisplayCurrency,
   type MemberAccount,
   type MemberStatus,
   type Role,
 } from '@keo/shared';
-import {
-  estimatesFor,
-  formatBps,
-  memberStatusView,
-  settlementText,
-  TYPE_COPY,
-  type Tone,
-} from './present';
+import { estimatesFor, memberStatusView, settlementText, TYPE_COPY, type Tone } from './present';
 import { DEMO_WEDDING_DAYS, demoDayText } from './demo-dates';
 import { DEMO_CONTRIBUTOR } from './viewers';
 
@@ -63,11 +58,7 @@ export interface RoleView {
   heldEstimates: Estimates;
   payments: number;
   /** Absent for the public view, which sees totals only. */
-  participants?: {
-    registered: number;
-    contributors: number;
-    meeting: number | null;
-  };
+  participants?: ContributorFacts;
   /** Organizer only. */
   members?: MemberRow[];
   /** Contributor only: their own payments. */
@@ -92,10 +83,7 @@ export interface DemoCollection {
   belowMinimum: number;
   awaiting: number;
   payments: number;
-  ruleCompletion: string;
-  ruleCompletionBps: number;
-  participation: string;
-  participationBps: number;
+  facts: ContributorFacts;
   memberNames: string[];
   recent: { id: string; name: string; amount: string; estimate: string; estimates: Estimates }[];
   /** Yusuf's second payment, for the receipt specimen. */
@@ -154,11 +142,10 @@ export function weddingDemo(): DemoCollection {
       payments: v.aggregate.transactionCount,
     };
     if (v.role !== 'public')
-      view.participants = {
-        registered: v.aggregate.registeredMembers,
-        contributors: v.aggregate.contributorCount,
-        meeting: v.aggregate.meetingRuleCount,
-      };
+      view.participants = contributorFacts({
+        ...v.aggregate,
+        expectedMembers: acc.expectedMembers,
+      });
     if (v.role === 'organizer') view.members = v.accounting.members.map(memberRow);
     if (v.role === 'contributor') view.own = v.own ? memberRow(v.own) : null;
     roles[role] = view;
@@ -200,10 +187,7 @@ export function weddingDemo(): DemoCollection {
     belowMinimum: acc.statusCounts['below-minimum'],
     awaiting: acc.statusCounts.awaiting,
     payments: acc.transactionCount,
-    ruleCompletion: formatBps(acc.ruleCompletionBps ?? 0),
-    ruleCompletionBps: acc.ruleCompletionBps ?? 0,
-    participation: formatBps(acc.participationBps),
-    participationBps: acc.participationBps,
+    facts: contributorFacts(acc),
     memberNames: WEDDING_MEMBERS.map((m) => m.name),
     recent,
     receipt,

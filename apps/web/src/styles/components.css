@@ -10,7 +10,7 @@
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--control-height);
-  padding: 0 var(--space-5);
+  padding: var(--space-2) var(--space-5);
   border: 1px solid var(--btn-border);
   border-radius: var(--radius-md);
   background: var(--btn-bg);
@@ -38,7 +38,7 @@
 }
 .k-btn--sm {
   min-height: var(--control-height-sm);
-  padding: 0 var(--space-4);
+  padding: var(--space-1) var(--space-4);
   font-size: var(--text-sm);
 }
 .k-btn--block {
@@ -51,26 +51,12 @@
 .k-btn--primary:active {
   --btn-bg: var(--color-brand-pressed);
 }
-/* Warm lift under the main action: a soft shadow, no movement. */
-.k-btn--primary {
-  box-shadow: 0 6px 16px rgb(16 84 61 / 0.18);
-}
-.k-btn--primary:active {
-  box-shadow: none;
-}
 .k-btn--secondary {
-  --btn-bg: var(--color-surface-brand-soft);
-  --btn-fg: var(--palette-forest);
-}
-.k-btn--secondary:hover {
-  --btn-bg: var(--palette-mint-200);
-}
-.k-btn--outline {
   --btn-bg: var(--color-surface);
   --btn-fg: var(--color-text);
   --btn-border: var(--color-border-control);
 }
-.k-btn--outline:hover {
+.k-btn--secondary:hover {
   --btn-bg: var(--color-surface-sunken);
 }
 .k-btn--ghost {
@@ -119,13 +105,9 @@
 .k-icon-btn:active {
   background: var(--color-pressed-overlay);
 }
-.k-icon-btn--outline {
+.k-icon-btn--secondary {
   border-color: var(--color-border-control);
   background: var(--color-surface);
-}
-.k-icon-btn--secondary {
-  background: var(--color-surface-brand-soft);
-  color: var(--palette-forest);
 }
 .k-icon-btn:disabled {
   color: var(--color-disabled-text);
@@ -518,7 +500,6 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-1);
   min-width: 0;
 }
 .k-card--pad {
@@ -641,26 +622,35 @@
   background: var(--color-brand);
   transition: width var(--duration-slow) var(--ease-standard);
 }
-.k-progress--accent .k-progress__fill {
-  background: var(--color-accent);
-}
 .k-progress--neutral .k-progress__fill {
   background: var(--color-text-muted);
 }
-.k-progress-summary {
-  display: grid;
-  gap: var(--space-4);
-}
-.k-progress-summary__item {
+/* Who contributed, who did what was asked, who joined and how many were expected (D78). */
+.k-people {
   display: grid;
   gap: var(--space-2);
 }
-.k-progress-summary__label {
+.k-people__lead {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+.k-people dl {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
   font-size: var(--text-sm);
+}
+.k-people dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+.k-people dt {
   color: var(--color-text-muted);
 }
-.k-progress-summary__value {
-  font-size: var(--text-sm);
+.k-people dd {
+  margin: 0;
   font-weight: var(--weight-semibold);
 }
 
@@ -727,6 +717,20 @@
   text-align: right;
   font-weight: var(--weight-medium);
   min-width: 0;
+}
+/* The narrowest phones: a long value goes under its label, so an amount is not split in two. */
+@media (max-width: 359px) {
+  .k-summary__row {
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+  }
+  .k-summary dd {
+    margin-left: auto;
+  }
+}
+/* Facts stay readable inside an expandable row, whose own text is quieter. */
+.k-disclosure__body .k-summary dd {
+  color: var(--color-text);
 }
 /* Where an estimate's rate comes from (D73). The link stays quiet but keeps a 24px target. */
 .k-rate-source,
@@ -835,25 +839,35 @@
   justify-content: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
-  background: var(--palette-amber-100);
-  color: #5c3c06;
+  background: var(--color-surface-brand);
+  color: var(--color-text-on-brand);
   font-size: var(--text-xs);
   line-height: 1.4;
   text-align: left;
-  border-bottom: 1px solid #f1dcb4;
+}
+/* One line on a phone; the footer names the network. */
+@media (max-width: 479px) {
+  .k-testnet__where {
+    display: none;
+  }
 }
 .k-demo-label {
   display: inline-flex;
+  justify-self: start;
   align-items: center;
   gap: 6px;
   padding: 2px var(--space-2);
-  border: 1px dashed #c9933a;
+  border: 1px dashed var(--color-border-control);
   border-radius: var(--radius-sm);
-  color: #5c3c06;
-  background: var(--palette-amber-100);
+  color: var(--color-text);
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
-  white-space: nowrap;
+  /* One line, unless large text leaves no room for it. */
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.k-stack > .k-demo-label {
+  align-self: flex-start;
 }
 .k-locked {
   display: flex;
@@ -1208,33 +1222,6 @@
   gap: 2px;
   text-align: right;
 }
-.k-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-.k-table th {
-  text-align: left;
-  font-weight: var(--weight-semibold);
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-.k-table td {
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
-}
-.k-table tr:last-child td {
-  border-bottom: 0;
-}
-.k-table .k-num,
-.k-table th.k-num {
-  text-align: right;
-}
 
 /* ---------- Estimated amount (local estimate, exact settlement, explanation) ---------- */
 .k-estimate {
@@ -1264,25 +1251,20 @@
 .k-estimate--xl .k-estimate__value {
   font-size: clamp(2.25rem, 9cqi, 3rem);
 }
-.k-estimate__label {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--color-text);
-}
 .k-estimate__exact {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 2px;
   font-size: var(--text-sm);
   color: var(--color-text-muted);
+}
+.k-estimate__exact strong {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
 }
 .k-estimate__why {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   min-height: 32px;
-  padding: 0 2px;
+  padding: 0;
   border: 0;
   background: none;
   font: inherit;

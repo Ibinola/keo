@@ -105,8 +105,10 @@ test('FAQ content: unique ids, every required question, a homepage subset', () =
     /Stellar/,
   ])
     assert.match(qs, needle);
-  const home = FAQ.filter((f) => f.home);
-  assert.ok(home.length >= 5 && home.length < FAQ.length);
+  assert.deepEqual(
+    FAQ.filter((f) => f.home).map((f) => f.id),
+    ['more-or-less', 'naira', 'see-amounts', 'real-money'],
+  );
   const all = FAQ.flatMap((f) => [...f.a, ...(f.more ?? [])]).join(' ');
   assert.doesNotMatch(all, /insured|guaranteed|regulated by|audited/i, 'no unsupported assurances');
 });

@@ -20,18 +20,12 @@ export default async function Demo({ searchParams }: { searchParams: Promise<{ a
   return (
     <div className="k-container k-demo">
       <div className="k-demo__intro">
-        <div className="k-row" style={{ ['--gap' as string]: 'var(--space-2)' }}>
-          <DemoLabel>Simulated · made-up data</DemoLabel>
-        </div>
-        <h1 className="k-demo__title">Explore Nafiu&apos;s wedding</h1>
+        <DemoLabel>Simulated · made-up data</DemoLabel>
+        <h1 className="k-demo__title">See one collection as four different people</h1>
         <p className="k-muted">
-          See the same collection through four sets of eyes. The group of 20 is made up, and no
-          money is sent.
-        </p>
-        <p className="k-small k-muted">
-          This walkthrough always shows the original example figures. It does not include payments
-          you add yourself: to try those, open the{' '}
-          <Link href="/c/demo-wedding">interactive example collection</Link>.
+          Nafiu&apos;s wedding has 20 made-up members. Pick who you are and see what changes. These
+          figures stay the same; to add a payment of your own,{' '}
+          <Link href="/c/demo-wedding">contribute to the wedding</Link>.
         </p>
       </div>
       <nav aria-label="Demo perspective" className="k-demo__roles">
@@ -55,13 +49,16 @@ export default async function Demo({ searchParams }: { searchParams: Promise<{ a
           <>
             <Avatar name={viewer.name} size="sm" decorative />
             <span>
-              Viewing as <strong>{viewer.name}</strong>, {viewer.role.toLowerCase()} (demo, not
-              signed in). {current.blurb}
+              <strong>
+                You are {viewer.name}, {viewer.role === 'Contributor' ? 'a' : 'the'}{' '}
+                {viewer.role.toLowerCase()}.
+              </strong>{' '}
+              {current.blurb}
             </span>
           </>
         ) : (
           <span>
-            Viewing as a <strong>visitor</strong>: nobody is signed in. {current.blurb}
+            <strong>You are a visitor with the link.</strong> {current.blurb}
           </span>
         )}
       </p>

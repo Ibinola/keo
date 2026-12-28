@@ -6,17 +6,30 @@ How a collection moves, what each action may do and why (D67, D68). The state ma
 
 One label cannot say everything, so Keo keeps three facts apart.
 
-| Question                     | Values                                                                    | Where it comes from                                     |
-| ---------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Where is the collection?     | Draft, Awaiting recipient, Awaiting activation, Active, Closed, Cancelled | Stored state, plus the closing date read at that moment |
-| What about the money?        | Paid out, an amount to send, being confirmed, balance being checked       | Indexed events, the last balance check, unsettled steps |
-| Did this person put it away? | Archived                                                                  | `collection_archives`, one row per person               |
+| Question                     | Values                                                                                             | Where it comes from                                     |
+| ---------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Where is the collection?     | Draft, Awaiting recipient, Not open yet, Accepted, Ready to open, Opening, Open, Closed, Cancelled | Stored state, plus the closing date read at that moment |
+| What about the money?        | Paid out, an amount to send, being confirmed, balance being checked                                | Indexed events, the last balance check, unsettled steps |
+| Did this person put it away? | Archived                                                                                           | `collection_archives`, one row per person               |
 
-The first is the main badge. The others are extra badges beside it. "Closed" is never stored: it means the closing date has passed. A payout does not close a collection, and closing does not empty one.
+The words follow the steps ([D82](decisions.md)): the recipient **accepts**, the organizer **opens**, and **approve** is kept for confirming with a passkey.
+
+| Badge              | When                                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Awaiting recipient | Invited, or the invitation or acceptance ended before opening. An extra badge says which                                    |
+| Accepted           | The recipient accepted; the check code is not confirmed yet, or this page cannot tell                                       |
+| Ready to open      | Nothing is left but opening it                                                                                              |
+| Not open yet       | The organizer is the recipient too and has not finished accepting                                                           |
+| Opening            | Sent to the network, not confirmed. Nobody can pay                                                                          |
+| Open               | Confirmed on the network, before the closing date. "Contributions paused" is an extra badge and only the organizer's choice |
+
+When Keo stops payments itself, because it cannot check a collection, it says they are **on hold**, never paused.
+
+The first question gives the main badge. The others are extra badges beside it. "Closed" is never stored: it means the closing date has passed. A payout does not close a collection, and closing does not empty one. “Paid out” appears only after a payout with nothing left to send. If more money arrives, the amount to send replaces that badge until the balance returns to zero.
 
 ## Tabs
 
-- **Active:** open collections, those waiting for someone, and anything with money to send, a step being confirmed or a balance being checked, even if it is closed, cancelled or archived.
+- **Active** (the name of the list, not a state): open collections, those waiting for someone, and anything with money to send, a step being confirmed or a balance being checked, even if it is closed, cancelled or archived.
 - **Drafts:** not finished, still editable.
 - **History:** closed or cancelled with nothing unfinished. Archived ones have their own heading.
 
@@ -52,7 +65,7 @@ The browser picks the new draft's id and repeats it when it retries. That id sta
 
 Cancelling takes the collection's row lock, the lock every submission takes before it sends. Either the step was recorded first, and cancelling is refused, or the cancellation was, and the step cannot be sent.
 
-**Not possible while the recipient's acceptance is live.** The contract would still let the organizer's own key open the collection with it, whatever Keo's records say. The recipient takes the acceptance back, or it runs out (at most seven days), and then cancelling works. For a collection someone receives themself, "Take back my approval" is on the page.
+**Not possible while the recipient's acceptance is live.** The contract would still let the organizer's own key open the collection with it, whatever Keo's records say. The recipient takes the acceptance back, or it runs out (at most seven days), and then cancelling works. For a collection someone receives themself, "Take back my acceptance" is on the page.
 
 ## After the closing date
 

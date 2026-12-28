@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Receipt } from 'lucide-react';
 import { listAccountActivity } from '@keo/db';
 import { PageHeader } from '../../../components/shell/AppShell';
 import { LinkButton } from '../../../components/ui/Button';
@@ -23,18 +22,23 @@ export default async function Page() {
     <>
       <PageHeader
         title="Activity"
-        eyebrow="Payments and sends"
-        mark={<Receipt size={22} strokeWidth={2.2} />}
         description="Your payments, money you received, and money sent to other recipients in your collections."
       />
       {!s ? (
         <StatePanel
           kind="empty"
-          title="Sign in to see your activity"
+          title="Nothing here in the demo"
           headingLevel="h2"
-          action={<LinkButton href="/sign-in?next=/activity">Sign in</LinkButton>}
+          action={
+            <LinkButton href="/evidence" variant="secondary">
+              See transactions recorded on Testnet
+            </LinkButton>
+          }
         >
-          The example collections in the demo are made up, so they have no payments on the network.
+          <p>
+            Demo payments are simulated, so none of them reach the Stellar network.{' '}
+            <Link href="/sign-in?next=/activity">Sign in</Link> to see your own.
+          </p>
         </StatePanel>
       ) : rows.length === 0 ? (
         <StatePanel

@@ -85,6 +85,7 @@ import { Checkbox, FieldShell, SelectField, TextField } from '../ui/Field';
 import { useToast } from '../ui/Interactive';
 import { Disclosure } from '../ui/Keo';
 import { LoadingCard, StatePanel } from '../ui/States';
+import { PageHeader } from '../shell/AppShell';
 import { PracticeGuide } from '../practice/PracticeGuide';
 
 const stepOf = (v: string | null): StepNumber => {
@@ -101,14 +102,32 @@ function browserZone(): string {
   }
 }
 
+/** The page: the practice guide first, then one heading, then the form or what stands in its way. */
 export function CreateFlow() {
+  const params = useSearchParams();
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  return (
+    <>
+      <PracticeGuide id={params.get('draft') ?? createdId} as="organizer" />
+      <PageHeader title="Create a collection" />
+      <Form createdId={createdId} onCreated={setCreatedId} />
+    </>
+  );
+}
+
+function Form({
+  createdId,
+  onCreated,
+}: {
+  createdId: string | null;
+  onCreated: (id: string) => void;
+}) {
   const router = useRouter();
   const params = useSearchParams();
   const toast = useToast();
   const account = useAccount();
   const drafts = useDrafts();
   const urlDraft = params.get('draft');
-  const [createdId, setCreatedId] = useState<string | null>(null);
   const draftId = urlDraft ?? createdId;
   const stored = drafts && draftId ? (drafts.find((d) => d.id === draftId) ?? null) : null;
 
@@ -140,7 +159,6 @@ export function CreateFlow() {
     );
   return (
     <>
-      <PracticeGuide id={stored?.id ?? null} as="organizer" />
       {params.get('copied') === '1' && stored && (
         <div className="k-create__copied">
           <Notice tone="info" title="This is a new copy">
@@ -155,7 +173,7 @@ export function CreateFlow() {
         step={stepOf(params.get('step'))}
         router={router}
         toast={toast}
-        onCreated={setCreatedId}
+        onCreated={onCreated}
       />
     </>
   );
@@ -538,33 +556,16 @@ function Flow({
         else onContinue();
       }}
     >
-      <p className="k-create__eyebrow k-small">
-        <span className="k-create__eyebrow-dot" aria-hidden="true" />
-        Step {step} of {STEPS.length}
-      </p>
       <Progress
         step={step}
         reached={reachedRef.current}
         onGo={(n) => guard(() => go(n, persist(step).id))}
       />
-      <p className="k-create__saved k-small k-muted" aria-live="polite">
-        {dirty
-          ? 'Unsaved changes'
-          : !idRef.current
-            ? 'Not saved yet'
-            : !account
-              ? 'Saved on this device'
-              : sync.status === 'saving'
-                ? 'Saving to your account…'
-                : sync.status === 'error'
-                  ? 'Not saved'
-                  : 'Saved to your Keo account'}
-      </p>
       <h2 ref={headingRef} tabIndex={-1} className="k-create__heading">
         {step === 1 && 'Tell us about the collection'}
         {step === 2 && 'How should people contribute?'}
         {step === 3 && 'Who should receive the money?'}
-        {step === 4 && 'Check everything before you continue'}
+        {step === 4 && 'Check the details'}
       </h2>
       <span className="k-sr-only" aria-live="polite">
         Step {step} of 4: {head.name}
@@ -639,7 +640,7 @@ function Flow({
                 ? 'Lock terms and save'
                 : input.recipientKind === 'self'
                   ? 'Review and accept as recipient'
-                  : `Create recipient invitation`}
+                  : 'Create the invitation'}
             </Button>
           )}
         </div>
@@ -649,14 +650,28 @@ function Flow({
               Back
             </Button>
           )}
-          <Button variant="outline" icon={Save} onClick={onSave}>
+          <Button variant="secondary" icon={Save} onClick={onSave}>
             Save draft
           </Button>
         </div>
       </div>
-      <p className="k-small k-muted">
-        <Link href="/collections">Leave without finishing</Link>
-        {dirty ? ' (your latest changes are not saved yet)' : ''}
+      <p className="k-create__saved k-small k-muted">
+        <span aria-live="polite">
+          {dirty
+            ? 'Unsaved changes'
+            : !idRef.current
+              ? 'Not saved yet'
+              : !account
+                ? 'Saved on this device'
+                : sync.status === 'saving'
+                  ? 'Saving to your account…'
+                  : sync.status === 'error'
+                    ? 'Not saved'
+                    : 'Saved to your Keo account'}
+        </span>
+        <Link href="/collections" className="k-tap">
+          Leave without finishing
+        </Link>
       </p>
     </form>
   );
@@ -809,7 +824,7 @@ function StepDetails({ input, errors, update }: StepProps) {
         value={input.expectedMembers}
         onChange={(e) => update({ expectedMembers: e.target.value })}
         error={errors.expectedMembers}
-        hint="Used to plan and to show progress, for example 12 of 20 contributed. It does not stop anyone else from joining. If you plan to contribute too, include yourself in this number."
+        hint="A guess is fine. It never stops anyone else from joining. If you plan to contribute too, count yourself."
         required={false}
         aria-required="true"
         className="k-input--short"
@@ -823,16 +838,15 @@ function StepDetails({ input, errors, update }: StepProps) {
         error={errors.deadlineLocal}
         hint={
           <>
-            Shown in your time zone: {zone} ({input.timeZone}).
+            In your time zone: {zone}.
             {deadline !== null && !errors.deadlineLocal && (
               <>
                 {' '}
                 <strong>{formatDeadline(deadline, input.timeZone)}</strong>.
               </>
             )}{' '}
-            After this, Keo takes no new payments here. Money already in it can still be sent to the
-            recipient. You cannot change this date later. How long the recipient has to accept their
-            invitation is separate.
+            After this, Keo takes no new payments, but money already in can still be sent to the
+            recipient. You cannot change the date later.
           </>
         }
         required={false}
@@ -1030,7 +1044,7 @@ function CurrencySwitch({
               Try again
             </Button>
           )}
-          <Button size="sm" variant="outline" onClick={() => resolve({ amount: '', goal: '' })}>
+          <Button size="sm" variant="secondary" onClick={() => resolve({ amount: '', goal: '' })}>
             Clear and re-enter
           </Button>
           <Button size="sm" variant="ghost" onClick={() => resolve(null)}>
@@ -1194,7 +1208,14 @@ function StepContributions({
                       type === 'fixed'
                         ? 'Expected total'
                         : 'Expected if everyone gives the minimum',
-                    detail: `${formatMinor(eco.expectedTotalMinor, currency)} (${members} × ${formatMinor(eco.enteredMinor, currency)})`,
+                    detail: (
+                      <>
+                        {formatMinor(eco.expectedTotalMinor, currency)}
+                        <span className="k-summary__sub">
+                          {members} × {formatMinor(eco.enteredMinor, currency)}
+                        </span>
+                      </>
+                    ),
                     emphasis: true,
                   },
                   {
@@ -1299,9 +1320,9 @@ function StepRecipient({ input, errors, update }: StepProps) {
             aria-required="true"
           />
           <Notice tone="info" title="They have to agree first">
-            After you send the invitation, {input.recipientName.trim() || 'they'} reviews the
-            collection and accepts it. Nobody can contribute until they do. You never need a wallet
-            address or any technical details.
+            You send {input.recipientName.trim() || 'them'} a private invitation to review and
+            accept. Nobody can contribute until they do. You never need a wallet address or any
+            technical details.
           </Notice>
         </div>
       ) : (
@@ -1313,9 +1334,8 @@ function StepRecipient({ input, errors, update }: StepProps) {
             </p>
           </Card>
           <Notice tone="info" title="You do both roles, but in two steps">
-            There is no separate invitation and no check code. You still accept the collection as
-            the recipient first, and then, as organizer, you open it. Keo does not describe this as
-            approved by someone independent.
+            There is no invitation and no check code. You accept the collection as the recipient
+            first, and then, as organizer, you open it. Contributors can see that you are both.
           </Notice>
         </div>
       )}
@@ -1344,14 +1364,13 @@ function StepReview({
   const self = input.recipientKind === 'self';
   const recipient = recipientLabel(input, organizerName);
   const members = expectedMembersOf(input);
-  const section = (
-    title: string,
-    items: { term: string; detail: ReactNode; emphasis?: boolean }[],
-    n: StepNumber,
-  ) => (
-    <Card className="k-stack k-review">
+  const section = (title: string, items: { term: string; detail: ReactNode }[], n: StepNumber) => (
+    <section className="k-lastlook__part">
       <div className="k-row k-between">
-        <h3 className="k-review__title">{title}</h3>
+        <div className="k-row">
+          {n === 1 && <CoverArt data={input} />}
+          <h3 className="k-card-title">{title}</h3>
+        </div>
         <Button
           variant="ghost"
           size="sm"
@@ -1363,90 +1382,92 @@ function StepReview({
         </Button>
       </div>
       <SummaryList items={items} />
-    </Card>
+    </section>
+  );
+  const exact = (minor: bigint, base: bigint) => (
+    <>
+      {formatMinor(minor, input.currency)}
+      <span className="k-summary__sub">Exactly {settle(base)}</span>
+    </>
   );
   return (
     <div className="k-stack">
-      <CoverArt data={input} />
       {rateChange && <RateChanged change={rateChange} />}
       {money.status === 'unavailable' && <RateUnavailable retry={money.retry} />}
-      {section(
-        'Collection',
-        [
-          { term: 'Title', detail: input.title.trim() },
-          ...(input.description.trim()
-            ? [{ term: 'Description', detail: input.description.trim() }]
-            : []),
-          ...(input.occasion ? [{ term: 'Occasion', detail: input.occasion }] : []),
-          { term: 'Organizer', detail: `${organizerName} (you)` },
-          { term: 'Expected contributors', detail: String(members ?? '') },
-          {
-            term: 'Closes',
-            detail: deadline === null ? '' : formatDeadline(deadline, input.timeZone),
-          },
-        ],
-        1,
-      )}
-      {section(
-        'Contributions',
-        [
-          { term: 'Type', detail: TYPE_COPY[input.type].name },
-          ...(eco?.enteredMinor != null && eco.amountBase != null
-            ? [
-                {
-                  term: input.type === 'fixed' ? 'Each person pays' : 'Minimum contribution',
-                  detail: formatMinor(eco.enteredMinor, input.currency),
-                },
-                { term: 'Exact amount', detail: `${settle(eco.amountBase)} each` },
-                {
-                  term: input.type === 'fixed' ? 'Expected total' : 'Expected at the minimum',
-                  detail: `${formatMinor(eco.expectedTotalMinor as bigint, input.currency)} (${settle(eco.baselineBase as bigint)})`,
-                  emphasis: true,
-                },
-              ]
-            : [
-                {
-                  term: 'Amount',
-                  detail:
-                    input.type === 'flexible'
-                      ? 'Everyone chooses'
-                      : money.status === 'loading'
-                        ? 'Working out the test USDC amount…'
-                        : `${CURRENCY_SYMBOL[input.currency]}${input.amount.trim()} (test USDC amount not known yet)`,
-                },
-              ]),
-          ...(eco?.goalBase != null && eco.goalMinor != null
-            ? [
-                {
-                  term: 'Goal (not a requirement)',
-                  detail: `${formatMinor(eco.goalMinor, input.currency)} (${settle(eco.goalBase)})`,
-                },
-              ]
-            : []),
-          ...(money.source ? [{ term: 'Rate used', detail: money.source }] : []),
-        ],
-        2,
-      )}
-      {section(
-        'Recipient',
-        [
-          { term: 'Money goes to', detail: recipient },
-          {
-            term: 'Before it opens',
-            detail: self
-              ? 'You accept as recipient, then open the collection'
-              : `${recipient} accepts a private invitation`,
-          },
-        ],
-        3,
-      )}
+      <Card className="k-lastlook" pad={false}>
+        {section(
+          'Collection',
+          [
+            { term: 'Title', detail: input.title.trim() },
+            ...(input.description.trim()
+              ? [{ term: 'Description', detail: input.description.trim() }]
+              : []),
+            ...(input.occasion ? [{ term: 'Occasion', detail: input.occasion }] : []),
+            { term: 'Organizer', detail: `${organizerName} (you)` },
+            { term: 'Contributors expected', detail: String(members ?? '') },
+            {
+              term: 'Closes',
+              detail: deadline === null ? '' : formatDeadline(deadline, input.timeZone),
+            },
+          ],
+          1,
+        )}
+        {section(
+          'Contributions',
+          [
+            { term: 'Type', detail: TYPE_COPY[input.type].name },
+            ...(eco?.enteredMinor != null && eco.amountBase != null
+              ? [
+                  {
+                    term: input.type === 'fixed' ? 'Each person pays' : 'Minimum contribution',
+                    detail: exact(eco.enteredMinor, eco.amountBase),
+                  },
+                  {
+                    term: input.type === 'fixed' ? 'Expected total' : 'Expected at the minimum',
+                    detail: exact(eco.expectedTotalMinor as bigint, eco.baselineBase as bigint),
+                  },
+                ]
+              : [
+                  {
+                    term: 'Amount',
+                    detail:
+                      input.type === 'flexible'
+                        ? 'Everyone chooses'
+                        : money.status === 'loading'
+                          ? 'Working out the test USDC amount…'
+                          : `${CURRENCY_SYMBOL[input.currency]}${input.amount.trim()} (test USDC amount not known yet)`,
+                  },
+                ]),
+            ...(eco?.goalBase != null && eco.goalMinor != null
+              ? [
+                  {
+                    term: 'Goal (not a requirement)',
+                    detail: exact(eco.goalMinor, eco.goalBase),
+                  },
+                ]
+              : []),
+            ...(money.source ? [{ term: 'Rate used', detail: money.source }] : []),
+          ],
+          2,
+        )}
+        {section(
+          'Recipient',
+          [
+            { term: 'Money goes to', detail: recipient },
+            {
+              term: 'Before it opens',
+              detail: self
+                ? 'You accept as recipient, then open the collection'
+                : `${recipient} accepts a private invitation`,
+            },
+          ],
+          3,
+        )}
+      </Card>
 
-      <Notice tone="warning" title="What gets locked, and when">
-        {self
-          ? 'After you accept as recipient, these collection terms are locked. You can still duplicate them into a new draft.'
-          : 'After you send the invitation, these collection terms are locked. You can still duplicate them into a new draft.'}{' '}
-        Until then you can edit freely or save this as a draft. The recipient cannot be changed
-        after the collection opens.
+      <Notice tone="warning" title="The next step locks these terms">
+        To change them afterwards you would copy them into a new draft. The recipient cannot be
+        changed once the collection opens.
       </Notice>
       <Checkbox
         name="acknowledged"
@@ -1469,15 +1490,14 @@ function StepReview({
         <p className="k-small k-muted">
           Locking saves these terms to your Keo account.{' '}
           {self
-            ? 'Next, you approve twice with your passkey: once to receive the money and once to open the collection.'
+            ? 'Next, you use your passkey twice: once to accept as the recipient and once to open the collection.'
             : 'Next, you send the recipient a private invitation. Once they accept, you open the collection.'}{' '}
           Only test money is involved.
         </p>
       ) : (
         <p className="k-small k-muted">
-          You are not signed in, so this is a simulation kept in this browser: nothing reaches the
-          Stellar test network. <Link href="/sign-in?mode=create">Create an account</Link> to run a
-          real test collection.
+          Nothing is sent to the Stellar network.{' '}
+          <Link href="/sign-in?mode=create">Create an account</Link> to run a real test collection.
         </p>
       )}
     </div>

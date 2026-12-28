@@ -10,13 +10,12 @@
 // on-chain (D34); a decline is a Keo response and creates no transaction.
 import { useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CircleCheck, Clock, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CircleCheck, Clock } from 'lucide-react';
 import { formatMinor, KeoError } from '@keo/shared';
 import {
   apply,
   demoCheckCode,
   formatDeadline,
-  INVITATION_DAYS,
   isSelf,
   ORGANIZER,
   recipientWho,
@@ -24,8 +23,8 @@ import {
   type Draft,
 } from '../../lib/draft';
 import { getDraft, saveDraft, useDraft } from '../../lib/draft-store';
-import { ctxForDraft, estimateText, partOf } from '../../lib/participation';
-import { useParticipation } from '../../lib/participation-store';
+import { ctxForDraft, estimateText, partOf, practiceClosed } from '../../lib/participation';
+import { useParticipation, usePracticeDeadline } from '../../lib/participation-store';
 import { RELEASE_UNLOCK_NOTE, releaseRule, TYPE_COPY } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { Checkbox } from '../ui/Field';
@@ -144,7 +143,7 @@ export function RecipientInvite({ code }: { code: string }) {
       return (
         <Done
           draft={draft}
-          title="You took back your approval"
+          title="You took back your acceptance"
           tone="neutral"
           text={`Nothing will be collected for you unless ${ORGANIZER} sends a new invitation and you accept it.`}
         />
@@ -173,7 +172,7 @@ export function RecipientInvite({ code }: { code: string }) {
           draft={draft}
           title="Opening the collection"
           tone="info"
-          text="You accepted and the organizer is opening it. Your approval can no longer be taken back."
+          text="You accepted and the organizer is opening it. Your acceptance can no longer be taken back."
         />
       );
     case 'active':
@@ -200,18 +199,13 @@ type P = {
 
 function Head({ draft, status }: { draft: Draft; status?: ReactNode }) {
   return (
-    <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
+    <>
       <PracticeGuide id={draft.id} as="recipient" />
-      <p className="k-eyebrow">Private invitation for {draft.input.recipientName.trim()}</p>
       <div className="k-row k-between">
         <h1 className="k-detail__title">{draft.input.title.trim()}</h1>
         {status}
       </div>
-      <p className="k-xs k-muted">
-        Demonstration: this browser is acting as {draft.input.recipientName.trim()}. Nothing is sent
-        to anyone and no Stellar transaction is made.
-      </p>
-    </div>
+    </>
   );
 }
 
@@ -221,19 +215,17 @@ function Terms({ draft }: { draft: Draft }) {
   const t = ctx.terms;
   const rule =
     t.type === 'flexible'
-      ? 'Everyone gives any amount they choose.'
+      ? 'Everyone gives any amount they choose'
       : t.type === 'fixed'
-        ? `Everyone pays ${formatMinor(ctx.enteredMinor ?? 0n, ctx.entryCurrency)} (${settle(t.amountBase ?? 0n)}).`
-        : `Everyone gives at least ${formatMinor(ctx.enteredMinor ?? 0n, ctx.entryCurrency)} (${settle(t.amountBase ?? 0n)}). More is welcome.`;
+        ? `Everyone pays ${formatMinor(ctx.enteredMinor ?? 0n, ctx.entryCurrency)} (${settle(t.amountBase ?? 0n)})`
+        : `At least ${formatMinor(ctx.enteredMinor ?? 0n, ctx.entryCurrency)} each (${settle(t.amountBase ?? 0n)})`;
   return (
     <SummaryList
       items={[
-        { term: 'Organizer', detail: ctx.organizer },
         { term: 'Purpose', detail: ctx.description || ctx.title },
-        { term: 'Recipient', detail: `${ctx.recipient} (you)` },
-        { term: 'Contribution type', detail: `${TYPE_COPY[t.type].name}: ${rule}` },
+        { term: TYPE_COPY[t.type].name, detail: rule },
         { term: 'Closes', detail: formatDeadline(ctx.deadlineMs, ctx.timeZone) },
-        { term: 'Expected contributors', detail: String(t.expectedMembers) },
+        { term: 'Contributors expected', detail: String(t.expectedMembers) },
         ...(t.goalBase !== null
           ? [
               {
@@ -254,47 +246,40 @@ function Review({ draft, name, who, act, notice }: P) {
   const exp = draft.invitation ? new Date(draft.invitation.expiresAt) : null;
   return (
     <Shell>
-      <Head draft={draft} status={<StatusBadge tone="warning">Waiting for you</StatusBadge>} />
+      <Head draft={draft} status={<StatusBadge tone="info">Waiting for you</StatusBadge>} />
       {notice && (
         <Notice tone="warning" live>
           {notice}
         </Notice>
       )}
-      <Notice tone="info" title="Only for you">
-        {ORGANIZER} would like you to receive the money collected for this. Read it through before
-        you accept. Do not forward this link.
-      </Notice>
+      <p>
+        {ORGANIZER} would like you to receive the money collected for this. This invitation is only
+        for you, so please do not forward it.
+      </p>
       <Card className="k-stack">
-        <h2 className="k-card-title">The collection</h2>
         <Terms draft={draft} />
         {exp && (
           <p className="k-small k-muted">
-            This invitation is open for {INVITATION_DAYS} days, until{' '}
-            {formatDeadline(exp.getTime(), draft.input.timeZone)}.
+            You can answer until {formatDeadline(exp.getTime(), draft.input.timeZone)}.
           </p>
         )}
       </Card>
       <Card className="k-stack">
         <h2 className="k-card-title">What you are agreeing to</h2>
         <ul className="k-ul">
+          <li>The money can only be sent to you. Nobody can choose another place to send it.</li>
           <li>
-            You are the only person the money can be sent to. Nobody can choose another place to
-            send it.
+            Once {ORGANIZER} opens the collection, the terms and the recipient cannot change. You
+            can take back your acceptance until then.
           </li>
-          <li>
-            Once you accept and {ORGANIZER} opens the collection, the terms and the recipient cannot
-            change. That includes you.
-          </li>
+          <li>{releaseRule({ organizer: ORGANIZER, recipient: name, viewer: 'recipient' })}</li>
           <li>You pay nothing, and you do not have to do anything until money is ready to send.</li>
-          <li>You can take back your approval until the collection opens.</li>
         </ul>
-        <h3 className="k-card-title">Who decides when it is sent</h3>
-        <p>{releaseRule({ organizer: ORGANIZER, recipient: name, viewer: 'recipient' })}</p>
-        <p className="k-small">{RELEASE_UNLOCK_NOTE}</p>
         <Disclosure summary="What is checked where">
+          <p>{RELEASE_UNLOCK_NOTE}</p>
           <p>
             In the full version a Stellar smart contract enforces who the money goes to, that the
-            terms cannot change and who can release it. Keo’s app checks the contribution amounts,
+            terms cannot change and who can send it. Keo’s app checks the contribution amounts,
             because the contract does not enforce Fixed, Minimum or Flexible rules.
           </p>
           <p>
@@ -302,13 +287,10 @@ function Review({ draft, name, who, act, notice }: P) {
             and the network’s confirmation are all simulated in this browser.
           </p>
         </Disclosure>
-        <Notice tone="neutral">
-          Accepting confirms that this account will receive the money. It does not prove your real
-          identity, and Keo does not move real money or pay out naira, pounds, dollars or euros.
-        </Notice>
-      </Card>
-      <Card className="k-stack">
-        <h2 className="k-card-title">Your answer</h2>
+        <p className="k-small k-muted">
+          Accepting confirms which account receives the money. It does not prove who you are, and
+          Keo does not move real money or pay out naira, pounds, dollars or euros.
+        </p>
         <Checkbox
           label={`I am ${name || 'the recipient'} and I agree to receive the money collected for this.`}
           checked={agree}
@@ -336,7 +318,7 @@ function Review({ draft, name, who, act, notice }: P) {
           >
             Accept and receive
           </Button>
-          <Button variant="outline" onClick={() => setAskDecline(true)}>
+          <Button variant="secondary" onClick={() => setAskDecline(true)}>
             Decline
           </Button>
         </div>
@@ -354,7 +336,7 @@ function Review({ draft, name, who, act, notice }: P) {
                 >
                   Decline
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => setAskDecline(false)}>
+                <Button variant="secondary" size="sm" onClick={() => setAskDecline(false)}>
                   Keep reading
                 </Button>
               </div>
@@ -385,7 +367,7 @@ function Declined({ draft, who }: P) {
 function Confirming({ draft, act }: P) {
   return (
     <Shell>
-      <Head draft={draft} status={<StatusBadge tone="warning">Confirming</StatusBadge>} />
+      <Head draft={draft} status={<StatusBadge tone="info">Confirming</StatusBadge>} />
       <Card className="k-stack">
         <h2 className="k-card-title">Confirming your acceptance</h2>
         <p>
@@ -401,7 +383,7 @@ function Confirming({ draft, act }: P) {
             Simulate the network confirming
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             icon={Clock}
             onClick={() => act(['acceptance_failed'], () => ({ acceptedAt: undefined }))}
           >
@@ -439,12 +421,15 @@ function Accepted({ draft, act, notice }: P) {
           {notice}
         </Notice>
       )}
-      <Card className="k-stack k-success">
+      <Card className="k-stack">
         <h2 className="k-card-title">You accepted. You are the recipient.</h2>
         <p className="k-small k-muted">
           You have already used this invitation. It cannot be used again.
         </p>
         <CheckCode draft={draft} />
+        <LinkButton variant="secondary" href={`/collections/${draft.id}`}>
+          Continue as {ORGANIZER}
+        </LinkButton>
         <div className="k-stack k-small">
           <strong>What happens next</strong>
           <ol className="k-ol">
@@ -462,20 +447,20 @@ function Accepted({ draft, act, notice }: P) {
       <Card className="k-stack">
         <h2 className="k-card-title">Changed your mind?</h2>
         <p className="k-small">
-          You can take back your approval until the collection opens. After that the recipient
+          You can take back your acceptance until the collection opens. After that the recipient
           cannot change.
         </p>
         {!ask ? (
           <div>
-            <Button variant="outline" onClick={() => setAsk(true)}>
-              Take back my approval
+            <Button variant="secondary" onClick={() => setAsk(true)}>
+              Take back my acceptance
             </Button>
           </div>
         ) : (
           <Notice
             tone="warning"
             live
-            title="Take back your approval?"
+            title="Take back your acceptance?"
             action={
               <div className="k-row">
                 <Button
@@ -485,16 +470,16 @@ function Accepted({ draft, act, notice }: P) {
                     act(['submit_revocation'], () => ({ revokedAt: new Date().toISOString() }))
                   }
                 >
-                  Take back approval
+                  Take it back
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => setAsk(false)}>
+                <Button variant="secondary" size="sm" onClick={() => setAsk(false)}>
                   Keep it
                 </Button>
               </div>
             }
           >
-            Your approval stays valid until this is confirmed. If {ORGANIZER} opens the collection
-            first, it opens with you as the recipient.
+            Your acceptance still counts until this is confirmed. If {ORGANIZER} opens the
+            collection first, it opens with you as the recipient.
           </Notice>
         )}
       </Card>
@@ -505,11 +490,11 @@ function Accepted({ draft, act, notice }: P) {
 function Revoking({ draft, act }: P) {
   return (
     <Shell>
-      <Head draft={draft} status={<StatusBadge tone="warning">Taking back</StatusBadge>} />
+      <Head draft={draft} status={<StatusBadge tone="info">Taking back</StatusBadge>} />
       <Card className="k-stack">
-        <h2 className="k-card-title">Taking back your approval</h2>
+        <h2 className="k-card-title">Taking back your acceptance</h2>
         <p>
-          Your approval stays valid until this is confirmed. If the collection opens in the
+          Your acceptance still counts until this is confirmed. If the collection opens in the
           meantime, it opens with you as the recipient.
         </p>
         <DemoControls>
@@ -520,7 +505,7 @@ function Revoking({ draft, act }: P) {
           >
             Simulate the network confirming
           </Button>
-          <Button variant="outline" onClick={() => act(['revocation_failed'])}>
+          <Button variant="secondary" onClick={() => act(['revocation_failed'])}>
             Simulate it not going through
           </Button>
         </DemoControls>
@@ -547,7 +532,7 @@ function Done({
         {text}
       </Notice>
       <div>
-        <LinkButton href="/" variant="outline">
+        <LinkButton href="/" variant="secondary">
           Back to Keo
         </LinkButton>
       </div>
@@ -559,12 +544,21 @@ function Done({
 function Overview({ draft }: { draft: Draft }) {
   const ctx = ctxForDraft(draft);
   const data = useParticipation();
+  usePracticeDeadline(ctx?.deadlineMs);
   if (!ctx || data === undefined) return <LoadingCard label="Opening the collection" />;
   const part = partOf(data, ctx.code);
+  const closed = practiceClosed(ctx, part, Date.now());
   const sent = part.payouts?.length ?? 0;
   return (
     <Shell>
-      <Head draft={draft} status={<StatusBadge tone="success">Open</StatusBadge>} />
+      <Head
+        draft={draft}
+        status={
+          <StatusBadge tone={closed ? 'neutral' : 'success'}>
+            {closed ? 'Closed' : 'Open'}
+          </StatusBadge>
+        }
+      />
       <PracticeMoney ctx={ctx} part={part} as="recipient" />
       <Card className="k-stack">
         <h2 className="k-card-title">Who can send it</h2>
@@ -594,9 +588,10 @@ function Overview({ draft }: { draft: Draft }) {
           Demonstration receipts. No Stellar transaction exists, so there is no transaction hash.
         </p>
       </Card>
-      <p className="k-small k-muted">
-        <ShieldCheck aria-hidden size={14} style={{ verticalAlign: '-2px' }} />{' '}
-        <Link href="/how-it-works">How Keo protects the recipient</Link>
+      <p className="k-small">
+        <Link href="/how-it-works" className="k-tap">
+          How Keo protects the recipient
+        </Link>
       </p>
     </Shell>
   );

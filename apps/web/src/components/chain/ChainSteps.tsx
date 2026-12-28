@@ -153,9 +153,9 @@ export function WalletPanel() {
       />
     ) : (
       <div className="k-stack">
-        <Notice tone="neutral" title="Not available on this server">
-          This Keo server is not connected to the Stellar test network (its sponsor is not set up),
-          so wallets cannot be created here. Nothing has been sent or signed.
+        <Notice tone="neutral" title="Wallets are not available here">
+          This copy of Keo is not connected to the Stellar test network. Nothing has been sent or
+          signed.
         </Notice>
         <WalletUses />
       </div>
@@ -187,7 +187,7 @@ export function WalletPanel() {
             money only.
           </p>
           {(w.status === 'deploying' || w.status === 'uncertain') && (
-            <Notice tone="warning" title="Waiting for the test network">
+            <Notice tone="info" title="Waiting for the test network">
               Your wallet was sent to the network and is not confirmed yet. Keo will not create a
               second one. Check again in a minute.
             </Notice>
@@ -249,8 +249,8 @@ export function WalletPanel() {
           <h3 className="k-card-title">Test USDC</h3>
           {data.grant.status === 'confirmed' ? (
             <p>
-              Starter funds: {settle(BigInt(data.grant.amountBase))}, a one-time gift from Keo. It
-              is test money and did not come from a collection.{' '}
+              Keo gave you {settle(BigInt(data.grant.amountBase))} once to start with. It is test
+              money and did not come from a collection.{' '}
               {data.grant.txHash && <TxLink hash={data.grant.txHash} />}
             </p>
           ) : data.grant.status === 'none' || data.grant.status === 'failed' ? (
@@ -273,7 +273,7 @@ export function WalletPanel() {
               </div>
             </>
           ) : (
-            <Notice tone="warning">
+            <Notice tone="info">
               Your test USDC is on its way and not confirmed yet.
               <Button
                 size="sm"
@@ -327,12 +327,12 @@ const OP_COPY = {
   'factory.accept': {
     title: 'Accept as recipient',
     lead: 'You agree to be the only account this collection can pay out to, on these terms.',
-    button: 'Approve with passkey',
+    button: 'Accept with passkey',
   },
   'factory.revoke': {
-    title: 'Withdraw your acceptance',
-    lead: 'The collection cannot be opened with this acceptance once the network confirms it.',
-    button: 'Withdraw with passkey',
+    title: 'Take back your acceptance',
+    lead: 'Once the network confirms it, the collection can no longer be opened with this acceptance.',
+    button: 'Take back with passkey',
   },
   'factory.create': {
     title: 'Open the collection',
@@ -364,7 +364,7 @@ function TermsReview({ p, names }: { p: Prepared; names: ReviewNames }) {
             detail: <ReviewWallet name={names.organizer} address={t.organizer} />,
           },
           {
-            term: 'This approval can be used until',
+            term: 'Acceptance valid until',
             detail: formatDay(p.expiresAtUnix * 1000),
           },
         ]}
@@ -397,7 +397,7 @@ function ApprovalButton({
   collectionId: string;
   operation: 'accept' | 'revoke' | 'create';
   label: string;
-  variant?: 'primary' | 'secondary' | 'outline' | 'destructive';
+  variant?: 'primary' | 'secondary' | 'destructive';
   onDone: () => void;
   /** After refusal or a lost response, refresh the steps but keep the explanation on screen. */
   onRefresh: () => void;
@@ -545,7 +545,7 @@ interface Progress {
 
 const OP_NAME: Record<string, string> = {
   'factory.accept': 'Acceptance',
-  'factory.revoke': 'Withdrawal',
+  'factory.revoke': 'Acceptance taken back',
   'factory.create': 'Opening',
 };
 const REQ_STATUS: Record<
@@ -642,7 +642,7 @@ export function CollectionSteps({
   if (!p.configured)
     return (
       <Notice tone="neutral" title="What happens next">
-        This Keo server is not connected to the Stellar test network, so the recipient cannot be
+        This copy of Keo is not connected to the Stellar test network, so the recipient cannot be
         invited and the collection cannot be opened here. Nothing has been sent or signed.
       </Notice>
     );
@@ -697,7 +697,7 @@ export function CollectionSteps({
       )}
 
       {pending && (
-        <Notice tone="warning" title="Waiting for the test network">
+        <Notice tone="info" title="Waiting for the test network">
           Confirmation is pending. Keo will check the original transaction.{' '}
           <Button
             size="sm"
@@ -819,8 +819,8 @@ export function CollectionSteps({
       {self && s === 'approval_expired' && (
         <Notice tone="warning">
           {p.deadlinePassed
-            ? 'The deadline has passed. This collection cannot be opened.'
-            : 'Your approval expired. Accept the same terms again, then open the collection with a second approval.'}
+            ? 'The closing date has passed, so this collection can no longer open.'
+            : 'Your acceptance ran out. Accept the same terms again, then open the collection.'}
         </Notice>
       )}
       {roles.recipient && !self && s === 'invitation_pending' && p.deadlinePassed && (
@@ -865,7 +865,7 @@ export function CollectionSteps({
 
       {self && s === 'revoked' && (
         <p>
-          You took back your approval, so this collection cannot open. Duplicate it to change the
+          You took back your acceptance, so this collection cannot open. Duplicate it to change the
           details or the recipient, or cancel it.
         </p>
       )}
@@ -906,8 +906,8 @@ export function CollectionSteps({
             names={names}
             collectionId={collectionId}
             operation="revoke"
-            label="Withdraw my acceptance"
-            variant="outline"
+            label="Take back my acceptance"
+            variant="secondary"
             onDone={refreshAll}
             onRefresh={() => void load()}
           />
@@ -976,15 +976,15 @@ export function CollectionSteps({
               {self && (
                 <>
                   <p className="k-small k-muted">
-                    Changed your mind? Take back your approval first. Then you can cancel this
+                    Changed your mind? Take back your acceptance first. Then you can cancel this
                     collection or copy it into a new draft.
                   </p>
                   <ApprovalButton
                     names={names}
                     collectionId={collectionId}
                     operation="revoke"
-                    label="Take back my approval"
-                    variant="outline"
+                    label="Take back my acceptance"
+                    variant="secondary"
                     onDone={refreshAll}
                     onRefresh={() => void load()}
                   />
@@ -996,7 +996,7 @@ export function CollectionSteps({
       )}
 
       {p.requests && p.requests.length > 0 && (
-        <Disclosure summary="Approvals on the network">
+        <Disclosure summary="Steps on the network">
           <SummaryList
             items={p.requests.map((r, i) => ({
               term: `${OP_NAME[r.operation] ?? r.operation} ${i + 1}`,
@@ -1178,7 +1178,7 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
           ? 'It has expired. Ask the organizer for a new one.'
           : v.status === 'declined'
             ? 'It was declined.'
-            : 'It was already used or withdrawn. Ask the organizer if you expected it.'}
+            : 'It was already used or cancelled. Ask the organizer if you expected it.'}
       </InvitationState>
     );
   const t = v.terms!;
@@ -1225,7 +1225,7 @@ export function RecipientInvitation({ signedIn }: { signedIn: boolean }) {
         ]}
       />
       <p className="k-muted">
-        Joining does not accept anything yet. You will review the exact terms and approve with your
+        Joining does not accept anything yet. You will review the exact terms and accept with your
         passkey as a separate step. The name shown is what the organizer chose; Keo does not verify
         real-world identity.
       </p>

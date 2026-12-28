@@ -92,7 +92,7 @@ export function ShareProgress({
                   <span className="k-btn__label">Open WhatsApp</span>
                 </a>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   icon={result?.ok ? Check : Copy}
                   onClick={async () => {
                     const ok = await writeClipboard(progress.text);

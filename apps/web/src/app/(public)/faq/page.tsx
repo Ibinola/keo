@@ -16,7 +16,6 @@ export default function FaqPage() {
     <div className="k-mk-page">
       <section className="k-mk-hero" aria-labelledby="faq-title">
         <div className="k-container k-container--default">
-          <p className="k-mk-eyebrow">Questions</p>
           <h1 id="faq-title">Frequently asked questions</h1>
           <p>
             Everyday answers first, with more detail where it helps. Something missing? The{' '}

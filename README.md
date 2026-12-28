@@ -21,11 +21,11 @@ npm run demo
 
 The command builds the app, starts it on your computer only and opens the **Start** page (it prints the address, normally <http://localhost:3000/start>). After `npm ci` it works without internet. It ignores any keys or `.env` files on your machine, creates a new database for each run and deletes only that one when you press Ctrl+C. To choose a port: `npm run demo -- --port 4567`.
 
-| On the Start page                         | What you get                                                                                                                                                                                    |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Run your own collection**               | Hands-on and **simulated**. Create and customise a collection, accept as the recipient, pay in as a contributor, watch the balance and send the payout. Switch person or start over at any time |
-| **Explore verified Testnet transactions** | Eight transactions **recorded** on Stellar Testnet in earlier tests, each linked to a public explorer                                                                                           |
-| **About this demo**                       | What is real, what is simulated and what is not built                                                                                                                                           |
+| On the Start page                 | What you get                                                                                                                                                                                                                          |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Start the birthday collection** | Hands-on and **simulated**. A filled-in collection you can change: accept as the recipient, pay in as a contributor, watch the balance and send the payout. Switch person or start over at any time, or start from a blank collection |
+| **Explore the transactions**      | Eight transactions **recorded** on Stellar Testnet in earlier tests, each linked to a public explorer                                                                                                                                 |
+| **About this demo**               | What is real, what is simulated and what is not built                                                                                                                                                                                 |
 
 Optional checks that read the live test network (internet needed; no keys, nothing is sent):
 
@@ -38,18 +38,18 @@ npm run verify:replay       # the eight recorded transactions
 
 Everything in the app carries one of these labels. Simulated steps never show a transaction hash, and the recorded transactions were not made by your practice run.
 
-| Part                                      | Label                   | Detail                                                                                                                                                                              |
-| ----------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Practice runs and example collections     | Simulated               | You play every person and the payments are made up. Kept in your browser. No transaction exists, so no hash is shown.                                                               |
-| Naira, pound, dollar and euro figures     | Simulated               | Estimates. Practice runs use fixed example rates. A collection in an account uses a dated daily rate from ExchangeRate-API, which npm run demo turns off. Keo moves test USDC only. |
-| Passkey accounts and saved drafts         | Works in this demo      | Working code. An account you create is stored in this copy’s own database.                                                                                                          |
-| Factory and collection contracts          | Live on Testnet         | Deployed on Stellar Testnet. Read their current state with npm run verify:deployment.                                                                                               |
-| Acceptance, opening, payment and payout   | Recorded on Testnet     | Run with passkey wallets in earlier local builds. Check all eight again with npm run verify:replay. Your practice run does not create them.                                         |
-| A whole collection on the hosted beta     | Recorded on Testnet     | Accepted, opened, paid by two members and paid out twice on 22 December. The six transactions are in the README. The beta needs an invitation.                                      |
-| Matching a payment to a member            | Recorded on Testnet     | The member number is in the recorded transfer events. npm run demo turns off the indexer that reads them.                                                                           |
-| WhatsApp progress summary                 | Built, not in this demo | On the page of an open collection, for its organizer. Keo prepares the text; you send it yourself. npm run demo cannot open a real collection, so it does not appear there.         |
-| Bank transfers, naira payouts and Mainnet | Not built               | Not built. Everything uses test money with no value.                                                                                                                                |
-| Recovering a lost passkey                 | Not built               | Not built. Losing the passkey means losing that test account.                                                                                                                       |
+| Part                                      | Label                   | Detail                                                                                                                                                                                |
+| ----------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Practice runs and example collections     | Simulated               | You play every person and the payments are made up. Kept in your browser. No transaction exists, so no hash is shown.                                                                 |
+| Naira, pound, dollar and euro figures     | Simulated               | Estimates. Practice runs use fixed example rates. A collection in an account uses a dated daily rate from ExchangeRate-API, which is off in the local demo. Keo moves test USDC only. |
+| Passkey accounts and saved drafts         | Works in this demo      | Working code. An account you create is stored in this copy’s own database.                                                                                                            |
+| Factory and collection contracts          | Live on Testnet         | Deployed on Stellar Testnet. The repository has a command that reads their current state.                                                                                             |
+| Acceptance, opening, payment and payout   | Recorded on Testnet     | Run with passkey wallets in earlier local builds. The repository has a command that checks all eight again. Your practice run does not create them.                                   |
+| A whole collection on the hosted beta     | Recorded on Testnet     | Accepted, opened, paid by two members and paid out twice on 22 December. The six transactions are in the README. The beta needs an invitation.                                        |
+| Matching a payment to a member            | Recorded on Testnet     | The member number is in the recorded transfer events. The part of Keo that reads them is off in the local demo.                                                                       |
+| WhatsApp progress summary                 | Built, not in this demo | On the page of an open collection, for its organizer. Keo prepares the text; you send it yourself. The local demo cannot open a real collection, so it does not appear there.         |
+| Bank transfers, naira payouts and Mainnet | Not built               | Not built. Everything uses test money with no value.                                                                                                                                  |
+| Recovering a lost passkey                 | Not built               | Not built. Losing the passkey means losing that test account.                                                                                                                         |
 
 **Known limitations**
 

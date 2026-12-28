@@ -10,6 +10,7 @@ export * from './receiving';
 export * from './transactions';
 export * from './grants';
 export * from './access';
+export * from './contributors';
 export * from './summary';
 export * from './env';
 export * from './fixtures';

@@ -3,8 +3,8 @@
 // Local-currency estimate with its exact settlement amount and an accessible explanation:
 //
 //   ₦54,000
-//   Estimated value
-//   33.75 test USDC · What does this mean?
+//   Estimated value of 33.75 test USDC
+//   What does this mean?
 //
 // The figure strings come from @keo/shared via lib/present; nothing is calculated here.
 import { useId, useState } from 'react';
@@ -18,6 +18,8 @@ export function EstimatedAmount({
   currency,
   size = 'lg',
   caption,
+  exactLabel = 'Estimated value of',
+  explain = true,
 }: {
   /** Display-currency estimate, e.g. "₦54,000". */
   estimate: string;
@@ -27,6 +29,10 @@ export function EstimatedAmount({
   size?: 'md' | 'lg' | 'xl';
   /** What the amount is, e.g. "Collected so far". */
   caption?: string;
+  /** Said before the exact amount. Say what is paid when someone is about to confirm it. */
+  exactLabel?: string;
+  /** False where the same page already offers the explanation. The exact amount always shows. */
+  explain?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -38,26 +44,28 @@ export function EstimatedAmount({
         <span className="k-sr-only">About </span>
         {estimate}
       </span>
-      <span className="k-estimate__label">Estimated value</span>
       <span className="k-estimate__exact">
-        <span className="k-num">{settlement}</span>
-        <span aria-hidden> · </span>
-        <button
-          type="button"
-          className="k-estimate__why"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => setOpen((o) => !o)}
-        >
-          What does this mean?
-          <ChevronDown aria-hidden size={14} />
-        </button>
+        {exactLabel} <strong className="k-num">{settlement}</strong>
       </span>
-      <div id={id} className="k-estimate__panel" hidden={!open}>
-        <p>{text.digitalDollars}</p>
-        <p>{text.rate}</p>
-        <p>{text.testnet}</p>
-      </div>
+      {explain && (
+        <>
+          <button
+            type="button"
+            className="k-estimate__why"
+            aria-expanded={open}
+            aria-controls={id}
+            onClick={() => setOpen((o) => !o)}
+          >
+            What does this mean?
+            <ChevronDown aria-hidden size={14} />
+          </button>
+          <div id={id} className="k-estimate__panel" hidden={!open}>
+            <p>{text.digitalDollars}</p>
+            <p>{text.rate}</p>
+            <p>{text.testnet}</p>
+          </div>
+        </>
+      )}
     </div>
   );
 }

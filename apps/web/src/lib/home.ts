@@ -1,7 +1,7 @@
 // View model for the public homepage and How it works. Built on the server from the synthetic
 // wedding fixture (weddingDemo) and the shared status rules; plain strings so it can be passed to
 // client components. Nothing here is a real collection or payment.
-import type { CollectionType, DisplayCurrency } from '@keo/shared';
+import type { CollectionType, ContributorFacts, DisplayCurrency } from '@keo/shared';
 import { weddingDemo, type Estimates } from './demo';
 import { memberStatusView, type Tone } from './present';
 
@@ -16,10 +16,7 @@ export interface HomeData {
   meeting: number;
   contributors: number;
   payments: number;
-  ruleCompletionBps: number;
-  ruleCompletion: string;
-  participationBps: number;
-  participation: string;
+  facts: ContributorFacts;
   closes: string;
   recent: { id: string; name: string; amount: string; estimates: Estimates }[];
   /** The group-chat people and anyone still outstanding, as the organizer would see them. */
@@ -67,10 +64,7 @@ export function homeData(currency: DisplayCurrency = 'NGN'): HomeData {
     meeting: d.meeting,
     contributors: d.contributors,
     payments: d.payments,
-    ruleCompletionBps: d.ruleCompletionBps,
-    ruleCompletion: d.ruleCompletion,
-    participationBps: d.participationBps,
-    participation: d.participation,
+    facts: d.facts,
     closes: d.closes,
     recent: d.recent.map(({ id, name, amount, estimates }) => ({ id, name, amount, estimates })),
     tracked,
