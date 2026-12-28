@@ -1,3 +1,4 @@
+import { clothFor } from '@keo/shared';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyInput, validateAll, type Draft, type DraftInput } from '../src/lib/draft';
@@ -60,6 +61,30 @@ const paidBy = (ctx: ReturnType<typeof open>, n: number) => {
   for (let i = 0; i < n; i++) part = friendPays(ctx, part, `f${i}`, iso);
   return part;
 };
+
+test('practice strips count confirmed members once, ignoring pending and unmatched money', () => {
+  const ctx = open();
+  const part = paidBy(ctx, 2);
+  const [first, second] = part.attempts;
+  assert.ok(first && second);
+  const acc = accountingFor(ctx, {
+    ...part,
+    attempts: [
+      first,
+      { ...first, id: 'repeat', key: 'repeat', base: '50000000' },
+      { ...second, status: 'pending' },
+      { ...second, id: 'unknown', key: 'unknown', memberNumber: '999' },
+    ],
+  });
+  const cloth = clothFor({
+    people: acc.contributorCount,
+    closed: false,
+    sent: acc.releasedBase > 0n,
+    own: false,
+  });
+  assert.equal(cloth.form, 'loom');
+  assert.equal(cloth.visible, 1);
+});
 
 test('the filled-in example is valid as it stands', () => {
   const input = { ...exampleInput('Africa/Lagos', NOW), acknowledged: true };

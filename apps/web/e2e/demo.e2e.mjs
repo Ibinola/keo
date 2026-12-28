@@ -133,6 +133,9 @@ async function journey(demo) {
       assert.equal(await button(/^Share (invitation|collection)$/).count(), 0);
       await page.getByText(label, { exact: true }).click();
     };
+    const cloth = page.locator('.k-loom');
+    const strips = cloth.locator('[data-pattern]');
+    let folded;
     const be = async (who) => {
       await guide
         .getByRole('navigation', { name: 'Switch person' })
@@ -245,6 +248,8 @@ async function journey(demo) {
     await step('a contributor joins and pays, and the balance rises', async () => {
       await page.getByRole('link', { name: 'Try contributing' }).click();
       await page.waitForURL(/\/c\/new-/);
+      await page.getByRole('link', { name: 'Contribute', exact: true }).waitFor();
+      assert.equal(await cloth.count(), 0);
       await page.getByRole('link', { name: 'Contribute', exact: true }).click();
       await page.waitForURL(/\/pay/);
       await page.getByLabel(/name/i).fill('Kemi');
@@ -257,6 +262,8 @@ async function journey(demo) {
       const receipt = page.getByRole('link', { name: /receipt/i }).first();
       await receipt.waitFor();
       await button('Contribute again').waitFor();
+      assert.equal(await strips.count(), 1);
+      assert.equal(await strips.first().getAttribute('data-pattern'), 'own');
       assert.deepEqual(await shot('paid'), ['Switch to Dorcas Organizer']);
       const payoutLink = page.getByRole('link', { name: 'Continue as Dorcas to pay out' });
       assert.equal(
@@ -281,6 +288,12 @@ async function journey(demo) {
       await contributed(2);
       await button('Let Amina pay').click();
       await contributed(3);
+      assert.equal(await strips.count(), 3);
+      const heights = await strips.evaluateAll((rows) =>
+        rows.map((row) => row.getBoundingClientRect().height),
+      );
+      assert.ok(Math.min(...heights) > 0 && Math.max(...heights) - Math.min(...heights) < 1);
+      assert.equal(await cloth.locator('[data-pattern=own]').count(), 0);
       await shot('balance');
       // The organizer's own payment page keeps the guide too, so nobody loses the way back.
       await page.getByRole('link', { name: 'Make my contribution' }).click();
@@ -303,6 +316,8 @@ async function journey(demo) {
       ])
         assert.equal(await guide.getByRole('link', { name }).getAttribute('href'), to);
       await shot('paid-out');
+      await cloth.locator('.k-loom-gift').waitFor();
+      folded = await cloth.innerHTML();
     });
 
     await step('late money: a contributor can send it, still only to the recipient', async () => {
@@ -311,6 +326,7 @@ async function journey(demo) {
       await be('Contributor');
       await button(/^Send ₦.* to Amaka$/).waitFor();
       await shot('late-money');
+      assert.equal(await cloth.innerHTML(), folded);
       await button(/^Send ₦.* to Amaka$/).click();
       await button('Send now').click();
       await page.getByText('Sent by a contributor').waitFor();
@@ -318,6 +334,7 @@ async function journey(demo) {
       await page.getByText('2 (simulated)').waitFor();
       assert.equal(await page.locator('h1 + .k-badge').innerText(), 'Open');
       await shot('recipient-paid');
+      assert.equal(await cloth.innerHTML(), folded);
     });
 
     await step('no simulated screen shows a transaction hash or explorer link', async () => {

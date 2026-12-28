@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Many strips, one cloth
+
+The local practice balance and confirmed contribution show a static cloth. Each contributor adds one equal strip. After 28, earlier strips roll onto the beam. Only the confirmation highlights the viewer’s strip. A positive payout replaces the weave with a fixed gift for everyone, including after late transfers. No public or Testnet screens use the picture.
+
 ## Collection badges after payout and closing
 
 Based on staging after #15. Collection badges follow the [lifecycle rules](lifecycle.md) when money arrives after a payout. The practice recipient sees the same closing date and simulated cutoff as the organizer. Regression coverage includes open and archived collections, repeat payouts, and the recipient before and after closing.

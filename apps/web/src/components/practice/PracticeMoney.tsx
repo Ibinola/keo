@@ -20,6 +20,7 @@ import { Button } from '../ui/Button';
 import { DemoControls } from '../ui/DemoControls';
 import { Card, Notice, SummaryList } from '../ui/Display';
 import { EstimatedAmount } from '../ui/Money';
+import { Loom } from './Loom';
 
 const BY: Record<Player, (ctx: Ctx) => string> = {
   organizer: (ctx) => ctx.organizer,
@@ -118,6 +119,14 @@ export function PracticeMoney({ ctx, part, as }: { ctx: Ctx; part: Part; as: Pla
           { term: 'Contributors expected', detail: String(ctx.terms.expectedMembers) },
         ]}
       />
+      {ctx.kind === 'local' && (
+        <Loom
+          people={acc.contributorCount}
+          closed={closed}
+          sent={acc.releasedBase > 0n}
+          own={false}
+        />
+      )}
       {payouts.length > 0 && (
         <div className="k-stack k-tight">
           <h3 className="k-card-title">Payouts</h3>
