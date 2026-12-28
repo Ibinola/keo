@@ -243,6 +243,16 @@ await withCleanup(async (own) => {
             found.layout.push(`${at} at ${width}: ${p}`);
         }
         for (const p of await page.evaluate(contrast)) found.contrast.push(`${at}: ${p}`);
+        if (path === '/') {
+          const fonts = await page.evaluate(() =>
+            window.performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname),
+          );
+          assert.ok(fonts.includes('/fonts/inter-naira-wght-normal.woff2'), 'Missing naira subset');
+          assert.ok(
+            !fonts.includes('/fonts/inter-latin-ext-wght-normal.woff2'),
+            'Unexpected extended font',
+          );
+        }
         // Text at 200%, on a 1280 px window: nothing may need sideways scrolling.
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.addStyleTag({ content: 'html{font-size:200% !important}' }).catch(() => null);
@@ -251,6 +261,44 @@ await withCleanup(async (own) => {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         if (wide > 0) found.zoom.push(`${at}: ${wide}px`);
+        if (['/', '/demo', '/how-it-works', '/collections'].includes(path)) {
+          for (const width of [320, 390]) {
+            await page.setViewportSize({ width, height: 812 });
+            const issues = await page.evaluate((tabs) => {
+              const errors = [];
+              const root = document.documentElement;
+              if (root.scrollWidth > root.clientWidth) {
+                const offenders = [...document.querySelectorAll('body *')].filter(
+                  (el) => el.getBoundingClientRect().right > root.clientWidth + 0.5,
+                );
+                errors.push(
+                  `overflow by ${root.scrollWidth - root.clientWidth}px: ${offenders
+                    .slice(-8)
+                    .map((el) => el.getAttribute('class') || el.tagName)
+                    .join(', ')}`,
+                );
+              }
+              if (tabs) {
+                const labels = [...document.querySelectorAll('.k-shell__tab-label')];
+                if (labels.length !== 5) errors.push('missing navigation');
+                for (const label of labels) {
+                  const tab = label.closest('a').getBoundingClientRect();
+                  const box = label.getBoundingClientRect();
+                  if (
+                    !box.width ||
+                    label.scrollWidth > label.clientWidth ||
+                    box.left < tab.left - 0.5 ||
+                    box.right > tab.right + 0.5 ||
+                    box.bottom > tab.bottom
+                  )
+                    errors.push(label.textContent);
+                }
+              }
+              return errors;
+            }, path === '/collections');
+            for (const issue of issues) found.zoom.push(`${at} at ${width}: ${issue}`);
+          }
+        }
       } catch (e) {
         found.layout.push(`${at}: ${String(e.message).split('\n')[0]}`);
       } finally {
@@ -853,7 +901,6 @@ await withCleanup(async (own) => {
   );
 
   // ---- Payment panel. The answers below are scripted; the server is never asked to move money.
-  const panel = `**/api/collections/${c.fixed.id}/contributions`;
 
   /** The member's page with a passkey and a scripted API. `script.approve` decides each approval. */
   const paymentPage = async (script) => {
@@ -920,6 +967,7 @@ await withCleanup(async (own) => {
       creditedAt: null,
       secondsToCredit: null,
     });
+    const panel = `**/api/collections/${script.id ?? c.fixed.id}/contributions`;
     await page.route(panel, async (route) => {
       const request = route.request();
       if (request.method() === 'GET') {
@@ -963,6 +1011,31 @@ await withCleanup(async (own) => {
     });
     return { context, page, log, cdp, authenticatorId, state };
   };
+  await step('Enter prepares one valid payment and never approves it', async () => {
+    const p = await paymentPage({ id: c.minimum.id, walletReady: true });
+    const { page, log } = p;
+    await page.goto(`/c/${c.minimum.code}`);
+    const field = page.getByLabel('Amount (test USDC)');
+    await field.fill('0.01');
+    await field.press('Enter');
+    assert.equal(
+      log.some((b) => b.action === 'prepare'),
+      false,
+    );
+    await field.fill('3.125');
+    await field.press('Enter');
+    const heading = page.getByRole('heading', { name: 'Check before you approve' });
+    await heading.waitFor();
+    await page.keyboard.press('Enter');
+    assert.ok(await heading.isVisible());
+    assert.equal(log.filter((b) => b.action === 'prepare').length, 1);
+    assert.equal(
+      log.some((b) => b.action === 'approve'),
+      false,
+    );
+    await p.context.close();
+  });
+
   const reviewAndApprove = async (page) => {
     await page.getByRole('button', { name: 'Review payment' }).click();
     await page.getByRole('heading', { name: 'Check before you approve' }).waitFor();

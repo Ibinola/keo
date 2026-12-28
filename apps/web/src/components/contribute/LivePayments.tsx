@@ -583,6 +583,8 @@ export function LivePayments({
       amountProblem = `The largest amount is ${usdc(v.bounds.maxBase)}.`;
   }
 
+  const reviewDisabled =
+    busy !== null || (type !== 'fixed' && (parsed === null || amountProblem !== null));
   const review = async () => {
     const value = type === 'fixed' && v.bounds ? v.bounds.minBase : parsed?.toString();
     if (!value) return;
@@ -851,7 +853,13 @@ export function LivePayments({
             !openReview &&
             !pending &&
             !paymentUnsure && (
-              <div className="k-stack">
+              <form
+                className="k-stack"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!reviewDisabled) void review();
+                }}
+              >
                 {type !== 'fixed' && (
                   <TextField
                     label="Amount (test USDC)"
@@ -868,13 +876,10 @@ export function LivePayments({
                 <Button
                   block
                   className={type === 'fixed' ? 'k-quick-pay' : undefined}
-                  onClick={review}
+                  type="submit"
                   loading={busy === 'review'}
                   loadingLabel="Preparing"
-                  disabled={
-                    blocked('review') ||
-                    (type !== 'fixed' && (parsed === null || amountProblem !== null))
-                  }
+                  disabled={reviewDisabled}
                 >
                   Review payment
                   {type === 'fixed' && v.bounds ? (
@@ -885,7 +890,7 @@ export function LivePayments({
                   You see every detail before your passkey approves anything. This is test money
                   with no real value.
                 </p>
-              </div>
+              </form>
             )}
           {!v.open && !paused && !closed && v.bounds?.allowed !== false && (
             <p className="k-small k-muted">You can contribute once Keo confirms the balance.</p>
