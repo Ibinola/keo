@@ -316,6 +316,7 @@ async function journey(demo) {
       await page.getByText('Sent by a contributor').waitFor();
       await be('Amaka');
       await page.getByText('2 (simulated)').waitFor();
+      assert.equal(await page.locator('h1 + .k-badge').innerText(), 'Open');
       await shot('recipient-paid');
     });
 
@@ -366,6 +367,11 @@ async function journey(demo) {
         await page.goto(organizer);
         await late.click();
         await button(/^Send ₦.* to Amaka$/).waitFor();
+        await be('Amaka');
+        await guide.getByText('You are Amaka, the recipient.').waitFor();
+        assert.equal(await page.locator('h1 + .k-badge').innerText(), 'Closed');
+        await button(/^Send ₦.* to you$/).waitFor();
+        await be('Dorcas');
       },
     );
 

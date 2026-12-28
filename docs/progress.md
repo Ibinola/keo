@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Collection badges after payout and closing
+
+Based on staging after #15. Collection badges follow the [lifecycle rules](lifecycle.md) when money arrives after a payout. The practice recipient sees the same closing date and simulated cutoff as the organizer. Regression coverage includes open and archived collections, repeat payouts, and the recipient before and after closing.
+
 ## Keyboard, repeat contributions and mobile text
 
 Based on staging after #13. Enter in the Testnet amount field requests review only. Explicit repeat contributions discard a confirmed practice result for the same member, preserving receipts and open attempts. The naira glyph uses a small Inter subset (rebuild from the fonts directory with `python3 -m fontTools.subset inter-latin-ext-wght-normal.woff2 --unicodes=U+20A6 --flavor=woff2 --output-file=inter-naira-wght-normal.woff2`). Browser checks cover keyboard review, the receipt-to-repeat path, font requests and mobile layouts at double text size.

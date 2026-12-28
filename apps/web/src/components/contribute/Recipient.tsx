@@ -23,8 +23,8 @@ import {
   type Draft,
 } from '../../lib/draft';
 import { getDraft, saveDraft, useDraft } from '../../lib/draft-store';
-import { ctxForDraft, estimateText, partOf } from '../../lib/participation';
-import { useParticipation } from '../../lib/participation-store';
+import { ctxForDraft, estimateText, partOf, practiceClosed } from '../../lib/participation';
+import { useParticipation, usePracticeDeadline } from '../../lib/participation-store';
 import { RELEASE_UNLOCK_NOTE, releaseRule, TYPE_COPY } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
 import { Checkbox } from '../ui/Field';
@@ -544,12 +544,21 @@ function Done({
 function Overview({ draft }: { draft: Draft }) {
   const ctx = ctxForDraft(draft);
   const data = useParticipation();
+  usePracticeDeadline(ctx?.deadlineMs);
   if (!ctx || data === undefined) return <LoadingCard label="Opening the collection" />;
   const part = partOf(data, ctx.code);
+  const closed = practiceClosed(ctx, part, Date.now());
   const sent = part.payouts?.length ?? 0;
   return (
     <Shell>
-      <Head draft={draft} status={<StatusBadge tone="success">Open</StatusBadge>} />
+      <Head
+        draft={draft}
+        status={
+          <StatusBadge tone={closed ? 'neutral' : 'success'}>
+            {closed ? 'Closed' : 'Open'}
+          </StatusBadge>
+        }
+      />
       <PracticeMoney ctx={ctx} part={part} as="recipient" />
       <Card className="k-stack">
         <h2 className="k-card-title">Who can send it</h2>

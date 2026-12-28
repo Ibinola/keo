@@ -411,8 +411,10 @@ await withCleanup(async (own) => {
       const context = await open(who);
       const page = await context.newPage();
       await settle(page, '/collections');
-      const card = page.getByRole('link', { name: /^Support for Mama Ngozi, Open, Paid out/ });
-      assert.match(await card.getAttribute('aria-label'), /2\.00 test USDC to send/);
+      const card = page.getByRole('link', { name: /^Support for Mama Ngozi, Open,/ });
+      const label = await card.getAttribute('aria-label');
+      assert.match(label, /2\.00 test USDC to send/);
+      assert.doesNotMatch(label, /Paid out/);
       await context.close();
     }
   });
