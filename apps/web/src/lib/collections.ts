@@ -234,7 +234,7 @@ export function moneyTags(s: Standing): Tag[] {
   const tags: Tag[] = [];
   if (s.state === 'active') {
     if (s.paused && !s.closed) tags.push({ label: 'Contributions paused', tone: 'warning' });
-    if (s.payouts > 0) tags.push({ label: 'Paid out', tone: 'success' });
+    if (s.payouts > 0 && s.heldBase === 0n) tags.push({ label: 'Paid out', tone: 'success' });
     if (s.heldBase > 0n && (s.closed || s.payouts > 0))
       tags.push({ label: `${settle(s.heldBase)} to send`, tone: 'info' });
   }

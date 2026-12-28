@@ -609,6 +609,7 @@ test('funded, paid out, closed and archived: money is never out of sight', async
     s = await view(w, id, who, true);
     assert.equal(s.tab, 'active');
     assert.ok(labels(s).includes('2.00 test USDC to send'), labels(s).join());
+    assert.ok(!labels(s).includes('Paid out'), labels(s).join());
     assert.equal(s.next.label, 'Send the money');
   }
   // Archiving gave up no rights: anyone in it can send late money, only to the recipient.
@@ -616,6 +617,7 @@ test('funded, paid out, closed and archived: money is never out of sight', async
   assert.equal(w.chain.balances.get(pot), 0n);
   s = await view(w, id, ada, true);
   assert.deepEqual([s.tab, s.archived], ['history', true]);
+  assert.ok(labels(s).includes('Paid out'));
   // The evidence is all still there.
   const events = await w.db.query<{ name: string }>(
     'select name from chain_events where collection_id = $1',

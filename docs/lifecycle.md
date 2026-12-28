@@ -25,7 +25,7 @@ The words follow the steps ([D82](decisions.md)): the recipient **accepts**, the
 
 When Keo stops payments itself, because it cannot check a collection, it says they are **on hold**, never paused.
 
-The first question gives the main badge. The others are extra badges beside it. "Closed" is never stored: it means the closing date has passed. A payout does not close a collection, and closing does not empty one.
+The first question gives the main badge. The others are extra badges beside it. "Closed" is never stored: it means the closing date has passed. A payout does not close a collection, and closing does not empty one. “Paid out” appears only after a payout with nothing left to send. If more money arrives, the amount to send replaces that badge until the balance returns to zero.
 
 ## Tabs
 

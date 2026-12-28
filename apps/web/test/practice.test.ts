@@ -193,6 +193,12 @@ test('simulated money decides the tab: closed with a balance, paid out, archived
     ['Paid out', 'Archived'],
     false,
   ]);
-  const late = show({ ...friendPays(ctx, out, 'late', iso), closed: true }, { archivedAt: iso });
-  assert.equal(late[1], 'active', 'late money brings an archived one back');
+  const late = friendPays(ctx, out, 'late', iso);
+  assert.deepEqual(show(late), ['Open', 'active', ['2.50 test USDC to send'], false]);
+  assert.deepEqual(show({ ...late, closed: true }, { archivedAt: iso }), [
+    'Closed',
+    'active',
+    ['2.50 test USDC to send', 'Archived'],
+    false,
+  ]);
 });
