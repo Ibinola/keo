@@ -439,6 +439,20 @@ button.k-create-progress__btn {
 }
 .k-person .k-badge {
   justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+}
+/* At larger text sizes, move the whole amount below the name before wrapping it. */
+@media (min-width: 360px) and (max-width: 599px) {
+  .k-person {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .k-person__who,
+  .k-person__money {
+    max-width: 100%;
+  }
 }
 @media (max-width: 359px) {
   .k-person {
