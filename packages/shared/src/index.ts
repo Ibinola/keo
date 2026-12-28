@@ -16,3 +16,4 @@ export * from './env';
 export * from './fixtures';
 export * from './auth';
 export * from './rates';
+export * from './cloth';
