@@ -70,6 +70,7 @@ import { ContributionProgress } from '../ui/Keo';
 import { EstimatedAmount } from '../ui/Money';
 import { LoadingCard, Spinner, StatePanel } from '../ui/States';
 import { useOthersTurn } from '../practice/PracticeGuide';
+import { Loom } from '../practice/Loom';
 import { PracticeMoney } from '../practice/PracticeMoney';
 
 const CURRENCIES: DisplayCurrency[] = ['NGN', 'GBP', 'USD', 'EUR'];
@@ -680,6 +681,11 @@ export function PayFlow({
           ctx={ctx}
           as={as}
           attempt={shown}
+          cloth={
+            ctx.kind === 'local' && shown.status === 'confirmed' ? (
+              <Loom people={acc.contributorCount} closed={ended} sent={acc.releasedBase > 0n} own />
+            ) : null
+          }
           headingRef={headingRef}
           earlier={open !== undefined && open.key !== work.key}
           receiptHref={`${receiptBase}/${shown.id}${receiptSuffix}`}
@@ -1010,6 +1016,7 @@ function ResultPanel({
   ctx,
   as,
   attempt,
+  cloth,
   headingRef,
   earlier,
   receiptHref,
@@ -1023,6 +1030,7 @@ function ResultPanel({
   ctx: Ctx;
   as: Identity;
   attempt: Attempt;
+  cloth: React.ReactNode;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   earlier: boolean;
   receiptHref: string;
@@ -1050,6 +1058,7 @@ function ResultPanel({
         <p className="k-num">
           <strong>{amount}</strong> (about {est}) to {ctx.recipient}.
         </p>
+        {cloth}
         <p className="k-small k-muted">
           This is a simulation: no money moved and nothing was recorded on the Stellar network.
         </p>
