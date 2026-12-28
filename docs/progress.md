@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Judge demo accessibility and wording
+
+Contributor amounts can move below names on phones with enlarged text, and status badges wrap. Practice confirmations say who the contribution is for while the collection holds the money. The [judge setup](../README.md#how-to-run) includes a tested Node.js version and restart instructions.
+
 ## Many strips, one cloth
 
 The local practice balance and confirmed contribution show a static cloth. Each contributor adds one equal strip. After 28, earlier strips roll onto the beam. Only the confirmation highlights the viewer’s strip. A positive payout replaces the weave with a fixed gift for everyone, including after late transfers. No public or Testnet screens use the picture.

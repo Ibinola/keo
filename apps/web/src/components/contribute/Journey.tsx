@@ -1056,7 +1056,7 @@ function ResultPanel({
           Thank you. Your contribution is confirmed.
         </h1>
         <p className="k-num">
-          <strong>{amount}</strong> (about {est}) to {ctx.recipient}.
+          <strong>{amount}</strong> (about {est}) for {ctx.recipient}.
         </p>
         {cloth}
         <p className="k-small k-muted">
