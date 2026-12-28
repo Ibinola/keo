@@ -246,6 +246,11 @@
   align-items: center;
   gap: var(--space-1) var(--space-2);
 }
+.k-compare__person .k-badge,
+.k-types__statuses .k-badge {
+  max-width: 100%;
+  white-space: normal;
+}
 .k-compare__person + .k-compare__person {
   margin-top: var(--space-1);
 }
@@ -482,6 +487,7 @@
 }
 .k-types__ask {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-4);
   border-radius: var(--radius-md);
@@ -1126,9 +1132,16 @@ main:has(.k-btn--primary) .k-practice__person[data-next] .k-practice__role {
 }
 
 @media (max-width: 599px) {
+  .k-types__panel,
+  .k-types__ask,
+  .k-compare__board,
   .k-hero-demo,
   .k-demo .k-card--pad {
     padding-inline: min(5vw, var(--space-4));
+  }
+  .k-types .k-segmented__track,
+  .k-hero-demo .k-segmented__track {
+    flex-wrap: wrap;
   }
   .k-demo__roles ul {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
