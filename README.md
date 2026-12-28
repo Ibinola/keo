@@ -12,7 +12,7 @@ When a group collects for a wedding or a burial, the money usually lands in one 
 
 ## How to run
 
-You need Node.js 22.13 or later and npm. No account, key, environment file, Docker or database is needed.
+You need Node.js 22.13 or later and npm. For the judge demo, we recommend Node.js 22.13.1 (tested with a fresh clone). No account, key, environment file, Docker or database is needed.
 
 ```bash
 npm ci
@@ -20,6 +20,8 @@ npm run demo
 ```
 
 The command builds the app, starts it on your computer only and opens the **Start** page (it prints the address, normally <http://localhost:3000/start>). After `npm ci` it works without internet. It ignores any keys or `.env` files on your machine, creates a new database for each run and deletes only that one when you press Ctrl+C. To choose a port: `npm run demo -- --port 4567`.
+
+If the server stops unexpectedly on Node.js 24, run `npm run demo` again on the same port. Open the same address in the same browser profile to resume your practice collection. Accounts from the previous run do not carry over. If it happens again, switch to Node.js 22.13.1 and repeat both commands above.
 
 | On the Start page                 | What you get                                                                                                                                                                                                                          |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

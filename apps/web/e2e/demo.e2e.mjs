@@ -261,6 +261,7 @@ async function journey(demo) {
       await button('Confirm contribution').click();
       const receipt = page.getByRole('link', { name: /receipt/i }).first();
       await receipt.waitFor();
+      await page.getByText(/about ₦5,000\) for Amaka\./).waitFor();
       await button('Contribute again').waitFor();
       assert.equal(await strips.count(), 1);
       assert.equal(await strips.first().getAttribute('data-pattern'), 'own');
@@ -295,6 +296,24 @@ async function journey(demo) {
       assert.ok(Math.min(...heights) > 0 && Math.max(...heights) - Math.min(...heights) < 1);
       assert.equal(await cloth.locator('[data-pattern=own]').count(), 0);
       await shot('balance');
+      await page.setViewportSize({ width: 390, height: 812 });
+      await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      const amounts = page.locator('.k-person__money strong');
+      assert.ok((await amounts.count()) >= 3);
+      const wrapped = await amounts.evaluateAll((items) =>
+        items
+          .filter((item) => item.offsetHeight > parseFloat(getComputedStyle(item).lineHeight) + 1)
+          .map((item) => item.textContent),
+      );
+      assert.deepEqual(wrapped, [], 'contributor amounts at 200% text');
+      assert.ok(
+        await page
+          .locator('.k-person')
+          .evaluateAll((rows) => rows.every((row) => row.scrollWidth <= row.clientWidth)),
+        'contributor rows and badges fit at 200% text',
+      );
+      await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+      await page.setViewportSize({ width: 375, height: 812 });
       // The organizer's own payment page keeps the guide too, so nobody loses the way back.
       await page.getByRole('link', { name: 'Make my contribution' }).click();
       await page.waitForURL(/\/contribute$/);
