@@ -446,9 +446,15 @@ async function journey(demo) {
 
     await step('no simulated screen shows a transaction hash or explorer link', async () => {
       const hash = /\b[0-9a-f]{64}\b/;
-      for (const who of ['Dorcas', 'Amaka', 'Contributor']) {
+      // Client navigation can leave the previous page network-idle while the next view loads.
+      for (const [who, identity] of [
+        ['Dorcas', 'You are Dorcas, the organizer.'],
+        ['Amaka', 'You are Amaka, the recipient.'],
+        ['Contributor', 'You are a contributor with the link.'],
+      ]) {
         await be(who);
-        await page.waitForLoadState('networkidle');
+        await guide.getByText(identity, { exact: true }).waitFor();
+        await page.locator('main .k-loom-gift').waitFor();
         const html = await page.locator('main').innerHTML();
         assert.ok(!html.includes('stellar.expert'), `${who}: explorer link`);
         for (const r of RECORDS) assert.ok(!html.includes(r.hash), `${who}: recorded hash`);
