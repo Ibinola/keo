@@ -7,8 +7,6 @@ export interface FaqItem {
   q: string;
   a: readonly string[];
   more?: readonly string[];
-  /** Shown in the shorter homepage list. */
-  home?: true;
   group: 'basics' | 'money' | 'safety' | 'technology';
 }
 
@@ -50,7 +48,6 @@ export const FAQ: readonly FaqItem[] = [
   {
     id: 'more-or-less',
     group: 'money',
-    home: true,
     q: 'Can someone contribute more or less than asked?',
     a: [
       'It depends on the type of collection. Fixed asks everyone for the same amount. Minimum sets a floor and welcomes more. Flexible lets people give what they choose.',
@@ -92,7 +89,6 @@ export const FAQ: readonly FaqItem[] = [
   {
     id: 'naira',
     group: 'money',
-    home: true,
     q: 'Does Keo support naira payments?',
     a: [
       'Not yet. Keo shows naira as an estimate so amounts are easy to understand, but it does not take bank transfers, exchange currencies or pay out naira. In this test version contributions are in test USDC only.',
@@ -101,7 +97,6 @@ export const FAQ: readonly FaqItem[] = [
   {
     id: 'see-amounts',
     group: 'safety',
-    home: true,
     q: 'Who can see individual contribution amounts?',
     a: [
       'The organizer sees each member’s amount so they can keep track. Each contributor sees their own. The recipient sees how many people contributed and the totals, not who gave what. Anyone opening the shared link sees who organizes the collection, who receives the money, what is asked and the total.',
@@ -167,7 +162,6 @@ export const FAQ: readonly FaqItem[] = [
   {
     id: 'real-money',
     group: 'technology',
-    home: true,
     q: 'Is this real money?',
     a: [
       'No. This version uses the Stellar test network and test USDC, which have no value. The demonstration on this site uses made-up data, and nothing you do in it sends money.',
@@ -179,6 +173,51 @@ export const FAQ: readonly FaqItem[] = [
     q: 'What does Keo mean, and how do I say it?',
     a: [
       'We say “KEH-oh”. Keo takes its name from three Nigerian words for gift — Kyauta in Hausa, Ẹ̀bùn in Yorùbá and Onyinye in Igbo. The open circle represents the group and the gold dot represents the gift.',
+    ],
+  },
+];
+
+// The short answers follow the landing page's fictional wedding.
+export const LANDING_FAQ: readonly FaqItem[] = [
+  {
+    id: 'who-can-send',
+    group: 'safety',
+    q: 'What if Dorcas is busy or cannot be reached?',
+    a: [
+      'Once the closing date has passed, anyone can send the money, and it still goes only to Nafiu. Before then, Dorcas needs to make the first payout.',
+    ],
+  },
+  {
+    id: 'see-amounts',
+    group: 'safety',
+    q: 'What can someone with the link see?',
+    a: [
+      'Who is organizing, who it is for, what is asked and the total so far. Dorcas can see individual names and amounts. The shared page leaves them out.',
+      'In the beta, payments are recorded on a public test network, so we do not promise anonymity.',
+    ],
+  },
+  {
+    id: 'more-or-less',
+    group: 'money',
+    q: 'What if someone pays more, less or late?',
+    a: [
+      'Keo counts what arrives. Money sent straight to the collection counts without a name. After the closing date Keo stops taking new contributions. Money that still arrives can only go to Nafiu.',
+    ],
+  },
+  {
+    id: 'real-money',
+    group: 'technology',
+    q: 'Is this real money?',
+    a: [
+      'No. The practice demo uses pretend money and stays in this browser. The invitation-only beta uses test USDC on the Stellar test network. Neither takes bank payments or pays out to a bank.',
+    ],
+  },
+  {
+    id: 'naira',
+    group: 'money',
+    q: 'Are the naira amounts exact?',
+    a: [
+      'They are estimates. Keo counts in digital dollars and shows what that is worth in naira. The example here uses a fixed practice rate.',
     ],
   },
 ];

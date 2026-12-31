@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { buildShareUrl, isDeviceLocal, parseOrigin, sharePath } from '../src/lib/share';
 import { displayEstimate, estimateExplanation } from '../src/lib/present';
-import { FAQ, FAQ_GROUPS } from '../src/lib/faq';
+import { FAQ, FAQ_GROUPS, LANDING_FAQ } from '../src/lib/faq';
 import { DEMO_CONTRIBUTOR, DEMO_ROLES, demoRole, ROLE_VIEWER } from '../src/lib/viewers';
 import { homeData } from '../src/lib/home';
 import { EstimatedAmount } from '../src/components/ui/Money';
@@ -106,10 +106,10 @@ test('FAQ content: unique ids, every required question, a homepage subset', () =
   ])
     assert.match(qs, needle);
   assert.deepEqual(
-    FAQ.filter((f) => f.home).map((f) => f.id),
-    ['more-or-less', 'naira', 'see-amounts', 'real-money'],
+    LANDING_FAQ.map((f) => f.id),
+    ['who-can-send', 'see-amounts', 'more-or-less', 'real-money', 'naira'],
   );
-  const all = FAQ.flatMap((f) => [...f.a, ...(f.more ?? [])]).join(' ');
+  const all = [...FAQ, ...LANDING_FAQ].flatMap((f) => [...f.a, ...(f.more ?? [])]).join(' ');
   assert.doesNotMatch(all, /insured|guaranteed|regulated by|audited/i, 'no unsupported assurances');
 });
 

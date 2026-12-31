@@ -11,6 +11,7 @@ import '../styles/components.css';
 import '../styles/layout.css';
 import '../styles/preview.css';
 import '../styles/marketing.css';
+import '../styles/landing.css';
 import '../styles/organizer.css';
 import '../styles/collection-flow.css';
 import '../styles/loom.css';

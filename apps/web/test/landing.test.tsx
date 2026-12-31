@@ -1,4 +1,4 @@
-// The landing page's job (D79): the problem first, one thing to press, each promise made once.
+// The landing page's job (D85): the problem first, one thing to press, each promise made once.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -36,30 +36,38 @@ test('every main button on the page goes to the demo', () => {
   assert.match(html, /href="\/evidence"/, 'recorded transactions are one tap away');
 });
 
-test('each question from the chat is answered beside it', () => {
-  const pairs = [...html.matchAll(/<dt class="k-compare__ask.*?<\/dt><dd>(.*?)<\/dd>/gs)];
-  assert.deepEqual(
-    pairs.map((p) => text(p[0].split('</dt>')[0]!)),
-    [
-      'Dorcas Has everyone paid?',
-      'Benard I sent mine yesterday.',
-      'Assad Who is still outstanding?',
-      'Yusuf How much have we collected?',
-    ],
-  );
-  const answers = pairs.map((p) => text(p[1]!));
-  assert.match(answers[0]!, /^Not yet\. 19 people contributed and 18 reached the minimum/);
-  assert.match(answers[1]!, /^Benard Reached the minimum$/);
-  assert.match(answers[2]!, /Obinna Below minimum.*Hauwa Awaiting contribution/);
-  assert.match(answers[3]!, /^₦54,000 , estimated from 33\.75 test USDC/);
-  assert.match(text(html), /Simulated · made-up data/);
+test('the still wedding cloth counts people once and marks the example and the estimate', () => {
+  const figure = text(/<figure.*?<\/figure>/s.exec(html)![0]);
+  assert.match(figure, /₦54,000 for Nafiu, from 19 people a made-up wedding/);
+  assert.match(figure, /Many strips, one cloth.*19 people.*gold thread leads to Nafiu/);
+  assert.match(figure, /estimate based on 33\.75 test USDC at a fixed practice rate/);
+  assert.doesNotMatch(html, /<button|<video|<canvas|k-compare/);
 });
 
-test('acceptance is explained in the first step, before the lock is claimed as a rule', () => {
+test('the three roles explain acceptance, the locked recipient and both payout triggers', () => {
   const t = text(read);
-  assert.match(t, /names Nafiu, who accepts before anyone can pay in/);
-  // The reviewer counted the locked recipient a dozen times. Now: hero, comparison, last step.
-  assert.ok((t.match(/only (ever )?(go to|pay)/g) ?? []).length <= 3);
+  assert.match(html, /href="#how"/);
+  assert.match(html, /id="how"/);
+  assert.match(t, /nobody can pay until the person it is for has accepted/);
+  assert.match(
+    t,
+    /Dorcas organizes .*Once Nafiu accepts and Dorcas opens.*You contribute.*Nafiu receives.*nobody can change who receives/,
+  );
+  assert.match(t, /Before the closing date Only Dorcas can send the first payout/);
+  assert.match(
+    t,
+    /After a successful payout of more than zero, or once the closing date has passed Anyone can send/,
+  );
+  assert.match(t, /Every time It goes to Nafiu/);
+});
+
+test('language tags, test limitations and the birthday practice invitation survive the redesign', () => {
+  assert.match(html, /lang="ha">Kyauta.*lang="yo">Ẹ̀bùn.*lang="ig">Onyinye/s);
+  assert.match(text(read), /Say it KEH-oh.*Good questions.*Amaka is turning 60/);
+  assert.equal(html.match(/<details/g)?.length, 5);
+  assert.match(text(html), /public test network.*do not promise anonymity/);
+  assert.match(text(html), /invitation-only beta uses test USDC.*Neither takes bank payments/);
+  assert.doesNotMatch(text(read), /invitation-only beta/);
 });
 
 test('a shared link to the landing page carries the picture', () => {
@@ -67,7 +75,7 @@ test('a shared link to the landing page carries the picture', () => {
   assert.equal(images[0]!.url, SHARE_CARD.image);
 });
 
-test('the rules that left the landing page are still on How it works and in the questions', () => {
+test('the full rules stay on How it works and in the questions', () => {
   const how = text(renderToStaticMarkup(<HowItWorks />));
   assert.match(how, /Before the closing date Only Dorcas can send the first payout/);
   assert.match(how, /After the first payout or the closing date Anyone can send what is left/);
