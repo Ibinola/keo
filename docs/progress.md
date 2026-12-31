@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Collection covers
+
+Only an explicit occasion can suggest a specific cover. Other or missing occasions use Giving. A saved cover or photo still takes priority, including on locked collections.
+
 ## Judge demo accessibility and wording
 
 Contributor amounts can move below names on phones with enlarged text, and status badges wrap. Practice confirmations say who the contribution is for while the collection holds the money. The [judge setup](../README.md#how-to-run) includes a tested Node.js version and restart instructions.
@@ -172,7 +176,7 @@ Applied the approved redesign and covers to the main checkout. The isolated Test
 
 ## Collection covers · 22 December 2026
 
-Step 1 suggests one of eight covers using the occasion then title. A manual choice persists until reset. Photos are center-cropped on device into a bounded JPEG for the existing draft size limit. The locked draft supplies only its cover to the account and contribution link headers. The cover is visible to link holders and stays outside the Stellar terms. Local preview uses browser drafts. Test B remains separate.
+Step 1 originally suggested a cover using the occasion then title. See [Collection covers](#collection-covers) for the current rule. A manual choice persists until reset. Photos are center-cropped on device into a bounded JPEG for the existing draft size limit. The locked draft supplies only its cover to the account and contribution link headers. The cover is visible to link holders and stays outside the Stellar terms. Local preview uses browser drafts. Test B remains separate.
 
 ## Isolated design preview · 22 December 2026
 

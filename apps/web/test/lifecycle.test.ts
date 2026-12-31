@@ -183,6 +183,15 @@ test('repeated taps and an old browser tab change nothing more', async () => {
   assert.equal(await stateOf(w, id), 'abandoned');
 });
 
+test('locking a collection never infers its public cover from the title', async () => {
+  const w = await world();
+  const organizer = await w.person('Dorcas');
+  const id = await lockCollection(w.db, organizer.id, { title: 'Hospital visit', occasion: '' });
+  const row = (await listAccountDrafts(w.db, organizer.id)).find((d) => d.collectionId === id)!;
+  const locked = parseDraft({ ...row.body, revision: row.revision });
+  assert.equal(locked?.input.cover, 'general');
+});
+
 test('changing your mind: duplicate a locked collection and receive the money yourself', async () => {
   const { w, organizer, id } = await pair();
   await w.db.query(

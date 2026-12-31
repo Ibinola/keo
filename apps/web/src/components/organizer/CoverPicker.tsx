@@ -61,7 +61,7 @@ export function CoverPicker({
   const options = useId();
   const ref = useRef<HTMLInputElement>(null);
   const selected = chosenCover(input),
-    suggested = suggestCover(input.title, input.occasion);
+    suggested = suggestCover(input.occasion);
   const photo = selected.startsWith('data:');
   function choose(key?: string) {
     setError(false);
