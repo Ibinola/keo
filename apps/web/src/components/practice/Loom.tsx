@@ -1,17 +1,16 @@
 import { clothFor, type ClothFacts } from '@keo/shared';
 
-const patterns = [0, 1, 2, 0, 3, 0, 2, 1, 0, 2, 5, 0, 2, 1, 0, 6, 2, 4, 2];
+// Coral (2) is reserved for the contributor's own confirmation.
+const patterns = [1, 10, 3, 4, 7, 5, 12, 11, 9, 13, 8];
 
-function FoldedGift() {
-  return (
-    <div className="k-loom-gift">
-      <svg viewBox="0 0 64 34" focusable="false">
-        <path fill="none" stroke="#e3a53b" strokeWidth="4" d="M31 17 19 32M33 17l13 14" />
-        <path d="M32 17C22 0 4 0 5 11s18 11 27 6c9 5 26 5 27-6S42 0 32 17Z" />
-        <circle cx="32" cy="17" r="4.5" />
-      </svg>
-    </div>
-  );
+function tagName(name: string) {
+  if (name.length <= 12) return name;
+  const first = name.split(/\s+/)[0];
+  return first &&
+    first.length <= 12 &&
+    !/^(mr|mrs|ms|miss|dr|chief|pastor|alhaji|alhaja)\.?$/i.test(first)
+    ? first
+    : 'Recipient';
 }
 
 function caption(m: ReturnType<typeof clothFor>) {
@@ -22,7 +21,7 @@ function caption(m: ReturnType<typeof clothFor>) {
       ? 'The collection closed without any contributors.'
       : 'Each person who contributes will add one strip to the cloth.';
   const explanation = m.wound
-    ? `${m.count} people contributed. The loom shows ${m.visible} strips and the rest are rolled up above.`
+    ? `${m.count} people contributed. The loom shows ${m.visible} strips and the rest are rolled up on the left.`
     : 'Each strip represents one person, whatever they gave.';
   return [
     explanation,
@@ -33,36 +32,48 @@ function caption(m: ReturnType<typeof clothFor>) {
     .join(' ');
 }
 
-export function Loom(facts: ClothFacts) {
+export function Loom({ recipient = 'Recipient', ...facts }: ClothFacts & { recipient?: string }) {
   const m = clothFor(facts);
   return (
     <figure className="k-loom">
-      <div className="k-loom-frame" aria-hidden="true">
+      <div className="k-loom-frame" aria-hidden="true" data-bare={m.form === 'loom' && !m.visible}>
         {m.form === 'gift' ? (
-          <FoldedGift />
+          <div className="k-loom-gift" />
         ) : (
-          <div
-            className="k-loom-weave"
-            data-closed={m.closed}
-            data-rolled={m.wound > 0}
-            style={{ height: `${100 * m.length}%` }}
-          >
-            {Array.from({ length: m.visible }, (_, i) => (
-              <span
-                key={i}
-                data-pattern={
-                  m.own && i === m.visible - 1 ? 'own' : patterns[(m.wound + i) % patterns.length]
-                }
-              />
-            ))}
-          </div>
+          m.visible > 0 && (
+            <div
+              className="k-loom-weave"
+              data-closed={m.closed}
+              data-rolled={m.wound > 0}
+              style={{
+                width: `min(${m.length} * (100% - var(--tag-space)), ${m.visible * 104}px)`,
+              }}
+            >
+              {Array.from({ length: m.visible }, (_, i) => {
+                const own = m.own && i === m.visible - 1;
+                const design = own ? 2 : patterns[(m.wound + i) % patterns.length];
+                const folder = own ? 'landing' : 'loom';
+                const strip = m.visible > 11 ? `loom/thin-${design}` : `${folder}/strip-${design}`;
+                return (
+                  <span
+                    key={i}
+                    data-pattern={own ? 'own' : design}
+                    style={{
+                      backgroundImage: `url(/${strip}.webp)`,
+                      ['--fringe' as string]: `url(/${folder}/fringe-${design}.webp)`,
+                    }}
+                  />
+                );
+              })}
+            </div>
+          )
         )}
-        <span className="k-loom-tag">Recipient</span>
+        <div className="k-loom-line">
+          <span>{tagName(recipient)}</span>
+        </div>
       </div>
       <figcaption className="k-small k-muted">
-        <strong>Many strips, one cloth</strong>
-        <br />
-        {caption(m)} The gold thread leads to the recipient.
+        <strong>Many strips, one cloth</strong> {caption(m)} The gold thread leads to the recipient.
       </figcaption>
     </figure>
   );

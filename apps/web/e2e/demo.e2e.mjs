@@ -312,7 +312,7 @@ async function journey(demo) {
       await field.fill(code);
       await button('Confirm code').click();
       await button('Open the collection').click();
-      await page.getByText('In the collection now').waitFor();
+      await page.locator('.k-practice-total').getByText('No contributions yet.').waitFor();
       await guide.getByText('Next, a contributor pays into the collection.').waitFor();
       await previewOnly('Preview contribution message');
       assert.deepEqual(await shot('open'), ['Switch to Contributor']);
@@ -368,6 +368,14 @@ async function journey(demo) {
       );
       assert.ok(Math.min(...heights) > 0 && Math.max(...heights) - Math.min(...heights) < 1);
       assert.equal(await cloth.locator('[data-pattern=own]').count(), 0);
+      await page.getByText('All of it is waiting for Amaka. Nothing has been sent yet.').waitFor();
+      const terms = page
+        .locator('details')
+        .filter({ has: page.getByText('What was agreed', { exact: true }) });
+      assert.equal(await terms.getAttribute('open'), null);
+      await terms.locator('summary').first().click();
+      await terms.getByText('Collection terms', { exact: true }).waitFor();
+      await terms.locator('summary').first().click();
       await shot('balance');
       await page.setViewportSize({ width: 390, height: 812 });
       await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
@@ -418,11 +426,17 @@ async function journey(demo) {
       await guide.getByText('Late money arrived.').waitFor();
       await be('Contributor');
       await button(/^Send ₦.* to Amaka$/).waitFor();
+      assert.deepEqual(await page.locator('.k-practice-balances dt').allTextContents(), [
+        'Sent to Amaka',
+        'Waiting for Amaka',
+      ]);
+      assert.equal(await page.locator('.k-person').count(), 0);
       await shot('late-money');
       assert.equal(await cloth.innerHTML(), folded);
       await button(/^Send ₦.* to Amaka$/).click();
       await button('Send now').click();
-      await page.getByText('Sent by a contributor').waitFor();
+      await page.getByText('Payouts (2)', { exact: true }).click();
+      await page.getByText(/Sent by a contributor/).waitFor();
       await be('Amaka');
       await page.getByText('2 (simulated)').waitFor();
       assert.equal(await page.locator('h1 + .k-badge').innerText(), 'Open');
@@ -641,7 +655,7 @@ async function journey(demo) {
       await button(/^Get the code from/).click();
       await button('Confirm code').click();
       await button('Open the collection').click();
-      await page.getByText('In the collection now').waitFor();
+      await page.locator('.k-practice-total').getByText('No contributions yet.').waitFor();
       await be('Contributor');
       await page.waitForURL(/\/c\/new-/);
       await page.getByRole('link', { name: 'Contribute', exact: true }).click();

@@ -611,3 +611,71 @@ main :is(h1, h2, h3, p)[tabindex='-1']:focus {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* Practice collections share the same accounting across all participating roles. */
+.k-practice-collection {
+  container: practice / inline-size;
+  overflow-wrap: anywhere;
+}
+.k-practice-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+@container practice (min-width: 55rem) {
+  .k-practice-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+}
+.k-practice-total {
+  container-type: inline-size;
+  gap: var(--space-2);
+}
+.k-practice-total .k-estimate__value {
+  font-size: min(2.75rem, 12cqi);
+}
+.k-practice-total[data-long='true'] .k-estimate__value {
+  font-size: min(2.25rem, 9cqi);
+}
+.k-practice-split {
+  height: 12px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #ece2cb;
+  box-shadow: inset 0 0 0 1px #8d7a4d;
+}
+.k-practice-split span {
+  display: block;
+  height: 100%;
+  background: var(--color-brand);
+}
+.k-practice-balances {
+  margin: 0;
+}
+.k-practice-balances > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-1);
+}
+.k-practice-balances dt::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  margin-right: var(--space-2);
+  background: var(--color-brand);
+}
+.k-practice-balances > div:last-child dt::before {
+  background: #ece2cb;
+  box-shadow: inset 0 0 0 1px #8d7a4d;
+}
+.k-practice-balances dd {
+  display: grid;
+  margin-left: auto;
+  text-align: right;
+}

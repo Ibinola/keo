@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Phase 2B practice collections
+
+Open practice collections show the woven strips, total and next action together. A split appears when earlier payouts and a waiting balance coexist. The organizer can expand agreed terms and see contributors. Payout history is collapsed. The cloth still uses confirmed contributor counts and stays folded after payout. Public links without a participant and Testnet screens keep their previous views.
+
 ## Phase 2B practice entry
 
 Restoring a saved run switches the birthday button’s text and surface together. The demo test checks this with motion enabled. In background Safari testing, an idle view sometimes went white. Switching tabs restored the review with an unsaved checkbox intact. The cause remains unconfirmed.
