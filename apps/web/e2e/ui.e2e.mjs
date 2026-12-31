@@ -1089,15 +1089,17 @@ await withCleanup(async (own) => {
     );
   }
 
-  await step('cover follows suggestions, respects manual selection and saves a photo', async () => {
+  await step('cover follows the occasion, manual choice or photo', async () => {
     const context = await open('organizer', { viewport: { width: 375, height: 812 } });
     try {
       const page = await context.newPage();
       await settle(page, '/create');
       const title = page.locator('[name=title]');
-      await title.fill('Nafiu’s wedding');
       const note = page.locator('.k-cover-note');
-      assert.match(await note.innerText(), /Wedding/i);
+      for (const text of ['Hospital visit', 'Mosque renovation', 'Nafiu’s wedding']) {
+        await title.fill(text);
+        assert.match(await note.innerText(), /Suggested · Giving/);
+      }
       await page.locator('[name=occasion]').selectOption({ label: 'Birthday' });
       assert.match(await note.innerText(), /Birthday/);
       // The choices stay folded away until asked for, and a photo of your own comes first (D80).
@@ -1113,8 +1115,9 @@ await withCleanup(async (own) => {
       await title.fill('University reunion');
       assert.match(await note.innerText(), /Community/);
       await page.getByText('Use suggestion').click();
+      assert.match(await note.innerText(), /Suggested · Birthday/);
       await page.locator('[name=occasion]').selectOption('');
-      assert.match(await note.innerText(), /Reunion/);
+      assert.match(await note.innerText(), /Suggested · Giving/);
       await page.locator('input[type=file]').setInputFiles({
         name: 'cover.png',
         mimeType: 'image/png',
@@ -1127,7 +1130,7 @@ await withCleanup(async (own) => {
       await page.reload();
       await photo.waitFor();
       await page.getByText('Use suggestion').click();
-      assert.match(await note.innerText(), /Reunion/);
+      assert.match(await note.innerText(), /Suggested · Giving/);
     } finally {
       await context.close();
     }
