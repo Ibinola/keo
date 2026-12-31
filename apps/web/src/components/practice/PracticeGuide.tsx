@@ -143,17 +143,11 @@ export function PracticeGuide({ id, as }: { id: string | null; as: Player }) {
             <span className="k-sr-only">Practice options</span>
           </button>
           <span className="k-practice__step">
-            Practice
             {finished
-              ? ' complete'
-              : running && (
-                  <>
-                    {' '}
-                    <span className="k-sr-only">step </span>
-                    {guide.done + 1} of {STAGES.length}
-                    <span className="k-sr-only">, {STAGES[guide.done]}</span>
-                  </>
-                )}
+              ? 'Practice complete'
+              : running
+                ? `Practice step ${guide.done + 1} of ${STAGES.length}, ${STAGES[guide.done]}`
+                : 'Practice'}
           </span>
         </div>
         <div className="k-practice__next">
