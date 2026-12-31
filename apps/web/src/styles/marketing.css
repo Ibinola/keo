@@ -679,22 +679,62 @@
 
 /* ---------- Start page ---------- */
 .k-start {
+  container-type: inline-size;
   display: grid;
-  gap: var(--space-8);
+  gap: var(--space-4);
+  max-width: 34rem;
+  margin-inline: auto;
+  width: 90%;
+  padding-block: var(--space-5) var(--space-8);
+}
+.k-start__cover {
+  background: center / cover url('/landing/cover-birthday.webp');
+  height: min(7.25rem, 30vw);
+  border-radius: var(--radius-md);
+}
+.k-start h1 {
+  font-size: clamp(var(--text-2xl), 7.5cqi, 2rem);
+}
+.k-start__intro {
+  font-size: var(--text-lg);
+  line-height: 1.4;
+}
+.k-start__cast {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.k-start__cast li {
+  display: grid;
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+@container (min-width: 21rem) {
+  .k-start__cast li {
+    grid-template-columns: 5.5rem 1fr;
+    gap: var(--space-3);
+  }
+}
+.k-start__resume {
+  padding: var(--space-4);
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius-md);
+}
+.k-start__resume strong {
+  display: block;
 }
 .k-start__actions {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: start;
-  margin-block: var(--space-6);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
 }
 .k-start__actions .k-btn {
-  margin-top: 0;
-  white-space: normal;
+  max-width: 100%;
+  min-height: var(--target-min);
 }
-.k-start .k-start__terms {
-  margin-top: 0;
-  font-size: var(--text-md);
+.k-start__terms {
+  color: var(--color-text-muted);
 }
 .k-start__terms .k-source {
   margin-right: var(--space-1);
@@ -751,11 +791,6 @@
   }
 }
 @media (min-width: 900px) {
-  .k-start {
-    grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
-    gap: var(--space-12);
-    align-items: center;
-  }
   .k-start__evidence {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -868,126 +903,134 @@
 /* ---------- Practice run ---------- */
 /* Sits on the page like a strip of its own, so it is not mistaken for part of the app. */
 .k-practice {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  border: 1px dashed var(--color-border-control);
-  border-radius: var(--radius-md);
+  padding-top: var(--safe-top);
 }
-.k-stack > .k-practice {
-  margin-bottom: var(--space-2);
-}
-.k-practice > .k-between {
-  min-height: 36px;
-}
-/* The button's own padding would push its words off the panel's edge. */
-.k-practice > .k-between .k-btn--ghost {
-  margin-right: calc(-1 * var(--space-3));
-}
-.k-practice__stages {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
-}
-.k-practice__stages li {
-  padding-top: 6px;
-  border-top: 4px solid var(--color-border);
-}
-.k-practice__stages li[data-state='done'] {
-  border-color: var(--palette-palm);
-}
-.k-practice__stages li[data-state='now'] {
-  border-color: var(--color-brand-strong);
-  color: var(--color-text);
-  font-weight: var(--weight-bold);
-}
-.k-practice__people {
+.k-practice__bar,
+.k-practice__top,
+.k-practice__next,
+.k-practice__more {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
 }
-/* Equal widths, unless a long name needs more: a name is not split if it fits. */
-.k-practice__people li {
-  flex: 1 1 4rem;
-  max-width: 100%;
+.k-practice__bar {
+  gap: 0 var(--space-8);
+  padding-block: var(--space-2);
 }
-.k-practice__person {
+.k-practice__top {
+  flex: 1 1 auto;
+}
+.k-practice__toggle {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  height: 100%;
-  min-height: 52px;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--text-sm);
-  line-height: 1.3;
-  text-align: center;
-  text-decoration: none;
+  align-items: center;
+  text-align: left;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-weight: var(--weight-semibold);
 }
-.k-practice__name {
-  overflow-wrap: break-word;
+.k-practice__toggle svg {
+  color: var(--color-accent);
 }
-.k-practice__role {
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
+.k-practice__toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
 }
-/* Said aloud for everyone, written out only for the person whose turn it is. */
-.k-practice__person:not([data-next]) .k-practice__switch {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.k-practice__person[aria-current] {
-  border-color: transparent;
-  background: var(--color-surface-sunken);
-}
-.k-practice__person[data-next] {
-  border-color: transparent;
-  background: var(--color-brand);
-  color: var(--color-text-on-brand);
-}
-.k-practice__person[data-next] .k-practice__role {
+.k-practice__step,
+.k-practice__options > div > p {
   color: var(--color-text-on-brand-muted);
 }
-/* One filled button at a time (D83): beside a main button of the page's own, it is outlined. */
-main:has(.k-btn--primary) .k-practice__person[data-next] {
-  border-color: var(--color-brand-strong);
+.k-practice__next,
+.k-practice__step,
+.k-practice__options > div > p {
+  font-size: var(--text-sm);
+}
+.k-practice__next {
+  flex: 3 1 26rem;
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-1);
+}
+.k-practice__next p {
+  flex: 1 1 9rem;
+}
+.k-practice a {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: inherit;
+}
+.k-practice .k-practice__action {
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+/* D83: the switch leads only when the page has no primary action of its own. */
+body:not(:has(main .k-btn--primary)) .k-practice__action {
   background: var(--color-surface);
   color: var(--color-brand-strong);
 }
-main:has(.k-btn--primary) .k-practice__person[data-next] .k-practice__role {
-  color: var(--color-text-muted);
+.k-practice__panel {
+  background: var(--color-pressed-overlay);
+  border-top: 1px solid var(--color-text-on-brand-muted);
+}
+.k-practice__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: var(--space-5) var(--space-12);
+  padding-block: var(--space-5);
+}
+.k-practice__options nav a {
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  border-bottom: 1px solid var(--color-text-on-brand-muted);
+}
+.k-practice__options [aria-current] {
+  text-decoration: none;
+}
+.k-practice__options [aria-current]::after {
+  content: '';
+  margin-left: auto;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+.k-practice__options .k-notice {
+  margin-top: var(--space-3);
+  color: var(--color-text);
+}
+.k-practice__options .k-notice :focus-visible {
+  outline-color: var(--color-focus);
+}
+.k-practice__options .k-btn {
+  min-height: var(--target-min);
+  max-width: 100%;
+}
+.k-practice__options .k-btn--ghost {
+  --btn-fg: var(--color-text-on-brand);
+  --btn-border: currentColor;
+  margin-top: var(--space-3);
 }
 .k-practice__more {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  flex-basis: 100%;
+  font-size: var(--text-sm);
 }
-.k-practice__more a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--target-min);
+@media (hover: hover) {
+  .k-practice__toggle:hover,
+  .k-practice__action:hover,
+  .k-practice__options .k-btn--ghost:hover {
+    text-decoration: underline;
+  }
 }
-@media (min-width: 700px) {
-  .k-practice__people li {
-    flex: 0 1 auto;
-    min-width: 8rem;
+@media print {
+  .k-practice {
+    display: none;
   }
 }
 

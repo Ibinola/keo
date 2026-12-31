@@ -2,10 +2,11 @@
 
 // Shown on every screen of a simulated collection: who you are playing, whose turn is next, how far
 // the run has got, and a switch between the people involved. Never shown to a signed-in account.
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { RotateCcw } from 'lucide-react';
+import { ChevronDown, RotateCcw } from 'lucide-react';
 import { useAccount } from '../../lib/account';
 import { isSelf, ORGANIZER, recipientWho } from '../../lib/draft';
 import { clearAllDrafts, useDraft } from '../../lib/draft-store';
@@ -18,7 +19,6 @@ import {
 import { guideFor, othersTurn, screenFor, STAGES } from '../../lib/practice';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Display';
-import { SourceLabel } from '../ui/SourceLabel';
 
 /** Removes every simulated collection and payment from this browser. Never touches an account. */
 export function resetPractice(): void {
@@ -84,7 +84,13 @@ export function PracticeGuide({ id, as }: { id: string | null; as: Player }) {
   const draft = useDraft(id ?? '');
   usePracticeDeadline(draft?.frozen ? draft.frozen.deadlineUnix * 1000 : undefined);
   const data = useParticipation();
-  if (account || (id && (!draft || data === undefined))) return null;
+  const [open, setOpen] = useState(false);
+  const panel = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  // The store has no server snapshot. Only mounted, signed-out practice pages supply a bar.
+  if (account || data === undefined || (id && !draft)) return null;
+  const host = document.getElementById('practice-bar');
+  if (!host) return null;
   const guide = guideFor(draft ?? null, partOf(data, `new-${id}`));
   const self = draft ? isSelf(draft) : false;
   const { who: recipient, Who: Recipient, name } = draft ? recipientWho(draft.input) : NOBODY;
@@ -106,65 +112,96 @@ export function PracticeGuide({ id, as }: { id: string | null; as: Player }) {
   // While the form is being filled in, its own four steps are the only progress shown.
   const running = draft && draft.state !== 'draft' ? draft : null;
   const finished = guide.done === STAGES.length;
-  const players = (['organizer', 'recipient', 'contributor'] as const).filter(
-    (p) => running && screenFor(running, p),
-  );
-  return (
-    <aside className="k-practice" aria-label="Practice run">
-      <div className="k-row k-between">
-        <SourceLabel source="simulated" />
-        {draft && <StartOver onReset={() => router.push('/start')} />}
-      </div>
-      {running && (
-        <ol className="k-practice__stages">
-          {STAGES.map((s, i) => (
-            <li
-              key={s}
-              data-state={i < guide.done ? 'done' : i === guide.done ? 'now' : 'later'}
-              aria-current={i === guide.done ? 'step' : undefined}
-            >
-              {s}
-              {i < guide.done && <span className="k-sr-only"> (done)</span>}
-            </li>
-          ))}
-        </ol>
-      )}
-      <p className="k-practice__text" aria-live="polite">
-        <strong>You are {you[as]}.</strong> {guide.who === as || finished ? guide.text : guide.next}
-      </p>
-      {players.length > 1 && (
-        <nav aria-label="Switch person">
-          <ul className="k-practice__people">
-            {players.map((p) => (
-              <li key={p}>
-                <Link
-                  href={screenFor(running!, p)!}
-                  className="k-practice__person"
-                  aria-current={p === as ? 'page' : undefined}
-                  data-next={p === guide.who && othersTurn(guide, as) ? '' : undefined}
-                >
-                  <span className="k-practice__name">
-                    {p !== as && <span className="k-practice__switch">Switch to </span>}
-                    <strong>{names[p]}</strong>
-                  </span>
-                  <span className="k-practice__role">{roles[p]}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
-      {finished && (
-        <ul className="k-practice__more">
-          <li>
+  const players = (['organizer', 'recipient', 'contributor'] as const).flatMap((player) => {
+    const href = running && screenFor(running, player);
+    return href ? [{ player, href }] : [];
+  });
+  const next = running && othersTurn(guide, as) && screenFor(running, guide.who);
+  return createPortal(
+    <aside
+      className="k-practice k-on-brand"
+      aria-label="Practice run"
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          setOpen(false);
+          toggle.current?.focus();
+        }
+      }}
+    >
+      <div className="k-container k-practice__bar">
+        <div className="k-practice__top">
+          <button
+            type="button"
+            className="k-practice__toggle"
+            ref={toggle}
+            aria-expanded={open}
+            aria-controls={panel}
+            onClick={() => setOpen(!open)}
+          >
+            <span>You are {you[as]}.</span>
+            <ChevronDown aria-hidden size={20} />
+            <span className="k-sr-only">Practice options</span>
+          </button>
+          <span className="k-practice__step">
+            Practice
+            {finished
+              ? ' complete'
+              : running && (
+                  <>
+                    {' '}
+                    <span className="k-sr-only">step </span>
+                    {guide.done + 1} of {STAGES.length}
+                    <span className="k-sr-only">, {STAGES[guide.done]}</span>
+                  </>
+                )}
+          </span>
+        </div>
+        <div className="k-practice__next">
+          <p aria-live="polite">{guide.who === as || finished ? guide.text : guide.next}</p>
+          {next && (
+            <Link className="k-practice__action" href={next} onClick={() => setOpen(false)}>
+              Switch to {names[guide.who]}
+            </Link>
+          )}
+        </div>
+        {finished && (
+          <div className="k-practice__more">
             <Link href="/demo">See one collection as four different people</Link>
-          </li>
-          <li>
             <Link href="/evidence">See the transactions recorded on Testnet</Link>
-          </li>
-        </ul>
-      )}
-    </aside>
+          </div>
+        )}
+      </div>
+      <div className="k-practice__panel" id={panel} hidden={!open}>
+        {open && (
+          <div className="k-container k-practice__options">
+            {players.length > 1 && (
+              <nav aria-label="Switch person">
+                <strong>Who you are</strong>
+                {players.map(({ player, href }) => (
+                  <Link
+                    key={player}
+                    href={href}
+                    aria-current={player === as ? 'page' : undefined}
+                    onClick={() => setOpen(false)}
+                  >
+                    <strong>{names[player]}</strong> {roles[player]}
+                  </Link>
+                ))}
+              </nav>
+            )}
+            <div>
+              <strong>This practice</strong>
+              <p>
+                Everything is simulated in this browser. No real money moves and nobody receives a
+                message.
+              </p>
+              {draft && <StartOver onReset={() => router.push('/start')} />}
+            </div>
+          </div>
+        )}
+      </div>
+    </aside>,
+    host,
   );
 }
 

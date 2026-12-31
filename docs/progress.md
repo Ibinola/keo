@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Phase 2B practice entry
+
+The birthday at `/start` introduces the three roles and explains that practice links stay in this browser. The signed-out practice bar now sits above each shell. Expand the person button to switch roles or start over. Existing draft, payment and evidence rules still apply (D80, D83).
+
 ## Phase 2B landing page
 
 The homepage now shows the still wedding cloth, three roles, payout rules, the name story and the birthday practice entry (D85). Both practice buttons lead to `/start`. The UI suite checks the total inside its label at 200% text, including 1280 and 1440 px. The practice flow, invitation-only beta, payment rules and evidence are unchanged.

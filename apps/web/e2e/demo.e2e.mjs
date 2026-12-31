@@ -109,10 +109,14 @@ async function journey(demo) {
         probe.style.background = 'var(--color-brand)';
         const brand = getComputedStyle(probe).backgroundColor;
         probe.remove();
-        return [...document.querySelectorAll('main a, main button')]
+        return [...document.querySelectorAll('main a, main button, .k-practice__action')]
           .filter((e) => e.checkVisibility())
           .filter(
-            (e) => e.matches('.k-btn--primary') || getComputedStyle(e).backgroundColor === brand,
+            (e) =>
+              e.matches('.k-btn--primary') ||
+              getComputedStyle(e).backgroundColor === brand ||
+              (e.matches('.k-practice__action') &&
+                getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)'),
           )
           .map((e) => e.innerText.replace(/\s+/g, ' ').trim());
       });
@@ -136,11 +140,11 @@ async function journey(demo) {
     const cloth = page.locator('.k-loom');
     const strips = cloth.locator('[data-pattern]');
     let folded;
+    const options = guide.getByRole('button', { name: /Practice options/ });
+    const people = guide.getByRole('navigation', { name: 'Switch person' });
     const be = async (who) => {
-      await guide
-        .getByRole('navigation', { name: 'Switch person' })
-        .getByText(who, { exact: true })
-        .click();
+      await options.click();
+      await people.getByText(who, { exact: true }).click();
     };
     /** How many people the open page says have contributed: a count of its own (D78). */
     const contributed = (n) =>
@@ -164,15 +168,34 @@ async function journey(demo) {
         'The same steps on the real test network',
         'More to look at',
       ]);
+      assert.equal(await guide.count(), 0);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 812 });
+        assert.ok(
+          await page.locator('.k-start').evaluate((el) => el.scrollWidth <= el.clientWidth),
+        );
+        for (const role of await page.locator('.k-start__cast li').all()) {
+          assert.ok(
+            await role.evaluate(
+              (row) =>
+                row.lastElementChild.getBoundingClientRect().top >=
+                row.firstElementChild.getBoundingClientRect().bottom,
+            ),
+            'role and description stack at 200% text',
+          );
+        }
+      }
+      await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
       await shot('start');
       const main = page.locator('main .k-btn--primary');
-      assert.deepEqual(await main.allTextContents(), ['Start the birthday collection']);
+      assert.deepEqual(await main.allTextContents(), ['Start with the birthday']);
       const box = await main.boundingBox();
       assert.ok(box.y + box.height < 812, 'no scrolling to find it');
     });
 
     await step('a blank collection can be set up and customised', async () => {
-      await page.getByRole('link', { name: 'Start from a blank collection' }).click();
+      await page.getByRole('link', { name: 'Use an empty form' }).click();
       await guide.getByText('You are Dorcas, the organizer.').waitFor();
       // The app around the page names the same made-up person (D80).
       await page.getByRole('banner').getByText('Demo account').waitFor();
@@ -183,7 +206,7 @@ async function journey(demo) {
     });
 
     await step('the example opens on the review and can still be changed', async () => {
-      await button('Start the birthday collection').click();
+      await button('Start with the birthday').click();
       await page.waitForURL(/\/create\?draft=/);
       await page.getByText('Amaka’s 60th birthday').first().waitFor();
       await shot('review');
@@ -204,7 +227,35 @@ async function journey(demo) {
       await page.waitForURL(/\/collections\//);
       await guide.getByText('Next, Amaka reads the terms and accepts.').waitFor();
       await previewOnly('Preview invitation');
-      assert.deepEqual(await shot('invited'), ['Switch to Amaka Recipient']);
+      const organizer = page.url();
+      const invite = await guide
+        .getByRole('link', { name: 'Switch to Amaka' })
+        .getAttribute('href');
+      await page.goto('/start');
+      await page.getByText('Judge’s own party', { exact: true }).waitFor();
+      const resume = page.getByRole('link', { name: 'Continue', exact: true });
+      assert.equal(await resume.getAttribute('href'), invite);
+      assert.equal(await page.locator('.k-start__cast').count(), 0);
+      await page.goto(organizer);
+      await guide.getByText('Next, Amaka reads the terms and accepts.').waitFor();
+      assert.deepEqual(await shot('invited'), ['Switch to Amaka']);
+      await guide.getByText(/Practice step 2 of 5, Accept/).waitFor();
+      assert.ok(
+        await guide.evaluate((el) =>
+          Boolean(
+            el.compareDocumentPosition(document.querySelector('main')) &
+            window.Node.DOCUMENT_POSITION_FOLLOWING,
+          ),
+        ),
+      );
+      assert.equal(await options.getAttribute('aria-expanded'), 'false');
+      await options.press('Enter');
+      await people.getByRole('link', { name: 'Dorcas Organizer' }).waitFor();
+      assert.equal(await options.getAttribute('aria-expanded'), 'true');
+      assert.match(await people.locator('[aria-current="page"]').innerText(), /Dorcas/);
+      await people.getByRole('link', { name: 'Amaka Recipient' }).press('Escape');
+      assert.ok(await options.evaluate((el) => document.activeElement === el));
+      assert.equal(await people.count(), 0);
     });
 
     await step('the recipient reads the terms and accepts', async () => {
@@ -242,7 +293,7 @@ async function journey(demo) {
       await page.getByText('In the collection now').waitFor();
       await guide.getByText('Next, a contributor pays into the collection.').waitFor();
       await previewOnly('Preview contribution message');
-      assert.deepEqual(await shot('open'), ['Switch to Contributor With the link']);
+      assert.deepEqual(await shot('open'), ['Switch to Contributor']);
     });
 
     await step('a contributor joins and pays, and the balance rises', async () => {
@@ -265,7 +316,7 @@ async function journey(demo) {
       await button('Contribute again').waitFor();
       assert.equal(await strips.count(), 1);
       assert.equal(await strips.first().getAttribute('data-pattern'), 'own');
-      assert.deepEqual(await shot('paid'), ['Switch to Dorcas Organizer']);
+      assert.deepEqual(await shot('paid'), ['Switch to Dorcas']);
       const payoutLink = page.getByRole('link', { name: 'Continue as Dorcas to pay out' });
       assert.equal(
         await payoutLink.getAttribute('href'),
@@ -329,6 +380,7 @@ async function journey(demo) {
       await page.getByText(/sent to Amaka$/).waitFor();
       await page.getByText('it has no transaction hash').waitFor();
       await guide.getByText('You finished.').waitFor();
+      await guide.getByText('Practice complete').waitFor();
       for (const [name, to] of [
         ['See one collection as four different people', '/demo'],
         ['See the transactions recorded on Testnet', '/evidence'],
@@ -419,6 +471,9 @@ async function journey(demo) {
     });
 
     await step('start over clears the run', async () => {
+      await options.click();
+      await guide.getByRole('button', { name: 'Start over' }).click();
+      await button('Keep it').click();
       await guide.getByRole('button', { name: 'Start over' }).click();
       await button('Clear and start over').click();
       await page.waitForURL(/\/start$/);
@@ -431,7 +486,7 @@ async function journey(demo) {
     });
 
     await step('changing your mind: cancel the invitation, see the choices, copy it', async () => {
-      await button('Start the birthday collection').click();
+      await button('Start with the birthday').click();
       await page.waitForURL(/\/create\?draft=/);
       await page.getByRole('checkbox').check();
       await page.locator('form button[type="submit"]').click();
@@ -522,7 +577,7 @@ async function journey(demo) {
     );
 
     await step('very large amounts and long names stay whole on a narrow phone', async () => {
-      await button('Start the birthday collection').click();
+      await button('Start with the birthday').click();
       await page.waitForURL(/\/create\?draft=/);
       const url = new URL(page.url());
       url.searchParams.set('step', '2');
@@ -542,6 +597,18 @@ async function journey(demo) {
       await page.waitForURL(/\/collections\//);
       await guide.getByRole('link', { name: `Switch to ${long}` }).waitFor();
       await shot('large-invited');
+      await options.click();
+      await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 812 });
+        assert.ok(
+          await guide.evaluate((el) => el.scrollWidth <= el.clientWidth),
+          `large practice guide at ${width}`,
+        );
+      }
+      await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+      await page.setViewportSize({ width: 375, height: 812 });
+      await options.click();
       await guide.getByRole('link', { name: `Switch to ${long}` }).click();
       await page.waitForURL(/\/invite\//);
       await page.getByRole('checkbox').check();

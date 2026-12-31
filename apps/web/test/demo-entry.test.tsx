@@ -35,15 +35,30 @@ test('the start page has one main action, and everything else stays one tap away
   const primary = [...html.matchAll(/<(a|button)[^>]*k-btn--primary.*?<\/\1>/gs)].map((m) =>
     text(m[0]).trim(),
   );
-  assert.deepEqual(primary, ['Start the birthday collection']);
-  assert.match(html, /<a class="k-tap" href="\/create">Start from a blank collection<\/a>/);
+  assert.deepEqual(primary, ['Start with the birthday']);
+  assert.match(html, /<a class="k-tap" href="\/create">Use an empty form<\/a>/);
   for (const to of ['/create', '/evidence', '/c/demo-wedding', '/demo', '/home', '/about-demo'])
     assert.equal(hrefs(html).filter((h) => h === to).length, 1, to);
 });
 
+test('practice introduces the three roles and explains where the links work', () => {
+  const t = text(render(<Start />));
+  assert.match(t, /Try it with Amaka’s birthday/);
+  assert.match(t, /Dorcas sets it up.*Amaka accepts.*A friend opens the link and contributes/);
+  assert.match(t, /This practice and its links work only in this browser/);
+});
+
+test('an account cannot start or resume a practice collection', () => {
+  const html = render(<Start />, { id: 'signed-in', displayName: 'Ada' });
+  assert.match(text(html), /signed in as Ada/);
+  assert.ok(hrefs(html).includes('/profile'));
+  assert.ok(!hrefs(html).includes('/create'));
+  assert.doesNotMatch(html, /Start with the birthday|Start over|k-start__cast/);
+});
+
 test('the start page keeps simulated and recorded apart', () => {
   const t = text(render(<Start />));
-  assert.match(t, /Simulated No account, wallet or money needed\..*no transaction is made/);
+  assert.match(t, /Simulated No account, wallet or money needed\. No transaction is made/);
   assert.match(t, /Recorded on Testnet The same steps .*Your run does not create them\./);
   assert.ok(t.indexOf('Simulated') < t.indexOf('Recorded on Testnet'));
 });

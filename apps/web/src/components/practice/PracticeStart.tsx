@@ -10,7 +10,7 @@ import { useAccount } from '../../lib/account';
 import { createDraft, useDrafts } from '../../lib/draft-store';
 import { partOf } from '../../lib/participation';
 import { useParticipation } from '../../lib/participation-store';
-import { exampleInput, guideFor, screenFor } from '../../lib/practice';
+import { exampleInput, guideFor, screenFor, STAGES } from '../../lib/practice';
 import { Button, LinkButton } from '../ui/Button';
 import { Notice } from '../ui/Display';
 import { StartOver } from './PracticeGuide';
@@ -42,36 +42,49 @@ export function PracticeStart() {
       setProblem(e instanceof KeoError ? e.message : 'The demo could not start. Try again.');
     }
   };
-  const resume = latest
-    ? screenFor(latest, guideFor(latest, partOf(data, `new-${latest.id}`)).who)
-    : null;
+  const guide = latest ? guideFor(latest, partOf(data, `new-${latest.id}`)) : null;
+  const resume = latest && guide ? screenFor(latest, guide.who) : null;
   return (
-    <div className="k-start__actions">
-      {latest && resume && (
-        <LinkButton href={resume} iconEnd={ArrowRight}>
-          Continue “{latest.input.title.trim() || 'Untitled collection'}”
-        </LinkButton>
+    <>
+      {latest && guide && resume ? (
+        <p className="k-start__resume">
+          <strong>{latest.input.title.trim() || 'Untitled collection'}</strong>{' '}
+          {guide.done === STAGES.length
+            ? 'Practice complete'
+            : `Step ${guide.done + 1} of ${STAGES.length}`}
+        </p>
+      ) : (
+        <ol className="k-start__cast" role="list">
+          <li>
+            <strong>Dorcas</strong> <span>sets it up and shares the link</span>
+          </li>
+          <li>
+            <strong>Amaka</strong> <span>accepts and receives the money</span>
+          </li>
+          <li>
+            <strong>A friend</strong> <span>opens the link and contributes</span>
+          </li>
+        </ol>
       )}
-      <Button
-        variant={resume ? 'secondary' : 'primary'}
-        iconEnd={resume ? undefined : ArrowRight}
-        onClick={example}
-      >
-        Start the birthday collection
-      </Button>
-      <Link href="/create" className="k-tap">
-        Start from a blank collection
-      </Link>
-      {(drafts ?? []).length > 0 && (
-        <div className="k-start__reset">
-          <StartOver onReset={() => setProblem(null)} />
-        </div>
-      )}
+      <div className="k-start__actions">
+        {resume && (
+          <LinkButton href={resume} iconEnd={ArrowRight}>
+            Continue
+          </LinkButton>
+        )}
+        <Button variant={resume ? 'secondary' : 'primary'} onClick={example}>
+          Start with the birthday
+        </Button>
+        <Link href="/create" className="k-tap">
+          Use an empty form
+        </Link>
+        {(drafts ?? []).length > 0 && <StartOver onReset={() => setProblem(null)} />}
+      </div>
       {problem && (
         <Notice tone="warning" live>
           {problem}
         </Notice>
       )}
-    </div>
+    </>
   );
 }
