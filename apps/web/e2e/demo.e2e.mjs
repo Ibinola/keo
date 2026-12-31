@@ -463,6 +463,8 @@ async function journey(demo) {
       await button(/^Let \w+ pay$/).click();
       await guide.getByText('Late money arrived.').waitFor();
       await be('Contributor');
+      // Both roles can send late funds. Wait for the contributor view before checking privacy.
+      await page.getByText('Welcome back, Kemi', { exact: true }).waitFor();
       await button(/^Send ₦.* to Amaka$/).waitFor();
       assert.deepEqual(await page.locator('.k-practice-balances dt').allTextContents(), [
         'Sent to Amaka',
