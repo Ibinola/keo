@@ -38,7 +38,8 @@ export function Loom({ recipient = 'Recipient', ...facts }: ClothFacts & { recip
     <figure className="k-loom">
       <div className="k-loom-frame" aria-hidden="true" data-bare={m.form === 'loom' && !m.visible}>
         {m.form === 'gift' ? (
-          <div className="k-loom-gift" />
+          // Mount a fresh parcel so it never inherits inline weave styles after payout.
+          <div key="gift" className="k-loom-gift" />
         ) : (
           m.visible > 0 && (
             <div
