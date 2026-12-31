@@ -733,6 +733,10 @@
   max-width: 100%;
   min-height: var(--target-min);
 }
+/* Restoring a run changes the label colour immediately. Switch the surface with it. */
+.k-start__actions .k-btn--secondary {
+  transition-property: transform;
+}
 .k-start__terms {
   color: var(--color-text-muted);
 }
