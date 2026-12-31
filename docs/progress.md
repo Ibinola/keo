@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Phase 2B theme
+
+The page and browser theme are white. Quiet surfaces share one soft green, with separate borders for dividers and controls (D84). The browser suite checks the landing page and collection setup. The landing layout and transaction flows are unchanged.
+
 ## Collection covers
 
 Only an explicit occasion can suggest a specific cover. Other or missing occasions use Giving. A saved cover or photo still takes priority, including on locked collections.

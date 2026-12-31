@@ -243,6 +243,36 @@ await withCleanup(async (own) => {
             found.layout.push(`${at} at ${width}: ${p}`);
         }
         for (const p of await page.evaluate(contrast)) found.contrast.push(`${at}: ${p}`);
+        if (path === '/' || path === '/create') {
+          const theme = await page.evaluate(() => {
+            const style = getComputedStyle(document.body);
+            const token = (name) =>
+              style
+                .getPropertyValue('--color-' + name)
+                .trim()
+                .toLowerCase();
+            return {
+              page: style.backgroundColor,
+              browser: document.querySelector('meta[name="theme-color"]')?.content.toLowerCase(),
+              quiet: token('surface-sunken'),
+              soft: token('surface-brand-soft'),
+              divider: token('border'),
+              control: token('border-control'),
+            };
+          });
+          assert.deepEqual(
+            theme,
+            {
+              page: 'rgb(255, 255, 255)',
+              browser: '#ffffff',
+              quiet: '#eef4f0',
+              soft: '#eef4f0',
+              divider: '#d5e0d9',
+              control: '#74857b',
+            },
+            at,
+          );
+        }
         if (path === '/') {
           const fonts = await page.evaluate(() =>
             window.performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname),

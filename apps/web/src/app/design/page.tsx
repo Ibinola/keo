@@ -67,14 +67,14 @@ const SECTIONS = [
 const SWATCHES = [
   ['Forest green', '#0E3B2C', 'Brand surfaces, headings on mint', '#F5F1E8'],
   ['Leaf green', '#17513D', 'Primary actions. White text', '#FFFFFF'],
-  ['Soft mint', '#E5F4EC', 'Selected and success backgrounds', '#0E3B2C'],
-  ['Cream', '#F5F1E8', 'Page background', '#15211B'],
-  ['White', '#FFFFFF', 'Cards and inputs', '#15211B'],
+  ['Soft mint', '#EEF4F0', 'Quiet, selected and success surfaces', '#0E3B2C'],
+  ['Cream', '#F5F1E8', 'Brand artwork', '#15211B'],
+  ['White', '#FFFFFF', 'Pages, cards and inputs', '#15211B'],
   ['Golden amber', '#E3A53B', 'Accent fills only. Dark text', '#15211B'],
-  ['Charcoal', '#15211B', 'Body text on cream', '#F5F1E8'],
-  ['Muted green-grey', '#56635B', 'Secondary text on cream', '#FFFFFF'],
-  ['Soft border', '#DEDACE', 'Decorative dividers only', '#15211B'],
-  ['Control border', '#78867D', 'Input edges on white', '#15211B'],
+  ['Charcoal', '#15211B', 'Body text on white', '#FFFFFF'],
+  ['Muted green-grey', '#56635B', 'Secondary text on white', '#FFFFFF'],
+  ['Soft border', '#D5E0D9', 'Decorative dividers only', '#15211B'],
+  ['Control border', '#74857B', 'Input edges on white', '#15211B'],
   ['Amber text', '#8A5A0B', 'Warning text on its tint', '#FFFFFF'],
   ['Danger', '#B3261E', 'Error text on white', '#FFFFFF'],
 ] as const;
@@ -224,8 +224,7 @@ export default function DesignPreview() {
                 <span
                   className="k-swatch__chip"
                   style={
-                    // Border colours are shown as borders: text on them is not a supported use
-                    // (charcoal on #78867D is only).
+                    // Border colours are shown as borders because they are not text backgrounds.
                     name.endsWith('border')
                       ? { background: '#FFFFFF', color: fg, boxShadow: `inset 0 0 0 3px ${hex}` }
                       : { background: hex, color: fg }
