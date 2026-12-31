@@ -34,6 +34,7 @@ import {
   ctxForWedding,
   emptyPart,
   estimateText,
+  estimateInput,
   joinMember,
   openAttempt,
   paidBy,
@@ -323,6 +324,8 @@ test('Minimum: below the minimum is refused with the exact figure; more is welco
   assert.ok(!low.ok && /1\.25 test USDC/.test(low.message));
   const exact = planContribution(ctx, 0n, { kind: 'exact' }, 'NGN');
   assert.ok(exact.ok && exact.base === 12_500_000n);
+  assert.equal(estimateInput(exact.base, 'NGN'), '2000');
+  assert.equal(estimateInput(exact.base, 'USD'), '1.25');
   assert.ok(planContribution(ctx, 0n, typed('5000'), 'NGN').ok);
   // cumulative: after paying 0.75, only 0.50 more is needed
   const paid = 7_500_000n;

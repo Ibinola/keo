@@ -438,6 +438,14 @@ export function convertTyped(text: string, from: DisplayCurrency, to: DisplayCur
   return out <= 0n ? '' : formatDecimal(out, 2, 0);
 }
 
+/** Editable display only. The minimum shortcut settles the exact outstanding base units. */
+export const estimateInput = (base: bigint, currency: DisplayCurrency) =>
+  formatDecimal(
+    displayMinorFromBase(base, demoRate(currency, WEDDING_CAPTURED_AT), ASSET.decimals),
+    2,
+    0,
+  );
+
 export const estimateText = (base: bigint, currency: DisplayCurrency): string =>
   formatMinor(
     displayMinorFromBase(base, demoRate(currency, WEDDING_CAPTURED_AT), ASSET.decimals),
