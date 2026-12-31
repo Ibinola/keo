@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Phase 2B practice contributions
+
+One step each for name, amount and review. The minimum shortcut keeps the exact outstanding amount when switching display currencies. Only confirmed contributions show a thank-you and receipt. Uncertain payments must settle before a retry. Practice receipts keep their demo reference and can be copied or printed. Signed-in Testnet payments are unchanged.
+
 ## Phase 2B practice collections
 
 Open practice collections show the woven strips, total and next action together. A split appears when earlier payouts and a waiting balance coexist. The organizer can expand agreed terms and see contributors. Payout history is collapsed. The cloth still uses confirmed contributor counts and stays folded after payout. Public links without a participant and Testnet screens keep their previous views.
