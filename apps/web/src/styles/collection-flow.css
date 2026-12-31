@@ -351,7 +351,13 @@ html:has(.k-review[open]) {
 .k-give-receipt section {
   --gap: var(--space-3);
 }
+@media screen {
+  .k-give-receipt section > svg {
+    display: none;
+  }
+}
 @media print {
+  body:has(.k-give-receipt) .k-testnet,
   body:has(.k-give-receipt) .k-practice,
   .k-give-receipt > :not(section) {
     display: none;

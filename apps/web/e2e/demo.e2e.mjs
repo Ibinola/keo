@@ -378,6 +378,14 @@ async function journey(demo) {
       await slip.getByText('3.125 test USDC', { exact: true }).waitFor();
       await slip.getByText(/No real payment was made/).waitFor();
       await shot('receipt');
+      const printLogo = slip.locator(':scope > svg');
+      assert.equal(await printLogo.isVisible(), false);
+      await page.emulateMedia({ media: 'print' });
+      assert.equal(await printLogo.isVisible(), true);
+      assert.equal(await guide.isVisible(), false);
+      assert.equal(await button('Copy receipt').isVisible(), false);
+      assert.equal(await slip.isVisible(), true);
+      await page.emulateMedia({ media: 'screen' });
       await page.goto(new URL(page.url()).pathname.split('/receipt/')[0]);
       await page.getByRole('link', { name: 'Contribute again', exact: true }).click();
       await page.getByRole('heading', { name: 'How much more would you like to give?' }).waitFor();
