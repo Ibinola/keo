@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CoverArt } from '../../../components/organizer/CoverArt';
 import { PracticeStart } from '../../../components/practice/PracticeStart';
 import { LinkButton } from '../../../components/ui/Button';
 import { SourceLabel } from '../../../components/ui/SourceLabel';
@@ -38,22 +37,18 @@ const MORE = [
 export default function Start() {
   return (
     <div className="k-mk-page">
-      <section className="k-mk-hero" aria-labelledby="start-title">
-        <div className="k-container k-start">
-          <div>
-            <h1 id="start-title">Run a birthday collection</h1>
-            <p>
-              Amaka is turning 60 and everyone wants to give one gift. You play all of them: Dorcas,
-              who organizes it, Amaka, who receives it, and the friends who pay in.
-            </p>
-            <PracticeStart />
-            <p className="k-start__terms">
-              <SourceLabel source="simulated" /> No account, wallet or money needed. It all stays in
-              this browser, and no transaction is made.
-            </p>
-          </div>
-          <CoverArt data={{ title: 'birthday', occasion: 'Birthday' }} />
-        </div>
+      <section className="k-start" aria-labelledby="start-title">
+        <div className="k-start__cover" aria-hidden="true" />
+        <h1 id="start-title">Try it with Amaka’s birthday</h1>
+        <p className="k-start__intro">
+          Amaka is turning 60, and a group chat wants to give one gift together. You play everyone
+          in turn.
+        </p>
+        <PracticeStart />
+        <p className="k-start__terms">
+          <SourceLabel source="simulated" /> No account, wallet or money needed. No transaction is
+          made. This practice and its links work only in this browser.
+        </p>
       </section>
       <section className="k-mk-section k-mk-section--white" aria-labelledby="evidence-title">
         <div className="k-container k-start__evidence">

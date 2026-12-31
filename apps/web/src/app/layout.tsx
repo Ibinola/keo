@@ -66,6 +66,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <a href="#main" className="k-skip-link">
           Skip to content
         </a>
+        {!account && <div id="practice-bar" />}
         <AccountProvider account={account}>
           <ToastProvider>{children}</ToastProvider>
         </AccountProvider>
