@@ -4,6 +4,8 @@ Handoff for a fresh session. Update after each meaningful task. Evidence and det
 
 ## Phase 2B practice entry
 
+Restoring a saved run switches the birthday button’s text and surface together. The demo test checks this with motion enabled. In background Safari testing, an idle view sometimes went white. Switching tabs restored the review with an unsaved checkbox intact. The cause remains unconfirmed.
+
 The birthday at `/start` introduces the three roles and explains that practice links stay in this browser. The signed-out practice bar now sits above each shell. Expand the person button to switch roles or start over. Existing draft, payment and evidence rules still apply (D80, D83).
 
 ## Phase 2B landing page

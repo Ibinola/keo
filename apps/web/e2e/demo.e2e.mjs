@@ -231,11 +231,33 @@ async function journey(demo) {
       const invite = await guide
         .getByRole('link', { name: 'Switch to Amaka' })
         .getAttribute('href');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
       await page.goto('/start');
       await page.getByText('Judge’s own party', { exact: true }).waitFor();
       const resume = page.getByRole('link', { name: 'Continue', exact: true });
       assert.equal(await resume.getAttribute('href'), invite);
       assert.equal(await page.locator('.k-start__cast').count(), 0);
+      // Even on a slow first paint the dark label must never animate off a green surface.
+      const birthday = button('Start with the birthday');
+      assert.ok(await birthday.isVisible());
+      assert.ok(
+        await birthday.evaluate((el) => {
+          const style = getComputedStyle(el);
+          const probe = document.createElement('span');
+          probe.style.cssText = 'color:var(--color-text);background:var(--color-surface)';
+          el.after(probe);
+          const expected = getComputedStyle(probe);
+          const matches =
+            style.color === expected.color &&
+            style.backgroundColor === expected.backgroundColor &&
+            !/all|background/.test(style.transitionProperty);
+          probe.remove();
+          return matches;
+        }),
+        'saved birthday button switches to dark on light immediately',
+      );
+      assert.deepEqual(await shot('saved-run'), ['Continue']);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto(organizer);
       await guide.getByText('Next, Amaka reads the terms and accepts.').waitFor();
       assert.deepEqual(await shot('invited'), ['Switch to Amaka']);
