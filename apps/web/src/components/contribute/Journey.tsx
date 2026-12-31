@@ -136,12 +136,14 @@ export function Progress({
   part,
   number,
   organizer = false,
+  hideTotal = false,
 }: {
   ctx: Ctx;
   part: Part;
   number: string | undefined;
   /** The page belongs to the organizer, who may see how many are left. */
   organizer?: boolean;
+  hideTotal?: boolean;
 }) {
   const acc = accountingFor(ctx, part);
   const joined = Boolean(number);
@@ -151,13 +153,15 @@ export function Progress({
   const t = ctx.terms;
   return (
     <div className="k-stack">
-      <EstimatedAmount
-        caption="Collected so far"
-        estimate={estimateText(a.collectedBase, cur)}
-        settlement={settle(a.collectedBase)}
-        currency={cur}
-        size="lg"
-      />
+      {!hideTotal && (
+        <EstimatedAmount
+          caption="Collected so far"
+          estimate={estimateText(a.collectedBase, cur)}
+          settlement={settle(a.collectedBase)}
+          currency={cur}
+          size="lg"
+        />
+      )}
       <p className="k-small k-muted k-num">
         {a.transactionCount} {a.transactionCount === 1 ? 'payment' : 'payments'} so far ·{' '}
         {practiceClosed(ctx, part, Date.now()) ? 'Closed' : `closes ${closesText(ctx)}`}
@@ -281,56 +285,74 @@ export function Landing({ code }: { code: string }) {
   // In a practice run, money that waits is sent next, so paying again steps back (D83).
   const toSend = ctx.kind === 'local' && acc && acc.heldBase > 0n;
   const orgOwnPage = orgNumber && ctx.kind === 'local' ? true : false;
+  const joinedPractice = number && ctx.kind === 'local';
+  const heading = (
+    <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
+      <p className="k-eyebrow">
+        {name ? `Welcome back, ${name}` : 'You have been invited to contribute'}
+      </p>
+      <h1>{ctx.title}</h1>
+      <p className="k-muted">
+        Organized by {ctx.organizer}. The money goes to {ctx.recipient}.
+      </p>
+      {ctx.description && <p>{ctx.description}</p>}
+    </div>
+  );
+  const contribution = (
+    <Card className="k-stack">
+      {ended ? (
+        <Notice tone="info" title="This collection is closed">
+          No new payments are accepted. Any money that arrives late can still go only to{' '}
+          {ctx.recipient}.
+        </Notice>
+      ) : (
+        <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-1)' }}>
+          <h2 className="k-invite__ask">{askLine(ctx)}</h2>
+          {ctx.terms.amountBase !== null && (
+            <p className="k-muted">
+              {ctx.terms.type === 'minimum' ? 'You can give more if you’d like. ' : ''}
+              {ctx.terms.type === 'fixed' ? 'Everyone pays the same amount. ' : ''}
+              Exact {ctx.terms.type === 'fixed' ? 'amount' : 'minimum'}:{' '}
+              {settle(ctx.terms.amountBase)}.
+            </p>
+          )}
+          {ctx.terms.type === 'flexible' && (
+            <p className="k-muted">There is no minimum. Give what feels right.</p>
+          )}
+        </div>
+      )}
+      <Progress ctx={ctx} part={part} number={number} hideTotal={Boolean(joinedPractice)} />
+      {cta ? (
+        <LinkButton
+          href={`/c/${code}/pay`}
+          onNavigate={() => startAnother(code, 'contributor', number)}
+          iconEnd={ArrowRight}
+          className="k-j-cta"
+          variant={toSend && cta === 'Contribute again' ? 'secondary' : 'primary'}
+        >
+          {cta}
+        </LinkButton>
+      ) : ended ? null : (
+        <p>You have paid in full. Your receipts are below.</p>
+      )}
+    </Card>
+  );
   return (
     <div className="k-stack">
-      <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
-        <p className="k-eyebrow">
-          {name ? `Welcome back, ${name}` : 'You have been invited to contribute'}
-        </p>
-        <h1>{ctx.title}</h1>
-        <p className="k-muted">
-          Organized by {ctx.organizer}. The money goes to {ctx.recipient}.
-        </p>
-        {ctx.description && <p>{ctx.description}</p>}
-      </div>
-      <Card className="k-stack">
-        {ended ? (
-          <Notice tone="info" title="This collection is closed">
-            No new payments are accepted. Any money that arrives late can still go only to{' '}
-            {ctx.recipient}.
-          </Notice>
-        ) : (
-          <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-1)' }}>
-            <h2 className="k-invite__ask">{askLine(ctx)}</h2>
-            {ctx.terms.amountBase !== null && (
-              <p className="k-muted">
-                {ctx.terms.type === 'minimum' ? 'You can give more if you’d like. ' : ''}
-                {ctx.terms.type === 'fixed' ? 'Everyone pays the same amount. ' : ''}
-                Exact {ctx.terms.type === 'fixed' ? 'amount' : 'minimum'}:{' '}
-                {settle(ctx.terms.amountBase)}.
-              </p>
-            )}
-            {ctx.terms.type === 'flexible' && (
-              <p className="k-muted">There is no minimum. Give what feels right.</p>
-            )}
-          </div>
-        )}
-        <Progress ctx={ctx} part={part} number={number} />
-        {cta ? (
-          <LinkButton
-            href={`/c/${code}/pay`}
-            onNavigate={() => startAnother(code, 'contributor', number)}
-            iconEnd={ArrowRight}
-            className="k-j-cta"
-            variant={toSend && cta === 'Contribute again' ? 'secondary' : 'primary'}
-          >
-            {cta}
-          </LinkButton>
-        ) : ended ? null : (
-          <p>You have paid in full. Your receipts are below.</p>
-        )}
-      </Card>
-      {number && ctx.kind === 'local' && <PracticeMoney ctx={ctx} part={part} as="contributor" />}
+      {joinedPractice ? (
+        <PracticeMoney
+          ctx={ctx}
+          part={part}
+          as="contributor"
+          heading={heading}
+          actions={contribution}
+        />
+      ) : (
+        <>
+          {heading}
+          {contribution}
+        </>
+      )}
       {number && (
         <History ctx={ctx} part={part} number={number} receiptBase={`/c/${code}/receipt`} />
       )}
@@ -683,7 +705,13 @@ export function PayFlow({
           attempt={shown}
           cloth={
             ctx.kind === 'local' && shown.status === 'confirmed' ? (
-              <Loom people={acc.contributorCount} closed={ended} sent={acc.releasedBase > 0n} own />
+              <Loom
+                recipient={ctx.recipient}
+                people={acc.contributorCount}
+                closed={ended}
+                sent={acc.releasedBase > 0n}
+                own
+              />
             ) : null
           }
           headingRef={headingRef}

@@ -222,7 +222,7 @@ function Detail({ draft }: { draft: Draft }) {
           ← All collections
         </Link>
       </p>
-      <CoverArt data={draft.input} />
+      {draft.state !== 'active' && <CoverArt data={draft.input} />}
       <div className="k-row k-between">
         <h1 className="k-detail__title">{summary.title}</h1>
         <StatusBadge tone={summary.status.tone}>{summary.status.label}</StatusBadge>
@@ -477,16 +477,33 @@ function Detail({ draft }: { draft: Draft }) {
       </Card>
     );
   } else if (draft.state === 'active') {
+    const ctx = ctxForDraft(draft);
     body = (
       <>
-        {summary.closed ? null : (
-          <div>
-            <LinkButton href={`/c/${publicCode(draft)}`} variant="secondary" iconEnd={ArrowRight}>
-              Try contributing
-            </LinkButton>
-          </div>
+        {ctx && data !== undefined ? (
+          <PracticeMoney
+            ctx={ctx}
+            part={partOf(data, ctx.code)}
+            as="organizer"
+            heading={header}
+            terms={terms}
+            actions={
+              !summary.closed && (
+                <div>
+                  <LinkButton
+                    href={`/c/${publicCode(draft)}`}
+                    variant="secondary"
+                    iconEnd={ArrowRight}
+                  >
+                    Try contributing
+                  </LinkButton>
+                </div>
+              )
+            }
+          />
+        ) : (
+          header
         )}
-        <ActiveMoney draft={draft} />
         {summary.closed ? null : <ContributionPreview draft={draft} />}
         <OrganizerContributeCard id={draft.id} />
       </>
@@ -507,9 +524,9 @@ function Detail({ draft }: { draft: Draft }) {
   }
 
   return (
-    <div className="k-stack k-detail">
+    <div className={draft.state === 'active' ? 'k-stack k-detail-wide' : 'k-stack k-detail'}>
       <PracticeGuide id={draft.id} as="organizer" />
-      {header}
+      {draft.state !== 'active' && header}
       {notice && (
         <Notice tone="warning" live>
           {notice}
@@ -545,13 +562,6 @@ function Detail({ draft }: { draft: Draft }) {
       </p>
     </div>
   );
-}
-
-function ActiveMoney({ draft }: { draft: Draft }) {
-  const data = useParticipation();
-  const ctx = ctxForDraft(draft);
-  if (!ctx || data === undefined) return null;
-  return <PracticeMoney ctx={ctx} part={partOf(data, ctx.code)} as="organizer" />;
 }
 
 function ActivateRow({ onActivate, expired }: { onActivate: () => void; expired: boolean }) {

@@ -551,15 +551,21 @@ function Overview({ draft }: { draft: Draft }) {
   const sent = part.payouts?.length ?? 0;
   return (
     <Shell>
-      <Head
-        draft={draft}
-        status={
-          <StatusBadge tone={closed ? 'neutral' : 'success'}>
-            {closed ? 'Closed' : 'Open'}
-          </StatusBadge>
+      <PracticeMoney
+        ctx={ctx}
+        part={part}
+        as="recipient"
+        heading={
+          <Head
+            draft={draft}
+            status={
+              <StatusBadge tone={closed ? 'neutral' : 'success'}>
+                {closed ? 'Closed' : 'Open'}
+              </StatusBadge>
+            }
+          />
         }
       />
-      <PracticeMoney ctx={ctx} part={part} as="recipient" />
       <Card className="k-stack">
         <h2 className="k-card-title">Who can send it</h2>
         <p>

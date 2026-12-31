@@ -43,3 +43,21 @@ test('after payout the entire figure stays identical across viewers, late paymen
   for (const closed of [true, false])
     for (const own of [true, false]) assert.equal(picture(30, closed, true, own), gift);
 });
+
+test('the hanging strips switch to narrow artwork and reserve coral for confirmation', () => {
+  assert.match(picture(11), /loom\/strip-1.webp/);
+  assert.match(picture(11), /loom\/fringe-1.webp/);
+  assert.match(picture(12), /loom\/thin-1.webp/);
+  assert.match(picture(29), /data-rolled="true".*loom\/thin-10.webp/);
+  assert.doesNotMatch(picture(28), /thin-2\.webp/);
+  assert.match(picture(28, false, false, true), /thin-2\.webp/);
+});
+
+test('long names fit the recipient tag without using a title alone', () => {
+  const tag = (recipient: string) =>
+    renderToStaticMarkup(
+      <Loom people={2} closed={false} sent={false} own={false} recipient={recipient} />,
+    );
+  assert.match(tag('Amaka Okafor Eze'), />Amaka</);
+  assert.match(tag('Dr. Adewale Adebayo'), />Recipient</);
+});

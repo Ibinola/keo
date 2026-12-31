@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup as html } from 'react-dom/server';
 import { contributorFacts, projectCollection, type CollectionType } from '@keo/shared';
+import { friendPays, payOut } from '../src/lib/practice';
+import { settle } from '../src/lib/draft';
 import { Progress } from '../src/components/contribute/Journey';
 import { CollectionCard } from '../src/components/organizer/Collections';
 import { PracticeMoney } from '../src/components/practice/PracticeMoney';
@@ -137,5 +139,38 @@ test('bar and spoken progress use the same basis, including empty collections', 
     assert.equal(bar(out), percent);
     assert.ok(out.includes(`aria-valuetext="${spoken}"`), out);
     assert.ok(text(out).includes(caption));
+  }
+});
+
+test('a late gift separates waiting and sent amounts without revealing other people', () => {
+  const ctx: Ctx = {
+    ...ctxForWedding(),
+    kind: 'local',
+    code: 'new-practice',
+    baseMembers: [],
+    baseTransfers: [],
+    lastMemberNumber: 0,
+    organizerMember: null,
+  };
+  const view = (part: Part, role: 'recipient' | 'organizer' | 'contributor') =>
+    html(<PracticeMoney ctx={ctx} part={part} as={role} />);
+  const paid = bolaPays(ctx);
+  assert.match(text(view(paid, 'recipient')), /All of it is waiting for you/);
+  const sent = payOut(ctx, paid, 'organizer', 'first', new Date(NOW));
+  assert.match(text(view(sent, 'organizer')), /All of it has been sent to Nafiu/);
+  const late = friendPays(ctx, sent, 'late', NOW);
+  const acc = accountingFor(ctx, late);
+  const organizer = view(late, 'organizer');
+  assert.match(organizer, /Bola/);
+  for (const role of ['contributor', 'recipient'] as const) {
+    const markup = view(late, role);
+    assert.doesNotMatch(markup, /Bola|k-person__who/);
+    assert.match(markup, /k-loom-gift/);
+    const who = role === 'recipient' ? 'you' : 'Nafiu';
+    const lines = text(markup).split('Sent to ' + who);
+    assert.ok(lines[0]?.includes(settle(acc.collectedBase)));
+    const [out, waiting] = lines[1]!.split('Waiting for ' + who);
+    assert.ok(out?.includes(settle(acc.releasedBase)));
+    assert.ok(waiting?.includes(settle(acc.heldBase)));
   }
 });
