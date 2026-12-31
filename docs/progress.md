@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Phase 2B landing page
+
+The homepage now shows the still wedding cloth, three roles, payout rules, the name story and the birthday practice entry (D85). Both practice buttons lead to `/start`. The UI suite checks the total inside its label at 200% text, including 1280 and 1440 px. The practice flow, invitation-only beta, payment rules and evidence are unchanged.
+
 ## Phase 2B theme
 
 The page and browser theme are white. Quiet surfaces share one soft green, with separate borders for dividers and controls (D84). The browser suite checks the landing page and collection setup. The landing layout and transaction flows are unchanged.

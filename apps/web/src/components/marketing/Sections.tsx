@@ -237,53 +237,27 @@ export function PayoutRules({ data }: { data: HomeData }) {
   );
 }
 
-const USES: { title: string; text: string }[] = [
-  { title: 'Weddings', text: 'One link for the whole family, at home and abroad.' },
-  { title: 'Birthdays', text: 'One gift from everyone, without the chasing.' },
-  { title: 'Family support', text: 'Rent, school fees or a hard month, shared openly.' },
-  { title: 'Medical bills', text: 'Help gathered quickly, in the open.' },
-  { title: 'Community projects', text: 'A borehole, a hall repair, a street light.' },
-  { title: 'Group gifts', text: 'A send-off for a colleague, a thank-you for a teacher.' },
-];
-
-export function UseCases() {
-  return (
-    <ul className="k-uses">
-      {USES.map(({ title, text }) => (
-        <li key={title}>
-          <strong>{title}</strong>
-          <span>{text}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 const NAMES: { word: string; language: string; lang: string }[] = [
   { word: 'Kyauta', language: 'Hausa', lang: 'ha' },
   { word: 'Ẹ̀bùn', language: 'Yorùbá', lang: 'yo' },
   { word: 'Onyinye', language: 'Igbo', lang: 'ig' },
 ];
 
-/** Where the name comes from (docs/product.md). The three initials carry the gold. */
 export function NameStory() {
   return (
-    <section className="k-origin k-on-brand" aria-labelledby="origin-title">
-      <div className="k-container">
-        <h2 id="origin-title">Three languages. One shared idea.</h2>
-        <p>
-          These are the words for gift in Hausa, Yorùbá and Igbo. Their first letters spell Keo. Say
-          it KEH-oh.
-        </p>
-        <dl>
-          {NAMES.map((n) => (
-            <div key={n.word}>
-              <dt lang={n.lang}>{n.word}</dt>
-              <dd>{n.language}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+    <section className="k-origin" aria-labelledby="origin-title">
+      <h2 id="origin-title">Three words for gift.</h2>
+      <dl>
+        {NAMES.map((n) => (
+          <div key={n.word}>
+            <dt lang={n.lang}>{n.word}</dt>
+            <dd>{n.language}</dd>
+          </div>
+        ))}
+      </dl>
+      <p>
+        Their first letters spell Keo. <span>Say it KEH-oh.</span>
+      </p>
     </section>
   );
 }
@@ -309,7 +283,7 @@ function FaqEntry({ item, headingLevel }: { item: FaqItem; headingLevel: 'h3' | 
   );
 }
 
-/** FAQ accordion from the shared content. `home` limits it to the homepage subset. */
+/** FAQ accordion for the landing page and full question list. */
 export function FaqList({
   items = FAQ,
   headingLevel = 'h3',

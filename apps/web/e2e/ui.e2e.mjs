@@ -291,6 +291,41 @@ await withCleanup(async (own) => {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         if (wide > 0) found.zoom.push(`${at}: ${wide}px`);
+        if (path === '/') {
+          // A split amount can fit the viewport and still be unreadable. Check
+          // the actual lines and the edges of its sewn label at 200% text.
+          for (const width of [320, 390, 900, 1280, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            const fits = await page.locator('.k-gift__cloth .k-num').evaluate((amount) => {
+              const label = amount.closest('.k-sewn');
+              const box = label.getBoundingClientRect();
+              const range = document.createRange();
+              range.selectNodeContents(amount);
+              const text = range.getBoundingClientRect();
+              const tag = document.querySelector('.k-gift__cloth .k-gift__tag');
+              range.selectNodeContents(tag);
+              const name = range.getBoundingClientRect();
+              const root = document.documentElement;
+              return (
+                getComputedStyle(root).fontSize === '32px' &&
+                root.scrollWidth <= root.clientWidth &&
+                text.width > 0 &&
+                amount.clientHeight <= Math.ceil(parseFloat(getComputedStyle(amount).lineHeight)) &&
+                text.left >= box.left &&
+                text.right <= box.right &&
+                text.top >= box.top &&
+                text.bottom <= box.bottom &&
+                box.left >= 0 &&
+                box.right <= root.clientWidth &&
+                box.bottom <= tag.getBoundingClientRect().top &&
+                name.height < 1.5 * parseFloat(getComputedStyle(tag).lineHeight) &&
+                name.right <= root.clientWidth
+              );
+            });
+            if (!fits)
+              found.zoom.push(`${at} at ${width}: wedding total or recipient does not fit`);
+          }
+        }
         if (['/', '/demo', '/how-it-works', '/collections'].includes(path)) {
           for (const width of [320, 390]) {
             await page.setViewportSize({ width, height: 812 });
