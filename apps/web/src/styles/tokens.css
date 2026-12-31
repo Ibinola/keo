@@ -115,18 +115,17 @@
   --palette-emerald-700: #124432;
   --palette-emerald-800: #0b2e24;
   --palette-emerald-300: #5fbf98;
-  --palette-mint: #e5f4ec;
+  --palette-mint: #eef4f0;
   --palette-mint-200: #cbe8d9;
   --palette-ivory: #f5f1e8;
-  --palette-ivory-200: #efeade;
   --palette-white: #ffffff;
   --palette-amber: #e3a53b;
   --palette-amber-800: #8a5a0b;
   --palette-amber-100: #fcf1dd;
   --palette-charcoal: #15211b;
   --palette-muted: #56635b;
-  --palette-border: #dedace;
-  --palette-border-strong: #78867d;
+  --palette-border: #d5e0d9;
+  --palette-border-strong: #74857b;
   --palette-red: #b3261e;
   --palette-red-100: #fbe9e7;
   --palette-blue: #1f5f8b;
@@ -140,9 +139,10 @@
   --palette-palm-ink: #10543d;
 
   /* 2. Semantic colour */
-  --color-bg: var(--palette-ivory);
+  --color-bg: var(--palette-white);
+  --color-header-bg: rgb(255 255 255 / 0.94);
   --color-surface: var(--palette-white);
-  --color-surface-sunken: var(--palette-ivory-200);
+  --color-surface-sunken: var(--palette-mint);
   --color-surface-brand: var(--palette-forest);
   --color-surface-brand-soft: var(--palette-mint);
   --color-text: var(--palette-charcoal);
@@ -169,7 +169,7 @@
   --color-info: var(--palette-blue);
   --color-info-bg: var(--palette-blue-100);
   --color-neutral: var(--palette-muted);
-  --color-neutral-bg: var(--palette-ivory-200);
+  --color-neutral-bg: var(--palette-mint);
 
   --color-hover-overlay: rgb(14 59 44 / 0.06);
   --color-pressed-overlay: rgb(14 59 44 / 0.12);

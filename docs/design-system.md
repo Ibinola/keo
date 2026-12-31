@@ -16,7 +16,7 @@ The plain lowercase wordmark sits beside the original B open circle. One gold do
 
 Two layers: `--palette-*` (raw) and semantic tokens components use: `--color-*` (surfaces, text, borders, brand, accent, success, warning, danger, info, neutral, hover, pressed, disabled, focus, skeleton, scrim), `--font-*`, `--text-*`, `--leading-*`, `--weight-*`, `--space-*` (4 px grid), `--radius-*`, `--shadow-1..3`, `--duration-*`, `--ease-standard`, layout widths and safe-area insets. Breakpoints sm 600, md 900, lg 1200 (mirrored in `lib/tokens.ts`). Dark mode is prepared (override the semantic layer under `[data-theme='dark']`), not shipped.
 
-Forest #0E3B2C, leaf #17513D, cream #F5F1E8, gold #E3A53B, ink #15211B and stone #56635B. Public pages use cream, white and forest as backgrounds. Gold is for the logo's dot, the name story and warnings, never for a button. Gold lettering belongs on forest.
+Forest #0E3B2C, leaf #17513D, white #FFFFFF, gold #E3A53B, ink #15211B and stone #56635B. Pages and browser chrome use white. Quiet surfaces use soft green #EEF4F0. Decorative dividers use #D5E0D9. Controls use the darker #74857B so their edges remain visible on both surfaces. Cream #F5F1E8 remains available for artwork and text on dark backgrounds (D84). Gold is for the logo's dot, the name story and warnings, never for a button. Gold lettering belongs on forest.
 
 ## Typography
 
