@@ -535,42 +535,93 @@ main :is(h1, h2, h3, p)[tabindex='-1']:focus {
   }
 }
 
-/* Sign-in and account creation. The button comes first and the picture last, so nothing pushes the
-   button down a phone. Wide screens put the picture on the left. */
-.k-auth {
-  display: grid;
-  grid-template-columns: minmax(0, var(--content-narrow));
-  justify-content: center;
-  gap: var(--space-8);
+/* A single reading column for the beta comparison and passkey prompt. */
+.k-entry {
+  --gap: var(--space-5);
+  max-width: 38rem;
+  overflow-wrap: anywhere;
 }
-.k-auth__main .k-field {
-  margin-top: var(--space-1);
+.k-entry h1 {
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
 }
-.k-auth__art {
+.k-entry__lead {
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+.k-entry form {
+  max-width: 26rem;
+  --gap: var(--space-4);
+}
+.k-compare {
+  border-collapse: collapse;
   width: 100%;
-  max-width: 18rem;
-  height: auto;
-  justify-self: center;
+  text-align: left;
+  table-layout: fixed;
 }
-@media (min-width: 900px) {
-  .k-auth {
-    max-width: 61rem;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
-    gap: var(--space-12);
-    align-items: start;
-    padding-top: var(--space-8);
+.k-compare :is(th, td) {
+  vertical-align: top;
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+.k-compare :first-child:is(th, td) {
+  padding-left: 0;
+  width: 25%;
+}
+.k-compare :last-child:is(th, td) {
+  padding-right: 0;
+  width: 41%;
+}
+.k-compare tbody th {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-medium);
+}
+@media (max-width: 35rem) {
+  .k-compare {
+    font-size: var(--text-sm);
   }
-  .k-auth__main {
-    grid-column: 2;
-  }
-  .k-auth__art {
-    grid-column: 1;
-    grid-row: 1;
-    max-width: 26rem;
-    justify-self: start;
+  .k-compare :is(th, td) {
+    padding-inline: 4px;
   }
 }
 
+/* Stack each pair when enlarged text leaves too little room for columns. */
+.k-entry {
+  container: entry / inline-size;
+}
+@container entry (max-width: 21rem) {
+  .k-compare,
+  .k-compare tbody,
+  .k-compare tr {
+    display: block;
+  }
+  .k-compare thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .k-compare tbody tr {
+    padding-block: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .k-compare tbody tr > :is(td, th):nth-child(n) {
+    display: block;
+    width: 100%;
+    padding: var(--space-1) 0;
+    border: 0;
+  }
+  .k-compare tbody th {
+    font-weight: var(--weight-bold);
+    color: var(--color-text);
+  }
+  .k-compare td::before {
+    content: attr(data-label) ' · ';
+    color: var(--color-text-muted);
+  }
+}
 /* Create flow: a clear step cue above a progress track with a warm active edge. */
 .k-create-progress__item[data-state='done'] .k-create-progress__dot {
   background: var(--palette-mint);

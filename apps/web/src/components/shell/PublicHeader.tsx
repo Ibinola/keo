@@ -37,7 +37,11 @@ export function PublicHeader({ pathname, framed = false }: { pathname: string; f
   const me = account ? { ...SIGN_IN, href: '/home', label: 'Your collections' } : SIGN_IN;
   const links = [...PUBLIC_NAV, me];
   // Not on the page it leads to, nor beside an invitation, where the one thing to do is answer it.
-  const offerDemo = !isActive(pathname, DEMO) && !/^\/invite(\/|$)/.test(pathname);
+  const offerDemo =
+    pathname !== '/beta' &&
+    pathname !== '/sign-in' &&
+    !isActive(pathname, DEMO) &&
+    !/^\/invite(\/|$)/.test(pathname);
 
   return (
     <div className={`k-pubhead${framed ? ' k-pubhead--framed' : ''}`}>

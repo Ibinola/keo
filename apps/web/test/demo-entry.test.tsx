@@ -68,7 +68,7 @@ test('the header offers the demo, except where it would compete with the page', 
     /k-btn[^>]*href="\/start"/.test(render(<PublicHeader pathname={path} />));
   for (const path of ['/', '/how-it-works', '/faq', '/evidence', '/demo'])
     assert.equal(offers(path), true, path);
-  for (const path of ['/start', '/invite', '/invite/demo-abc-1'])
+  for (const path of ['/start', '/invite', '/invite/demo-abc-1', '/sign-in', '/beta'])
     assert.equal(offers(path), false, path);
 });
 
@@ -87,9 +87,10 @@ test('signed in, the app names the account once and never calls it a demo', () =
   assert.match(text(html), /Ngozi\s+Signed in/);
   assert.doesNotMatch(text(html), /Demo account|Dorcas/);
   assert.ok(!hrefs(html).includes('/sign-in'));
-  // On a phone the Profile tab is the one way there: the bar above it does not repeat it.
+  // Profile is reachable exactly once, alongside the two primary links.
   const topbar = /<header class="k-shell__topbar">.*?<\/header>/s.exec(html)![0];
-  assert.deepEqual(hrefs(topbar), ['/home']);
+  assert.deepEqual(hrefs(topbar), ['/home', '/collections', '/activity', '/create', '/profile']);
+  assert.equal(hrefs(html).filter((h) => h === '/profile').length, 1);
 });
 
 // ----------------------------------------------------------------------------------- the guide

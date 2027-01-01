@@ -4,6 +4,8 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   APP_NAV,
+  HOME,
+  PROFILE,
   appTitle,
   CREATE,
   DEMO,
@@ -25,27 +27,33 @@ function hasPage(path: string): boolean {
 }
 
 test('every navigation destination is a real route (no dead links)', () => {
-  for (const item of [...PUBLIC_NAV, ...REVIEW_NAV, SIGN_IN, DEMO, CREATE, ...APP_NAV])
+  for (const item of [
+    ...PUBLIC_NAV,
+    ...REVIEW_NAV,
+    SIGN_IN,
+    DEMO,
+    CREATE,
+    HOME,
+    PROFILE,
+    ...APP_NAV,
+  ])
     assert.ok(hasPage(item.href), `${item.href} has no page`);
   assert.ok(hasPage('/'));
   assert.ok(existsSync(join(app, '(link)/c/[code]/page.tsx')), 'contribution link route');
   assert.ok(existsSync(join(app, 'api/health/route.ts')), '/api/health preserved');
 });
 
-test('app navigation has the five destinations in order, with Create in the middle', () => {
+test('the app has two primary destinations with home, create and profile in the header', () => {
   assert.deepEqual(
     APP_NAV.map((i) => i.label),
-    ['Home', 'Collections', 'Create', 'Activity', 'Profile'],
+    ['Collections', 'Activity'],
   );
-  assert.ok(
-    APP_NAV.every((i) => i.icon),
-    'every app destination has an icon',
-  );
+  assert.deepEqual([HOME.href, CREATE.href, PROFILE.href], ['/home', '/create', '/profile']);
 });
 
 test('active state: exact and prefix matching, trailing slashes, no false prefixes', () => {
-  const home = APP_NAV[0]!;
-  const collections = APP_NAV[1]!;
+  const home = HOME;
+  const collections = APP_NAV[0]!;
   assert.equal(isActive('/home', home), true);
   assert.equal(isActive('/home/', home), true);
   assert.equal(isActive('/home/x', home), false);
@@ -60,10 +68,10 @@ test('contextual titles follow the active destination', () => {
   assert.equal(appTitle('/elsewhere'), 'Keo');
 });
 
-test('public navigation: How it works and FAQ, with the demo as the primary action', () => {
+test('public navigation: How it works, FAQ and beta, with the demo as the primary action', () => {
   assert.deepEqual(
     PUBLIC_NAV.map((i) => i.href),
-    ['/how-it-works', '/faq'],
+    ['/how-it-works', '/faq', '/beta'],
   );
   assert.equal(DEMO.href, '/start');
   assert.equal(DEMO.label, 'Try the demo');

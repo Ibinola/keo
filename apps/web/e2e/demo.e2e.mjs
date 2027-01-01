@@ -688,10 +688,17 @@ async function journey(demo) {
       try {
         await dashboard.goto('/home');
         await dashboard.locator('.k-ccard--feature .k-ccard__progress').waitFor();
+        // The earlier review was dismissed. Claim the late balance as the recipient.
+        await be('Amaka');
+        await button(/^Send ₦.* to you$/).click();
+        await confirmPayout.click();
+        await donePayout.click();
+        await be('Dorcas');
         await dashboard.goto('/activity');
         const log = dashboard.locator('.k-log');
         await log.getByText('Kemi contributed', { exact: true }).first().waitFor();
         await log.getByText('You sent the money to Amaka', { exact: true }).first().waitFor();
+        await log.getByText('Amaka claimed the payout', { exact: true }).first().waitFor();
         await dashboard.reload();
         await log.getByText('You opened the collection').first().waitFor();
       } finally {
