@@ -1,22 +1,20 @@
 // Typed navigation definitions for the public and authenticated-style shells. Every href here is
 // a route that exists in src/app; test/navigation.test.ts keeps it that way.
-import {
-  Activity,
-  CirclePlus,
-  CircleUserRound,
-  House,
-  LayoutList,
-  type LucideIcon,
-} from 'lucide-react';
-
 export type PublicPath =
-  '/' | '/how-it-works' | '/faq' | '/sign-in' | '/demo' | '/start' | '/evidence' | '/about-demo';
+  | '/'
+  | '/beta'
+  | '/how-it-works'
+  | '/faq'
+  | '/sign-in'
+  | '/demo'
+  | '/start'
+  | '/evidence'
+  | '/about-demo';
 export type AppPath = '/home' | '/collections' | '/create' | '/activity' | '/profile';
 
 export interface NavItem<P extends string> {
   readonly href: P;
   readonly label: string;
-  readonly icon?: LucideIcon;
   /** `exact` for leaf pages; `prefix` also matches child routes (e.g. /collections/abc). */
   readonly match: 'exact' | 'prefix';
 }
@@ -24,6 +22,7 @@ export interface NavItem<P extends string> {
 export const PUBLIC_NAV: readonly NavItem<PublicPath>[] = [
   { href: '/how-it-works', label: 'How it works', match: 'exact' },
   { href: '/faq', label: 'FAQ', match: 'exact' },
+  { href: '/beta', label: 'Beta by invitation', match: 'exact' },
 ];
 
 export const SIGN_IN: NavItem<PublicPath> = { href: '/sign-in', label: 'Sign in', match: 'exact' };
@@ -37,21 +36,17 @@ export const REVIEW_NAV: readonly NavItem<PublicPath>[] = [
   { href: '/about-demo', label: 'About this demo', match: 'exact' },
 ];
 
-/** Primary call to action in the app shell. */
+export const HOME: NavItem<AppPath> = { href: '/home', label: 'Home', match: 'exact' };
+export const PROFILE: NavItem<AppPath> = { href: '/profile', label: 'Profile', match: 'prefix' };
 export const CREATE: NavItem<AppPath> = {
   href: '/create',
   label: 'Create a collection',
-  icon: CirclePlus,
   match: 'prefix',
 };
 
-/** Bottom navigation (mobile) and sidebar (tablet and desktop) share one definition. */
 export const APP_NAV: readonly NavItem<AppPath>[] = [
-  { href: '/home', label: 'Home', icon: House, match: 'exact' },
-  { href: '/collections', label: 'Collections', icon: LayoutList, match: 'prefix' },
-  { href: '/create', label: 'Create', icon: CirclePlus, match: 'prefix' },
-  { href: '/activity', label: 'Activity', icon: Activity, match: 'prefix' },
-  { href: '/profile', label: 'Profile', icon: CircleUserRound, match: 'prefix' },
+  { href: '/collections', label: 'Collections', match: 'prefix' },
+  { href: '/activity', label: 'Activity', match: 'prefix' },
 ];
 
 /** Contextual page titles for the authenticated-style header. */
@@ -70,6 +65,6 @@ export function isActive(pathname: string, item: NavItem<string>): boolean {
 }
 
 export function appTitle(pathname: string): string {
-  const hit = APP_NAV.find((i) => isActive(pathname, i));
+  const hit = [HOME, ...APP_NAV, CREATE, PROFILE].find((i) => isActive(pathname, i));
   return hit ? APP_TITLES[hit.href] : 'Keo';
 }

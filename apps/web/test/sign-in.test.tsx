@@ -31,7 +31,8 @@ test('signing in is a heading, a sentence and one button', () => {
     /^Sign in to Keo Your device checks your fingerprint, face or screen lock\./,
   );
   assert.ok(words(before) <= 30, `${words(before)} words before the button`);
-  assert.ok(html.indexOf('k-auth__art') > html.indexOf(BUTTON), 'the picture never pushes it down');
+  assert.match(html, /href="\/beta"/);
+  assert.match(text(html), /I have no invitation/);
 });
 
 test('one question holds the rest, and still says what matters', () => {

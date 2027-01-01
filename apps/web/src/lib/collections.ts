@@ -1,3 +1,4 @@
+import { chosenCover } from './covers';
 // Collection summaries for the organizer screens: one shape for the synthetic examples and for
 // locally created drafts. Status words come from the shared lifecycle states; nothing here moves
 // money or invents balances. Seeds are labelled demonstration examples, not Dorcas's real data.
@@ -50,6 +51,7 @@ export interface NextAction {
 export interface CollectionSummary {
   id: string;
   title: string;
+  cover?: string;
   recipient: string;
   organizer: string;
   /** Every role the viewer holds in this collection. One collection can be all three. */
@@ -403,6 +405,7 @@ export function summaryFromDraft(
   });
   const summary: CollectionSummary = {
     id: d.id,
+    cover: chosenCover(d.input),
     title: d.input.title.trim() || 'Untitled collection',
     recipient,
     organizer: me,
@@ -447,7 +450,9 @@ export function seedSummaries(): CollectionSummary[] {
       CollectionSummary,
       'id' | 'title' | 'recipient' | 'roles' | 'type' | 'state' | 'closes' | 'next' | 'href'
     > &
-      Partial<Pick<CollectionSummary, 'organizer' | 'progress' | 'closed'>> & { payouts?: number },
+      Partial<Pick<CollectionSummary, 'organizer' | 'progress' | 'closed' | 'cover'>> & {
+        payouts?: number;
+      },
   ): CollectionSummary => {
     const { payouts = 0, ...rest } = s;
     const standing: Standing = {
@@ -477,6 +482,7 @@ export function seedSummaries(): CollectionSummary[] {
   return [
     seed({
       id: DEMO_LINK_CODE,
+      cover: 'wedding',
       title: w.title,
       recipient: w.recipient,
       roles: ['organizing', 'contributing'],
@@ -604,6 +610,7 @@ export function withLiveProgress(
 
 /** A real collection RECORD of the signed-in account, as summarised by the server. */
 export interface AccountCollectionFacts {
+  cover?: string;
   id: string;
   title: string;
   state: CollectionState;
@@ -744,6 +751,7 @@ export function summaryFromAccountCollection(
   if (c.roles.recipient) roles.push('receiving');
   return {
     id: c.id,
+    cover: chosenCover(c),
     title: c.title,
     recipient: c.roles.recipient ? 'you' : (c.recipientName ?? NO_RECIPIENT),
     organizer: c.roles.organizer ? 'you' : c.organizerName,

@@ -33,6 +33,7 @@ import {
   practiceClosed,
   estimateText,
   exactAvailable,
+  estimateInput,
   joinMember,
   memberName,
   nameProblem,
@@ -61,7 +62,7 @@ import {
 } from '../../lib/participation-store';
 import { memberStatusView, releaseRule } from '../../lib/present';
 import { Button, LinkButton } from '../ui/Button';
-import { Segmented } from '../ui/Choice';
+
 import { DemoControls } from '../ui/DemoControls';
 import { Card, Notice, StatusBadge, SummaryList } from '../ui/Display';
 import { SelectField, TextField } from '../ui/Field';
@@ -136,12 +137,14 @@ export function Progress({
   part,
   number,
   organizer = false,
+  hideTotal = false,
 }: {
   ctx: Ctx;
   part: Part;
   number: string | undefined;
   /** The page belongs to the organizer, who may see how many are left. */
   organizer?: boolean;
+  hideTotal?: boolean;
 }) {
   const acc = accountingFor(ctx, part);
   const joined = Boolean(number);
@@ -151,13 +154,15 @@ export function Progress({
   const t = ctx.terms;
   return (
     <div className="k-stack">
-      <EstimatedAmount
-        caption="Collected so far"
-        estimate={estimateText(a.collectedBase, cur)}
-        settlement={settle(a.collectedBase)}
-        currency={cur}
-        size="lg"
-      />
+      {!hideTotal && (
+        <EstimatedAmount
+          caption="Collected so far"
+          estimate={estimateText(a.collectedBase, cur)}
+          settlement={settle(a.collectedBase)}
+          currency={cur}
+          size="lg"
+        />
+      )}
       <p className="k-small k-muted k-num">
         {a.transactionCount} {a.transactionCount === 1 ? 'payment' : 'payments'} so far ·{' '}
         {practiceClosed(ctx, part, Date.now()) ? 'Closed' : `closes ${closesText(ctx)}`}
@@ -281,56 +286,74 @@ export function Landing({ code }: { code: string }) {
   // In a practice run, money that waits is sent next, so paying again steps back (D83).
   const toSend = ctx.kind === 'local' && acc && acc.heldBase > 0n;
   const orgOwnPage = orgNumber && ctx.kind === 'local' ? true : false;
+  const joinedPractice = number && ctx.kind === 'local';
+  const heading = (
+    <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
+      <p className="k-eyebrow">
+        {name ? `Welcome back, ${name}` : 'You have been invited to contribute'}
+      </p>
+      <h1>{ctx.title}</h1>
+      <p className="k-muted">
+        Organized by {ctx.organizer}. The money goes to {ctx.recipient}.
+      </p>
+      {ctx.description && <p>{ctx.description}</p>}
+    </div>
+  );
+  const contribution = (
+    <Card className="k-stack">
+      {ended ? (
+        <Notice tone="info" title="This collection is closed">
+          No new payments are accepted. Any money that arrives late can still go only to{' '}
+          {ctx.recipient}.
+        </Notice>
+      ) : (
+        <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-1)' }}>
+          <h2 className="k-invite__ask">{askLine(ctx)}</h2>
+          {ctx.terms.amountBase !== null && (
+            <p className="k-muted">
+              {ctx.terms.type === 'minimum' ? 'You can give more if you’d like. ' : ''}
+              {ctx.terms.type === 'fixed' ? 'Everyone pays the same amount. ' : ''}
+              Exact {ctx.terms.type === 'fixed' ? 'amount' : 'minimum'}:{' '}
+              {settle(ctx.terms.amountBase)}.
+            </p>
+          )}
+          {ctx.terms.type === 'flexible' && (
+            <p className="k-muted">There is no minimum. Give what feels right.</p>
+          )}
+        </div>
+      )}
+      <Progress ctx={ctx} part={part} number={number} hideTotal={Boolean(joinedPractice)} />
+      {cta ? (
+        <LinkButton
+          href={`/c/${code}/pay`}
+          onNavigate={() => startAnother(code, 'contributor', number)}
+          iconEnd={ArrowRight}
+          className="k-j-cta"
+          variant={toSend && cta === 'Contribute again' ? 'secondary' : 'primary'}
+        >
+          {cta}
+        </LinkButton>
+      ) : ended ? null : (
+        <p>You have paid in full. Your receipts are below.</p>
+      )}
+    </Card>
+  );
   return (
     <div className="k-stack">
-      <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
-        <p className="k-eyebrow">
-          {name ? `Welcome back, ${name}` : 'You have been invited to contribute'}
-        </p>
-        <h1>{ctx.title}</h1>
-        <p className="k-muted">
-          Organized by {ctx.organizer}. The money goes to {ctx.recipient}.
-        </p>
-        {ctx.description && <p>{ctx.description}</p>}
-      </div>
-      <Card className="k-stack">
-        {ended ? (
-          <Notice tone="info" title="This collection is closed">
-            No new payments are accepted. Any money that arrives late can still go only to{' '}
-            {ctx.recipient}.
-          </Notice>
-        ) : (
-          <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-1)' }}>
-            <h2 className="k-invite__ask">{askLine(ctx)}</h2>
-            {ctx.terms.amountBase !== null && (
-              <p className="k-muted">
-                {ctx.terms.type === 'minimum' ? 'You can give more if you’d like. ' : ''}
-                {ctx.terms.type === 'fixed' ? 'Everyone pays the same amount. ' : ''}
-                Exact {ctx.terms.type === 'fixed' ? 'amount' : 'minimum'}:{' '}
-                {settle(ctx.terms.amountBase)}.
-              </p>
-            )}
-            {ctx.terms.type === 'flexible' && (
-              <p className="k-muted">There is no minimum. Give what feels right.</p>
-            )}
-          </div>
-        )}
-        <Progress ctx={ctx} part={part} number={number} />
-        {cta ? (
-          <LinkButton
-            href={`/c/${code}/pay`}
-            onNavigate={() => startAnother(code, 'contributor', number)}
-            iconEnd={ArrowRight}
-            className="k-j-cta"
-            variant={toSend && cta === 'Contribute again' ? 'secondary' : 'primary'}
-          >
-            {cta}
-          </LinkButton>
-        ) : ended ? null : (
-          <p>You have paid in full. Your receipts are below.</p>
-        )}
-      </Card>
-      {number && ctx.kind === 'local' && <PracticeMoney ctx={ctx} part={part} as="contributor" />}
+      {joinedPractice ? (
+        <PracticeMoney
+          ctx={ctx}
+          part={part}
+          as="contributor"
+          heading={heading}
+          actions={contribution}
+        />
+      ) : (
+        <>
+          {heading}
+          {contribution}
+        </>
+      )}
       {number && (
         <History ctx={ctx} part={part} number={number} receiptBase={`/c/${code}/receipt`} />
       )}
@@ -433,7 +456,7 @@ export function PayFlow({
   home: string;
   receiptSuffix?: string;
 }) {
-  const { ctx, ready, part, number } = useJourney(code, as);
+  const { ctx, ready, part, number, acc } = useJourney(code, as);
   const [work, setWork] = useState<Work | null>(null);
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
@@ -444,6 +467,12 @@ export function PayFlow({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const loaded = useRef(false);
   const stage = work?.stage;
+  const open = number ? openAttempt(part, number) : undefined;
+  const shown =
+    open ??
+    (stage === 'result'
+      ? part.attempts.find((a) => a.key === work?.key && a.memberNumber === number)
+      : undefined);
 
   useEffect(() => {
     if (ctx && !loaded.current) {
@@ -463,22 +492,16 @@ export function PayFlow({
   // Move focus to the new step's heading so keyboard and screen-reader users land on it.
   useEffect(() => {
     if (stage) headingRef.current?.focus();
-  }, [stage, number]);
+  }, [stage, number, shown?.status]);
 
   if (!ready || (ctx && !work)) return <LoadingCard label="Opening the collection" />;
-  if (!ctx || !ctx.active || !work) return <Unavailable ctx={ctx ?? null} home={home} />;
+  if (!ctx || !ctx.active || !work || !acc) return <Unavailable ctx={ctx ?? null} home={home} />;
 
   const patch = (p: Partial<Work>) => setWork((w) => (w ? { ...w, ...p } : w));
   const cur = work.currency;
   const receiptBase = `/c/${code}/receipt`;
 
   const ended = practiceClosed(ctx, part, Date.now());
-  const open = number ? openAttempt(part, number) : undefined;
-  const shown =
-    open ??
-    (stage === 'result'
-      ? part.attempts.find((a) => a.key === work.key && a.memberNumber === number)
-      : undefined);
   if (ended && (!shown || shown.status === 'failed')) {
     return (
       <StatePanel
@@ -516,63 +539,58 @@ export function PayFlow({
       );
     }
     return (
-      <div className="k-stack">
+      <div className="k-give k-stack">
         <BackLink href={home}>Back to the collection</BackLink>
         <h1 tabIndex={-1} ref={headingRef}>
-          Join to contribute
+          What is your name?
         </h1>
         <p className="k-muted">
-          Contributing to <strong>{ctx.title}</strong>. The money goes to {ctx.recipient}.
+          {ctx.organizer} will see your name and contribution for <strong>{ctx.title}</strong>. This
+          browser remembers you for this collection.
         </p>
-        <Card className="k-stack">
-          <form
-            className="k-stack"
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              const problem = nameProblem(name);
-              if (problem) {
-                setNameError(problem);
-                return;
-              }
-              try {
-                updatePart(code, (p) => {
-                  const r = joinMember(ctx, p, as, name, new Date().toISOString());
-                  return { part: r.part, result: r.number };
-                });
-                setNameError(null);
-              } catch (err) {
-                setNotice(err instanceof KeoError ? err.message : 'That did not save. Try again.');
-              }
-            }}
-          >
-            <TextField
-              label="Your name"
-              name="displayName"
-              autoComplete="given-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              error={nameError}
-              hint="Shown on your receipts and to the organizer. Keo does not ask for a phone number, email or bank details."
-              required={false}
-              aria-required="true"
-            />
-            <div className="k-row">
-              <Button type="submit" iconEnd={ArrowRight}>
-                Continue
-              </Button>
-            </div>
-          </form>
-          {notice && (
-            <Notice tone="warning" live>
-              {notice}
-            </Notice>
-          )}
-          <p className="k-small k-muted">
-            You get a personal member number, so Keo can tell which payments are yours. This browser
-            remembers you on this collection.
-          </p>
-        </Card>
+        <form
+          className="k-stack"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            const problem = nameProblem(name);
+            if (problem) {
+              setNameError(problem);
+              return;
+            }
+            try {
+              updatePart(code, (p) => {
+                const r = joinMember(ctx, p, as, name, new Date().toISOString());
+                return { part: r.part, result: r.number };
+              });
+              setNameError(null);
+            } catch (err) {
+              setNotice(err instanceof KeoError ? err.message : 'That did not save. Try again.');
+            }
+          }}
+        >
+          <TextField
+            label="Your name"
+            name="displayName"
+            autoComplete="given-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            error={nameError}
+            hint="Use the name you want on your receipt."
+            required={false}
+            aria-required="true"
+          />
+          <div className="k-row">
+            <Button type="submit" iconEnd={ArrowRight}>
+              Continue
+            </Button>
+          </div>
+        </form>
+        {notice && (
+          <Notice tone="warning" live>
+            {notice}
+          </Notice>
+        )}
         {ctx.kind === 'demo' && (
           <DemoControls note="Pretend you contributed before, so you can see how returning contributors are recognised.">
             <Button
@@ -591,7 +609,6 @@ export function PayFlow({
   }
 
   // --------------------------------------------------------- known member: compute from store
-  const acc = accountingFor(ctx, part);
   const paid = paidBy(acc, number);
   const display = memberName(ctx, part, number);
   const sel: Selection =
@@ -600,11 +617,6 @@ export function PayFlow({
   const fixed = ctx.terms.type === 'fixed';
   const effectiveSel: Selection = fixed ? { kind: 'exact' } : sel;
   const plan = planContribution(ctx, paid, effectiveSel, cur);
-  const status = memberStatusView(
-    ctx.terms.type,
-    acc.members.find((m) => m.memberNumber === number)?.status ?? 'awaiting',
-  );
-
   const settle1 = (a: Attempt, to: 'confirmed' | 'failed') => {
     try {
       updatePart(code, (p) => ({
@@ -656,43 +668,43 @@ export function PayFlow({
     }
   };
 
-  const header = (
-    <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-2)' }}>
-      <BackLink href={home}>Back to the collection</BackLink>
-      <p className="k-small k-muted">
-        {ctx.title} · for {ctx.recipient}
-      </p>
-      <p className="k-j-member k-small">
-        <span>
-          Contributing as <strong>{display}</strong>
-        </span>
-        <span className="k-num">Member {number}</span>
-        <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-      </p>
-    </div>
-  );
+  const header = <BackLink href={home}>Back to the collection</BackLink>;
 
   // -------------------------------------------------------------- result / unresolved states
   if (shown) {
     return (
-      <div className="k-stack">
+      <div className="k-give k-stack">
         {header}
         <ResultPanel
           ctx={ctx}
           as={as}
           attempt={shown}
+          display={display}
+          paid={paid}
           cloth={
             ctx.kind === 'local' && shown.status === 'confirmed' ? (
-              <Loom people={acc.contributorCount} closed={ended} sent={acc.releasedBase > 0n} own />
+              <Loom
+                recipient={ctx.recipient}
+                people={acc.contributorCount}
+                closed={ended}
+                sent={acc.releasedBase > 0n}
+                own
+              />
             ) : null
           }
           headingRef={headingRef}
           earlier={open !== undefined && open.key !== work.key}
           receiptHref={`${receiptBase}/${shown.id}${receiptSuffix}`}
           home={home}
-          onTryAgain={() => patch({ stage: 'review', key: newKey() })}
+          onTryAgain={() => {
+            setNotice(null);
+            patch({ stage: 'review', key: newKey(), outcome: 'confirm' });
+          }}
           onCheck={() => setNotice('Still checking. We have not seen a final result yet.')}
-          onResolve={(to) => settle1(shown, to)}
+          onResolve={(to) => {
+            setNotice(null);
+            settle1(shown, to);
+          }}
           onAnother={
             !ended && guidedContributionBounds(ctx.terms, paid).allowed
               ? () => patch({ stage: 'amount', key: newKey(), text: '', kind: 'typed' })
@@ -706,7 +718,7 @@ export function PayFlow({
 
   if (stage === 'cancelled') {
     return (
-      <div className="k-stack">
+      <div className="k-give k-stack">
         {header}
         <StatePanel
           kind="empty"
@@ -743,58 +755,58 @@ export function PayFlow({
       return 'Contributed';
     })();
     return (
-      <div className="k-stack">
+      <div className="k-give k-stack">
         {header}
         <h1 tabIndex={-1} ref={headingRef} className="k-j-h">
-          Check and confirm
+          Check before you pay
         </h1>
-        <Card className="k-stack">
-          <EstimatedAmount
-            caption="You are contributing about"
-            estimate={estimateText(plan.base, cur)}
-            exactLabel="You pay exactly"
-            settlement={settle(plan.base)}
-            currency={cur}
-            size="lg"
-          />
-          <SummaryList
-            items={[
-              { term: 'Money goes to', detail: ctx.recipient },
-              { term: 'Credited to', detail: `${display}, member ${number}` },
-              { term: 'Your total after this', detail: `${settle(after)} · ${afterStatus}` },
-            ]}
-          />
-          {notice && (
-            <Notice tone="warning" live>
-              {notice}
-            </Notice>
-          )}
-          <div className="k-row">
-            <Button onClick={submit} disabled={submitting} iconEnd={submitting ? undefined : Check}>
-              {submitting ? 'Sending…' : 'Confirm contribution'}
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={submitting}
-              onClick={() => patch({ stage: 'amount' })}
-              icon={ArrowLeft}
-            >
-              Change amount
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={submitting}
-              onClick={() => patch({ stage: 'cancelled' })}
-            >
-              Cancel
-            </Button>
-          </div>
-          {submitting && (
-            <p className="k-small k-muted" role="status">
-              <Spinner size={14} /> Sending. Please do not close this page.
-            </p>
-          )}
-        </Card>
+        <EstimatedAmount
+          caption="You are contributing about"
+          estimate={estimateText(plan.base, cur)}
+          exactLabel="You pay exactly"
+          settlement={settle(plan.base)}
+          currency={cur}
+          size="lg"
+        />
+        <SummaryList
+          items={[
+            { term: 'Goes to', detail: ctx.recipient },
+            { term: 'Collection', detail: ctx.title },
+            { term: 'Credited to', detail: `${display}, member ${number}` },
+            { term: 'Your total after this', detail: `${settle(after)} · ${afterStatus}` },
+          ]}
+        />
+        <p className="k-small k-muted">Practice only. No real money moves.</p>
+        {notice && (
+          <Notice tone="warning" live>
+            {notice}
+          </Notice>
+        )}
+        <div className="k-row">
+          <Button onClick={submit} disabled={submitting} iconEnd={submitting ? undefined : Check}>
+            {submitting ? 'Sending…' : 'Confirm contribution'}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={submitting}
+            onClick={() => patch({ stage: 'amount' })}
+            icon={ArrowLeft}
+          >
+            Change amount
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={submitting}
+            onClick={() => patch({ stage: 'cancelled' })}
+          >
+            Cancel
+          </Button>
+        </div>
+        {submitting && (
+          <p className="k-small k-muted" role="status">
+            <Spinner size={14} /> Sending. Please do not close this page.
+          </p>
+        )}
         <DemoControls note="Choose what the simulated network does with this payment, so you can see every outcome.">
           <SelectField
             label="What should the simulated network do?"
@@ -815,12 +827,29 @@ export function PayFlow({
   const closed = !plan.ok && plan.field === 'closed';
   const preview = plan.ok ? plan : null;
   const minBase = ctx.terms.amountBase;
-  const outstanding = minBase === null ? null : minBase > paid ? minBase - paid : 0n;
+  const outstanding = exactOk && minBase !== null ? minBase - paid : null;
+  const minimum = outstanding !== null && !fixed ? outstanding : null;
+  const suggestions = fixed
+    ? []
+    : AMOUNT_SUGGESTIONS[cur]
+        .filter((text) => {
+          const option = planContribution(ctx, paid, { kind: 'typed', text }, cur);
+          return option.ok && option.base !== minimum;
+        })
+        .slice(0, minimum ? 3 : 4);
+  const choose = (text: string, kind: Work['kind'] = 'typed') => {
+    patch({ text, kind });
+    setFieldError(null);
+  };
   return (
-    <div className="k-stack">
+    <div className="k-give k-stack">
       {header}
       <h1 tabIndex={-1} ref={headingRef} className="k-j-h">
-        {fixed ? 'Your contribution' : 'How much would you like to give?'}
+        {fixed
+          ? 'Your contribution'
+          : paid > 0n
+            ? 'How much more would you like to give?'
+            : 'How much would you like to give?'}
       </h1>
       {closed ? (
         <StatePanel
@@ -832,134 +861,115 @@ export function PayFlow({
           Thank you. You contributed {settle(paid)}. Your receipts stay on the collection page.
         </StatePanel>
       ) : (
-        <Card>
-          <form
-            className="k-stack"
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!plan.ok) {
-                setFieldError(plan.message);
-                return;
-              }
-              setFieldError(null);
-              patch({ stage: 'review' });
-            }}
-          >
-            {ctx.terms.type !== 'flexible' && minBase !== null && (
-              <div className="k-stack" style={{ ['--gap' as string]: 'var(--space-1)' }}>
-                <p className="k-eyebrow">{fixed ? 'Set amount' : 'Minimum contribution'}</p>
-                <p className="k-j-big k-num">
-                  {ctx.enteredMinor !== null && formatMinor(ctx.enteredMinor, ctx.entryCurrency)}
-                  <span className="k-small k-muted"> · {settle(minBase)}</span>
-                </p>
-                {paid > 0n && outstanding !== null && (
-                  <p className="k-small k-num">
-                    You have paid {settle(paid)}.{' '}
-                    {outstanding > 0n
-                      ? `${settle(outstanding)} more ${fixed ? 'completes your payment' : 'reaches the minimum'}.`
-                      : 'You have reached the minimum. Adding more is welcome.'}
-                  </p>
-                )}
-              </div>
-            )}
-            {ctx.terms.type === 'flexible' && (
-              <p className="k-muted">
-                There is no minimum. Any amount from {settle(smallest())} helps.
-              </p>
-            )}
-
-            <Segmented
-              legend="Show amounts in"
-              hideLegend={false}
-              value={cur}
-              name="currency"
-              size="sm"
-              onChange={(c) => {
-                patch({
-                  currency: c,
-                  text: work.kind === 'typed' ? convertTyped(work.text, cur, c) : work.text,
-                });
-                setFieldError(null);
-              }}
-              options={CURRENCIES.map((c) => ({ value: c, label: `${CURRENCY_SYMBOL[c]} ${c}` }))}
+        <form
+          className="k-stack"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!plan.ok) {
+              setFieldError(plan.message);
+              return;
+            }
+            setFieldError(null);
+            patch({ stage: 'review' });
+          }}
+        >
+          <p className="k-muted">
+            {ctx.title} · for {ctx.recipient} · contributing as {display}
+          </p>
+          {paid > 0n && <p>You have given {settle(paid)} so far. This payment adds to it.</p>}
+          {fixed && outstanding !== null ? (
+            <EstimatedAmount
+              caption={paid ? 'Still to pay, about' : 'Everyone gives about'}
+              estimate={estimateText(outstanding, cur)}
+              exactLabel="You pay exactly"
+              settlement={settle(outstanding)}
+              currency={cur}
+              size="lg"
             />
-            <p className="k-xs k-muted">
-              You always pay in test USDC. This only changes how amounts are shown.
-            </p>
-
-            {ctx.terms.type === 'minimum' && exactOk && (
-              <Segmented
-                legend="Amount"
-                hideLegend={false}
-                name="mode"
-                value={work.kind}
-                onChange={(k) => {
-                  patch({ kind: k });
-                  setFieldError(null);
-                }}
-                options={[
-                  { value: 'exact', label: 'Pay the minimum' },
-                  { value: 'typed', label: 'Choose an amount' },
-                ]}
-              />
-            )}
-
-            {!fixed && (work.kind === 'typed' || !exactOk) && (
-              <div className="k-stack">
+          ) : (
+            <>
+              <div className="k-give-sum">
+                <SelectField
+                  label="Currency"
+                  name="currency"
+                  value={cur}
+                  options={CURRENCIES.map((c) => ({
+                    value: c,
+                    label: CURRENCY_SYMBOL[c] + ' ' + c,
+                  }))}
+                  onChange={(e) => {
+                    const currency = e.target.value as DisplayCurrency;
+                    patch({
+                      currency,
+                      text: work.kind === 'typed' ? convertTyped(work.text, cur, currency) : '',
+                    });
+                    setFieldError(null);
+                  }}
+                />
                 <TextField
-                  label={`Amount in ${cur}`}
+                  label={'Amount in ' + cur}
                   name="amount"
                   inputMode="decimal"
                   autoComplete="off"
                   spellCheck={false}
-                  placeholder={`${CURRENCY_SYMBOL[cur]}0`}
-                  value={work.text}
-                  onChange={(e) => {
-                    patch({ text: e.target.value, kind: 'typed' });
-                    setFieldError(null);
-                  }}
+                  placeholder="0"
+                  value={work.kind === 'exact' && minimum ? estimateInput(minimum, cur) : work.text}
+                  onChange={(e) => choose(e.target.value)}
                   error={fieldError}
                   required={false}
                   aria-required="true"
-                  className="k-input--short k-num"
+                  className="k-num"
                 />
-                {ctx.terms.type === 'flexible' && (
-                  <div className="k-row k-j-chips" role="group" aria-label="Quick amounts">
-                    {AMOUNT_SUGGESTIONS[cur].map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        className="k-j-chip"
-                        onClick={() => {
-                          patch({ text: s, kind: 'typed' });
-                          setFieldError(null);
-                        }}
-                      >
-                        {CURRENCY_SYMBOL[cur]}
-                        {Number(s).toLocaleString('en-GB')}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {ctx.terms.type === 'flexible' && (
-                  <p className="k-xs k-muted">Quick amounts are only ideas. Any amount works.</p>
-                )}
               </div>
-            )}
-
-            <p className="k-small k-num" aria-live="polite">
-              {preview
-                ? `You will pay ${settle(preview.base)} (about ${estimateText(preview.base, cur)}).`
-                : ''}
-            </p>
-            <div className="k-row">
-              <Button type="submit" iconEnd={ArrowRight}>
-                Review
-              </Button>
-            </div>
-          </form>
-        </Card>
+              <p className="k-small k-muted">
+                {minimum ? (
+                  <>
+                    Give at least {settle(minimum)} (about {estimateText(minimum, cur)}).
+                  </>
+                ) : (
+                  <>Any amount from {settle(smallest())}.</>
+                )}{' '}
+                Local amounts are estimates.
+              </p>
+              <div className="k-row k-j-chips" role="group" aria-label="Quick amounts">
+                {minimum && (
+                  <button
+                    className="k-j-chip"
+                    type="button"
+                    aria-pressed={work.kind === 'exact'}
+                    onClick={() => choose('', 'exact')}
+                  >
+                    Pay the minimum
+                  </button>
+                )}
+                {suggestions.map((text) => (
+                  <button
+                    key={text}
+                    type="button"
+                    className="k-j-chip k-num"
+                    aria-pressed={preview?.enteredMinor === BigInt(text) * 100n}
+                    onClick={() => choose(text)}
+                  >
+                    {formatMinor(BigInt(text) * 100n, cur)}
+                  </button>
+                ))}
+              </div>
+              <p className="k-small k-num" aria-live="polite">
+                {preview && (
+                  <>
+                    You will pay exactly <strong>{settle(preview.base)}</strong>.
+                  </>
+                )}
+              </p>
+            </>
+          )}
+          <div className="k-row">
+            <Button type="submit" iconEnd={ArrowRight}>
+              Review
+            </Button>
+          </div>
+        </form>
       )}
       {attemptsOf(part, number).length > 0 && (
         <History
@@ -1016,6 +1026,8 @@ function ResultPanel({
   ctx,
   as,
   attempt,
+  display,
+  paid,
   cloth,
   headingRef,
   earlier,
@@ -1030,6 +1042,8 @@ function ResultPanel({
   ctx: Ctx;
   as: Identity;
   attempt: Attempt;
+  display: string;
+  paid: bigint;
   cloth: React.ReactNode;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   earlier: boolean;
@@ -1051,16 +1065,18 @@ function ResultPanel({
   );
   if (attempt.status === 'confirmed')
     return (
-      <Card className="k-stack">
-        <h1 tabIndex={-1} ref={headingRef} className="k-card-title">
-          Thank you. Your contribution is confirmed.
+      <div className="k-stack">
+        {cloth}
+        <h1 tabIndex={-1} ref={headingRef} className="k-j-h">
+          Thank you, {display}.
         </h1>
         <p className="k-num">
-          <strong>{amount}</strong> (about {est}) for {ctx.recipient}.
+          Your contribution of <strong>{amount}</strong> (about {est}) for {ctx.recipient} is
+          confirmed.
         </p>
-        {cloth}
+        {paid > BigInt(attempt.base) && <p>You have given {settle(paid)} in total.</p>}
         <p className="k-small k-muted">
-          This is a simulation: no money moved and nothing was recorded on the Stellar network.
+          {ctx.title} · Practice only. No money moved or was recorded on Stellar.
         </p>
         {othersNext && ctx.kind === 'local' && as === 'contributor' && (
           <LinkButton variant="secondary" href={`/collections/${ctx.code.slice(4)}`}>
@@ -1068,30 +1084,30 @@ function ResultPanel({
           </LinkButton>
         )}
         <div className="k-row">
-          <LinkButton
-            href={receiptHref}
-            iconEnd={ArrowRight}
-            variant={othersNext ? 'secondary' : 'primary'}
-          >
+          <LinkButton href={home} variant={othersNext ? 'secondary' : 'primary'}>
+            Done
+          </LinkButton>
+          <LinkButton href={receiptHref} variant="ghost">
             View receipt
           </LinkButton>
-          <LinkButton href={home} variant="secondary">
-            Back to the collection
-          </LinkButton>
+
           {onAnother && (
             <Button variant="ghost" onClick={onAnother}>
               Contribute again
             </Button>
           )}
         </div>
-      </Card>
+      </div>
     );
   if (attempt.status === 'failed')
     return (
-      <Card className="k-stack">
-        <h1 tabIndex={-1} ref={headingRef} className="k-card-title">
+      <div className="k-stack">
+        <h1 tabIndex={-1} ref={headingRef} className="k-j-h">
           That did not go through
         </h1>
+        <p>
+          {amount} (about {est}) for {ctx.recipient}
+        </p>
         <Notice tone="danger" live>
           The network did not accept the payment, so nothing was sent and your total has not
           changed. It is safe to try again.
@@ -1104,13 +1120,13 @@ function ResultPanel({
             Back to the collection
           </LinkButton>
         </div>
-      </Card>
+      </div>
     );
   const uncertain = attempt.status === 'uncertain';
   return (
-    <Card className="k-stack">
-      <h1 tabIndex={-1} ref={headingRef} className="k-card-title">
-        {uncertain ? 'Still being checked' : 'Sending your contribution'}
+    <div className="k-stack">
+      <h1 tabIndex={-1} ref={headingRef} className="k-j-h">
+        {uncertain ? 'There is no final answer yet' : 'Your payment is on its way'}
       </h1>
       {earlier && (
         <Notice tone="info">
@@ -1121,14 +1137,14 @@ function ResultPanel({
       <Notice tone={uncertain ? 'warning' : 'info'} live>
         {uncertain
           ? 'We have not seen a final result yet. Please do not pay again. Your contribution is not counted until it is confirmed.'
-          : 'Waiting for the network to confirm. Your contribution is not counted until it is.'}
+          : 'Please do not pay again. This counts only when the network confirms it.'}
       </Notice>
       <p className="k-small k-num">
         {amount} · about {est}
       </p>
       {noticeEl}
       <div className="k-row">
-        <Button variant="secondary" onClick={onCheck} icon={RotateCcw}>
+        <Button onClick={onCheck} icon={RotateCcw}>
           Check again
         </Button>
         <LinkButton href={home} variant="ghost">
@@ -1143,7 +1159,7 @@ function ResultPanel({
           Simulate it failing
         </Button>
       </DemoControls>
-    </Card>
+    </div>
   );
 }
 
@@ -1189,26 +1205,32 @@ export function ReceiptView({
   const confirmed = a.status === 'confirmed';
   const name = memberName(ctx, part, a.memberNumber);
   const rows = [
-    { term: 'Receipt reference', detail: `DEMO-${a.id.toUpperCase()}` },
+    {
+      term: confirmed ? 'Receipt reference' : 'Attempt reference',
+      detail: `DEMO-${a.id.toUpperCase()}`,
+    },
     { term: 'Collection', detail: ctx.title },
     { term: 'Money goes to', detail: ctx.recipient },
     { term: 'Credited to', detail: `${name}, member ${a.memberNumber}` },
     { term: 'Exact amount', detail: settle(base), emphasis: true },
-    { term: 'Estimated value', detail: `About ${estimateText(base, a.currency)} (estimate)` },
     { term: 'Date', detail: formatDeadline(Date.parse(a.updatedAt), ctx.timeZone) },
     { term: 'Status', detail: attemptStatusWord(a.status) },
   ];
-  const text = ['Keo demo · No money moved', ...rows.map((r) => `${r.term}: ${r.detail}`)].join(
-    '\n',
-  );
+  const estimate = 'About ' + estimateText(base, a.currency);
+  const text = [
+    'Keo demo · No money moved',
+    estimate,
+    ...rows.map((r) => `${r.term}: ${r.detail}`),
+  ].join('\n');
   return (
-    <div className="k-stack">
+    <div className="k-stack k-give k-give-receipt">
       <BackLink href={home}>Back to the collection</BackLink>
-      <section className="k-receipt" aria-labelledby="receipt-h">
+      <section className="k-stack" aria-labelledby="receipt-h">
         <KeoLogo height={24} />
-        <h1 id="receipt-h" className="k-receipt__title">
+        <h1 id="receipt-h" className="k-j-h">
           {confirmed ? 'Contribution receipt' : 'Payment status'}
         </h1>
+        <p className="k-j-big k-num">{estimate}</p>
         {!confirmed && (
           <Notice tone="warning">
             This payment is not confirmed, so it is not counted and this is not a receipt of a
@@ -1217,20 +1239,19 @@ export function ReceiptView({
         )}
         <SummaryList items={rows} />
         <div className="k-receipt__footer k-small k-muted">
-          Demonstration receipt. No Stellar transaction exists for it, so there is no transaction
-          hash or explorer link. A member number shows where a payment was credited, not who paid.
+          Practice only. No real payment was made. There is no Stellar transaction or hash.
         </div>
       </section>
       <div className="k-row">
         <Button variant="secondary" onClick={async () => setCopied(await writeClipboard(text))}>
-          {copied ? 'Copied' : 'Copy receipt'}
+          {copied ? 'Copied' : confirmed ? 'Copy receipt' : 'Copy status'}
         </Button>
         <Button variant="secondary" onClick={() => window.print()}>
           Print or save
         </Button>
       </div>
       <p className="k-small k-muted" role="status">
-        {copied ? 'Receipt copied to your clipboard.' : ''}
+        {copied ? 'Copied to your clipboard.' : ''}
       </p>
       <p className="k-small k-muted">
         {ctx.organizer} organizes this collection and cannot redirect the money.

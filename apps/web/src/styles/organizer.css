@@ -184,13 +184,13 @@ button.k-create-progress__btn {
 }
 .k-ccard {
   display: grid;
-  grid-template-rows: 1fr auto; /* the action lines up across a row of uneven cards */
+  grid-template-columns: minmax(0, 1fr);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   overflow: hidden;
 }
-.k-ccard__main {
+.k-ccard__body {
   display: grid;
   align-content: start;
   gap: var(--space-2);
@@ -242,11 +242,6 @@ button.k-create-progress__btn {
 .k-ccard__next--attn {
   background: var(--color-surface-brand-soft);
   color: var(--color-brand-strong);
-}
-@media (min-width: 900px) {
-  .k-clist {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 /* Collections: three equal tabs, wide enough to tap on the narrowest phone */
@@ -374,11 +369,39 @@ button.k-create-progress__btn {
 .k-j-chip:hover {
   border-color: var(--color-brand);
 }
+.k-invite {
+  --gap: var(--space-5);
+  width: 100%;
+  max-width: 32rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.k-invite .k-art {
+  height: 7.25rem;
+  max-height: 132px;
+  border-radius: var(--radius-md);
+}
+.k-invite h1 {
+  font-size: var(--text-2xl);
+}
+.k-invite .k-btn,
+.k-invite .k-summary dt {
+  max-width: 100%;
+}
+.k-invite .k-summary__row {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+.k-invite .k-summary dd {
+  margin-inline-start: auto;
+  text-align: end;
+  max-width: 100%;
+}
 .k-j-code {
-  font-family: var(--font-heading);
-  font-size: var(--text-3xl);
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font: 700 min(3rem, 19cqi)/1.1 var(--font-heading);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
   margin: 0;
 }
 /* Real collections: agreed facts beside the money actions once there is room for both. */
@@ -495,53 +518,6 @@ main :is(h1, h2, h3, p)[tabindex='-1']:focus {
 
 /* ---------- Home, page headers, sign-in and create ---------- */
 
-/* Home: greeting and next step beside the gathering illustration, which carries the warmth. */
-.k-home-hero {
-  display: grid;
-  gap: var(--space-5);
-  align-items: center;
-}
-.k-home-hero__copy {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: start;
-  min-width: 0;
-}
-.k-home-hero h1 {
-  font-size: clamp(var(--text-2xl), 5vw, var(--text-4xl));
-  letter-spacing: var(--tracking-tight);
-  line-height: var(--leading-tight);
-  overflow-wrap: anywhere;
-}
-.k-home-hero__lead {
-  margin: 0;
-  max-width: 32rem;
-  color: var(--color-text-muted);
-  font-size: var(--text-md);
-}
-.k-home-hero__art {
-  display: block;
-  width: 100%;
-  max-width: 22rem;
-  height: auto;
-  justify-self: center;
-}
-@media (min-width: 720px) {
-  .k-home-hero {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  }
-  .k-home-hero__art {
-    max-width: 26rem;
-  }
-}
-
-.k-ccard__meta {
-  line-height: var(--leading-body);
-}
-.k-clist {
-  padding-top: var(--space-1);
-}
-
 /* Shared page header. */
 .k-page-header h1 {
   font-size: var(--text-2xl);
@@ -559,42 +535,93 @@ main :is(h1, h2, h3, p)[tabindex='-1']:focus {
   }
 }
 
-/* Sign-in and account creation. The button comes first and the picture last, so nothing pushes the
-   button down a phone. Wide screens put the picture on the left. */
-.k-auth {
-  display: grid;
-  grid-template-columns: minmax(0, var(--content-narrow));
-  justify-content: center;
-  gap: var(--space-8);
+/* A single reading column for the beta comparison and passkey prompt. */
+.k-entry {
+  --gap: var(--space-5);
+  max-width: 38rem;
+  overflow-wrap: anywhere;
 }
-.k-auth__main .k-field {
-  margin-top: var(--space-1);
+.k-entry h1 {
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
 }
-.k-auth__art {
+.k-entry__lead {
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+.k-entry form {
+  max-width: 26rem;
+  --gap: var(--space-4);
+}
+.k-beta-compare {
+  border-collapse: collapse;
   width: 100%;
-  max-width: 18rem;
-  height: auto;
-  justify-self: center;
+  text-align: left;
+  table-layout: fixed;
 }
-@media (min-width: 900px) {
-  .k-auth {
-    max-width: 61rem;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
-    gap: var(--space-12);
-    align-items: start;
-    padding-top: var(--space-8);
+.k-beta-compare :is(th, td) {
+  vertical-align: top;
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+.k-beta-compare :first-child:is(th, td) {
+  padding-left: 0;
+  width: 25%;
+}
+.k-beta-compare :last-child:is(th, td) {
+  padding-right: 0;
+  width: 41%;
+}
+.k-beta-compare tbody th {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-medium);
+}
+@media (max-width: 35rem) {
+  .k-beta-compare {
+    font-size: var(--text-sm);
   }
-  .k-auth__main {
-    grid-column: 2;
-  }
-  .k-auth__art {
-    grid-column: 1;
-    grid-row: 1;
-    max-width: 26rem;
-    justify-self: start;
+  .k-beta-compare :is(th, td) {
+    padding-inline: 4px;
   }
 }
 
+/* Stack each pair when enlarged text leaves too little room for columns. */
+.k-entry {
+  container: entry / inline-size;
+}
+@container entry (max-width: 21rem) {
+  .k-beta-compare,
+  .k-beta-compare tbody,
+  .k-beta-compare tr {
+    display: block;
+  }
+  .k-beta-compare thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .k-beta-compare tbody tr {
+    padding-block: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .k-beta-compare tbody tr > :is(td, th):nth-child(n) {
+    display: block;
+    width: 100%;
+    padding: var(--space-1) 0;
+    border: 0;
+  }
+  .k-beta-compare tbody th {
+    font-weight: var(--weight-bold);
+    color: var(--color-text);
+  }
+  .k-beta-compare td::before {
+    content: attr(data-label) ' · ';
+    color: var(--color-text-muted);
+  }
+}
 /* Create flow: a clear step cue above a progress track with a warm active edge. */
 .k-create-progress__item[data-state='done'] .k-create-progress__dot {
   background: var(--palette-mint);
@@ -609,5 +636,367 @@ main :is(h1, h2, h3, p)[tabindex='-1']:focus {
 @media (min-width: 560px) {
   .k-create-progress ol {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Practice collections share the same accounting across all participating roles. */
+.k-practice-collection {
+  container: practice / inline-size;
+  overflow-wrap: anywhere;
+}
+.k-practice-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+@container practice (min-width: 55rem) {
+  .k-practice-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+}
+.k-practice-total {
+  container-type: inline-size;
+  gap: var(--space-2);
+}
+.k-practice-total .k-estimate__value {
+  font-size: min(2.75rem, 12cqi);
+}
+.k-practice-total[data-long='true'] .k-estimate__value {
+  font-size: min(2.25rem, 9cqi);
+}
+.k-practice-split {
+  height: 12px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #ece2cb;
+  box-shadow: inset 0 0 0 1px #8d7a4d;
+}
+.k-practice-split span {
+  display: block;
+  height: 100%;
+  background: var(--color-brand);
+}
+.k-practice-balances {
+  margin: 0;
+}
+.k-practice-balances > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-1);
+}
+.k-practice-balances dt::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  margin-right: var(--space-2);
+  background: var(--color-brand);
+}
+.k-practice-balances > div:last-child dt::before {
+  background: #ece2cb;
+  box-shadow: inset 0 0 0 1px #8d7a4d;
+}
+.k-practice-balances dd {
+  display: grid;
+  margin-left: auto;
+  text-align: right;
+}
+
+/* The practice form keeps the question, choices and review in one reading column. */
+.k-create[data-setup] {
+  max-width: 34rem;
+  margin-inline: auto;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+  --gap: var(--space-5);
+}
+.k-create[data-setup] .k-create__heading {
+  font-size: clamp(1.5rem, 6cqi, 2rem);
+  line-height: 1.18;
+  margin: 0;
+  scroll-margin-top: 6rem;
+}
+.k-setup-count {
+  margin: 0 0 calc(-1 * var(--space-3));
+}
+.k-setup-count button,
+.k-setup-change button {
+  background: none;
+  border: none;
+  color: var(--color-text-link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  padding: 0;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 600;
+}
+.k-setup-occasions {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.k-setup-occasions legend {
+  padding: 0;
+}
+.k-create[data-setup] .k-chip {
+  max-width: 100%;
+  padding: 0.5rem 0.8rem;
+  font-size: 0.9375rem;
+  min-height: 44px;
+}
+.k-create[data-setup] .k-chip[aria-pressed='true'] {
+  background: var(--color-surface-brand-soft);
+  border-color: var(--color-brand);
+  box-shadow: inset 0 0 0 1px var(--color-brand);
+  color: var(--color-brand-strong);
+}
+.k-create[data-setup] .k-radio-card__dot {
+  order: -1;
+  margin: 0;
+  flex-shrink: 0;
+}
+.k-create[data-setup] .k-radio-card__body {
+  height: 100%;
+  padding: 0.85rem 1rem;
+}
+.k-create[data-setup] .k-radio-card__desc {
+  padding-inline-start: 1.625rem;
+}
+.k-setup-sum {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.k-setup-sum select {
+  flex: 1 1 7rem;
+  padding-inline: 0.55rem;
+}
+.k-setup-sum input {
+  flex: 3 1 9rem;
+  font-weight: 650;
+  font-size: 1.25rem;
+  min-width: 0;
+}
+.k-setup-note {
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-brand-soft);
+}
+.k-setup-checks {
+  margin: 0;
+}
+.k-setup-checks > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+  padding-block: 0.875rem;
+}
+.k-setup-checks dt,
+.k-setup-checks small {
+  font-size: 0.9375rem;
+  color: var(--color-text-muted);
+}
+.k-setup-checks dd {
+  margin: 0;
+  grid-column: 1;
+}
+.k-setup-checks small {
+  display: block;
+  margin-top: 0.25rem;
+}
+.k-setup-checks .k-setup-change {
+  grid-area: 1/2/3/3;
+  align-self: center;
+}
+.k-setup-checks .k-art {
+  margin-bottom: 0.5rem;
+  max-width: 100px;
+}
+.k-create[data-setup] .k-create__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.k-create[data-setup] .k-create__actions-main .k-btn {
+  width: 100%;
+}
+.k-create[data-setup] .k-create__actions-side {
+  justify-content: center;
+}
+.k-create[data-setup] .k-input {
+  min-width: 0;
+  max-width: 100%;
+}
+@container (min-width:26rem) {
+  .k-create[data-setup] .k-radio-cards__list:has([name='recipientKind']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:18rem) {
+  .k-setup-checks > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .k-setup-checks .k-setup-change {
+    grid-area: auto;
+  }
+  .k-create[data-setup] .k-radio-card__desc {
+    padding-inline-start: 0;
+  }
+}
+
+/* One group-chat preview, at the width of a phone message. */
+.k-group-share {
+  width: min(100%, 32rem);
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.k-group-chat {
+  background: var(--color-surface-brand-soft);
+  padding: 1.1rem min(1rem, 4vw);
+  border-radius: var(--radius-md);
+}
+.k-group-bubble {
+  display: flex;
+  flex-direction: column;
+  max-width: 19.5rem;
+  padding: 0.75rem;
+  border-radius: 4px 14px 14px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.k-group-bubble .k-art {
+  aspect-ratio: 3;
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-sm);
+}
+.k-group-url {
+  color: var(--color-text-link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+/* A quiet, full-page check above the current role’s collection. */
+html:has(.k-payout-page[open]) {
+  overflow: hidden;
+}
+.k-payout-page {
+  margin: 0;
+  border: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: var(--space-5) min(5vw, var(--space-5)) calc(var(--space-5) + var(--safe-bottom));
+  background: var(--color-surface);
+  color: var(--color-text);
+  overscroll-behavior: contain;
+}
+.k-payout-content {
+  container-type: inline-size;
+  max-width: 32rem;
+  margin-inline: auto;
+}
+.k-payout-content small {
+  display: block;
+  font-weight: normal;
+}
+.k-payout-amount {
+  font: var(--weight-extrabold) min(2.75rem, 11cqi)/1.15 var(--font-heading);
+  letter-spacing: -0.025em;
+}
+
+.k-dashboard,
+.k-shelves {
+  width: 100%;
+  max-width: 42rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.k-dashboard {
+  --gap: var(--space-5);
+}
+.k-ccard__main,
+.k-case {
+  display: flex;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.k-ccard__main:focus-visible,
+.k-ccard__next:focus-visible {
+  outline-offset: -3px;
+}
+.k-ccard__main > .k-art,
+.k-case > .k-art {
+  flex: none;
+  width: min(5.25rem, 22vw);
+  aspect-ratio: 2;
+  border-radius: 6px;
+}
+.k-ccard__main > .k-art {
+  margin-inline-start: var(--space-4);
+}
+.k-ccard__body {
+  flex: 1;
+}
+.k-ccard--feature .k-ccard__main {
+  display: block;
+}
+.k-ccard--feature .k-art {
+  margin: 0;
+  max-width: none;
+  width: 100%;
+  border-radius: 0;
+  height: clamp(7rem, 30vw, 10.5rem);
+}
+.k-ccard--feature .k-ccard__title {
+  font-size: var(--text-xl);
+}
+.k-case,
+.k-log > li {
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+.k-case {
+  gap: var(--space-1) var(--space-4);
+  flex-wrap: wrap;
+}
+.k-case:hover strong {
+  text-decoration: underline;
+}
+.k-case__copy {
+  display: grid;
+  flex: 1 1 7.5rem;
+  min-width: 0;
+}
+.k-case .k-num,
+.k-log .k-num {
+  font-weight: var(--weight-semibold);
+  margin-inline-start: auto;
+}
+.k-log .k-row > * {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 30rem) {
+  .k-ccard:not(.k-ccard--feature) .k-ccard__main {
+    display: block;
+  }
+  .k-ccard:not(.k-ccard--feature) .k-art {
+    margin-top: var(--space-4);
   }
 }

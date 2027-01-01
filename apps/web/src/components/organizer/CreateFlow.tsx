@@ -25,15 +25,18 @@ import {
   formatMinor,
   KeoError,
   parseMinor,
-  WEDDING_CAPTURED_AT,
   type CollectionType,
   type DisplayCurrency,
 } from '@keo/shared';
+import { PracticeAmounts, PracticeReview } from './PracticeSetup';
+import { chosenCover } from '../../lib/covers';
 import { CoverPicker } from './CoverPicker';
 import { CoverArt } from './CoverArt';
 import { freezeTerms } from '../../app/(app)/create/actions';
 import {
   AMOUNT_SUGGESTIONS,
+  closingShortcut,
+  validateAll,
   apply,
   computeEconomics,
   convertEntry,
@@ -105,11 +108,16 @@ function browserZone(): string {
 /** The page: the practice guide first, then one heading, then the form or what stands in its way. */
 export function CreateFlow() {
   const params = useSearchParams();
+  const account = useAccount();
   const [createdId, setCreatedId] = useState<string | null>(null);
   return (
     <>
       <PracticeGuide id={params.get('draft') ?? createdId} as="organizer" />
-      <PageHeader title="Create a collection" />
+      {account ? (
+        <PageHeader title="Create a collection" />
+      ) : (
+        <h1 className="k-sr-only">Create a collection</h1>
+      )}
       <Form createdId={createdId} onCreated={setCreatedId} />
     </>
   );
@@ -211,10 +219,14 @@ function Flow({
   toast: ReturnType<typeof useToast>;
   onCreated: (id: string) => void;
 }) {
-  const [input, setInput] = useState<DraftInput>(() => stored?.input ?? emptyInput());
+  const account = useAccount();
+  const practice = !account;
+  const [input, setInput] = useState<DraftInput>(
+    () => stored?.input ?? (practice ? { ...emptyInput(), cover: 'quiet' } : emptyInput()),
+  );
   const [errors, setErrors] = useState<Errors>({});
   const [showErrors, setShowErrors] = useState(false);
-  const [saved, setSaved] = useState<string>(() => JSON.stringify(stored?.input ?? emptyInput()));
+  const [saved, setSaved] = useState<string>(() => JSON.stringify(input));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingCurrency, setPendingCurrency] = useState<DisplayCurrency | null>(null);
@@ -223,7 +235,6 @@ function Flow({
   const reachedRef = useRef<StepNumber>(stored?.step ?? 1);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const busyRef = useRef(false);
-  const account = useAccount();
   const sync = useDraftSync();
   const [rateChange, setRateChange] = useState<RateChange | null>(null);
   // A saved draft with amounts but no daily rate: from before daily rates, a copy of an earlier
@@ -235,8 +246,10 @@ function Flow({
     if (stored) return;
     const timeZone = browserZone();
     setInput((i) => ({ ...i, timeZone }));
-    setSaved(JSON.stringify({ ...emptyInput(), timeZone }));
-  }, [stored]);
+    setSaved(
+      JSON.stringify({ ...emptyInput(), timeZone, ...(practice ? { cover: 'quiet' } : {}) }),
+    );
+  }, [stored, practice]);
 
   // No jumping ahead of the furthest step already completed.
   const step = (urlStep > reachedRef.current ? reachedRef.current : urlStep) as StepNumber;
@@ -304,7 +317,7 @@ function Flow({
   };
 
   const update = (patch: Partial<DraftInput>) => {
-    setInput((i) => ({ ...i, ...patch }));
+    setInput((i) => ({ ...i, ...(practice ? { acknowledged: false } : {}), ...patch }));
     if ('amount' in patch || 'goal' in patch || patch.acknowledged) setRateChange(null);
     if (showErrors)
       setErrors((e) => {
@@ -327,7 +340,7 @@ function Flow({
     const none = { eco: null, source: null, problem: null, retry };
     if (!account) {
       try {
-        if (Object.keys(validateStep(2, input, 0)).length)
+        if (expectedMembersOf(input) === null || Object.keys(validateStep(2, input, 0)).length)
           return { ...none, status: 'none', practice: true };
         return {
           ...none,
@@ -365,6 +378,8 @@ function Flow({
     if (!first) return;
     window.setTimeout(() => {
       const el = document.querySelector<HTMLElement>(`[name="${first}"]`);
+      const details = el?.closest('details');
+      if (details) details.open = true;
       el?.focus();
       el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }, 0);
@@ -392,6 +407,12 @@ function Flow({
   };
 
   const onBack = () => {
+    if (practice) {
+      setPendingCurrency(null);
+      setShowErrors(false);
+      setErrors({});
+      setNotice(null);
+    }
     if (step === 1) return;
     guard(() => {
       const d = persist(step);
@@ -399,9 +420,32 @@ function Flow({
     });
   };
 
+  // A new headcount may invalidate an earlier minimum goal. Return to the
+  // field that needs correcting before showing a review or locking any terms.
+  const reviewReady = () => {
+    if (!practice) return true;
+    const bad = validateAll(input, Date.now(), undefined, 'practice');
+    if (!bad || bad.step === 4) return true;
+    guard(() => {
+      const draft = persist(step);
+      setShowErrors(true);
+      setErrors(bad.errors);
+      setNotice('Check the highlighted details before reviewing.');
+      go(bad.step, draft.id);
+    });
+    return false;
+  };
+
   const onContinue = () => {
+    if (practice && step === 2 && pendingCurrency) return;
     const e = {
-      ...validateStep(step, input, Date.now(), account ? null : undefined),
+      ...validateStep(
+        step,
+        input,
+        Date.now(),
+        account ? null : undefined,
+        practice ? 'practice' : 'account',
+      ),
       ...(step === 2 ? refused : {}),
     };
     setErrors(e);
@@ -410,6 +454,7 @@ function Flow({
       focusFirst(e);
       return;
     }
+    if (step === 3 && !reviewReady()) return;
     guard(() => {
       const next = (step + 1) as StepNumber;
       const d = persist(next);
@@ -421,6 +466,7 @@ function Flow({
 
   const onFinish = async () => {
     if (busyRef.current) return; // a second tap while the first is working does nothing
+    if (!reviewReady()) return;
     const e = validateStep(4, input, Date.now());
     setErrors(e);
     setShowErrors(true);
@@ -549,6 +595,7 @@ function Flow({
   return (
     <form
       className="k-create k-stack"
+      data-setup={practice || undefined}
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -556,16 +603,43 @@ function Flow({
         else onContinue();
       }}
     >
-      <Progress
-        step={step}
-        reached={reachedRef.current}
-        onGo={(n) => guard(() => go(n, persist(step).id))}
-      />
+      {practice ? (
+        <p className="k-setup-count k-small k-muted">
+          Step {step} of 4
+          {step > 1 && (
+            <>
+              ,{' '}
+              <button type="button" onClick={onBack}>
+                Back to step {step - 1}
+              </button>
+            </>
+          )}
+        </p>
+      ) : (
+        <Progress
+          step={step}
+          reached={reachedRef.current}
+          onGo={(n) => guard(() => go(n, persist(step).id))}
+        />
+      )}
       <h2 ref={headingRef} tabIndex={-1} className="k-create__heading">
-        {step === 1 && 'Tell us about the collection'}
-        {step === 2 && 'How should people contribute?'}
-        {step === 3 && 'Who should receive the money?'}
-        {step === 4 && 'Check the details'}
+        {practice ? (
+          [
+            'What are you collecting for?',
+            'How much should people give?',
+            'Who receives the money?',
+            input.recipientKind === 'self'
+              ? 'Check it once more'
+              : 'Check it before you invite ' + input.recipientName.trim(),
+          ][step - 1]
+        ) : (
+          <>
+            {step === 1 && 'Tell us about the collection'}
+            {step === 2 && 'How should people contribute?'}
+            {step === 3 && 'Who should receive the money?'}
+            {step === 4 && 'Check the details'}
+          </>
+        )}
       </h2>
       <span className="k-sr-only" aria-live="polite">
         Step {step} of 4: {head.name}
@@ -591,7 +665,9 @@ function Flow({
         </Notice>
       )}
 
-      {step === 1 && <StepDetails input={input} errors={errors} update={update} />}
+      {step === 1 && (
+        <StepDetails practice={practice} input={input} errors={errors} update={update} />
+      )}
       {step === 2 && (
         <StepContributions
           input={input}
@@ -609,7 +685,9 @@ function Flow({
           }}
         />
       )}
-      {step === 3 && <StepRecipient input={input} errors={errors} update={update} />}
+      {step === 3 && (
+        <StepRecipient practice={practice} input={input} errors={errors} update={update} />
+      )}
       {step === 4 && (
         <StepReview
           input={input}
@@ -625,7 +703,12 @@ function Flow({
       <div className="k-create__actions">
         <div className="k-create__actions-main">
           {step < 4 ? (
-            <Button type="submit" iconEnd={ArrowRight} block>
+            <Button
+              type="submit"
+              disabled={practice && step === 2 && !!pendingCurrency}
+              iconEnd={ArrowRight}
+              block
+            >
               Continue
             </Button>
           ) : (
@@ -645,7 +728,7 @@ function Flow({
           )}
         </div>
         <div className="k-create__actions-side">
-          {step > 1 && (
+          {!practice && step > 1 && (
             <Button variant="ghost" icon={ArrowLeft} onClick={onBack}>
               Back
             </Button>
@@ -769,7 +852,78 @@ function TextArea({
 }
 
 // ------------------------------------------------------------------------------ step 1
-function StepDetails({ input, errors, update }: StepProps) {
+type SetupProps = StepProps & { practice: boolean };
+function StepDetails({ input, errors, update, practice }: SetupProps) {
+  return (
+    <div className="k-stack">
+      <TextField
+        label={practice ? 'Name of the collection' : 'Collection title'}
+        name="title"
+        value={input.title}
+        onChange={(e) => update({ title: e.target.value })}
+        error={errors.title}
+        hint={
+          practice
+            ? 'People see this first. For example, Amaka’s 60th birthday.'
+            : `For example: ${TITLE_EXAMPLES.join(', ')}`
+        }
+        autoComplete="off"
+        required={false}
+        aria-required="true"
+        enterKeyHint="next"
+      />
+      <TextArea
+        label={practice ? 'A short message' : 'Description'}
+        name="description"
+        value={input.description}
+        onChange={(v) => update({ description: v })}
+        error={errors.description}
+        hint={
+          practice
+            ? undefined
+            : `A line or two so people know what this is for. Up to ${MAX_DESCRIPTION} characters.`
+        }
+      />
+      {practice ? (
+        <fieldset className="k-setup-occasions">
+          <legend className="k-field__label">
+            The occasion <span className="k-muted">(optional)</span>
+          </legend>
+          <div className="k-chips">
+            {OCCASIONS.map((o) => (
+              <button
+                className="k-chip"
+                key={o}
+                type="button"
+                aria-pressed={o === input.occasion}
+                onClick={() =>
+                  update({ occasion: input.occasion === o ? '' : o, cover: chosenCover(input) })
+                }
+              >
+                {o}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      ) : (
+        <SelectField
+          label="Occasion (optional)"
+          name="occasion"
+          value={input.occasion}
+          onChange={(e) => update({ occasion: e.target.value as DraftInput['occasion'] })}
+          error={errors.occasion}
+          options={[
+            { value: '', label: 'Choose an occasion' },
+            ...OCCASIONS.map((o) => ({ value: o, label: o })),
+          ]}
+        />
+      )}
+      <CoverPicker practice={practice} input={input} update={update} />
+      {!practice && <Schedule input={input} errors={errors} update={update} practice={false} />}
+    </div>
+  );
+}
+function Schedule({ input, errors, update, practice }: SetupProps) {
   const zone = useMemo(() => {
     try {
       return (
@@ -783,54 +937,30 @@ function StepDetails({ input, errors, update }: StepProps) {
   }, [input.timeZone]);
   const deadline = parseLocalDeadline(input.deadlineLocal, input.timeZone);
   return (
-    <div className="k-stack">
+    <>
       <TextField
-        label="Collection title"
-        name="title"
-        value={input.title}
-        onChange={(e) => update({ title: e.target.value })}
-        error={errors.title}
-        hint={`For example: ${TITLE_EXAMPLES.join(', ')}`}
-        autoComplete="off"
-        required={false}
-        aria-required="true"
-        enterKeyHint="next"
-      />
-      <TextArea
-        label="Description"
-        name="description"
-        value={input.description}
-        onChange={(v) => update({ description: v })}
-        error={errors.description}
-        hint={`A line or two so people know what this is for. Up to ${MAX_DESCRIPTION} characters.`}
-      />
-      <SelectField
-        label="Occasion (optional)"
-        name="occasion"
-        value={input.occasion}
-        onChange={(e) => update({ occasion: e.target.value as DraftInput['occasion'] })}
-        error={errors.occasion}
-        options={[
-          { value: '', label: 'Choose an occasion' },
-          ...OCCASIONS.map((o) => ({ value: o, label: o })),
-        ]}
-      />
-      <CoverPicker input={input} update={update} />
-      <TextField
-        label="How many people do you expect to contribute?"
+        label={
+          practice
+            ? 'How many people do you expect?'
+            : 'How many people do you expect to contribute?'
+        }
         name="expectedMembers"
         inputMode="numeric"
         autoComplete="off"
         value={input.expectedMembers}
         onChange={(e) => update({ expectedMembers: e.target.value })}
         error={errors.expectedMembers}
-        hint="A guess is fine. It never stops anyone else from joining. If you plan to contribute too, count yourself."
+        hint={
+          practice
+            ? 'Only for your overview. More people can join.'
+            : 'A guess is fine. It never stops anyone else from joining. If you plan to contribute too, count yourself.'
+        }
         required={false}
         aria-required="true"
         className="k-input--short"
       />
       <TextField
-        label="Closing date and time"
+        label={practice ? 'When does it close?' : 'Closing date and time'}
         name="deadlineLocal"
         type="datetime-local"
         value={input.deadlineLocal}
@@ -838,7 +968,7 @@ function StepDetails({ input, errors, update }: StepProps) {
         error={errors.deadlineLocal}
         hint={
           <>
-            In your time zone: {zone}.
+            {practice ? zone + '.' : 'In your time zone: ' + zone + '.'}
             {deadline !== null && !errors.deadlineLocal && (
               <>
                 {' '}
@@ -852,7 +982,30 @@ function StepDetails({ input, errors, update }: StepProps) {
         required={false}
         aria-required="true"
       />
-    </div>
+
+      {practice && isTimeZone(input.timeZone) && (
+        <div className="k-chips" role="group" aria-label="Common dates">
+          {(
+            [
+              [7, 'In a week'],
+              [14, 'In two weeks'],
+              [30, 'In 30 days'],
+            ] as const
+          ).map(([days, label]) => (
+            <button
+              type="button"
+              className="k-chip"
+              key={days}
+              onClick={() =>
+                update({ deadlineLocal: closingShortcut(days, input.timeZone, Date.now()) })
+              }
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -1109,6 +1262,20 @@ function StepContributions({
   const { type, currency } = input;
   const { eco } = money;
   const members = expectedMembersOf(input);
+  if (money.practice)
+    return (
+      <PracticeAmounts
+        input={input}
+        errors={errors}
+        update={update}
+        changeCurrency={changeCurrency}
+        switchPrompt={
+          pendingCurrency && (
+            <CurrencySwitch input={input} to={pendingCurrency} practice resolve={resolveCurrency} />
+          )
+        }
+      />
+    );
   return (
     <div className="k-stack">
       <RadioCards
@@ -1236,7 +1403,7 @@ function StepContributions({
               ). A target, not a requirement.
             </p>
           )}
-          {!money.practice && money.source && <p className="k-small k-muted">{money.source}</p>}
+          {money.source && <p className="k-small k-muted">{money.source}</p>}
           <Disclosure summary="What does this mean?">
             <div className="k-stack k-small">
               <p>
@@ -1245,22 +1412,9 @@ function StepContributions({
                 fixes the USDC amount when the terms are locked.
               </p>
               <p>
-                {money.practice ? (
-                  <>
-                    Rate used: {money.source}, captured{' '}
-                    {new Date(WEDDING_CAPTURED_AT).toLocaleDateString('en-GB', {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric',
-                      timeZone: 'UTC',
-                    })}
-                    . It is not a live exchange rate.
-                  </>
-                ) : (
-                  'The rate is a daily reference rate, not an offer to exchange money. Test USDC is counted as US dollars for this.'
-                )}{' '}
-                Amounts you require are rounded up to the next 0.0000001 USDC so the requirement is
-                always covered.
+                The rate is a daily reference rate, not an offer to exchange money. Test USDC is
+                counted as US dollars for this. Amounts you require are rounded up to the next
+                0.0000001 USDC so the requirement is always covered.
               </p>
               <p>
                 Keo does not exchange money, take bank transfers or pay out{' '}
@@ -1275,7 +1429,7 @@ function StepContributions({
 }
 
 // ------------------------------------------------------------------------------ step 3
-function StepRecipient({ input, errors, update }: StepProps) {
+function StepRecipient({ input, errors, update, practice }: SetupProps) {
   const organizerName = useAccount()?.displayName ?? ORGANIZER;
   return (
     <div className="k-stack">
@@ -1285,21 +1439,28 @@ function StepRecipient({ input, errors, update }: StepProps) {
         name="recipientKind"
         value={input.recipientKind}
         onChange={(v) => update({ recipientKind: v })}
-        options={[
-          {
-            value: 'other',
-            label: 'Someone else',
-            icon: Users,
-            description:
-              "You'll organize the collection. The money will go directly to the person you choose.",
-          },
-          {
-            value: 'self',
-            label: 'Myself',
-            icon: UserRound,
-            description: "You'll organize the collection and receive the money yourself.",
-          },
-        ]}
+        options={
+          practice
+            ? [
+                { value: 'other', label: 'Someone else' },
+                { value: 'self', label: 'Myself', description: organizerName },
+              ]
+            : [
+                {
+                  value: 'other',
+                  label: 'Someone else',
+                  icon: Users,
+                  description:
+                    "You'll organize the collection. The money will go directly to the person you choose.",
+                },
+                {
+                  value: 'self',
+                  label: 'Myself',
+                  icon: UserRound,
+                  description: "You'll organize the collection and receive the money yourself.",
+                },
+              ]
+        }
       />
       {errors.recipientKind && (
         <Notice tone="danger" live>
@@ -1314,17 +1475,28 @@ function StepRecipient({ input, errors, update }: StepProps) {
             value={input.recipientName}
             onChange={(e) => update({ recipientName: e.target.value })}
             error={errors.recipientName}
-            hint="The name your group knows them by. You can share their private invitation yourself, so Keo does not need their phone number or email."
+            hint={
+              practice
+                ? 'Send them a private invitation. Nobody can pay until they accept and you open the collection.'
+                : 'The name your group knows them by. You can share their private invitation yourself, so Keo does not need their phone number or email.'
+            }
             autoComplete="off"
             required={false}
             aria-required="true"
           />
-          <Notice tone="info" title="They have to agree first">
-            You send {input.recipientName.trim() || 'them'} a private invitation to review and
-            accept. Nobody can contribute until they do. You never need a wallet address or any
-            technical details.
-          </Notice>
+          {!practice && (
+            <Notice tone="info" title="They have to agree first">
+              You send {input.recipientName.trim() || 'them'} a private invitation to review and
+              accept. Nobody can contribute until they do. You never need a wallet address or any
+              technical details.
+            </Notice>
+          )}
         </div>
+      ) : practice ? (
+        <p className="k-setup-note">
+          Everyone will see that you organize and receive the money. Accept as recipient first, then
+          open the collection.
+        </p>
       ) : (
         <div className="k-stack">
           <Card className="k-stack">
@@ -1339,6 +1511,7 @@ function StepRecipient({ input, errors, update }: StepProps) {
           </Notice>
         </div>
       )}
+      {practice && <Schedule practice input={input} errors={errors} update={update} />}
     </div>
   );
 }
@@ -1394,76 +1567,80 @@ function StepReview({
     <div className="k-stack">
       {rateChange && <RateChanged change={rateChange} />}
       {money.status === 'unavailable' && <RateUnavailable retry={money.retry} />}
-      <Card className="k-lastlook" pad={false}>
-        {section(
-          'Collection',
-          [
-            { term: 'Title', detail: input.title.trim() },
-            ...(input.description.trim()
-              ? [{ term: 'Description', detail: input.description.trim() }]
-              : []),
-            ...(input.occasion ? [{ term: 'Occasion', detail: input.occasion }] : []),
-            { term: 'Organizer', detail: `${organizerName} (you)` },
-            { term: 'Contributors expected', detail: String(members ?? '') },
-            {
-              term: 'Closes',
-              detail: deadline === null ? '' : formatDeadline(deadline, input.timeZone),
-            },
-          ],
-          1,
-        )}
-        {section(
-          'Contributions',
-          [
-            { term: 'Type', detail: TYPE_COPY[input.type].name },
-            ...(eco?.enteredMinor != null && eco.amountBase != null
-              ? [
-                  {
-                    term: input.type === 'fixed' ? 'Each person pays' : 'Minimum contribution',
-                    detail: exact(eco.enteredMinor, eco.amountBase),
-                  },
-                  {
-                    term: input.type === 'fixed' ? 'Expected total' : 'Expected at the minimum',
-                    detail: exact(eco.expectedTotalMinor as bigint, eco.baselineBase as bigint),
-                  },
-                ]
-              : [
-                  {
-                    term: 'Amount',
-                    detail:
-                      input.type === 'flexible'
-                        ? 'Everyone chooses'
-                        : money.status === 'loading'
-                          ? 'Working out the test USDC amount…'
-                          : `${CURRENCY_SYMBOL[input.currency]}${input.amount.trim()} (test USDC amount not known yet)`,
-                  },
-                ]),
-            ...(eco?.goalBase != null && eco.goalMinor != null
-              ? [
-                  {
-                    term: 'Goal (not a requirement)',
-                    detail: exact(eco.goalMinor, eco.goalBase),
-                  },
-                ]
-              : []),
-            ...(money.source ? [{ term: 'Rate used', detail: money.source }] : []),
-          ],
-          2,
-        )}
-        {section(
-          'Recipient',
-          [
-            { term: 'Money goes to', detail: recipient },
-            {
-              term: 'Before it opens',
-              detail: self
-                ? 'You accept as recipient, then open the collection'
-                : `${recipient} accepts a private invitation`,
-            },
-          ],
-          3,
-        )}
-      </Card>
+      {!signedIn ? (
+        <PracticeReview input={input} eco={eco} source={money.source} edit={edit} />
+      ) : (
+        <Card className="k-lastlook" pad={false}>
+          {section(
+            'Collection',
+            [
+              { term: 'Title', detail: input.title.trim() },
+              ...(input.description.trim()
+                ? [{ term: 'Description', detail: input.description.trim() }]
+                : []),
+              ...(input.occasion ? [{ term: 'Occasion', detail: input.occasion }] : []),
+              { term: 'Organizer', detail: `${organizerName} (you)` },
+              { term: 'Contributors expected', detail: String(members ?? '') },
+              {
+                term: 'Closes',
+                detail: deadline === null ? '' : formatDeadline(deadline, input.timeZone),
+              },
+            ],
+            1,
+          )}
+          {section(
+            'Contributions',
+            [
+              { term: 'Type', detail: TYPE_COPY[input.type].name },
+              ...(eco?.enteredMinor != null && eco.amountBase != null
+                ? [
+                    {
+                      term: input.type === 'fixed' ? 'Each person pays' : 'Minimum contribution',
+                      detail: exact(eco.enteredMinor, eco.amountBase),
+                    },
+                    {
+                      term: input.type === 'fixed' ? 'Expected total' : 'Expected at the minimum',
+                      detail: exact(eco.expectedTotalMinor as bigint, eco.baselineBase as bigint),
+                    },
+                  ]
+                : [
+                    {
+                      term: 'Amount',
+                      detail:
+                        input.type === 'flexible'
+                          ? 'Everyone chooses'
+                          : money.status === 'loading'
+                            ? 'Working out the test USDC amount…'
+                            : `${CURRENCY_SYMBOL[input.currency]}${input.amount.trim()} (test USDC amount not known yet)`,
+                    },
+                  ]),
+              ...(eco?.goalBase != null && eco.goalMinor != null
+                ? [
+                    {
+                      term: 'Goal (not a requirement)',
+                      detail: exact(eco.goalMinor, eco.goalBase),
+                    },
+                  ]
+                : []),
+              ...(money.source ? [{ term: 'Rate used', detail: money.source }] : []),
+            ],
+            2,
+          )}
+          {section(
+            'Recipient',
+            [
+              { term: 'Money goes to', detail: recipient },
+              {
+                term: 'Before it opens',
+                detail: self
+                  ? 'You accept as recipient, then open the collection'
+                  : `${recipient} accepts a private invitation`,
+              },
+            ],
+            3,
+          )}
+        </Card>
+      )}
 
       <Notice tone="warning" title="The next step locks these terms">
         To change them afterwards you would copy them into a new draft. The recipient cannot be

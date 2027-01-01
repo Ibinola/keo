@@ -51,8 +51,24 @@ export function payoutDecision(ctx: Ctx, part: Part, who: Player, nowMs: number)
   });
 }
 
+/** A review is a guard, never an instruction to send a partial amount. */
+export type PayoutReview = { balance: bigint; count: number };
+
+export function matchesReview(review: PayoutReview, balance: bigint, part: Part) {
+  return review.balance === balance && review.count === (part.payouts?.length ?? 0);
+}
+
 /** Sends the whole balance. There is no amount or destination to choose, as in the contract. */
-export function payOut(ctx: Ctx, part: Part, who: Player, id: string, now: Date): Part {
+export function payOut(
+  ctx: Ctx,
+  part: Part,
+  who: Player,
+  id: string,
+  now: Date,
+  review?: PayoutReview,
+): Part {
+  if (review && !matchesReview(review, balanceOf(ctx, part), part))
+    throw new KeoError('INVALID_TRANSITION', 'The collection changed. Check the balance again.');
   if (!ctx.active) throw new KeoError('INVALID_TRANSITION', 'This collection is not open.');
   if (!payoutDecision(ctx, part, who, now.getTime()).allowed)
     throw new KeoError('INVALID_TRANSITION', 'This payout is not allowed.');

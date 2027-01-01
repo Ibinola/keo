@@ -121,6 +121,7 @@ export interface Ctx {
   /** Recipient display name without "(you)". */
   recipient: string;
   recipientIsOrganizer: boolean;
+  acceptedAt?: string;
   terms: AccountingTerms;
   entryCurrency: DisplayCurrency;
   /** The organizer's own entry (what they typed), when there is a required amount. */
@@ -182,6 +183,7 @@ export function ctxForDraft(d: Draft): Ctx | null {
     recipient:
       d.input.recipientKind === 'self' ? ORGANIZER : recipientLabel(d.input).replace(' (you)', ''),
     recipientIsOrganizer: d.input.recipientKind === 'self',
+    ...(d.acceptedAt && { acceptedAt: d.acceptedAt }),
     terms: {
       type,
       asset: ASSET,
@@ -437,6 +439,14 @@ export function convertTyped(text: string, from: DisplayCurrency, to: DisplayCur
   const out = displayMinorFromBase(base, demoRate(to, WEDDING_CAPTURED_AT), ASSET.decimals);
   return out <= 0n ? '' : formatDecimal(out, 2, 0);
 }
+
+/** Editable display only. The minimum shortcut settles the exact outstanding base units. */
+export const estimateInput = (base: bigint, currency: DisplayCurrency) =>
+  formatDecimal(
+    displayMinorFromBase(base, demoRate(currency, WEDDING_CAPTURED_AT), ASSET.decimals),
+    2,
+    0,
+  );
 
 export const estimateText = (base: bigint, currency: DisplayCurrency): string =>
   formatMinor(

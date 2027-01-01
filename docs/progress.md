@@ -2,6 +2,60 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Phase 2B beta comparison
+
+The beta table has its own class so the landing page grid cannot separate its column headings from the rows. The browser suite compares cell edges at phone, narrow Safari window and desktop widths.
+
+## Phase 2B navigation and beta entry
+
+Collections and Activity share a text header. The logo returns to Home, with Create and Profile or Sign in alongside. The beta comparison explains practice, public test payments and passkeys. The invitation prompt links to the public practice site while keeping the same access checks. A recipient who initiates a practice payout now “claimed the payout”.
+
+## Phase 2B collections dashboard
+
+Home highlights the next collection needing attention. Collections keeps Active, Drafts and History, with practice examples separate. Practice activity uses saved local milestones, confirmed contributions and payouts. Signed-in activity remains account-scoped with Testnet evidence links.
+
+## Phase 2B practice payouts
+
+Organizers, recipients and contributors review the whole waiting balance and the accepted recipient before a simulated payout. A changed balance or payout count requires a fresh review. The confirmation uses the saved payout amount and time, with later contributions shown separately. Role permissions, signed-in Testnet releases and contracts are unchanged.
+
+## Phase 2B practice sharing
+
+Organizers of open practice collections can preview and copy a group message with the current browser’s contribution link. The preview and copied text explain that the link works only in that browser. Keo sends nothing. A blocked clipboard leaves selectable text. Closing the collection removes the action and disables copying from a saved preview URL. Signed-in sharing and private invitations are unchanged.
+
+## Phase 2B practice setup
+
+Practice creation asks about purpose, contribution terms, recipient and timing, then shows an editable review. New blank drafts use a plain cover until the organizer picks one. The birthday example retains its picture. Date shortcuts use 18:00 in the saved draft time zone. Changes clear the confirmation, and the headcount is checked against any minimum goal before review. Signed-in setup keeps its existing field order and daily rates.
+
+## Phase 2B practice invitations
+
+The practice invitation shows the chosen cover, terms and a named acceptance action. A confirmed acceptance shows the loose thread and a six-digit code until the organizer verifies it. Share the code privately by phone or in person. A confirmed withdrawal requires a new invitation. The open collection and signed-in Testnet flow are unchanged.
+
+## Phase 2B practice contributions
+
+One step each for name, amount and review. The minimum shortcut keeps the exact outstanding amount when switching display currencies. Only confirmed contributions show a thank-you and receipt. Uncertain payments must settle before a retry. Practice receipts keep their demo reference and can be copied or printed. Signed-in Testnet payments are unchanged.
+
+## Phase 2B practice collections
+
+Open practice collections show the woven strips, total and next action together. A split appears when earlier payouts and a waiting balance coexist. The organizer can expand agreed terms and see contributors. Payout history is collapsed. The cloth still uses confirmed contributor counts and stays folded after payout. Public links without a participant and Testnet screens keep their previous views.
+
+## Phase 2B practice entry
+
+Restoring a saved run switches the birthday button’s text and surface together. The demo test checks this with motion enabled. In background Safari testing, an idle view sometimes went white. Switching tabs restored the review with an unsaved checkbox intact. The cause remains unconfirmed.
+
+The birthday at `/start` introduces the three roles and explains that practice links stay in this browser. The signed-out practice bar now sits above each shell. Expand the person button to switch roles or start over. Existing draft, payment and evidence rules still apply (D80, D83).
+
+## Phase 2B landing page
+
+The homepage now shows the still wedding cloth, three roles, payout rules, the name story and the birthday practice entry (D85). Both practice buttons lead to `/start`. The UI suite checks the total inside its label at 200% text, including 1280 and 1440 px. The practice flow, invitation-only beta, payment rules and evidence are unchanged.
+
+## Phase 2B theme
+
+The page and browser theme are white. Quiet surfaces share one soft green, with separate borders for dividers and controls (D84). The browser suite checks the landing page and collection setup. The landing layout and transaction flows are unchanged.
+
+## Collection covers
+
+Only an explicit occasion can suggest a specific cover. Other or missing occasions use Giving. A saved cover or photo still takes priority, including on locked collections.
+
 ## Judge demo accessibility and wording
 
 Contributor amounts can move below names on phones with enlarged text, and status badges wrap. Practice confirmations say who the contribution is for while the collection holds the money. The [judge setup](../README.md#how-to-run) includes a tested Node.js version and restart instructions.
@@ -172,7 +226,7 @@ Applied the approved redesign and covers to the main checkout. The isolated Test
 
 ## Collection covers · 22 December 2026
 
-Step 1 suggests one of eight covers using the occasion then title. A manual choice persists until reset. Photos are center-cropped on device into a bounded JPEG for the existing draft size limit. The locked draft supplies only its cover to the account and contribution link headers. The cover is visible to link holders and stays outside the Stellar terms. Local preview uses browser drafts. Test B remains separate.
+Step 1 originally suggested a cover using the occasion then title. See [Collection covers](#collection-covers) for the current rule. A manual choice persists until reset. Photos are center-cropped on device into a bounded JPEG for the existing draft size limit. The locked draft supplies only its cover to the account and contribution link headers. The cover is visible to link holders and stays outside the Stellar terms. Local preview uses browser drafts. Test B remains separate.
 
 ## Isolated design preview · 22 December 2026
 

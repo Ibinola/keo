@@ -175,6 +175,10 @@ await withCleanup(async (own) => {
     [null, '/about-demo'],
     [null, '/create'],
     [null, '/collections'],
+    [null, '/home'],
+    ['organizer', '/home'],
+    [null, '/beta'],
+    [null, '/sign-in'],
     [null, '/sign-in?mode=create'],
     [null, '/activity'],
     [null, '/does-not-exist'],
@@ -243,6 +247,36 @@ await withCleanup(async (own) => {
             found.layout.push(`${at} at ${width}: ${p}`);
         }
         for (const p of await page.evaluate(contrast)) found.contrast.push(`${at}: ${p}`);
+        if (path === '/' || path === '/create') {
+          const theme = await page.evaluate(() => {
+            const style = getComputedStyle(document.body);
+            const token = (name) =>
+              style
+                .getPropertyValue('--color-' + name)
+                .trim()
+                .toLowerCase();
+            return {
+              page: style.backgroundColor,
+              browser: document.querySelector('meta[name="theme-color"]')?.content.toLowerCase(),
+              quiet: token('surface-sunken'),
+              soft: token('surface-brand-soft'),
+              divider: token('border'),
+              control: token('border-control'),
+            };
+          });
+          assert.deepEqual(
+            theme,
+            {
+              page: 'rgb(255, 255, 255)',
+              browser: '#ffffff',
+              quiet: '#eef4f0',
+              soft: '#eef4f0',
+              divider: '#d5e0d9',
+              control: '#74857b',
+            },
+            at,
+          );
+        }
         if (path === '/') {
           const fonts = await page.evaluate(() =>
             window.performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname),
@@ -261,7 +295,42 @@ await withCleanup(async (own) => {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         if (wide > 0) found.zoom.push(`${at}: ${wide}px`);
-        if (['/', '/demo', '/how-it-works', '/collections'].includes(path)) {
+        if (path === '/') {
+          // A split amount can fit the viewport and still be unreadable. Check
+          // the actual lines and the edges of its sewn label at 200% text.
+          for (const width of [320, 390, 900, 1280, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            const fits = await page.locator('.k-gift__cloth .k-num').evaluate((amount) => {
+              const label = amount.closest('.k-sewn');
+              const box = label.getBoundingClientRect();
+              const range = document.createRange();
+              range.selectNodeContents(amount);
+              const text = range.getBoundingClientRect();
+              const tag = document.querySelector('.k-gift__cloth .k-gift__tag');
+              range.selectNodeContents(tag);
+              const name = range.getBoundingClientRect();
+              const root = document.documentElement;
+              return (
+                getComputedStyle(root).fontSize === '32px' &&
+                root.scrollWidth <= root.clientWidth &&
+                text.width > 0 &&
+                amount.clientHeight <= Math.ceil(parseFloat(getComputedStyle(amount).lineHeight)) &&
+                text.left >= box.left &&
+                text.right <= box.right &&
+                text.top >= box.top &&
+                text.bottom <= box.bottom &&
+                box.left >= 0 &&
+                box.right <= root.clientWidth &&
+                box.bottom <= tag.getBoundingClientRect().top &&
+                name.height < 1.5 * parseFloat(getComputedStyle(tag).lineHeight) &&
+                name.right <= root.clientWidth
+              );
+            });
+            if (!fits)
+              found.zoom.push(`${at} at ${width}: wedding total or recipient does not fit`);
+          }
+        }
+        if (['/', '/demo', '/how-it-works', '/collections', '/beta', '/sign-in'].includes(path)) {
           for (const width of [320, 390]) {
             await page.setViewportSize({ width, height: 812 });
             const issues = await page.evaluate((tabs) => {
@@ -279,19 +348,18 @@ await withCleanup(async (own) => {
                 );
               }
               if (tabs) {
-                const labels = [...document.querySelectorAll('.k-shell__tab-label')];
-                if (labels.length !== 5) errors.push('missing navigation');
-                for (const label of labels) {
-                  const tab = label.closest('a').getBoundingClientRect();
-                  const box = label.getBoundingClientRect();
+                const links = [...document.querySelectorAll('.k-shell__topbar a')];
+                if (links.length !== 5) errors.push('missing header links');
+                for (const link of links) {
+                  const box = link.getBoundingClientRect();
                   if (
                     !box.width ||
-                    label.scrollWidth > label.clientWidth ||
-                    box.left < tab.left - 0.5 ||
-                    box.right > tab.right + 0.5 ||
-                    box.bottom > tab.bottom
+                    box.height < 44 ||
+                    box.left < 0 ||
+                    box.right > root.clientWidth + 0.5 ||
+                    link.scrollWidth > link.clientWidth + 1
                   )
-                    errors.push(label.textContent);
+                    errors.push(link.href);
                 }
               }
               return errors;
@@ -344,6 +412,58 @@ await withCleanup(async (own) => {
       await context.close();
     },
   );
+
+  await step('beta introduction, passkey help and return to practice', async () => {
+    const context = await open(null, { viewport: { width: 375, height: 812 } });
+    const page = await context.newPage();
+    await settle(page, '/beta');
+    const main = page.getByRole('main');
+    const table = main.getByRole('table', { name: 'Practice demo and beta compared' });
+    await table.waitFor();
+    for (const width of [574, 1024, 375]) {
+      await page.setViewportSize({ width, height: 812 });
+      const rows = await table.evaluate(async (element) => {
+        await document.fonts.ready;
+        return Array.from(element.rows, (row) =>
+          Array.from(row.cells, (cell) => {
+            const { left, right } = cell.getBoundingClientRect();
+            return [left, right];
+          }),
+        );
+      });
+      for (const row of rows.slice(1)) {
+        assert.deepEqual(row, rows[0], `beta headings align with each row at ${width}px`);
+      }
+    }
+    await main.getByRole('link', { name: 'I have an invitation' }).click();
+    await main.getByRole('button', { name: 'Continue with a passkey' }).waitFor();
+    await main.getByText('What is a passkey?').click();
+    await main.getByText(/Keo cannot reset the account/).waitFor();
+    await main.getByRole('link', { name: 'I have no invitation' }).click();
+    await main.getByRole('link', { name: 'Try the practice demo' }).click();
+    await page.waitForURL('**/start');
+    await context.close();
+  });
+
+  await step('home separates examples from personal work and activity', async () => {
+    const context = await open(null);
+    const page = await context.newPage();
+    await settle(page, '/home');
+    await page.getByRole('heading', { name: 'Examples to look at' }).waitFor();
+    assert.equal(await page.locator('.k-ccard--feature').count(), 0);
+    await page
+      .getByRole('navigation', { name: 'App' })
+      .getByRole('link', { name: 'Activity' })
+      .click();
+    await page.getByText('Nothing has happened yet.').waitFor();
+    await context.close();
+    const signed = await open('organizer');
+    const mine = await signed.newPage();
+    await settle(mine, '/home');
+    await mine.locator('.k-ccard--feature').waitFor();
+    assert.equal(await mine.getByText('Examples to look at').count(), 0);
+    await signed.close();
+  });
 
   await step('activity lists only what this account may see', async () => {
     const context = await open('organizer');
@@ -450,11 +570,23 @@ await withCleanup(async (own) => {
       // Two quick taps are one cancellation.
       await page.getByRole('button', { name: 'Yes, cancel it' }).dblclick();
       await page.getByText('Cancelled', { exact: true }).first().waitFor();
-      assert.equal(await page.getByRole('button', { name: 'Invite again' }).count(), 0);
+      // The server-rendered status can update before the client fetches chain progress.
+      const inviteAgain = (tab) => tab.getByRole('button', { name: 'Invite again' });
+      await inviteAgain(page).waitFor({ state: 'detached', timeout: 5000 });
 
       // The other tab still shows the old choices: the server refuses, and the page catches up.
-      await old.getByRole('button', { name: 'Invite again' }).click();
+      const [refused] = await Promise.all([
+        old.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname === `/api${path}/chain`,
+        ),
+        inviteAgain(old).click(),
+      ]);
+      assert.equal(refused.status(), 409);
+      assert.equal((await refused.json()).error.code, 'INVALID_TRANSITION');
       await old.getByText('Cancelled', { exact: true }).first().waitFor();
+      await inviteAgain(old).waitFor({ state: 'detached', timeout: 5000 });
       assert.equal(await old.getByText('Private invitation link').count(), 0);
       await context.close();
     },
@@ -1060,7 +1192,7 @@ await withCleanup(async (own) => {
             };
           });
           await settle(page, '/sign-in');
-          const button = page.locator('.k-auth button[type=submit]');
+          const button = page.getByRole('button', { name: 'Continue with a passkey', exact: true });
           const place = () =>
             button.evaluate((el) => {
               const r = el.getBoundingClientRect();
@@ -1068,7 +1200,7 @@ await withCleanup(async (own) => {
             });
           const start = await place();
           assert.ok(start[1] <= height, `the button ends at ${start[1]}px of ${height}px`);
-          const question = page.locator('.k-auth summary');
+          const question = page.getByRole('main').locator('summary');
           assert.equal(await question.count(), 1, 'one question');
           await question.click();
           await page.getByText('If you lose it.').waitFor();
@@ -1089,15 +1221,17 @@ await withCleanup(async (own) => {
     );
   }
 
-  await step('cover follows suggestions, respects manual selection and saves a photo', async () => {
+  await step('cover follows the occasion, manual choice or photo', async () => {
     const context = await open('organizer', { viewport: { width: 375, height: 812 } });
     try {
       const page = await context.newPage();
       await settle(page, '/create');
       const title = page.locator('[name=title]');
-      await title.fill('Nafiu’s wedding');
       const note = page.locator('.k-cover-note');
-      assert.match(await note.innerText(), /Wedding/i);
+      for (const text of ['Hospital visit', 'Mosque renovation', 'Nafiu’s wedding']) {
+        await title.fill(text);
+        assert.match(await note.innerText(), /Suggested · Giving/);
+      }
       await page.locator('[name=occasion]').selectOption({ label: 'Birthday' });
       assert.match(await note.innerText(), /Birthday/);
       // The choices stay folded away until asked for, and a photo of your own comes first (D80).
@@ -1113,8 +1247,9 @@ await withCleanup(async (own) => {
       await title.fill('University reunion');
       assert.match(await note.innerText(), /Community/);
       await page.getByText('Use suggestion').click();
+      assert.match(await note.innerText(), /Suggested · Birthday/);
       await page.locator('[name=occasion]').selectOption('');
-      assert.match(await note.innerText(), /Reunion/);
+      assert.match(await note.innerText(), /Suggested · Giving/);
       await page.locator('input[type=file]').setInputFiles({
         name: 'cover.png',
         mimeType: 'image/png',
@@ -1127,7 +1262,7 @@ await withCleanup(async (own) => {
       await page.reload();
       await photo.waitFor();
       await page.getByText('Use suggestion').click();
-      assert.match(await note.innerText(), /Reunion/);
+      assert.match(await note.innerText(), /Suggested · Giving/);
     } finally {
       await context.close();
     }

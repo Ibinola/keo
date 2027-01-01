@@ -23,11 +23,11 @@ The command builds the app, starts it on your computer only and opens the **Star
 
 If the server stops unexpectedly on Node.js 24, run `npm run demo` again on the same port. Open the same address in the same browser profile to resume your practice collection. Accounts from the previous run do not carry over. If it happens again, switch to Node.js 22.13.1 and repeat both commands above.
 
-| On the Start page                 | What you get                                                                                                                                                                                                                          |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Start the birthday collection** | Hands-on and **simulated**. A filled-in collection you can change: accept as the recipient, pay in as a contributor, watch the balance and send the payout. Switch person or start over at any time, or start from a blank collection |
-| **Explore the transactions**      | Eight transactions **recorded** on Stellar Testnet in earlier tests, each linked to a public explorer                                                                                                                                 |
-| **About this demo**               | What is real, what is simulated and what is not built                                                                                                                                                                                 |
+| On the Start page            | What you get                                                                                                                                                                                                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Start with the birthday**  | Hands-on and **simulated**. A filled-in collection you can change: accept as the recipient, pay in as a contributor, watch the balance and send the payout. Use the green practice bar to switch roles or start over. You can also choose **Use an empty form** |
+| **Explore the transactions** | Eight transactions **recorded** on Stellar Testnet in earlier tests, each linked to a public explorer                                                                                                                                                           |
+| **About this demo**          | What is real, what is simulated and what is not built                                                                                                                                                                                                           |
 
 Optional checks that read the live test network (internet needed; no keys, nothing is sent):
 

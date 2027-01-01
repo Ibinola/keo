@@ -61,7 +61,7 @@ export async function freezeTerms(raw: DraftInput): Promise<FreezeResult> {
       return { ok: false, step: null, errors: {}, message: 'Unreadable draft.' };
   const input: DraftInput = { ...raw, acknowledged: raw.acknowledged === true };
   const now = Date.now();
-  const bad = validateAll(input, now);
+  const bad = validateAll(input, now, undefined, 'practice');
   if (bad) return { ok: false, step: bad.step, errors: bad.errors };
   try {
     const eco = computeEconomics(input);

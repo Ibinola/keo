@@ -1,4 +1,5 @@
 export const covers = {
+  quiet: 'Plain',
   general: 'Giving',
   wedding: 'Wedding',
   birthday: 'Birthday',
@@ -17,25 +18,9 @@ const occasions: Record<string, Cover> = {
   'Community project': 'community',
   'Group gift': 'general',
 };
-const rules: [Cover, RegExp][] = [
-  ['reunion', /\b(reunions?|alumni|class of|old students)\b/i],
-  ['care', /\b(medical|hospital|surgery|treatment|healthcare|recovery|clinic)\b/i],
-  ['wedding', /\b(weddings?|marriage|bridal|engagement|nikah|nikkah|traditional introduction)\b/i],
-  ['birthday', /\b(birthdays?|bday|b-day)\b/i],
-  [
-    'education',
-    /\b(school|education|tuition|books|university|scholarships?|graduation|college)\b/i,
-  ],
-  ['faith', /\b(church|mosque|faith|tithe|offering|parish|zakat|ramadan|sadaqah)\b/i],
-  [
-    'community',
-    /\b(community|village|neighbourhood|neighborhood|borehole|road|estate|playground)\b/i,
-  ],
-];
-export function suggestCover(title: string, occasion = ''): Cover {
-  return Object.hasOwn(occasions, occasion)
-    ? occasions[occasion]!
-    : (rules.find(([, pattern]) => pattern.test(title))?.[0] ?? 'general');
+// Covers are public. Only the organizer's explicit occasion can suggest one.
+export function suggestCover(occasion = ''): Cover {
+  return Object.hasOwn(occasions, occasion) ? occasions[occasion]! : 'general';
 }
 export const photoLimit = 22000;
 export function validCover(value: unknown): value is string {
@@ -48,18 +33,11 @@ export function validCover(value: unknown): value is string {
         value.slice(23).length % 4 === 0))
   );
 }
-export function chosenCover({
-  title,
-  occasion,
-  cover,
-}: {
-  title: string;
-  occasion?: string;
-  cover?: string;
-}) {
-  return validCover(cover) ? cover : suggestCover(title, occasion);
+export function chosenCover({ occasion, cover }: { occasion?: string; cover?: string }) {
+  return validCover(cover) ? cover : suggestCover(occasion);
 }
 export function coverUrl(key: string) {
+  if (key === 'quiet') return '/brand/covers/quiet.webp';
   if (key === 'wedding') return '/brand/gather.svg';
   if (key === 'reunion') return '/brand/reunion.svg';
   if (Object.hasOwn(covers, key)) return '/brand/covers/' + key + '.svg';

@@ -109,10 +109,14 @@ async function journey(demo) {
         probe.style.background = 'var(--color-brand)';
         const brand = getComputedStyle(probe).backgroundColor;
         probe.remove();
-        return [...document.querySelectorAll('main a, main button')]
+        return [...document.querySelectorAll('main a, main button, .k-practice__action')]
           .filter((e) => e.checkVisibility())
           .filter(
-            (e) => e.matches('.k-btn--primary') || getComputedStyle(e).backgroundColor === brand,
+            (e) =>
+              e.matches('.k-btn--primary') ||
+              getComputedStyle(e).backgroundColor === brand ||
+              (e.matches('.k-practice__action') &&
+                getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)'),
           )
           .map((e) => e.innerText.replace(/\s+/g, ' ').trim());
       });
@@ -136,11 +140,11 @@ async function journey(demo) {
     const cloth = page.locator('.k-loom');
     const strips = cloth.locator('[data-pattern]');
     let folded;
+    const options = guide.getByRole('button', { name: /Practice options/ });
+    const people = guide.getByRole('navigation', { name: 'Switch person' });
     const be = async (who) => {
-      await guide
-        .getByRole('navigation', { name: 'Switch person' })
-        .getByText(who, { exact: true })
-        .click();
+      await options.click();
+      await people.getByText(who, { exact: true }).click();
     };
     /** How many people the open page says have contributed: a count of its own (D78). */
     const contributed = (n) =>
@@ -164,39 +168,71 @@ async function journey(demo) {
         'The same steps on the real test network',
         'More to look at',
       ]);
+      assert.equal(await guide.count(), 0);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 812 });
+        assert.ok(
+          await page.locator('.k-start').evaluate((el) => el.scrollWidth <= el.clientWidth),
+        );
+        for (const role of await page.locator('.k-start__cast li').all()) {
+          assert.ok(
+            await role.evaluate(
+              (row) =>
+                row.lastElementChild.getBoundingClientRect().top >=
+                row.firstElementChild.getBoundingClientRect().bottom,
+            ),
+            'role and description stack at 200% text',
+          );
+        }
+      }
+      await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
       await shot('start');
       const main = page.locator('main .k-btn--primary');
-      assert.deepEqual(await main.allTextContents(), ['Start the birthday collection']);
+      assert.deepEqual(await main.allTextContents(), ['Start with the birthday']);
       const box = await main.boundingBox();
       assert.ok(box.y + box.height < 812, 'no scrolling to find it');
     });
 
     await step('a blank collection can be set up and customised', async () => {
-      await page.getByRole('link', { name: 'Start from a blank collection' }).click();
+      await page.getByRole('link', { name: 'Use an empty form' }).click();
       await guide.getByText('You are Dorcas, the organizer.').waitFor();
       // The app around the page names the same made-up person (D80).
       await page.getByRole('banner').getByText('Demo account').waitFor();
       assert.equal(await page.getByText(/not signed in/i).count(), 0);
       await page.locator('[name="title"]').fill('Class of 2010 reunion');
+      await page.getByRole('heading', { name: 'What are you collecting for?' }).waitFor();
+      await button(/^Medical support$/).click();
+      assert.match(await page.locator('.k-cover-note').innerText(), /Plain/);
+      assert.equal(await button(/Use the Medical/).count(), 0);
+      await button(/^Birthday$/).click();
+      assert.match(await page.locator('.k-cover-note').innerText(), /Plain/);
+      await button('Use the Birthday picture').click();
+      assert.match(await page.locator('.k-cover-note [role=status]').innerText(), /Birthday/);
       await shot('create');
       await page.goto('/start');
     });
 
     await step('the example opens on the review and can still be changed', async () => {
-      await button('Start the birthday collection').click();
+      await button('Start with the birthday').click();
       await page.waitForURL(/\/create\?draft=/);
       await page.getByText('Amaka’s 60th birthday').first().waitFor();
       await shot('review');
       const cover = await page.locator('.k-lastlook .k-art').boundingBox();
       assert.ok(cover && cover.height > 0 && cover.height < 64, 'compact review cover');
-      const url = new URL(page.url());
-      url.searchParams.set('step', '1');
-      await page.goto(url.href);
+      await button(/^Change collection$/i).click();
+      await page.waitForURL(/step=1/);
       await page.locator('[name="title"]').fill('Judge’s own party');
       await button('Continue').click();
       await page.waitForURL(/step=2/);
+      await button(/^₦5,000$/).click();
+      assert.equal(await page.locator('[name=amount]').inputValue(), '5000');
+      await button(/^₦2,000$/).click();
+      await page.getByText(/Keo counts this as 1.25 test USDC/).waitFor();
+      await shot('setup-amount');
       await button('Continue').click();
       await page.waitForURL(/step=3/);
+      await shot('setup-recipient');
       await button('Continue').click();
       await page.waitForURL(/step=4/);
       await page.getByRole('checkbox').check();
@@ -204,18 +240,99 @@ async function journey(demo) {
       await page.waitForURL(/\/collections\//);
       await guide.getByText('Next, Amaka reads the terms and accepts.').waitFor();
       await previewOnly('Preview invitation');
-      assert.deepEqual(await shot('invited'), ['Switch to Amaka Recipient']);
+      const organizer = page.url();
+      const invite = await guide
+        .getByRole('link', { name: 'Switch to Amaka' })
+        .getAttribute('href');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.goto('/start');
+      await page.getByText('Judge’s own party', { exact: true }).waitFor();
+      const resume = page.getByRole('link', { name: 'Continue', exact: true });
+      assert.equal(await resume.getAttribute('href'), invite);
+      assert.equal(await page.locator('.k-start__cast').count(), 0);
+      // Even on a slow first paint the dark label must never animate off a green surface.
+      const birthday = button('Start with the birthday');
+      assert.ok(await birthday.isVisible());
+      assert.ok(
+        await birthday.evaluate((el) => {
+          const style = getComputedStyle(el);
+          const probe = document.createElement('span');
+          probe.style.cssText = 'color:var(--color-text);background:var(--color-surface)';
+          el.after(probe);
+          const expected = getComputedStyle(probe);
+          const matches =
+            style.color === expected.color &&
+            style.backgroundColor === expected.backgroundColor &&
+            !/all|background/.test(style.transitionProperty);
+          probe.remove();
+          return matches;
+        }),
+        'saved birthday button switches to dark on light immediately',
+      );
+      assert.deepEqual(await shot('saved-run'), ['Continue']);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(organizer);
+      await guide.getByText('Next, Amaka reads the terms and accepts.').waitFor();
+      assert.deepEqual(await shot('invited'), ['Switch to Amaka']);
+      await guide.getByText(/Practice step 2 of 5, Accept/).waitFor();
+      assert.ok(
+        await guide.evaluate((el) =>
+          Boolean(
+            el.compareDocumentPosition(document.querySelector('main')) &
+            window.Node.DOCUMENT_POSITION_FOLLOWING,
+          ),
+        ),
+      );
+      assert.equal(await options.getAttribute('aria-expanded'), 'false');
+      await options.press('Enter');
+      await people.getByRole('link', { name: 'Dorcas Organizer' }).waitFor();
+      assert.equal(await options.getAttribute('aria-expanded'), 'true');
+      assert.match(await people.locator('[aria-current="page"]').innerText(), /Dorcas/);
+      await people.getByRole('link', { name: 'Amaka Recipient' }).press('Escape');
+      assert.ok(await options.evaluate((el) => document.activeElement === el));
+      assert.equal(await people.count(), 0);
     });
 
     await step('the recipient reads the terms and accepts', async () => {
       await guide.getByRole('link', { name: 'Switch to Amaka' }).click();
       await page.waitForURL(/\/invite\//);
-      await page.getByRole('heading', { level: 1, name: 'Judge’s own party' }).waitFor();
+      await page
+        .getByRole('heading', { level: 1, name: 'Dorcas would like you to receive this money' })
+        .waitFor();
+      await page.getByText('Judge’s own party', { exact: true }).waitFor();
+      const digits = page.locator('.k-j-code');
+      const accept = button('I am Amaka, and I accept');
       await shot('recipient');
-      await page.getByRole('checkbox').check();
-      await button('Accept and receive').click();
+      await button(/^Decline$/).click();
+      await button('Yes, decline').waitFor();
+      assert.equal(await accept.count(), 0);
+      await button('Go back').click();
+      await accept.click();
+      await page.getByRole('heading', { name: 'Your acceptance is being confirmed' }).waitFor();
+      assert.equal(await digits.count(), 0);
+      await button('Simulate it not going through').click();
+      await page.getByText(/Your acceptance did not go through/).waitFor();
+      await accept.click();
       await button('Simulate the network confirming').click();
-      await page.getByText('You accepted. You are the recipient.').waitFor();
+      await page.getByRole('heading', { name: 'You have accepted' }).waitFor();
+      const grouped = await digits.innerText();
+      assert.match(grouped, /^\d{3} \d{3}$/);
+      assert.equal(
+        await digits.getAttribute('aria-label'),
+        'Check code ' + grouped.replace(' ', '').split('').join(' '),
+      );
+      await page.locator('.k-loom-line--loose span').waitFor();
+      await shot('recipient-code');
+      await button('Take back my acceptance').click();
+      await page.getByText(/you’ll need a new invitation/).waitFor();
+      await button('Keep it').click();
+      await button('Take back my acceptance').click();
+      await button('Take it back').click();
+      await page.getByRole('heading', { name: 'Taking back your acceptance' }).waitFor();
+      assert.equal(await digits.count(), 0);
+      await button('Simulate it not going through').click();
+      await page.getByText(/Your acceptance still stands/).waitFor();
+      assert.equal(await digits.innerText(), grouped);
     });
 
     await step('the organizer confirms the check code and opens the collection', async () => {
@@ -224,6 +341,9 @@ async function journey(demo) {
       const field = page.getByRole('textbox', { name: 'Check code' });
       const wrong = code === '123456' ? '123457' : '123456';
       const mismatch = page.getByText(/That code does not match/);
+      await field.fill(code + '7');
+      await page.getByText('Enter six digits. Spaces are fine.').waitFor();
+      assert.ok(await button('Confirm code').isDisabled());
       await field.fill(wrong);
       await button('Confirm code').click();
       await mismatch.waitFor();
@@ -236,13 +356,67 @@ async function journey(demo) {
       await button('Get the code from Amaka').click();
       await mismatch.waitFor({ state: 'hidden' });
       assert.equal((await field.inputValue()).replace(/\D/g, ''), code);
-      await field.fill(code);
+      await field.fill(code.slice(0, 3) + ' ' + code.slice(3));
+      assert.equal(await field.inputValue(), code);
       await button('Confirm code').click();
       await button('Open the collection').click();
-      await page.getByText('In the collection now').waitFor();
+      await page.locator('.k-practice-total').getByText('No contributions yet.').waitFor();
       await guide.getByText('Next, a contributor pays into the collection.').waitFor();
-      await previewOnly('Preview contribution message');
-      assert.deepEqual(await shot('open'), ['Switch to Contributor With the link']);
+      await page.getByRole('link', { name: 'Share the link' }).click();
+      await page.getByRole('heading', { name: 'Share it with the group' }).waitFor();
+      await page.reload();
+      const preview = page.getByRole('region', { name: 'Group message' });
+      await preview.waitFor();
+      assert.equal(await page.locator('a[href*="wa.me"]').count(), 0);
+      assert.equal(await preview.locator('.k-art').count(), 1);
+      const text = await preview.locator('strong, span').allTextContents();
+      const title = text.shift();
+      assert.equal(title, 'Judge’s own party');
+      const message = [`*${title}*`, ...text].join('\n');
+      assert.match(message, /for Amaka/);
+      assert.match(message, /at least ₦2,000/);
+      assert.match(message, /Closes .+/);
+      assert.ok(message.includes(BASE + '/c/new-' + new URL(page.url()).pathname.split('/').pop()));
+      assert.match(message, /only in this browser/);
+      assert.ok(!message.includes('/invite/'));
+      await shot('group-message');
+      await page.evaluate(() => {
+        Object.defineProperty(window.navigator, 'clipboard', {
+          configurable: true,
+          value: {
+            writeText: async (value) => {
+              window.copiedMessage = value;
+            },
+          },
+        });
+      });
+      await button('Copy the message').click();
+      await button('Copied').waitFor();
+      await page.getByRole('status').filter({ hasText: 'Message copied.' }).waitFor();
+      assert.equal(await page.evaluate(() => window.copiedMessage), message);
+      await page.reload();
+      await preview.waitFor();
+      await page.evaluate(() => {
+        Object.defineProperty(window.navigator, 'clipboard', {
+          configurable: true,
+          value: undefined,
+        });
+        document.execCommand = () => false;
+      });
+      await button('Copy the message').click();
+      const manual = page.getByRole('textbox', { name: /Copying was blocked/ });
+      await manual.waitFor();
+      assert.equal(await manual.inputValue(), message);
+      assert.ok(
+        await manual.evaluate(
+          (el) => document.activeElement === el && el.selectionEnd === el.value.length,
+        ),
+      );
+      // Restore the browser's native clipboard and selection APIs before continuing.
+      await page.reload();
+      await page.getByRole('link', { name: 'Done', exact: true }).click();
+      await page.locator('.k-practice-total').waitFor();
+      assert.deepEqual(await shot('open'), ['Switch to Contributor']);
     });
 
     await step('a contributor joins and pays, and the balance rises', async () => {
@@ -252,20 +426,46 @@ async function journey(demo) {
       assert.equal(await cloth.count(), 0);
       await page.getByRole('link', { name: 'Contribute', exact: true }).click();
       await page.waitForURL(/\/pay/);
+      await page.getByRole('heading', { name: 'What is your name?' }).waitFor();
+      await shot('contributor-name');
       await page.getByLabel(/name/i).fill('Kemi');
       await page.locator('form button[type="submit"]').click();
       await shot('pay');
       const amount = page.getByLabel('Amount in NGN');
-      await amount.fill('5000');
+      await button('Pay the minimum').click();
+      assert.equal(await amount.inputValue(), '2000');
+      await page.getByLabel('Currency', { exact: true }).selectOption('USD');
+      assert.equal(await page.getByLabel('Amount in USD').inputValue(), '1.25');
+      await page.getByLabel('Currency', { exact: true }).selectOption('NGN');
+      await amount.fill('1000');
+      await amount.press('Enter');
+      await page.getByText(/The minimum is 1.25 test USDC/).waitFor();
+      await button('₦5,000').click();
+      assert.equal(await amount.inputValue(), '5000');
       await amount.press('Enter'); // the Go key on a phone keyboard
+      await page.getByRole('heading', { name: 'Check before you pay' }).waitFor();
+      await button('Change amount').click();
+      assert.equal(await amount.inputValue(), '5000');
+      await button('Review').click();
+      await page.locator('select[name=outcome]').selectOption('uncertain');
       await button('Confirm contribution').click();
+      await page.getByRole('heading', { name: 'There is no final answer yet' }).waitFor();
+      await button('Check again').click();
+      await page.getByText(/Still checking/).waitFor();
+      assert.equal(await button('Try again').count(), 0);
+      assert.equal(await cloth.count(), 0);
+      await button('Simulate it failing').click();
+      await button('Try again').click();
+      assert.equal(await page.locator('select[name=outcome]').inputValue(), 'confirm');
+      await button('Confirm contribution').click();
+      await page.getByRole('heading', { name: 'Thank you, Kemi.' }).waitFor();
       const receipt = page.getByRole('link', { name: /receipt/i }).first();
       await receipt.waitFor();
-      await page.getByText(/about ₦5,000\) for Amaka\./).waitFor();
+      await page.getByText(/about ₦5,000\) for Amaka is confirmed\./).waitFor();
       await button('Contribute again').waitFor();
       assert.equal(await strips.count(), 1);
       assert.equal(await strips.first().getAttribute('data-pattern'), 'own');
-      assert.deepEqual(await shot('paid'), ['Switch to Dorcas Organizer']);
+      assert.deepEqual(await shot('paid'), ['Switch to Dorcas']);
       const payoutLink = page.getByRole('link', { name: 'Continue as Dorcas to pay out' });
       assert.equal(
         await payoutLink.getAttribute('href'),
@@ -274,16 +474,31 @@ async function journey(demo) {
       await receipt.click();
       await page.waitForURL(/\/receipt\//);
       await guide.getByText('Next, Dorcas sends the money to Amaka.').waitFor();
+      const slip = page.locator('.k-give-receipt section');
+      await slip.getByText('About ₦5,000', { exact: true }).waitFor();
+      await slip.getByText('3.125 test USDC', { exact: true }).waitFor();
+      await slip.getByText(/No real payment was made/).waitFor();
       await shot('receipt');
+      const printLogo = slip.locator(':scope > svg');
+      assert.equal(await printLogo.isVisible(), false);
+      await page.emulateMedia({ media: 'print' });
+      assert.equal(await printLogo.isVisible(), true);
+      assert.equal(await guide.isVisible(), false);
+      assert.equal(await button('Copy receipt').isVisible(), false);
+      assert.equal(await slip.isVisible(), true);
+      await page.emulateMedia({ media: 'screen' });
       await page.goto(new URL(page.url()).pathname.split('/receipt/')[0]);
       await page.getByRole('link', { name: 'Contribute again', exact: true }).click();
-      await page.getByRole('heading', { name: 'How much would you like to give?' }).waitFor();
+      await page.getByRole('heading', { name: 'How much more would you like to give?' }).waitFor();
       assert.equal(await amount.inputValue(), '');
       await be('Dorcas');
       await contributed(1);
       await page.getByText('Kemi').waitFor();
     });
 
+    const payout = page.getByRole('dialog');
+    const confirmPayout = payout.getByRole('button', { name: /^Send ₦/ });
+    const donePayout = payout.getByRole('button', { name: 'Done', exact: true });
     await step('friends pay, then the organizer sends the whole balance', async () => {
       await button('Let Tunde pay').click();
       await contributed(2);
@@ -295,6 +510,14 @@ async function journey(demo) {
       );
       assert.ok(Math.min(...heights) > 0 && Math.max(...heights) - Math.min(...heights) < 1);
       assert.equal(await cloth.locator('[data-pattern=own]').count(), 0);
+      await page.getByText('All of it is waiting for Amaka. Nothing has been sent yet.').waitFor();
+      const terms = page
+        .locator('details')
+        .filter({ has: page.getByText('What was agreed', { exact: true }) });
+      assert.equal(await terms.getAttribute('open'), null);
+      await terms.locator('summary').first().click();
+      await terms.getByText('Collection terms', { exact: true }).waitFor();
+      await terms.locator('summary').first().click();
       await shot('balance');
       await page.setViewportSize({ width: 390, height: 812 });
       await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
@@ -325,10 +548,31 @@ async function journey(demo) {
       assert.equal(await button(/^Send ₦/).count(), 0, 'the recipient cannot send yet');
       await be('Dorcas');
       await button(/^Send ₦.* to Amaka$/).click();
-      await button('Send now').click();
-      await page.getByText(/sent to Amaka$/).waitFor();
-      await page.getByText('it has no transaction hash').waitFor();
+      await payout.getByRole('heading', { name: 'Send this to Amaka?' }).waitFor();
+      await payout.getByText(/After this first payout/).waitFor();
+      await payout.getByText('Everything that is waiting').waitFor();
+      const exact = await payout
+        .locator('dd')
+        .last()
+        .evaluate((el) => el.firstChild.textContent);
+      assert.match(exact, /test USDC/);
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      assert.ok(
+        await payout.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        'payout fits at 200%',
+      );
+      await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+      await page.setViewportSize({ width: 375, height: 812 });
+      await payout.getByRole('button', { name: 'Not now' }).click();
+      await button(/^Send ₦.* to Amaka$/).click();
+      await confirmPayout.click();
+      await payout.getByRole('heading', { name: /was sent to Amaka/ }).waitFor();
+      await payout.getByText(exact, { exact: true }).waitFor();
+      await payout.locator('.k-loom-gift').waitFor();
+      await donePayout.click();
       await guide.getByText('You finished.').waitFor();
+      await guide.getByText('Practice complete').waitFor();
       for (const [name, to] of [
         ['See one collection as four different people', '/demo'],
         ['See the transactions recorded on Testnet', '/evidence'],
@@ -343,12 +587,24 @@ async function journey(demo) {
       await button(/^Let \w+ pay$/).click();
       await guide.getByText('Late money arrived.').waitFor();
       await be('Contributor');
+      // Both roles can send late funds. Wait for the contributor view before checking privacy.
+      await page.getByText('Welcome back, Kemi', { exact: true }).waitFor();
       await button(/^Send ₦.* to Amaka$/).waitFor();
+      assert.deepEqual(await page.locator('.k-practice-balances dt').allTextContents(), [
+        'Sent to Amaka',
+        'Waiting for Amaka',
+      ]);
+      assert.equal(await page.locator('.k-person').count(), 0);
       await shot('late-money');
       assert.equal(await cloth.innerHTML(), folded);
       await button(/^Send ₦.* to Amaka$/).click();
-      await button('Send now').click();
-      await page.getByText('Sent by a contributor').waitFor();
+      await payout.getByText(/You pay nothing/).waitFor();
+      assert.equal(await payout.getByText(/After this first payout/).count(), 0);
+      await confirmPayout.click();
+      await payout.getByRole('heading', { name: /was sent to Amaka/ }).waitFor();
+      await donePayout.click();
+      await page.getByText('Payouts (2)', { exact: true }).click();
+      await page.getByText(/Sent by a contributor/).waitFor();
       await be('Amaka');
       await page.getByText('2 (simulated)').waitFor();
       assert.equal(await page.locator('h1 + .k-badge').innerText(), 'Open');
@@ -358,9 +614,15 @@ async function journey(demo) {
 
     await step('no simulated screen shows a transaction hash or explorer link', async () => {
       const hash = /\b[0-9a-f]{64}\b/;
-      for (const who of ['Dorcas', 'Amaka', 'Contributor']) {
+      // Client navigation can leave the previous page network-idle while the next view loads.
+      for (const [who, identity] of [
+        ['Dorcas', 'You are Dorcas, the organizer.'],
+        ['Amaka', 'You are Amaka, the recipient.'],
+        ['Contributor', 'You are a contributor with the link.'],
+      ]) {
         await be(who);
-        await page.waitForLoadState('networkidle');
+        await guide.getByText(identity, { exact: true }).waitFor();
+        await page.locator('main .k-loom-gift').waitFor();
         const html = await page.locator('main').innerHTML();
         assert.ok(!html.includes('stellar.expert'), `${who}: explorer link`);
         for (const r of RECORDS) assert.ok(!html.includes(r.hash), `${who}: recorded hash`);
@@ -376,6 +638,12 @@ async function journey(demo) {
         const late = button(/^Let .* send money late$/);
         await late.waitFor();
         const organizer = new URL(page.url()).pathname;
+        assert.equal(await page.getByRole('link', { name: 'Share the link' }).count(), 0);
+        await page.goto(organizer + '?share=group');
+        await page.getByText(/This collection is closed. No new contributions/).waitFor();
+        assert.equal(await button('Copy the message').count(), 0);
+        await page.getByRole('link', { name: 'Done', exact: true }).click();
+        await page.locator('.k-practice-total').waitFor();
         assert.equal(
           await page.getByRole('link', { name: /Make my contribution|Try contributing/ }).count(),
           0,
@@ -406,10 +674,37 @@ async function journey(demo) {
         await be('Amaka');
         await guide.getByText('You are Amaka, the recipient.').waitFor();
         assert.equal(await page.locator('h1 + .k-badge').innerText(), 'Closed');
+        await button(/^Send ₦.* to you$/).click();
+        await payout.getByRole('heading', { name: 'Send this to your account?' }).waitFor();
+        await page.keyboard.press('Escape');
+        await payout.waitFor({ state: 'hidden' });
         await button(/^Send ₦.* to you$/).waitFor();
         await be('Dorcas');
       },
     );
+
+    await step('practice money appears on Home and Activity after reload', async () => {
+      const dashboard = await context.newPage();
+      try {
+        await dashboard.goto('/home');
+        await dashboard.locator('.k-ccard--feature .k-ccard__progress').waitFor();
+        // The earlier review was dismissed. Claim the late balance as the recipient.
+        await be('Amaka');
+        await button(/^Send ₦.* to you$/).click();
+        await confirmPayout.click();
+        await donePayout.click();
+        await be('Dorcas');
+        await dashboard.goto('/activity');
+        const log = dashboard.locator('.k-log');
+        await log.getByText('Kemi contributed', { exact: true }).first().waitFor();
+        await log.getByText('You sent the money to Amaka', { exact: true }).first().waitFor();
+        await log.getByText('Amaka claimed the payout', { exact: true }).first().waitFor();
+        await dashboard.reload();
+        await log.getByText('You opened the collection').first().waitFor();
+      } finally {
+        await dashboard.close();
+      }
+    });
 
     await step('nothing reached the server: no account, collection or payment there', async () => {
       const session = await (await context.request.get('/api/auth/session')).json();
@@ -419,6 +714,9 @@ async function journey(demo) {
     });
 
     await step('start over clears the run', async () => {
+      await options.click();
+      await guide.getByRole('button', { name: 'Start over' }).click();
+      await button('Keep it').click();
       await guide.getByRole('button', { name: 'Start over' }).click();
       await button('Clear and start over').click();
       await page.waitForURL(/\/start$/);
@@ -431,7 +729,7 @@ async function journey(demo) {
     });
 
     await step('changing your mind: cancel the invitation, see the choices, copy it', async () => {
-      await button('Start the birthday collection').click();
+      await button('Start with the birthday').click();
       await page.waitForURL(/\/create\?draft=/);
       await page.getByRole('checkbox').check();
       await page.locator('form button[type="submit"]').click();
@@ -454,16 +752,19 @@ async function journey(demo) {
 
     await step('the copy opens with yourself as the recipient', async () => {
       assert.match(await page.locator('[name="title"]').inputValue(), /60th birthday/);
-      assert.equal(await page.locator('[name="deadlineLocal"]').inputValue(), '', 'chosen again');
-      const soon = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
-      await page.locator('[name="deadlineLocal"]').fill(`${soon}T18:00`);
       await button('Continue').click();
       await page.waitForURL(/step=2/);
-      await page.getByText('Fixed', { exact: true }).click();
+      await page.getByText('The same for everyone', { exact: true }).click();
       await page.locator('[name="amount"]').fill('2000');
       await button('Continue').click();
       await page.waitForURL(/step=3/);
       await page.getByText('Myself', { exact: true }).click();
+      const closing = page.locator('[name=deadlineLocal]');
+      assert.equal(await closing.inputValue(), '', 'chosen again');
+      await button('Continue').click();
+      await page.getByText('Choose a closing date and time.').waitFor();
+      await button(/^In a week$/).click();
+      assert.match(await closing.inputValue(), /T18:00$/);
       await button('Continue').click();
       await page.waitForURL(/step=4/);
       await page.getByRole('checkbox').check();
@@ -522,12 +823,13 @@ async function journey(demo) {
     );
 
     await step('very large amounts and long names stay whole on a narrow phone', async () => {
-      await button('Start the birthday collection').click();
+      await button('Start with the birthday').click();
       await page.waitForURL(/\/create\?draft=/);
       const url = new URL(page.url());
       url.searchParams.set('step', '2');
       await page.goto(url.href);
       await page.locator('[name="amount"]').fill('98765432.50');
+      await page.locator('summary').filter({ hasText: 'Add a goal' }).click();
       await page.locator('[name="goal"]').fill('987654321');
       await shot('large-amounts');
       await button('Continue').click();
@@ -542,17 +844,40 @@ async function journey(demo) {
       await page.waitForURL(/\/collections\//);
       await guide.getByRole('link', { name: `Switch to ${long}` }).waitFor();
       await shot('large-invited');
+      await options.click();
+      await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 812 });
+        assert.ok(
+          await guide.evaluate((el) => el.scrollWidth <= el.clientWidth),
+          `large practice guide at ${width}`,
+        );
+      }
+      await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+      await page.setViewportSize({ width: 375, height: 812 });
+      await options.click();
       await guide.getByRole('link', { name: `Switch to ${long}` }).click();
       await page.waitForURL(/\/invite\//);
-      await page.getByRole('checkbox').check();
-      await button('Accept and receive').click();
+      const accept = button('I am ' + long + ', and I accept');
+      await accept.waitFor();
+      await shot('long-recipient');
+      await accept.click();
       await button('Simulate the network confirming').click();
-      await page.getByText('You accepted. You are the recipient.').waitFor();
+      const digits = page.locator('.k-j-code');
+      await digits.waitFor();
+      await page.setViewportSize({ width: 320, height: 812 });
+      await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      assert.ok(
+        await digits.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        'six digits fit at 200%',
+      );
+      await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+      await page.setViewportSize({ width: 375, height: 812 });
       await be('Dorcas');
       await button(/^Get the code from/).click();
       await button('Confirm code').click();
       await button('Open the collection').click();
-      await page.getByText('In the collection now').waitFor();
+      await page.locator('.k-practice-total').getByText('No contributions yet.').waitFor();
       await be('Contributor');
       await page.waitForURL(/\/c\/new-/);
       await page.getByRole('link', { name: 'Contribute', exact: true }).click();
@@ -598,6 +923,42 @@ async function journey(demo) {
       assert.ok((await page.locator('.k-reality li').count()) >= 8);
       await shot('about');
     });
+
+    await step(
+      'a blank practice draft rechecks goals and saves edits without keeping approval',
+      async () => {
+        await page.goto('/create');
+        await page.locator('[name=title]').fill('Family lunch');
+        await button(/^Continue$/).click();
+        await page.waitForURL(/step=2/);
+        await button(/^₦2,000$/).click();
+        await page.locator('summary').filter({ hasText: 'Add a goal' }).click();
+        const goal = page.locator('[name=goal]');
+        await goal.fill('3000');
+        await button(/^Continue$/).click();
+        await page.waitForURL(/step=3/);
+        await page.locator('[name=recipientName]').fill('Ada');
+        await page.locator('[name=expectedMembers]').fill('3');
+        await button(/^In two weeks$/).click();
+        await button(/^Continue$/).click();
+        await page.waitForURL(/step=2/);
+        await page.getByText(/goal is lower than the expected minimum/).waitFor();
+        await goal.fill('6000');
+        await button(/^Continue$/).click();
+        await page.waitForURL(/step=3/);
+        await button(/^Continue$/).click();
+        await page.waitForURL(/step=4/);
+        await page.getByRole('checkbox').check();
+        await button(/^Change recipient$/i).click();
+        await page.waitForURL(/step=3/);
+        await page.locator('[name=recipientName]').fill('Ngozi');
+        await button(/^Continue$/).click();
+        await page.waitForURL(/step=4/);
+        await page.reload();
+        await page.getByRole('heading', { name: 'Check it before you invite Ngozi' }).waitFor();
+        assert.equal(await page.getByRole('checkbox').isChecked(), false);
+      },
+    );
 
     await step('no page error, and no request left this computer', async () => {
       assert.deepEqual(errors, []);

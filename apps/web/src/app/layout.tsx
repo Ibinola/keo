@@ -11,6 +11,7 @@ import '../styles/components.css';
 import '../styles/layout.css';
 import '../styles/preview.css';
 import '../styles/marketing.css';
+import '../styles/landing.css';
 import '../styles/organizer.css';
 import '../styles/collection-flow.css';
 import '../styles/loom.css';
@@ -36,7 +37,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#F5F1E8',
+  themeColor: '#FFFFFF',
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -65,6 +66,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <a href="#main" className="k-skip-link">
           Skip to content
         </a>
+        {!account && <div id="practice-bar" />}
         <AccountProvider account={account}>
           <ToastProvider>{children}</ToastProvider>
         </AccountProvider>

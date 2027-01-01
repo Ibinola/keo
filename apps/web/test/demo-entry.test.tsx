@@ -35,15 +35,30 @@ test('the start page has one main action, and everything else stays one tap away
   const primary = [...html.matchAll(/<(a|button)[^>]*k-btn--primary.*?<\/\1>/gs)].map((m) =>
     text(m[0]).trim(),
   );
-  assert.deepEqual(primary, ['Start the birthday collection']);
-  assert.match(html, /<a class="k-tap" href="\/create">Start from a blank collection<\/a>/);
+  assert.deepEqual(primary, ['Start with the birthday']);
+  assert.match(html, /<a class="k-tap" href="\/create">Use an empty form<\/a>/);
   for (const to of ['/create', '/evidence', '/c/demo-wedding', '/demo', '/home', '/about-demo'])
     assert.equal(hrefs(html).filter((h) => h === to).length, 1, to);
 });
 
+test('practice introduces the three roles and explains where the links work', () => {
+  const t = text(render(<Start />));
+  assert.match(t, /Try it with Amaka’s birthday/);
+  assert.match(t, /Dorcas sets it up.*Amaka accepts.*A friend opens the link and contributes/);
+  assert.match(t, /This practice and its links work only in this browser/);
+});
+
+test('an account cannot start or resume a practice collection', () => {
+  const html = render(<Start />, { id: 'signed-in', displayName: 'Ada' });
+  assert.match(text(html), /signed in as Ada/);
+  assert.ok(hrefs(html).includes('/profile'));
+  assert.ok(!hrefs(html).includes('/create'));
+  assert.doesNotMatch(html, /Start with the birthday|Start over|k-start__cast/);
+});
+
 test('the start page keeps simulated and recorded apart', () => {
   const t = text(render(<Start />));
-  assert.match(t, /Simulated No account, wallet or money needed\..*no transaction is made/);
+  assert.match(t, /Simulated No account, wallet or money needed\. No transaction is made/);
   assert.match(t, /Recorded on Testnet The same steps .*Your run does not create them\./);
   assert.ok(t.indexOf('Simulated') < t.indexOf('Recorded on Testnet'));
 });
@@ -53,7 +68,7 @@ test('the header offers the demo, except where it would compete with the page', 
     /k-btn[^>]*href="\/start"/.test(render(<PublicHeader pathname={path} />));
   for (const path of ['/', '/how-it-works', '/faq', '/evidence', '/demo'])
     assert.equal(offers(path), true, path);
-  for (const path of ['/start', '/invite', '/invite/demo-abc-1'])
+  for (const path of ['/start', '/invite', '/invite/demo-abc-1', '/sign-in', '/beta'])
     assert.equal(offers(path), false, path);
 });
 
@@ -72,9 +87,10 @@ test('signed in, the app names the account once and never calls it a demo', () =
   assert.match(text(html), /Ngozi\s+Signed in/);
   assert.doesNotMatch(text(html), /Demo account|Dorcas/);
   assert.ok(!hrefs(html).includes('/sign-in'));
-  // On a phone the Profile tab is the one way there: the bar above it does not repeat it.
+  // Profile is reachable exactly once, alongside the two primary links.
   const topbar = /<header class="k-shell__topbar">.*?<\/header>/s.exec(html)![0];
-  assert.deepEqual(hrefs(topbar), ['/home']);
+  assert.deepEqual(hrefs(topbar), ['/home', '/collections', '/activity', '/create', '/profile']);
+  assert.equal(hrefs(html).filter((h) => h === '/profile').length, 1);
 });
 
 // ----------------------------------------------------------------------------------- the guide

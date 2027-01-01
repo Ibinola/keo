@@ -138,6 +138,13 @@ export function copyInput(i: DraftInput): DraftInput {
 
 // ----------------------------------------------------------------------------------- time
 
+/** Add calendar days in the saved draft zone, even across a daylight-saving change. */
+export function closingShortcut(days: number, timeZone: string, nowMs: number) {
+  const local = new Date(nowMs + zoneOffsetMs(nowMs, timeZone));
+  local.setUTCDate(local.getUTCDate() + days);
+  return local.toISOString().slice(0, 10) + 'T18:00';
+}
+
 /** Offset (ms) of `timeZone` from UTC at the UTC instant `at`. */
 function zoneOffsetMs(at: number, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -282,6 +289,7 @@ export function validateStep(
   i: DraftInput,
   nowMs: number,
   rate: RateSnapshot | null = practiceRate(i.currency),
+  layout: 'account' | 'practice' = 'account',
 ): Errors {
   const e: Errors = {};
   if (step === 1) {
@@ -291,6 +299,8 @@ export function validateStep(
     if (d) e.description = d;
     if (i.occasion !== '' && !(OCCASIONS as readonly string[]).includes(i.occasion))
       e.occasion = 'Choose one of the listed occasions.';
+  }
+  if (step === (layout === 'practice' ? 3 : 1)) {
     const em = expectedMembersProblem(i.expectedMembers);
     if (em) e.expectedMembers = em;
     if (!isTimeZone(i.timeZone)) e.deadlineLocal = 'Keo could not read your time zone.';
@@ -365,9 +375,10 @@ export function validateAll(
   i: DraftInput,
   nowMs: number,
   rate?: RateSnapshot | null,
+  layout: 'account' | 'practice' = 'account',
 ): { step: StepNumber; errors: Errors } | null {
   for (const s of [1, 2, 3, 4] as const) {
-    const errors = validateStep(s, i, nowMs, rate);
+    const errors = validateStep(s, i, nowMs, rate, layout);
     if (Object.keys(errors).length) return { step: s, errors };
   }
   return null;

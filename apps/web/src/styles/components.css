@@ -1094,7 +1094,7 @@
   z-index: 60;
   left: 50%;
   transform: translateX(-50%);
-  bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + var(--space-3));
+  bottom: calc(var(--safe-bottom) + var(--space-3));
   display: grid;
   gap: var(--space-2);
   width: min(26rem, calc(100vw - 2rem));

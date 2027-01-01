@@ -297,7 +297,7 @@ await withCleanup(async (own) => {
       assert.equal(r.status(), 200, path);
     }
     await page.goto('/home');
-    await page.getByText('Simulated · made-up examples').waitFor();
+    await page.getByText('Simulated · only in this browser').waitFor();
   });
 
   await step(
@@ -686,7 +686,7 @@ await withCleanup(async (own) => {
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await page.waitForURL((u) => u.pathname === '/sign-in');
     await page.goto('/home');
-    await page.getByText('Simulated · made-up examples').waitFor();
+    await page.getByText('Simulated · only in this browser').waitFor();
     assert.equal(await page.getByText('Choir travel fund').count(), 0);
     const api = await call(page, '/api/drafts');
     assert.equal(api.status, 401);
@@ -702,7 +702,8 @@ await withCleanup(async (own) => {
       await page.getByRole('tab', { name: /^Drafts/ }).click();
       await page.getByText('Choir travel fund').waitFor();
       await page.goto('/home');
-      await page.getByRole('heading', { name: /, Dorcas$/ }).waitFor();
+      await page.getByRole('heading', { name: 'Your collections' }).waitFor();
+      await page.getByText('Saved to your Keo account, Dorcas.').waitFor();
     },
   );
 
