@@ -50,9 +50,11 @@ async function crop(file: File) {
 
 export function CoverPicker({
   input,
+  practice = false,
   update,
 }: {
   input: DraftInput;
+  practice?: boolean;
   update: (patch: Partial<DraftInput>) => void;
 }) {
   const [busy, setBusy] = useState(false),
@@ -61,7 +63,15 @@ export function CoverPicker({
   const options = useId();
   const ref = useRef<HTMLInputElement>(null);
   const selected = chosenCover(input),
-    suggested = suggestCover(input.occasion);
+    suggested =
+      practice && input.occasion === 'Medical support' ? 'general' : suggestCover(input.occasion);
+  const match = practice
+    ? input.occasion === 'Group gift'
+      ? 'general'
+      : suggested === 'general'
+        ? null
+        : suggested
+    : suggested;
   const photo = selected.startsWith('data:');
   function choose(key?: string) {
     setError(false);
@@ -89,9 +99,15 @@ export function CoverPicker({
             ? 'Preparing photo…'
             : photo
               ? 'Your photo'
-              : (input.cover ? 'Your choice · ' : 'Suggested · ') + covers[selected as Cover]}
+              : (practice ? '' : input.cover ? 'Your choice · ' : 'Suggested · ') +
+                covers[selected as Cover]}
         </span>
-        {input.cover && (
+        {practice && match && match !== selected && (
+          <button type="button" onClick={() => choose(match)}>
+            Use the {covers[match]} picture
+          </button>
+        )}
+        {!practice && input.cover && (
           <button type="button" onClick={() => choose()}>
             <RotateCcw size={15} aria-hidden />
             Use suggestion
@@ -103,7 +119,7 @@ export function CoverPicker({
           aria-controls={options}
           onClick={() => setOpen((o) => !o)}
         >
-          Change cover
+          {practice ? 'Choose another picture' : 'Change cover'}
           <ChevronDown size={16} aria-hidden />
         </button>
       </div>
@@ -133,20 +149,22 @@ export function CoverPicker({
           to use.
         </p>
         <div className="k-cover-grid">
-          {(Object.keys(covers) as Cover[]).map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={selected === key}
-              onClick={() => choose(key)}
-            >
-              <span style={{ backgroundImage: 'url(' + coverUrl(key) + ')' }}>
-                {selected === key && <Check size={21} aria-hidden />}
-              </span>
-              {covers[key]}
-              {key === suggested && <span className="k-sr-only"> (suggested)</span>}
-            </button>
-          ))}
+          {(Object.keys(covers) as Cover[])
+            .filter((key) => practice || key !== 'quiet')
+            .map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={selected === key}
+                onClick={() => choose(key)}
+              >
+                <span style={{ backgroundImage: 'url(' + coverUrl(key) + ')' }}>
+                  {selected === key && <Check size={21} aria-hidden />}
+                </span>
+                {covers[key]}
+                {key === match && <span className="k-sr-only"> (suggested)</span>}
+              </button>
+            ))}
         </div>
       </div>
     </fieldset>

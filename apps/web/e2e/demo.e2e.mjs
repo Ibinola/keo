@@ -201,6 +201,14 @@ async function journey(demo) {
       await page.getByRole('banner').getByText('Demo account').waitFor();
       assert.equal(await page.getByText(/not signed in/i).count(), 0);
       await page.locator('[name="title"]').fill('Class of 2010 reunion');
+      await page.getByRole('heading', { name: 'What are you collecting for?' }).waitFor();
+      await button(/^Medical support$/).click();
+      assert.match(await page.locator('.k-cover-note').innerText(), /Plain/);
+      assert.equal(await button(/Use the Medical/).count(), 0);
+      await button(/^Birthday$/).click();
+      assert.match(await page.locator('.k-cover-note').innerText(), /Plain/);
+      await button('Use the Birthday picture').click();
+      assert.match(await page.locator('.k-cover-note [role=status]').innerText(), /Birthday/);
       await shot('create');
       await page.goto('/start');
     });
@@ -212,14 +220,19 @@ async function journey(demo) {
       await shot('review');
       const cover = await page.locator('.k-lastlook .k-art').boundingBox();
       assert.ok(cover && cover.height > 0 && cover.height < 64, 'compact review cover');
-      const url = new URL(page.url());
-      url.searchParams.set('step', '1');
-      await page.goto(url.href);
+      await button(/^Change collection$/i).click();
+      await page.waitForURL(/step=1/);
       await page.locator('[name="title"]').fill('Judge’s own party');
       await button('Continue').click();
       await page.waitForURL(/step=2/);
+      await button(/^₦5,000$/).click();
+      assert.equal(await page.locator('[name=amount]').inputValue(), '5000');
+      await button(/^₦2,000$/).click();
+      await page.getByText(/Keo counts this as 1.25 test USDC/).waitFor();
+      await shot('setup-amount');
       await button('Continue').click();
       await page.waitForURL(/step=3/);
+      await shot('setup-recipient');
       await button('Continue').click();
       await page.waitForURL(/step=4/);
       await page.getByRole('checkbox').check();
@@ -626,16 +639,19 @@ async function journey(demo) {
 
     await step('the copy opens with yourself as the recipient', async () => {
       assert.match(await page.locator('[name="title"]').inputValue(), /60th birthday/);
-      assert.equal(await page.locator('[name="deadlineLocal"]').inputValue(), '', 'chosen again');
-      const soon = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
-      await page.locator('[name="deadlineLocal"]').fill(`${soon}T18:00`);
       await button('Continue').click();
       await page.waitForURL(/step=2/);
-      await page.getByText('Fixed', { exact: true }).click();
+      await page.getByText('The same for everyone', { exact: true }).click();
       await page.locator('[name="amount"]').fill('2000');
       await button('Continue').click();
       await page.waitForURL(/step=3/);
       await page.getByText('Myself', { exact: true }).click();
+      const closing = page.locator('[name=deadlineLocal]');
+      assert.equal(await closing.inputValue(), '', 'chosen again');
+      await button('Continue').click();
+      await page.getByText('Choose a closing date and time.').waitFor();
+      await button(/^In a week$/).click();
+      assert.match(await closing.inputValue(), /T18:00$/);
       await button('Continue').click();
       await page.waitForURL(/step=4/);
       await page.getByRole('checkbox').check();
@@ -700,6 +716,7 @@ async function journey(demo) {
       url.searchParams.set('step', '2');
       await page.goto(url.href);
       await page.locator('[name="amount"]').fill('98765432.50');
+      await page.locator('summary').filter({ hasText: 'Add a goal' }).click();
       await page.locator('[name="goal"]').fill('987654321');
       await shot('large-amounts');
       await button('Continue').click();
@@ -793,6 +810,42 @@ async function journey(demo) {
       assert.ok((await page.locator('.k-reality li').count()) >= 8);
       await shot('about');
     });
+
+    await step(
+      'a blank practice draft rechecks goals and saves edits without keeping approval',
+      async () => {
+        await page.goto('/create');
+        await page.locator('[name=title]').fill('Family lunch');
+        await button(/^Continue$/).click();
+        await page.waitForURL(/step=2/);
+        await button(/^₦2,000$/).click();
+        await page.locator('summary').filter({ hasText: 'Add a goal' }).click();
+        const goal = page.locator('[name=goal]');
+        await goal.fill('3000');
+        await button(/^Continue$/).click();
+        await page.waitForURL(/step=3/);
+        await page.locator('[name=recipientName]').fill('Ada');
+        await page.locator('[name=expectedMembers]').fill('3');
+        await button(/^In two weeks$/).click();
+        await button(/^Continue$/).click();
+        await page.waitForURL(/step=2/);
+        await page.getByText(/goal is lower than the expected minimum/).waitFor();
+        await goal.fill('6000');
+        await button(/^Continue$/).click();
+        await page.waitForURL(/step=3/);
+        await button(/^Continue$/).click();
+        await page.waitForURL(/step=4/);
+        await page.getByRole('checkbox').check();
+        await button(/^Change money goes to$/i).click();
+        await page.waitForURL(/step=3/);
+        await page.locator('[name=recipientName]').fill('Ngozi');
+        await button(/^Continue$/).click();
+        await page.waitForURL(/step=4/);
+        await page.reload();
+        await page.getByRole('heading', { name: 'Check it before you invite Ngozi' }).waitFor();
+        assert.equal(await page.getByRole('checkbox').isChecked(), false);
+      },
+    );
 
     await step('no page error, and no request left this computer', async () => {
       assert.deepEqual(errors, []);

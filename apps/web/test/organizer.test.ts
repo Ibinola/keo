@@ -5,6 +5,7 @@ import { KeoError } from '@keo/shared';
 import {
   apply,
   computeEconomics,
+  closingShortcut,
   convertEntry,
   demoCheckCode,
   emptyInput,
@@ -357,7 +358,7 @@ test('freezing re-derives the amounts on the server and never returns private va
 test('freezing refuses invalid, tampered or unacknowledged input', async () => {
   const bad = await freezeTerms(base({ deadlineLocal: lagos(-1) }));
   assert.equal(bad.ok, false);
-  assert.equal(!bad.ok && bad.step, 1);
+  assert.equal(!bad.ok && bad.step, 3);
   const noAck = await freezeTerms(base({ deadlineLocal: lagos(30), acknowledged: false }));
   assert.equal(!noAck.ok && noAck.step, 4);
   const evil = await freezeTerms({
@@ -369,4 +370,20 @@ test('freezing refuses invalid, tampered or unacknowledged input', async () => {
     base({ deadlineLocal: lagos(30), currency: 'GBP', amount: '12.50' }),
   );
   assert.ok(gbp.ok && gbp.frozen.amountBase === '156250000');
+});
+
+test('practice setup validates the schedule on the recipient screen and checks the final headcount against goals', () => {
+  const start = base({ expectedMembers: '', deadlineLocal: '' });
+  assert.deepEqual(validateStep(1, start, NOW, undefined, 'practice'), {});
+  assert.equal(validateAll(start, NOW)?.step, 1);
+  const error = validateAll(start, NOW, undefined, 'practice');
+  assert.equal(error?.step, 3);
+  assert.ok(error?.errors.expectedMembers && error.errors.deadlineLocal);
+  assert.equal(validateAll(base({ goal: '2000' }), NOW, undefined, 'practice')?.step, 2);
+  assert.equal(validateAll(base({ acknowledged: false }), NOW, undefined, 'practice')?.step, 4);
+});
+test('date shortcuts use the date in the draft zone, including across midnight and DST', () => {
+  const now = Date.parse('2027-03-08T23:30:00Z');
+  assert.equal(closingShortcut(7, 'Africa/Lagos', now), '2027-03-16T18:00');
+  assert.equal(closingShortcut(7, 'America/New_York', now), '2027-03-15T18:00');
 });
