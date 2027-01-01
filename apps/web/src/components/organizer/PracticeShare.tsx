@@ -72,8 +72,11 @@ export function PracticeShare({ draft, ctx, closed }: { draft: Draft; ctx: Ctx; 
             icon={copied ? Check : Copy}
             onClick={async () => setCopied(await writeClipboard(message))}
           >
-            <span role="status">{copied ? 'Copied' : 'Copy the message'}</span>
+            {copied ? 'Copied' : 'Copy the message'}
           </Button>
+          <span className="k-sr-only" role="status">
+            {copied ? 'Message copied.' : ''}
+          </span>
           {copied === false && (
             <label className="k-field">
               Copying was blocked. Select and copy the message below.

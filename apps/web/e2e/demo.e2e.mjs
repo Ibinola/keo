@@ -392,6 +392,7 @@ async function journey(demo) {
       });
       await button('Copy the message').click();
       await button('Copied').waitFor();
+      await page.getByRole('status').filter({ hasText: 'Message copied.' }).waitFor();
       assert.equal(await page.evaluate(() => window.copiedMessage), message);
       await page.reload();
       await preview.waitFor();
@@ -411,6 +412,8 @@ async function journey(demo) {
           (el) => document.activeElement === el && el.selectionEnd === el.value.length,
         ),
       );
+      // Restore the browser's native clipboard and selection APIs before continuing.
+      await page.reload();
       await page.getByRole('link', { name: 'Done', exact: true }).click();
       await page.locator('.k-practice-total').waitFor();
       assert.deepEqual(await shot('open'), ['Switch to Contributor']);
