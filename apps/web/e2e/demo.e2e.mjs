@@ -308,7 +308,7 @@ async function journey(demo) {
         await digits.getAttribute('aria-label'),
         'Check code ' + grouped.replace(' ', '').split('').join(' '),
       );
-      await page.locator('.k-loom-line--loose').waitFor();
+      await page.locator('.k-loom-line--loose span').waitFor();
       await shot('recipient-code');
       await button('Take back my acceptance').click();
       await page.getByText(/you’ll need a new invitation/).waitFor();
