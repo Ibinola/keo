@@ -418,7 +418,23 @@ await withCleanup(async (own) => {
     const page = await context.newPage();
     await settle(page, '/beta');
     const main = page.getByRole('main');
-    await main.getByRole('table', { name: 'Practice demo and beta compared' }).waitFor();
+    const table = main.getByRole('table', { name: 'Practice demo and beta compared' });
+    await table.waitFor();
+    for (const width of [574, 1024, 375]) {
+      await page.setViewportSize({ width, height: 812 });
+      const rows = await table.evaluate(async (element) => {
+        await document.fonts.ready;
+        return Array.from(element.rows, (row) =>
+          Array.from(row.cells, (cell) => {
+            const { left, right } = cell.getBoundingClientRect();
+            return [left, right];
+          }),
+        );
+      });
+      for (const row of rows.slice(1)) {
+        assert.deepEqual(row, rows[0], `beta headings align with each row at ${width}px`);
+      }
+    }
     await main.getByRole('link', { name: 'I have an invitation' }).click();
     await main.getByRole('button', { name: 'Continue with a passkey' }).waitFor();
     await main.getByText('What is a passkey?').click();
@@ -554,11 +570,23 @@ await withCleanup(async (own) => {
       // Two quick taps are one cancellation.
       await page.getByRole('button', { name: 'Yes, cancel it' }).dblclick();
       await page.getByText('Cancelled', { exact: true }).first().waitFor();
-      assert.equal(await page.getByRole('button', { name: 'Invite again' }).count(), 0);
+      // The server-rendered status can update before the client fetches chain progress.
+      const inviteAgain = (tab) => tab.getByRole('button', { name: 'Invite again' });
+      await inviteAgain(page).waitFor({ state: 'detached', timeout: 5000 });
 
       // The other tab still shows the old choices: the server refuses, and the page catches up.
-      await old.getByRole('button', { name: 'Invite again' }).click();
+      const [refused] = await Promise.all([
+        old.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname === `/api${path}/chain`,
+        ),
+        inviteAgain(old).click(),
+      ]);
+      assert.equal(refused.status(), 409);
+      assert.equal((await refused.json()).error.code, 'INVALID_TRANSITION');
       await old.getByText('Cancelled', { exact: true }).first().waitFor();
+      await inviteAgain(old).waitFor({ state: 'detached', timeout: 5000 });
       assert.equal(await old.getByText('Private invitation link').count(), 0);
       await context.close();
     },

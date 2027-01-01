@@ -554,34 +554,34 @@ main :is(h1, h2, h3, p)[tabindex='-1']:focus {
   max-width: 26rem;
   --gap: var(--space-4);
 }
-.k-compare {
+.k-beta-compare {
   border-collapse: collapse;
   width: 100%;
   text-align: left;
   table-layout: fixed;
 }
-.k-compare :is(th, td) {
+.k-beta-compare :is(th, td) {
   vertical-align: top;
   padding: var(--space-3) var(--space-2);
   border-bottom: 1px solid var(--color-border);
 }
-.k-compare :first-child:is(th, td) {
+.k-beta-compare :first-child:is(th, td) {
   padding-left: 0;
   width: 25%;
 }
-.k-compare :last-child:is(th, td) {
+.k-beta-compare :last-child:is(th, td) {
   padding-right: 0;
   width: 41%;
 }
-.k-compare tbody th {
+.k-beta-compare tbody th {
   color: var(--color-text-muted);
   font-weight: var(--weight-medium);
 }
 @media (max-width: 35rem) {
-  .k-compare {
+  .k-beta-compare {
     font-size: var(--text-sm);
   }
-  .k-compare :is(th, td) {
+  .k-beta-compare :is(th, td) {
     padding-inline: 4px;
   }
 }
@@ -591,33 +591,33 @@ main :is(h1, h2, h3, p)[tabindex='-1']:focus {
   container: entry / inline-size;
 }
 @container entry (max-width: 21rem) {
-  .k-compare,
-  .k-compare tbody,
-  .k-compare tr {
+  .k-beta-compare,
+  .k-beta-compare tbody,
+  .k-beta-compare tr {
     display: block;
   }
-  .k-compare thead {
+  .k-beta-compare thead {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .k-compare tbody tr {
+  .k-beta-compare tbody tr {
     padding-block: var(--space-3);
     border-bottom: 1px solid var(--color-border);
   }
-  .k-compare tbody tr > :is(td, th):nth-child(n) {
+  .k-beta-compare tbody tr > :is(td, th):nth-child(n) {
     display: block;
     width: 100%;
     padding: var(--space-1) 0;
     border: 0;
   }
-  .k-compare tbody th {
+  .k-beta-compare tbody th {
     font-weight: var(--weight-bold);
     color: var(--color-text);
   }
-  .k-compare td::before {
+  .k-beta-compare td::before {
     content: attr(data-label) ' · ';
     color: var(--color-text-muted);
   }

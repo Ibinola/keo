@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Phase 2B beta comparison
+
+The beta table has its own class so the landing page grid cannot separate its column headings from the rows. The browser suite compares cell edges at phone, narrow Safari window and desktop widths.
+
 ## Phase 2B navigation and beta entry
 
 Collections and Activity share a text header. The logo returns to Home, with Create and Profile or Sign in alongside. The beta comparison explains practice, public test payments and passkeys. The invitation prompt links to the public practice site while keeping the same access checks. A recipient who initiates a practice payout now “claimed the payout”.

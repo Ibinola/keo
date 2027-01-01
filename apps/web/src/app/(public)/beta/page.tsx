@@ -12,7 +12,7 @@ export default function Beta() {
       <p className="k-entry__lead">
         A small group is trying Keo with their own accounts on a public test network.
       </p>
-      <table role="table" className="k-compare" aria-label="Practice demo and beta compared">
+      <table role="table" className="k-beta-compare" aria-label="Practice demo and beta compared">
         <thead>
           <tr>
             <th scope="col">Feature</th>
