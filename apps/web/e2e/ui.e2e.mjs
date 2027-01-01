@@ -1164,7 +1164,7 @@ await withCleanup(async (own) => {
             };
           });
           await settle(page, '/sign-in');
-          const button = page.locator('.k-auth button[type=submit]');
+          const button = page.getByRole('button', { name: 'Continue with a passkey', exact: true });
           const place = () =>
             button.evaluate((el) => {
               const r = el.getBoundingClientRect();
@@ -1172,7 +1172,7 @@ await withCleanup(async (own) => {
             });
           const start = await place();
           assert.ok(start[1] <= height, `the button ends at ${start[1]}px of ${height}px`);
-          const question = page.locator('.k-auth summary');
+          const question = page.getByRole('main').locator('summary');
           assert.equal(await question.count(), 1, 'one question');
           await question.click();
           await page.getByText('If you lose it.').waitFor();
