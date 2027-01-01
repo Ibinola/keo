@@ -114,6 +114,27 @@ test('friends stop at the expected number and never share a name with someone in
   assert.throws(() => friendPays(ctx, part, 'x', iso));
 });
 
+test('a payout requires a fresh review after a late contribution or intervening payout', () => {
+  const ctx = open();
+  const part = paidBy(ctx, 1);
+  const review = { balance: balanceOf(ctx, part), count: 0 };
+  const more = friendPays(ctx, part, 'late', iso);
+  const at = new Date(NOW);
+  assert.throws(() => payOut(ctx, more, 'organizer', 'p1', at, review), /changed/);
+  const paid = payOut(ctx, part, 'organizer', 'p2', at, review);
+  assert.equal(paid.payouts?.[0]?.base, review.balance.toString());
+  const again = friendPays(ctx, paid, 'again', iso);
+  const balance = balanceOf(ctx, again);
+  assert.throws(
+    () => payOut(ctx, again, 'contributor', 'p3', at, { balance, count: 0 }),
+    /changed/,
+  );
+  assert.equal(
+    balanceOf(ctx, payOut(ctx, again, 'contributor', 'p4', at, { balance, count: 1 })),
+    0n,
+  );
+});
+
 test('payout permission: organizer first, then anyone, never on an empty balance', () => {
   const ctx = open();
   const at = new Date(NOW);

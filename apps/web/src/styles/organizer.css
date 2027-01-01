@@ -887,3 +887,33 @@ main :is(h1, h2, h3, p)[tabindex='-1']:focus {
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
+
+/* A quiet, full-page check above the current role’s collection. */
+html:has(.k-payout-page[open]) {
+  overflow: hidden;
+}
+.k-payout-page {
+  margin: 0;
+  border: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: var(--space-5) min(5vw, var(--space-5)) calc(var(--space-5) + var(--safe-bottom));
+  background: var(--color-surface);
+  color: var(--color-text);
+  overscroll-behavior: contain;
+}
+.k-payout-content {
+  container-type: inline-size;
+  max-width: 32rem;
+  margin-inline: auto;
+}
+.k-payout-content small {
+  display: block;
+  font-weight: normal;
+}
+.k-payout-amount {
+  font: var(--weight-extrabold) min(2.75rem, 11cqi)/1.15 var(--font-heading);
+  letter-spacing: -0.025em;
+}

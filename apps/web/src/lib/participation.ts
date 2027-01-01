@@ -121,6 +121,7 @@ export interface Ctx {
   /** Recipient display name without "(you)". */
   recipient: string;
   recipientIsOrganizer: boolean;
+  acceptedAt?: string;
   terms: AccountingTerms;
   entryCurrency: DisplayCurrency;
   /** The organizer's own entry (what they typed), when there is a required amount. */
@@ -182,6 +183,7 @@ export function ctxForDraft(d: Draft): Ctx | null {
     recipient:
       d.input.recipientKind === 'self' ? ORGANIZER : recipientLabel(d.input).replace(' (you)', ''),
     recipientIsOrganizer: d.input.recipientKind === 'self',
+    ...(d.acceptedAt && { acceptedAt: d.acceptedAt }),
     terms: {
       type,
       asset: ASSET,

@@ -2,7 +2,7 @@
 
 // The simulated balance and payout, for whoever is looking. The rule that decides who may send is
 // the shared mirror of the contract's; the payout itself is a change in this browser only.
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { CalendarClock, HandCoins, Send } from 'lucide-react';
 import { newAttemptId, updatePart, usePracticeDeadline } from '../../lib/participation-store';
 import {
@@ -13,7 +13,7 @@ import {
   type Part,
   type Player,
 } from '../../lib/participation';
-import { friendPays, nextFriend, payOut, payoutDecision } from '../../lib/practice';
+import { friendPays, nextFriend, payoutDecision, type PayoutReview } from '../../lib/practice';
 import { formatDeadline, settle } from '../../lib/draft';
 import { ContributorList } from '../organizer/ContributorList';
 import { Button } from '../ui/Button';
@@ -21,6 +21,7 @@ import { DemoControls } from '../ui/DemoControls';
 import { Notice, SummaryList } from '../ui/Display';
 import { Disclosure } from '../ui/Keo';
 import { EstimatedAmount } from '../ui/Money';
+import { PracticePayout } from './PracticePayout';
 import { Loom } from './Loom';
 
 const BY: Record<Player, (ctx: Ctx) => string> = {
@@ -44,8 +45,8 @@ export function PracticeMoney({
   actions?: ReactNode;
   terms?: ReactNode;
 }) {
-  const [review, setReview] = useState(false);
-  const [sent, setSent] = useState<bigint | null>(null);
+  const [review, setReview] = useState<PayoutReview | null>(null);
+  const balance = useRef<HTMLElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   usePracticeDeadline(ctx.deadlineMs);
   const closed = practiceClosed(ctx, part, Date.now());
@@ -68,12 +69,6 @@ export function PracticeMoney({
       return false;
     }
   };
-  const send = () => {
-    const amount = acc.heldBase;
-    setReview(false);
-    if (change((p) => payOut(ctx, p, as, newAttemptId(), new Date()))) setSent(amount);
-  };
-
   return (
     <div className="k-practice-collection k-stack">
       {ctx.kind === 'local' && (
@@ -90,6 +85,8 @@ export function PracticeMoney({
           {heading}
           <section
             className="k-practice-total k-stack"
+            ref={balance}
+            tabIndex={-1}
             aria-label="Collection balance"
             data-long={total.length > 11}
           >
@@ -148,34 +145,29 @@ export function PracticeMoney({
               {notice}
             </Notice>
           )}
-          {sent !== null && acc.heldBase === 0n && (
-            <Notice tone="success" live title={`${settle(sent)} sent to ${to}`}>
-              The collection is empty again. This payout was simulated, so it has no transaction
-              hash.
-            </Notice>
+          {review && (
+            <PracticePayout
+              key={ctx.code + as}
+              ctx={ctx}
+              part={part}
+              as={as}
+              to={to}
+              review={review}
+              closed={closed}
+              held={acc.heldBase}
+              people={acc.contributorCount}
+              onClose={() => {
+                setReview(null);
+                if (!decision.allowed) balance.current?.focus();
+              }}
+            />
           )}
-          {review && decision.allowed ? (
-            <Notice
-              tone="info"
-              live
-              title={`Send ${settle(acc.heldBase)} to ${to}?`}
-              action={
-                <div className="k-row">
-                  <Button size="sm" onClick={send}>
-                    Send now
-                  </Button>
-                  <Button size="sm" variant="secondary" onClick={() => setReview(false)}>
-                    Not yet
-                  </Button>
-                </div>
-              }
-            >
-              The whole balance goes out. The amount and the recipient cannot be changed here, just
-              as the real contract offers no way to change them.
-            </Notice>
-          ) : decision.allowed ? (
+          {decision.allowed ? (
             <div className="k-row">
-              <Button icon={Send} onClick={() => setReview(true)}>
+              <Button
+                icon={Send}
+                onClick={() => setReview({ balance: acc.heldBase, count: payouts.length })}
+              >
                 Send {estimateText(acc.heldBase, cur)} to {to}
               </Button>
             </div>
