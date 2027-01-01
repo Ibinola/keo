@@ -1,4 +1,5 @@
 export const covers = {
+  quiet: 'Plain',
   general: 'Giving',
   wedding: 'Wedding',
   birthday: 'Birthday',
@@ -36,6 +37,7 @@ export function chosenCover({ occasion, cover }: { occasion?: string; cover?: st
   return validCover(cover) ? cover : suggestCover(occasion);
 }
 export function coverUrl(key: string) {
+  if (key === 'quiet') return '/brand/covers/quiet.webp';
   if (key === 'wedding') return '/brand/gather.svg';
   if (key === 'reunion') return '/brand/reunion.svg';
   if (Object.hasOwn(covers, key)) return '/brand/covers/' + key + '.svg';

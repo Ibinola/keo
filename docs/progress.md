@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Phase 2B practice setup
+
+Practice creation asks about purpose, contribution terms, recipient and timing, then shows an editable review. New blank drafts use a plain cover until the organizer picks one. The birthday example retains its picture. Date shortcuts use 18:00 in the saved draft time zone. Changes clear the confirmation, and the headcount is checked against any minimum goal before review. Signed-in setup keeps its existing field order and daily rates.
+
 ## Phase 2B practice invitations
 
 The practice invitation shows the chosen cover, terms and a named acceptance action. A confirmed acceptance shows the loose thread and a six-digit code until the organizer verifies it. Share the code privately by phone or in person. A confirmed withdrawal requires a new invitation. The open collection and signed-in Testnet flow are unchanged.
