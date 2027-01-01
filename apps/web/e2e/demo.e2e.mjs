@@ -836,7 +836,7 @@ async function journey(demo) {
         await button(/^Continue$/).click();
         await page.waitForURL(/step=4/);
         await page.getByRole('checkbox').check();
-        await button(/^Change money goes to$/i).click();
+        await button(/^Change recipient$/i).click();
         await page.waitForURL(/step=3/);
         await page.locator('[name=recipientName]').fill('Ngozi');
         await button(/^Continue$/).click();

@@ -203,7 +203,7 @@ export function PracticeReview({
         {line(1, 'Collection', input.title.trim(), input.description.trim())}
         {line(
           3,
-          'Money goes to',
+          'Recipient',
           self ? 'You, ' + ORGANIZER : input.recipientName.trim(),
           self
             ? 'Accept as recipient before opening.'
@@ -211,7 +211,7 @@ export function PracticeReview({
         )}
         {line(
           2,
-          'People are asked for',
+          'Contribution amount',
           asked,
           eco?.amountBase != null && (
             <>
@@ -230,12 +230,12 @@ export function PracticeReview({
           )}
         {line(
           3,
-          'Closes',
+          'Closing date',
           deadline === null ? 'Choose a closing date' : formatDeadline(deadline, input.timeZone),
         )}
         {line(
           3,
-          'You expect',
+          'Expected contributors',
           input.expectedMembers.trim() + (eco?.members === 1 ? ' person' : ' people'),
           eco?.expectedTotalMinor != null && eco.baselineBase != null && (
             <>
