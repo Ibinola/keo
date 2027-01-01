@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Phase 2B practice sharing
+
+Organizers of open practice collections can preview and copy a group message with the current browser’s contribution link. The preview and copied text explain that the link works only in that browser. Keo sends nothing. A blocked clipboard leaves selectable text. Closing the collection removes the action and disables copying from a saved preview URL. Signed-in sharing and private invitations are unchanged.
+
 ## Phase 2B practice setup
 
 Practice creation asks about purpose, contribution terms, recipient and timing, then shows an editable review. New blank drafts use a plain cover until the organizer picks one. The birthday example retains its picture. Date shortcuts use 18:00 in the saved draft time zone. Changes clear the confirmation, and the headcount is checked against any minimum goal before review. Signed-in setup keeps its existing field order and daily rates.

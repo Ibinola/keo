@@ -7,7 +7,7 @@
 import { CoverArt } from '../organizer/CoverArt';
 import { useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, CircleCheck, Clock, FlaskConical, Phone, Trash2, XCircle } from 'lucide-react';
 import { cancelCheck, formatMinor, KeoError } from '@keo/shared';
 import {
@@ -42,6 +42,7 @@ import { useParticipation, usePracticeDeadline } from '../../lib/participation-s
 import { ClosingNote } from '../contribute/ClosingNote';
 import { OrganizerContributeCard } from '../contribute/Organizer';
 import { PracticeGuide } from '../practice/PracticeGuide';
+import { PracticeShare } from './PracticeShare';
 import { PracticeMoney } from '../practice/PracticeMoney';
 
 export function CollectionDetail({ id }: { id: string }) {
@@ -65,6 +66,7 @@ export function CollectionDetail({ id }: { id: string }) {
 
 function Detail({ draft }: { draft: Draft }) {
   const router = useRouter();
+  const sharing = useSearchParams().get('share') === 'group';
   const toast = useToast();
   const data = useParticipation();
   const [cancelledNow, setCancelledNow] = useState(false);
@@ -491,6 +493,9 @@ function Detail({ draft }: { draft: Draft }) {
     );
   } else if (draft.state === 'active') {
     const ctx = ctxForDraft(draft);
+    if (sharing && ctx && data !== undefined) {
+      return <PracticeShare draft={draft} ctx={ctx} closed={!!summary.closed} />;
+    }
     body = (
       <>
         {ctx && data !== undefined ? (
@@ -502,7 +507,10 @@ function Detail({ draft }: { draft: Draft }) {
             terms={terms}
             actions={
               !summary.closed && (
-                <div>
+                <div className="k-row">
+                  <LinkButton href={`/collections/${draft.id}?share=group`} variant="secondary">
+                    Share the link
+                  </LinkButton>
                   <LinkButton
                     href={`/c/${publicCode(draft)}`}
                     variant="secondary"
@@ -517,7 +525,6 @@ function Detail({ draft }: { draft: Draft }) {
         ) : (
           header
         )}
-        {summary.closed ? null : <ContributionPreview draft={draft} />}
         <OrganizerContributeCard id={draft.id} />
       </>
     );
@@ -651,38 +658,5 @@ function InvitationPanel({
       </div>
       {children}
     </Card>
-  );
-}
-
-function ContributionPreview({ draft }: { draft: Draft }) {
-  const rule =
-    draft.input.type === 'flexible'
-      ? 'Everyone chooses how much to contribute'
-      : (() => {
-          try {
-            const eco = computeEconomics(draft.input);
-            const amt = formatMinor(eco.enteredMinor as bigint, draft.input.currency);
-            return draft.input.type === 'fixed'
-              ? `Everyone contributes ${amt}`
-              : `Minimum ${amt}, and more is welcome`;
-          } catch {
-            return '';
-          }
-        })();
-  const closes = draft.frozen
-    ? formatDeadline(draft.frozen.deadlineUnix * 1000, draft.input.timeZone)
-    : '';
-  const recipient = recipientLabel(draft.input).replace(' (you)', '');
-  const message = `*${draft.input.title.trim()}*\nWe are collecting together for ${draft.input.recipientKind === 'self' ? ORGANIZER : recipient}. ${rule}.\nCloses ${closes}.\n[Contribution link]`;
-  return (
-    <div className="k-stack">
-      <Card className="k-stack">
-        <h2 className="k-card-title">Contribution message</h2>
-        <p>This collection only works in this browser.</p>
-        <Disclosure summary="Preview contribution message">
-          <pre className="k-wa">{message}</pre>
-        </Disclosure>
-      </Card>
-    </div>
   );
 }

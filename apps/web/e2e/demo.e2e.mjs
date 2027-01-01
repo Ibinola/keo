@@ -362,7 +362,57 @@ async function journey(demo) {
       await button('Open the collection').click();
       await page.locator('.k-practice-total').getByText('No contributions yet.').waitFor();
       await guide.getByText('Next, a contributor pays into the collection.').waitFor();
-      await previewOnly('Preview contribution message');
+      await page.getByRole('link', { name: 'Share the link' }).click();
+      await page.getByRole('heading', { name: 'Share it with the group' }).waitFor();
+      await page.reload();
+      const preview = page.getByRole('region', { name: 'Group message' });
+      await preview.waitFor();
+      assert.equal(await page.locator('a[href*="wa.me"]').count(), 0);
+      assert.equal(await preview.locator('.k-art').count(), 1);
+      const text = await preview.locator('strong, span').allTextContents();
+      const title = text.shift();
+      assert.equal(title, 'Judge’s own party');
+      const message = [`*${title}*`, ...text].join('\n');
+      assert.match(message, /for Amaka/);
+      assert.match(message, /at least ₦2,000/);
+      assert.match(message, /Closes .+/);
+      assert.ok(message.includes(BASE + '/c/new-' + new URL(page.url()).pathname.split('/').pop()));
+      assert.match(message, /only in this browser/);
+      assert.ok(!message.includes('/invite/'));
+      await shot('group-message');
+      await page.evaluate(() => {
+        Object.defineProperty(window.navigator, 'clipboard', {
+          configurable: true,
+          value: {
+            writeText: async (value) => {
+              window.copiedMessage = value;
+            },
+          },
+        });
+      });
+      await button('Copy the message').click();
+      await button('Copied').waitFor();
+      assert.equal(await page.evaluate(() => window.copiedMessage), message);
+      await page.reload();
+      await preview.waitFor();
+      await page.evaluate(() => {
+        Object.defineProperty(window.navigator, 'clipboard', {
+          configurable: true,
+          value: undefined,
+        });
+        document.execCommand = () => false;
+      });
+      await button('Copy the message').click();
+      const manual = page.getByRole('textbox', { name: /Copying was blocked/ });
+      await manual.waitFor();
+      assert.equal(await manual.inputValue(), message);
+      assert.ok(
+        await manual.evaluate(
+          (el) => document.activeElement === el && el.selectionEnd === el.value.length,
+        ),
+      );
+      await page.getByRole('link', { name: 'Done', exact: true }).click();
+      await page.locator('.k-practice-total').waitFor();
       assert.deepEqual(await shot('open'), ['Switch to Contributor']);
     });
 
@@ -558,6 +608,12 @@ async function journey(demo) {
         const late = button(/^Let .* send money late$/);
         await late.waitFor();
         const organizer = new URL(page.url()).pathname;
+        assert.equal(await page.getByRole('link', { name: 'Share the link' }).count(), 0);
+        await page.goto(organizer + '?share=group');
+        await page.getByText(/This collection is closed. No new contributions/).waitFor();
+        assert.equal(await button('Copy the message').count(), 0);
+        await page.getByRole('link', { name: 'Done', exact: true }).click();
+        await page.locator('.k-practice-total').waitFor();
         assert.equal(
           await page.getByRole('link', { name: /Make my contribution|Try contributing/ }).count(),
           0,
