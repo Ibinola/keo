@@ -496,6 +496,9 @@ async function journey(demo) {
       await page.getByText('Kemi').waitFor();
     });
 
+    const payout = page.getByRole('dialog');
+    const confirmPayout = payout.getByRole('button', { name: /^Send ₦/ });
+    const donePayout = payout.getByRole('button', { name: 'Done', exact: true });
     await step('friends pay, then the organizer sends the whole balance', async () => {
       await button('Let Tunde pay').click();
       await contributed(2);
@@ -545,9 +548,29 @@ async function journey(demo) {
       assert.equal(await button(/^Send ₦/).count(), 0, 'the recipient cannot send yet');
       await be('Dorcas');
       await button(/^Send ₦.* to Amaka$/).click();
-      await button('Send now').click();
-      await page.getByText(/sent to Amaka$/).waitFor();
-      await page.getByText('it has no transaction hash').waitFor();
+      await payout.getByRole('heading', { name: 'Send this to Amaka?' }).waitFor();
+      await payout.getByText(/After this first payout/).waitFor();
+      await payout.getByText('Everything that is waiting').waitFor();
+      const exact = await payout
+        .locator('dd')
+        .last()
+        .evaluate((el) => el.firstChild.textContent);
+      assert.match(exact, /test USDC/);
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      assert.ok(
+        await payout.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        'payout fits at 200%',
+      );
+      await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+      await page.setViewportSize({ width: 375, height: 812 });
+      await payout.getByRole('button', { name: 'Not now' }).click();
+      await button(/^Send ₦.* to Amaka$/).click();
+      await confirmPayout.click();
+      await payout.getByRole('heading', { name: /was sent to Amaka/ }).waitFor();
+      await payout.getByText(exact, { exact: true }).waitFor();
+      await payout.locator('.k-loom-gift').waitFor();
+      await donePayout.click();
       await guide.getByText('You finished.').waitFor();
       await guide.getByText('Practice complete').waitFor();
       for (const [name, to] of [
@@ -575,7 +598,11 @@ async function journey(demo) {
       await shot('late-money');
       assert.equal(await cloth.innerHTML(), folded);
       await button(/^Send ₦.* to Amaka$/).click();
-      await button('Send now').click();
+      await payout.getByText(/You pay nothing/).waitFor();
+      assert.equal(await payout.getByText(/After this first payout/).count(), 0);
+      await confirmPayout.click();
+      await payout.getByRole('heading', { name: /was sent to Amaka/ }).waitFor();
+      await donePayout.click();
       await page.getByText('Payouts (2)', { exact: true }).click();
       await page.getByText(/Sent by a contributor/).waitFor();
       await be('Amaka');
@@ -647,6 +674,10 @@ async function journey(demo) {
         await be('Amaka');
         await guide.getByText('You are Amaka, the recipient.').waitFor();
         assert.equal(await page.locator('h1 + .k-badge').innerText(), 'Closed');
+        await button(/^Send ₦.* to you$/).click();
+        await payout.getByRole('heading', { name: 'Send this to your account?' }).waitFor();
+        await page.keyboard.press('Escape');
+        await payout.waitFor({ state: 'hidden' });
         await button(/^Send ₦.* to you$/).waitFor();
         await be('Dorcas');
       },

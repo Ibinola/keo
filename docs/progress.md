@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Phase 2B practice payouts
+
+Organizers, recipients and contributors review the whole waiting balance and the accepted recipient before a simulated payout. A changed balance or payout count requires a fresh review. The confirmation uses the saved payout amount and time, with later contributions shown separately. Role permissions, signed-in Testnet releases and contracts are unchanged.
+
 ## Phase 2B practice sharing
 
 Organizers of open practice collections can preview and copy a group message with the current browser’s contribution link. The preview and copied text explain that the link works only in that browser. Keo sends nothing. A blocked clipboard leaves selectable text. Closing the collection removes the action and disables copying from a saved preview URL. Signed-in sharing and private invitations are unchanged.
