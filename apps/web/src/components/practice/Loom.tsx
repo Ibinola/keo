@@ -32,6 +32,17 @@ function caption(m: ReturnType<typeof clothFor>) {
     .join(' ');
 }
 
+/** A loose end marks an acceptance that has not yet become an open collection. */
+export function RecipientThread({ recipient }: { recipient: string }) {
+  return (
+    <div className="k-loom-frame" data-bare="true" aria-hidden="true">
+      <div className="k-loom-line k-loom-line--loose">
+        <span>{tagName(recipient)}</span>
+      </div>
+    </div>
+  );
+}
+
 export function Loom({ recipient = 'Recipient', ...facts }: ClothFacts & { recipient?: string }) {
   const m = clothFor(facts);
   return (

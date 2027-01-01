@@ -95,6 +95,9 @@
   top: calc(50% - 35px);
   background: url('/landing/tied.webp') center / contain no-repeat;
 }
+.k-loom-line--loose span::before {
+  background-image: url('/loom/loose.webp');
+}
 .k-loom-gift {
   position: absolute;
   inset: 4px auto 4px var(--side);

@@ -46,6 +46,7 @@ import { PracticeMoney } from '../practice/PracticeMoney';
 
 export function CollectionDetail({ id }: { id: string }) {
   const draft = useDraft(id);
+  usePracticeDeadline(draft?.invitation ? Date.parse(draft.invitation.expiresAt) : undefined);
   if (draft === undefined) return <LoadingCard label="Opening your collection" />;
   if (draft === null)
     return (
@@ -59,7 +60,7 @@ export function CollectionDetail({ id }: { id: string }) {
         test version stay on the device that made them.
       </StatePanel>
     );
-  return <Detail draft={draft} />;
+  return <Detail key={draft.id + ':' + draft.invitation?.round} draft={draft} />;
 }
 
 function Detail({ draft }: { draft: Draft }) {
@@ -91,6 +92,11 @@ function Detail({ draft }: { draft: Draft }) {
     try {
       const cur = getDraft(draft.id);
       if (!cur) throw new KeoError('INVALID_TRANSITION', 'This collection no longer exists.');
+      if (
+        draft.state === 'accepted' &&
+        (cur.state !== 'accepted' || cur.revision !== draft.revision)
+      )
+        throw new KeoError('INVALID_TRANSITION', 'Acceptance changed.');
       let state = cur.state;
       let working = cur;
       for (const e of events) {
@@ -406,47 +412,54 @@ function Detail({ draft }: { draft: Draft }) {
     ) : (
       <Card className="k-stack">
         <h2 className="k-card-title">{recipient} accepted</h2>
-        <p>
-          Check that the right person accepted. Ask {firstName} for the 6-digit check code on their
-          screen and enter it here. It confirms the account that accepted is the one {firstName} is
-          using. It does not prove anyone&apos;s legal identity.
-        </p>
         {!draft.codeConfirmed ? (
-          <form
-            className="k-stack"
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (code.trim() !== expected) {
-                setCodeError('That code does not match. Ask for it again and check each digit.');
-                return;
-              }
-              setCodeError(null);
-              act([], () => ({ codeConfirmed: true }));
-            }}
-          >
-            <TextField
-              label="Check code"
-              name="checkCode"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={code}
-              onChange={(e) => changeCode(e.target.value.replace(/\D/g, ''))}
-              error={codeError}
-              className="k-input--short k-num"
-              required={false}
-            />
-            <div className="k-row">
-              <Button type="submit" disabled={code.length !== 6}>
-                Confirm code
-              </Button>
-            </div>
-          </form>
+          <>
+            <p>
+              Ask {firstName} for the six digits on a call or face to face. Keep the code out of the
+              group chat.
+            </p>
+            <form
+              className="k-stack"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (code.trim() !== expected) {
+                  setCodeError('That code does not match. Ask for it again and check each digit.');
+                  return;
+                }
+                setCodeError(null);
+                act([], () => ({ codeConfirmed: true }));
+              }}
+            >
+              <TextField
+                label="Check code"
+                name="checkCode"
+                inputMode="numeric"
+                autoComplete="off"
+                value={code}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\s/g, '');
+                  changeCode(digits);
+                  if (!/^\d{0,6}$/.test(digits)) setCodeError('Enter six digits. Spaces are fine.');
+                }}
+                error={codeError}
+                className="k-input--short k-num"
+                required={false}
+              />
+              <div className="k-row">
+                <Button type="submit" disabled={!/^\d{6}$/.test(code)}>
+                  Confirm code
+                </Button>
+              </div>
+            </form>
+            <p className="k-small k-muted">
+              A match confirms the account that accepted. It does not prove anyone’s identity.
+            </p>
+          </>
         ) : (
           <>
             <Notice tone="success" live>
-              Code confirmed.
+              Code confirmed. Once you open the collection, the recipient cannot change.
             </Notice>
             <ActivateRow
               onActivate={() =>
@@ -462,7 +475,7 @@ function Detail({ draft }: { draft: Draft }) {
           note={
             draft.codeConfirmed
               ? undefined
-              : `Outside the demo, ${firstName} reads you the code by phone or message.`
+              : `Outside the demo, ${firstName} reads you the code on a call or face to face.`
           }
         >
           {!draft.codeConfirmed && (
