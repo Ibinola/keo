@@ -853,3 +853,37 @@ main :is(h1, h2, h3, p)[tabindex='-1']:focus {
     padding-inline-start: 0;
   }
 }
+
+/* One group-chat preview, at the width of a phone message. */
+.k-group-share {
+  width: min(100%, 32rem);
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.k-group-chat {
+  background: var(--color-surface-brand-soft);
+  padding: 1.1rem min(1rem, 4vw);
+  border-radius: var(--radius-md);
+}
+.k-group-bubble {
+  display: flex;
+  flex-direction: column;
+  max-width: 19.5rem;
+  padding: 0.75rem;
+  border-radius: 4px 14px 14px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.k-group-bubble .k-art {
+  aspect-ratio: 3;
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-sm);
+}
+.k-group-url {
+  color: var(--color-text-link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
