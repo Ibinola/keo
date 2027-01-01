@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
+import { betaComparison, betaNotice } from '../lib/beta-intro';
 import { SHARE_CARD } from '../lib/share-card';
 
 const host = 'beta.givewithkeo.com';
@@ -34,13 +35,23 @@ function prompt({ invalid = false, status = 403 } = {}) {
   return new NextResponse(
     `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Keo private beta</title>${CARD}<style>
-body{background:#faf6eb;color:#123f32;font:17px/1.5 system-ui;margin:12vh auto;padding:22px;max-width:24rem}
-input,button{box-sizing:border-box;font:inherit;display:block;width:100%;padding:14px;border-radius:14px;border:1px solid #14523e;margin:8px 0 20px}
-button{background:#14523e;color:white;font-weight:600}h1{letter-spacing:-.04em}</style>
-<main><h1>Welcome to Keo</h1><p>Private beta · Test money only</p>
+body{color:#17372e;font:1.0625rem/1.5 system-ui;margin:5vh auto;padding:1rem;max-width:32rem;overflow-wrap:anywhere}
+h1{font-size:2rem;letter-spacing:-.035em;line-height:1.15}
+input,button{box-sizing:border-box;font:inherit;display:block;width:100%;padding:.8rem;border-radius:.75rem;border:1px solid #14523e;margin:.5rem 0 1rem}
+button{background:#14523e;color:white;font-weight:600;cursor:pointer}
+summary,a{color:#14523e;font-weight:600;padding:.75rem 0;cursor:pointer}
+details{border-block:1px solid #d5dfda;margin-top:1.5rem}
+dt{font-weight:650;margin-top:1rem}dd{margin:0}a{display:inline-block}
+</style>
+<main><strong>Keo</strong><h1>The beta is by invitation</h1>
+<p>Try Keo with your own account on Stellar’s public test network. No real money moves.</p>
 <form action="/beta-access" method="post"><label>Your invitation code<input required name="code" type="password" maxlength="32" autocomplete="off"></label>
 ${invalid ? '<p role="alert">That code didn’t work. Check your invitation and try again.</p>' : ''}
-<button>Continue</button></form></main></html>`,
+<button>Continue</button></form>
+<details><summary>How does the beta differ from practice?</summary>
+<dl>${betaComparison.map(([feature, practice, beta]) => `<dt>${feature}</dt><dd>Practice · ${practice}</dd><dd>Beta · ${beta}</dd>`).join('')}</dl>
+<p>${betaNotice}</p></details>
+<a href="https://practice.givewithkeo.com/" rel="noreferrer">Try the practice demo without a code</a></main></html>`,
     { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } },
   );
 }

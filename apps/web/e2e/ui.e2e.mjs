@@ -177,6 +177,8 @@ await withCleanup(async (own) => {
     [null, '/collections'],
     [null, '/home'],
     ['organizer', '/home'],
+    [null, '/beta'],
+    [null, '/sign-in'],
     [null, '/sign-in?mode=create'],
     [null, '/activity'],
     [null, '/does-not-exist'],
@@ -328,7 +330,7 @@ await withCleanup(async (own) => {
               found.zoom.push(`${at} at ${width}: wedding total or recipient does not fit`);
           }
         }
-        if (['/', '/demo', '/how-it-works', '/collections'].includes(path)) {
+        if (['/', '/demo', '/how-it-works', '/collections', '/beta', '/sign-in'].includes(path)) {
           for (const width of [320, 390]) {
             await page.setViewportSize({ width, height: 812 });
             const issues = await page.evaluate((tabs) => {
@@ -346,19 +348,18 @@ await withCleanup(async (own) => {
                 );
               }
               if (tabs) {
-                const labels = [...document.querySelectorAll('.k-shell__tab-label')];
-                if (labels.length !== 5) errors.push('missing navigation');
-                for (const label of labels) {
-                  const tab = label.closest('a').getBoundingClientRect();
-                  const box = label.getBoundingClientRect();
+                const links = [...document.querySelectorAll('.k-shell__topbar a')];
+                if (links.length !== 5) errors.push('missing header links');
+                for (const link of links) {
+                  const box = link.getBoundingClientRect();
                   if (
                     !box.width ||
-                    label.scrollWidth > label.clientWidth ||
-                    box.left < tab.left - 0.5 ||
-                    box.right > tab.right + 0.5 ||
-                    box.bottom > tab.bottom
+                    box.height < 44 ||
+                    box.left < 0 ||
+                    box.right > root.clientWidth + 0.5 ||
+                    link.scrollWidth > link.clientWidth + 1
                   )
-                    errors.push(label.textContent);
+                    errors.push(link.href);
                 }
               }
               return errors;
@@ -412,13 +413,32 @@ await withCleanup(async (own) => {
     },
   );
 
+  await step('beta introduction, passkey help and return to practice', async () => {
+    const context = await open(null, { viewport: { width: 375, height: 812 } });
+    const page = await context.newPage();
+    await settle(page, '/beta');
+    const main = page.getByRole('main');
+    await main.getByRole('table', { name: 'Practice demo and beta compared' }).waitFor();
+    await main.getByRole('link', { name: 'I have an invitation' }).click();
+    await main.getByRole('button', { name: 'Continue with a passkey' }).waitFor();
+    await main.getByText('What is a passkey?').click();
+    await main.getByText(/Keo cannot reset the account/).waitFor();
+    await main.getByRole('link', { name: 'I have no invitation' }).click();
+    await main.getByRole('link', { name: 'Try the practice demo' }).click();
+    await page.waitForURL('**/start');
+    await context.close();
+  });
+
   await step('home separates examples from personal work and activity', async () => {
     const context = await open(null);
     const page = await context.newPage();
     await settle(page, '/home');
     await page.getByRole('heading', { name: 'Examples to look at' }).waitFor();
     assert.equal(await page.locator('.k-ccard--feature').count(), 0);
-    await settle(page, '/activity');
+    await page
+      .getByRole('navigation', { name: 'App' })
+      .getByRole('link', { name: 'Activity' })
+      .click();
     await page.getByText('Nothing has happened yet.').waitFor();
     await context.close();
     const signed = await open('organizer');

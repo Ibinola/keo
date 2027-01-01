@@ -19,7 +19,6 @@ import { Button } from '../ui/Button';
 import { Notice } from '../ui/Display';
 import { TextField } from '../ui/Field';
 import { Disclosure } from '../ui/Keo';
-import { GatheringArt } from '../brand/GatheringArt';
 
 type Mode = 'signin' | 'create';
 type Problem = { tone: 'warning' | 'danger' | 'info'; title: string; body: string } | null;
@@ -165,105 +164,117 @@ export function SignInPanel({
 
   const creating = mode === 'create';
   return (
-    <div className="k-container k-auth">
-      <div className="k-stack k-auth__main">
-        <h1 id={headingId}>{creating ? 'Create your Keo account' : 'Sign in to Keo'}</h1>
-        {reason && (
-          <p>
-            {reason} {creating ? 'Create an account' : 'Sign in'} and you will come straight back.
-            Nothing is paid or sent automatically.
-          </p>
-        )}
+    <div className="k-container k-stack k-entry">
+      <h1 id={headingId}>{creating ? 'Create your Keo account' : 'Sign in to Keo'}</h1>
+      {reason && (
+        <p>
+          {reason} {creating ? 'Create an account' : 'Sign in'} and you will come straight back.
+          Nothing is paid or sent automatically.
+        </p>
+      )}
 
-        {supported === false ? (
-          <Notice tone="warning" title="This browser cannot use passkeys">
-            Open Keo in an up-to-date browser such as Safari, Chrome, Edge or Firefox, on a device
-            with a fingerprint, face or screen-lock check. You can still{' '}
-            <Link href="/start">try the demo</Link> without an account.
-          </Notice>
+      {supported === false ? (
+        <Notice tone="warning" title="This browser cannot use passkeys">
+          Open Keo in an up-to-date browser such as Safari, Chrome, Edge or Firefox, on a device
+          with a fingerprint, face or screen-lock check. You can still{' '}
+          <Link href="/start">try the demo</Link> without an account.
+        </Notice>
+      ) : (
+        <>
+          <p className="k-entry__lead">
+            Your device checks your fingerprint, face or screen lock. Keo never sees them, and there
+            is no password.
+          </p>
+          <form className="k-stack" onSubmit={run} aria-labelledby={headingId} noValidate>
+            {creating && (
+              <>
+                <TextField
+                  label="Your name"
+                  hint="Shown to people in your collections. It does not need to be unique."
+                  autoComplete="name"
+                  maxLength={DISPLAY_NAME_MAX}
+                  value={name}
+                  onChange={(ev) => setName(ev.target.value)}
+                  error={nameError}
+                  disabled={busy}
+                />
+                <Notice tone="warning" title="Keo cannot recover a lost passkey yet">
+                  If yours is gone you would need a new account, so keep your device’s passkey
+                  backup turned on.
+                </Notice>
+              </>
+            )}
+            <Button
+              type="submit"
+              block
+              icon={Fingerprint}
+              loading={busy}
+              loadingLabel="Waiting for your device"
+              disabled={supported === null}
+            >
+              Continue with a passkey
+            </Button>
+          </form>
+          {problem && (
+            <Notice tone={problem.tone} title={problem.title} live>
+              {problem.body}
+            </Notice>
+          )}
+        </>
+      )}
+
+      <p>
+        {creating ? (
+          <>
+            Already have an account?{' '}
+            <button
+              type="button"
+              className="k-linkbtn"
+              disabled={busy}
+              onClick={() => switchTo('signin')}
+            >
+              Sign in
+            </button>
+          </>
         ) : (
           <>
-            <p className="k-muted">
-              Your device checks your fingerprint, face or screen lock. Keo never sees them, and
-              there is no password.
-            </p>
-            <form className="k-stack" onSubmit={run} aria-labelledby={headingId} noValidate>
-              {creating && (
-                <>
-                  <TextField
-                    label="Your name"
-                    hint="Shown to people in your collections. It does not need to be unique."
-                    autoComplete="name"
-                    maxLength={DISPLAY_NAME_MAX}
-                    value={name}
-                    onChange={(ev) => setName(ev.target.value)}
-                    error={nameError}
-                    disabled={busy}
-                  />
-                  <Notice tone="warning" title="Keo cannot recover a lost passkey yet">
-                    If yours is gone you would need a new account, so keep your device’s passkey
-                    backup turned on.
-                  </Notice>
-                </>
-              )}
-              <Button
-                type="submit"
-                block
-                icon={Fingerprint}
-                loading={busy}
-                loadingLabel="Waiting for your device"
-                disabled={supported === null}
-              >
-                Continue with a passkey
-              </Button>
-            </form>
-            {problem && (
-              <Notice tone={problem.tone} title={problem.title} live>
-                {problem.body}
-              </Notice>
-            )}
+            New to Keo?{' '}
+            <button
+              type="button"
+              className="k-linkbtn"
+              disabled={busy}
+              onClick={() => switchTo('create')}
+            >
+              Create your Keo account
+            </button>
           </>
         )}
+      </p>
 
+      <Disclosure summary="What is a passkey?">
         <p>
-          {creating ? (
-            <>
-              Already have an account?{' '}
-              <button type="button" className="k-linkbtn" onClick={() => switchTo('signin')}>
-                Sign in
-              </button>
-            </>
-          ) : (
-            <>
-              New to Keo?{' '}
-              <button type="button" className="k-linkbtn" onClick={() => switchTo('create')}>
-                Create your Keo account
-              </button>
-            </>
-          )}
+          A sign-in key that your phone or computer creates and keeps for Keo. You unlock it the way
+          you unlock the device itself. There is no email, phone number or seed phrase, and Keo
+          never receives a private key.
         </p>
-
-        <Disclosure summary="What is a passkey?">
-          <p>
-            A sign-in key that your phone or computer creates and keeps for Keo. You unlock it the
-            way you unlock the device itself. There is no email, phone number or seed phrase, and
-            Keo never receives a private key.
-          </p>
-          <p>
-            <strong>If you lose it.</strong> Your device or password manager (for example iCloud
-            Keychain or Google Password Manager) may copy it to your other devices. A passkey kept
-            on one device only does not move to a new one. If yours is gone, Keo cannot reset the
-            account: there is no email, phone or support recovery yet.
-          </p>
-          <p>
-            <strong>It does not approve payments.</strong> Signing in only shows Keo who you are.
-            Creating a collection, accepting as a recipient, contributing and sending money each ask
-            you separately, with a clear summary first. Keo runs on the Stellar test network, so no
-            real money moves.
-          </p>
-        </Disclosure>
+        <p>
+          <strong>If you lose it.</strong> Your device or password manager (for example iCloud
+          Keychain or Google Password Manager) may copy it to your other devices. A passkey kept on
+          one device only does not move to a new one. If yours is gone, Keo cannot reset the
+          account. There is no email, phone or support recovery yet.
+        </p>
+        <p>
+          <strong>It does not approve payments.</strong> Signing in only shows Keo who you are.
+          Creating a collection, accepting as a recipient, contributing and sending money each ask
+          you separately, with a clear summary first. Keo runs on the Stellar test network, so no
+          real money moves.
+        </p>
+      </Disclosure>
+      <div>
+        <Link className="k-tap" href="/beta">
+          I have no invitation
+        </Link>
       </div>
-      <GatheringArt className="k-auth__art" />
     </div>
   );
 }

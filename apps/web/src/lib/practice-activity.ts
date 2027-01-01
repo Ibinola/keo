@@ -59,18 +59,13 @@ export function practiceActivity(drafts: readonly Draft[], data: ParticipationDa
       add('payment-' + a.id, a.updatedAt, who + ' contributed', a.base);
     }
     for (const payout of part.payouts ?? []) {
-      const who =
-        payout.by === 'organizer'
-          ? 'You'
-          : payout.by === 'recipient'
-            ? ctx.recipient
-            : 'A contributor';
-      add(
-        'sent-' + payout.id,
-        payout.createdAt,
-        who + ' sent the money to ' + recipient,
-        payout.base,
-      );
+      const label =
+        payout.by === 'recipient' || (payout.by === 'organizer' && ctx.recipientIsOrganizer)
+          ? (ctx.recipientIsOrganizer ? 'You' : ctx.recipient) + ' claimed the payout'
+          : (payout.by === 'organizer' ? 'You' : 'A contributor') +
+            ' sent the money to ' +
+            recipient;
+      add('sent-' + payout.id, payout.createdAt, label, payout.base);
     }
   }
   return entries.reverse().sort((a, b) => b.at - a.at);

@@ -34,6 +34,7 @@ export function PublicChrome({ children }: { children: ReactNode }) {
             <Link href="/how-it-works">How it works</Link>
             <Link href="/faq">FAQ</Link>
             <Link href="/start">Try the demo</Link>
+            <Link href="/beta">Beta by invitation</Link>
             <Link href="/sign-in">Sign in</Link>
             {REVIEW_NAV.map((i) => (
               <Link key={i.href} href={i.href}>

@@ -683,3 +683,21 @@ test('practice log orders saved events and excludes fixtures, other collections 
     1,
   );
 });
+
+test('a recipient claims a payout while another contributor sends it to the recipient', async () => {
+  const { draft, ctx } = await activeCtx();
+  const data = emptyData();
+  const payout = { base: '12500000', createdAt: '2026-12-18T12:00:00Z' };
+  data.byCode[ctx.code] = {
+    ...emptyPart(),
+    payouts: [
+      { ...payout, id: 'a', by: 'recipient' },
+      { ...payout, id: 'b', by: 'contributor' },
+    ],
+  };
+  const rows = practiceActivity([draft], data, Date.now()).filter((row) => row.amount);
+  assert.deepEqual(
+    rows.map((row) => row.label),
+    ['A contributor sent the money to Pastor Bello', 'Pastor Bello claimed the payout'],
+  );
+});

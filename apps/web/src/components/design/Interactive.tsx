@@ -325,9 +325,9 @@ export function NavigationPreviews() {
           </p>
         </div>
         <div className="k-frames">
-          <ShellFrame kind="phone" path={path} caption="Mobile: bottom navigation" />
-          <ShellFrame kind="tablet" path={path} caption="Tablet: compact rail" />
-          <ShellFrame kind="desktop" path={path} caption="Desktop: sidebar" />
+          <ShellFrame kind="phone" path={path} caption="Mobile header" />
+          <ShellFrame kind="tablet" path={path} caption="Tablet header" />
+          <ShellFrame kind="desktop" path={path} caption="Desktop header" />
         </div>
       </div>
     </div>

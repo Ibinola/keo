@@ -243,10 +243,7 @@
   --content-narrow: 34rem;
   --content-default: 46rem;
   --content-wide: 72rem;
-  --sidebar-width: 15.5rem;
-  --sidebar-width-compact: 5.5rem;
   --header-height: 4rem;
-  --bottom-nav-height: 4.25rem;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
 

@@ -33,6 +33,9 @@ test('chat apps get one generic preview for shared links, and nothing else opens
       body!,
       /og:image" content="https:\/\/beta\.givewithkeo\.com\/brand\/keo-share\.png"/,
     );
+    assert.match(body!, /The beta is by invitation/);
+    assert.match(body!, /Test USDC with no cash value/);
+    assert.match(body!, /https:\/\/practice\.givewithkeo\.com\//);
     assert.match(body!, /name="code" type="password"/, 'it is still the invitation prompt');
     // The picture is public. Its neighbours, deeper paths, the API and writes stay closed.
     assert.equal((await get('/brand/keo-share.png')).headers.get('x-middleware-next'), '1');
