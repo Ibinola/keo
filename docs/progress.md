@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Phase 2B practice invitations
+
+The practice invitation shows the chosen cover, terms and a named acceptance action. A confirmed acceptance shows the loose thread and a six-digit code until the organizer verifies it. Share the code privately by phone or in person. A confirmed withdrawal requires a new invitation. The open collection and signed-in Testnet flow are unchanged.
+
 ## Phase 2B practice contributions
 
 One step each for name, amount and review. The minimum shortcut keeps the exact outstanding amount when switching display currencies. Only confirmed contributions show a thank-you and receipt. Uncertain payments must settle before a retry. Practice receipts keep their demo reference and can be copied or printed. Signed-in Testnet payments are unchanged.

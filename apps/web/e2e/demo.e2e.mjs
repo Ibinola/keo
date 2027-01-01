@@ -283,12 +283,43 @@ async function journey(demo) {
     await step('the recipient reads the terms and accepts', async () => {
       await guide.getByRole('link', { name: 'Switch to Amaka' }).click();
       await page.waitForURL(/\/invite\//);
-      await page.getByRole('heading', { level: 1, name: 'Judge’s own party' }).waitFor();
+      await page
+        .getByRole('heading', { level: 1, name: 'Dorcas would like you to receive this money' })
+        .waitFor();
+      await page.getByText('Judge’s own party', { exact: true }).waitFor();
+      const digits = page.locator('.k-j-code');
+      const accept = button('I am Amaka, and I accept');
       await shot('recipient');
-      await page.getByRole('checkbox').check();
-      await button('Accept and receive').click();
+      await button(/^Decline$/).click();
+      await button('Yes, decline').waitFor();
+      assert.equal(await accept.count(), 0);
+      await button('Go back').click();
+      await accept.click();
+      await page.getByRole('heading', { name: 'Your acceptance is being confirmed' }).waitFor();
+      assert.equal(await digits.count(), 0);
+      await button('Simulate it not going through').click();
+      await page.getByText(/Your acceptance did not go through/).waitFor();
+      await accept.click();
       await button('Simulate the network confirming').click();
-      await page.getByText('You accepted. You are the recipient.').waitFor();
+      await page.getByRole('heading', { name: 'You have accepted' }).waitFor();
+      const grouped = await digits.innerText();
+      assert.match(grouped, /^\d{3} \d{3}$/);
+      assert.equal(
+        await digits.getAttribute('aria-label'),
+        'Check code ' + grouped.replace(' ', '').split('').join(' '),
+      );
+      await page.locator('.k-loom-line--loose').waitFor();
+      await shot('recipient-code');
+      await button('Take back my acceptance').click();
+      await page.getByText(/you’ll need a new invitation/).waitFor();
+      await button('Keep it').click();
+      await button('Take back my acceptance').click();
+      await button('Take it back').click();
+      await page.getByRole('heading', { name: 'Taking back your acceptance' }).waitFor();
+      assert.equal(await digits.count(), 0);
+      await button('Simulate it not going through').click();
+      await page.getByText(/Your acceptance still stands/).waitFor();
+      assert.equal(await digits.innerText(), grouped);
     });
 
     await step('the organizer confirms the check code and opens the collection', async () => {
@@ -297,6 +328,9 @@ async function journey(demo) {
       const field = page.getByRole('textbox', { name: 'Check code' });
       const wrong = code === '123456' ? '123457' : '123456';
       const mismatch = page.getByText(/That code does not match/);
+      await field.fill(code + '7');
+      await page.getByText('Enter six digits. Spaces are fine.').waitFor();
+      assert.ok(await button('Confirm code').isDisabled());
       await field.fill(wrong);
       await button('Confirm code').click();
       await mismatch.waitFor();
@@ -309,7 +343,8 @@ async function journey(demo) {
       await button('Get the code from Amaka').click();
       await mismatch.waitFor({ state: 'hidden' });
       assert.equal((await field.inputValue()).replace(/\D/g, ''), code);
-      await field.fill(code);
+      await field.fill(code.slice(0, 3) + ' ' + code.slice(3));
+      assert.equal(await field.inputValue(), code);
       await button('Confirm code').click();
       await button('Open the collection').click();
       await page.locator('.k-practice-total').getByText('No contributions yet.').waitFor();
@@ -693,10 +728,21 @@ async function journey(demo) {
       await options.click();
       await guide.getByRole('link', { name: `Switch to ${long}` }).click();
       await page.waitForURL(/\/invite\//);
-      await page.getByRole('checkbox').check();
-      await button('Accept and receive').click();
+      const accept = button('I am ' + long + ', and I accept');
+      await accept.waitFor();
+      await shot('long-recipient');
+      await accept.click();
       await button('Simulate the network confirming').click();
-      await page.getByText('You accepted. You are the recipient.').waitFor();
+      const digits = page.locator('.k-j-code');
+      await digits.waitFor();
+      await page.setViewportSize({ width: 320, height: 812 });
+      await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      assert.ok(
+        await digits.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        'six digits fit at 200%',
+      );
+      await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+      await page.setViewportSize({ width: 375, height: 812 });
       await be('Dorcas');
       await button(/^Get the code from/).click();
       await button('Confirm code').click();
