@@ -683,6 +683,22 @@ async function journey(demo) {
       },
     );
 
+    await step('practice money appears on Home and Activity after reload', async () => {
+      const dashboard = await context.newPage();
+      try {
+        await dashboard.goto('/home');
+        await dashboard.locator('.k-ccard--feature .k-ccard__progress').waitFor();
+        await dashboard.goto('/activity');
+        const log = dashboard.locator('.k-log');
+        await log.getByText('Kemi contributed', { exact: true }).first().waitFor();
+        await log.getByText('You sent the money to Amaka', { exact: true }).first().waitFor();
+        await dashboard.reload();
+        await log.getByText('You opened the collection').first().waitFor();
+      } finally {
+        await dashboard.close();
+      }
+    });
+
     await step('nothing reached the server: no account, collection or payment there', async () => {
       const session = await (await context.request.get('/api/auth/session')).json();
       assert.ok(!session.account, 'still signed out');

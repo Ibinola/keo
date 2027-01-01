@@ -1,3 +1,5 @@
+import { practiceActivity } from '../src/lib/practice-activity';
+import { emptyData } from '../src/lib/participation';
 // Prompt 13D: 13C corrections, recipient lifecycle, contribution types, organizer participation,
 // roles, currency, privacy, duplicate and uncertain handling, persistence.
 import { test, beforeEach } from 'node:test';
@@ -633,4 +635,51 @@ test('practice rejects new joins and payments at closing while preserving earlie
     );
     assert.equal(accountingFor(target, resolved).heldBase, 12500000n);
   }
+});
+
+test('dashboard keeps the cover choice and a draft can be resumed from activity', () => {
+  const draft = drafts.createDraft(input({ cover: 'birthday' }), 3);
+  assert.equal(summaryFromDraft(draft).cover, 'birthday');
+  assert.equal(
+    summaryFromDraft({ ...draft, input: input({ title: 'Medical fund' }) }).cover,
+    'general',
+  );
+  const rows = practiceActivity([draft], emptyData(), Date.now());
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.href, '/create?draft=' + draft.id + '&step=3');
+});
+
+test('practice log orders saved events and excludes fixtures, other collections and pending money', async () => {
+  const { ctx, draft } = await activeCtx();
+  const data = emptyData();
+  const member = join(ctx, emptyPart());
+  const paid = pay(ctx, member.part, member.number, 12_500_000n).part;
+  const part = pay(ctx, paid, member.number, 12_500_000n, 'pending').part;
+  data.byCode[ctx.code] = {
+    ...part,
+    payouts: [{ id: 'p', by: 'organizer', base: '12500000', createdAt: '2026-12-18T12:00:00Z' }],
+  };
+  data.byCode[ctxForWedding().code] = paid;
+  assert.deepEqual(practiceActivity([], data, Date.now()), []);
+  const rows = practiceActivity(
+    [{ ...draft, createdAt: '2026-12-16T10:00:00Z', activatedAt: '2026-12-16T11:00:00Z' }],
+    data,
+    ctx.deadlineMs - 1,
+  );
+  assert.deepEqual(
+    rows.map((r) => r.label),
+    [
+      'You sent the money to Pastor Bello',
+      'Tolu contributed',
+      'You opened the collection',
+      'You created the collection',
+    ],
+  );
+  assert.match(rows[1]?.amount ?? '', /1.25 test USDC/);
+  assert.equal(
+    practiceActivity([draft], data, ctx.deadlineMs).filter(
+      (r) => r.label === 'The closing date passed',
+    ).length,
+    1,
+  );
 });
