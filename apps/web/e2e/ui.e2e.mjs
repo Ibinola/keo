@@ -418,7 +418,23 @@ await withCleanup(async (own) => {
     const page = await context.newPage();
     await settle(page, '/beta');
     const main = page.getByRole('main');
-    await main.getByRole('table', { name: 'Practice demo and beta compared' }).waitFor();
+    const table = main.getByRole('table', { name: 'Practice demo and beta compared' });
+    await table.waitFor();
+    for (const width of [574, 1024, 375]) {
+      await page.setViewportSize({ width, height: 812 });
+      const rows = await table.evaluate(async (element) => {
+        await document.fonts.ready;
+        return Array.from(element.rows, (row) =>
+          Array.from(row.cells, (cell) => {
+            const { left, right } = cell.getBoundingClientRect();
+            return [left, right];
+          }),
+        );
+      });
+      for (const row of rows.slice(1)) {
+        assert.deepEqual(row, rows[0], `beta headings align with each row at ${width}px`);
+      }
+    }
     await main.getByRole('link', { name: 'I have an invitation' }).click();
     await main.getByRole('button', { name: 'Continue with a passkey' }).waitFor();
     await main.getByText('What is a passkey?').click();
