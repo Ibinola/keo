@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { listAccountActivity } from '@keo/db';
 import { PageHeader } from '../../../components/shell/AppShell';
 import { LinkButton } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Display';
+import { PracticeActivity } from '../../../components/organizer/PracticeActivity';
 import { TxLink } from '../../../components/ui/Proof';
 import { StatePanel } from '../../../components/ui/States';
 import { formatDeadline, settle } from '../../../lib/draft';
@@ -17,30 +17,15 @@ const LIMIT = 50;
 /** The account's own counted payments, and money sent from the collections it belongs to. */
 export default async function Page() {
   const s = await getCurrentSession();
-  const rows = s ? await listAccountActivity(await getDb(), s.accountId, LIMIT) : [];
+  if (!s) return <PracticeActivity />;
+  const rows = await listAccountActivity(await getDb(), s.accountId, LIMIT);
   return (
-    <>
+    <div className="k-stack k-dashboard">
       <PageHeader
         title="Activity"
         description="Your payments, money you received, and money sent to other recipients in your collections."
       />
-      {!s ? (
-        <StatePanel
-          kind="empty"
-          title="Nothing here in the demo"
-          headingLevel="h2"
-          action={
-            <LinkButton href="/evidence" variant="secondary">
-              See transactions recorded on Testnet
-            </LinkButton>
-          }
-        >
-          <p>
-            Demo payments are simulated, so none of them reach the Stellar network.{' '}
-            <Link href="/sign-in?next=/activity">Sign in</Link> to see your own.
-          </p>
-        </StatePanel>
-      ) : rows.length === 0 ? (
+      {rows.length === 0 ? (
         <StatePanel
           kind="empty"
           title="No payments yet"
@@ -51,8 +36,8 @@ export default async function Page() {
           here with a link to the network record.
         </StatePanel>
       ) : (
-        <Card className="k-detail">
-          <ul className="k-plain-list k-divided">
+        <div>
+          <ul className="k-plain-list k-log">
             {rows.map((r) => (
               <li key={r.eventId} className="k-stack k-tight">
                 <div className="k-row k-between">
@@ -84,8 +69,8 @@ export default async function Page() {
               Showing the latest {LIMIT}. Older receipts stay on each collection.
             </p>
           )}
-        </Card>
+        </div>
       )}
-    </>
+    </div>
   );
 }

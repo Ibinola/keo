@@ -175,6 +175,8 @@ await withCleanup(async (own) => {
     [null, '/about-demo'],
     [null, '/create'],
     [null, '/collections'],
+    [null, '/home'],
+    ['organizer', '/home'],
     [null, '/sign-in?mode=create'],
     [null, '/activity'],
     [null, '/does-not-exist'],
@@ -409,6 +411,23 @@ await withCleanup(async (own) => {
       await context.close();
     },
   );
+
+  await step('home separates examples from personal work and activity', async () => {
+    const context = await open(null);
+    const page = await context.newPage();
+    await settle(page, '/home');
+    await page.getByRole('heading', { name: 'Examples to look at' }).waitFor();
+    assert.equal(await page.locator('.k-ccard--feature').count(), 0);
+    await settle(page, '/activity');
+    await page.getByText('Nothing has happened yet.').waitFor();
+    await context.close();
+    const signed = await open('organizer');
+    const mine = await signed.newPage();
+    await settle(mine, '/home');
+    await mine.locator('.k-ccard--feature').waitFor();
+    assert.equal(await mine.getByText('Examples to look at').count(), 0);
+    await signed.close();
+  });
 
   await step('activity lists only what this account may see', async () => {
     const context = await open('organizer');

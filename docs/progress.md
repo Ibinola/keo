@@ -2,6 +2,10 @@
 
 Handoff for a fresh session. Update after each meaningful task. Evidence and detail live in [experiments.md](experiments.md); decisions in [decisions.md](decisions.md).
 
+## Phase 2B collections dashboard
+
+Home highlights the next collection needing attention. Collections keeps Active, Drafts and History, with practice examples separate. Practice activity uses saved local milestones, confirmed contributions and payouts. Signed-in activity remains account-scoped with Testnet evidence links.
+
 ## Phase 2B practice payouts
 
 Organizers, recipients and contributors review the whole waiting balance and the accepted recipient before a simulated payout. A changed balance or payout count requires a fresh review. The confirmation uses the saved payout amount and time, with later contributions shown separately. Role permissions, signed-in Testnet releases and contracts are unchanged.

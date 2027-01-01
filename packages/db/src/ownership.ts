@@ -284,6 +284,7 @@ export async function lockAccountDraft(
 // ---------------------------------------------------------------- collections and membership
 
 export interface AccountCollectionSummary {
+  cover?: string;
   id: string;
   title: string;
   state: CollectionState;
@@ -332,6 +333,8 @@ export async function listAccountCollections(
 ): Promise<AccountCollectionSummary[]> {
   const rows = await db.query<Raw>(
     `select c.id, c.title, c.state, c.type, c.public_code, c.deadline_unix, c.organizer_id, c.recipient_id,
+            (select d.body->'input'->>'cover' from account_drafts d
+              where d.collection_id=c.id and d.owner_id=c.organizer_id limit 1) as cover,
             m.member_number, c.settlement_amount_base::text as asked, o.display_name as organizer_name, r.display_name as recipient_name,
             money.held::text as held, money.payouts, money.mine::text as mine, ar.archived_at,
             exists (select 1 from contribution_pauses cp where cp.collection_id = c.id) as paused,
@@ -386,6 +389,7 @@ export async function listAccountCollections(
   return rows.map((r) => ({
     id: r.id as string,
     title: r.title as string,
+    ...(typeof r.cover === 'string' ? { cover: r.cover } : {}),
     state: r.state as CollectionState,
     type: r.type as CollectionType,
     publicCode: (r.public_code as string | null) ?? null,
